@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-wrap" style="max-width:640px">
+  <div class="auth-card">
+    <h2>📢 نشر طلب وظيفة</h2>
+    <p class="muted">صِف المهنة والمدينة والأجر بوضوح ليصلك الأنسب.</p>
+    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">نشر الطلب</button></form>
+  </div>
+</div>
+{% endblock %}

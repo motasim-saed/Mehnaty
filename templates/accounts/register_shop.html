@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h2>🏪 تسجيل صاحب محل</h2>
+    <p class="muted">انشر طلبات التوظيف واستقبل الحرفيين الموثوقين.</p>
+    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-secondary" type="submit">إنشاء الحساب</button></form>
+  </div>
+</div>
+{% endblock %}

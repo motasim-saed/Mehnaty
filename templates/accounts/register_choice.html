@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card" style="text-align:center">
+    <h2>✨ إنشاء حساب جديد</h2>
+    <p class="muted">اختر نوع حسابك — خطوة واحدة تفصلك عن البدء.</p>
+    <div style="display:flex;flex-direction:column;gap:.7rem;margin-top:1rem">
+      <a class="btn btn-primary btn-lg" href="{% url 'accounts:register_worker' %}">👷 أنا عامل / صاحب مهنة</a>
+      <a class="btn btn-secondary btn-lg" href="{% url 'accounts:register_shop' %}">🏪 أنا صاحب محل</a>
+    </div>
+    <p style="margin:1rem 0 0;font-size:.9rem">لديك حساب؟ <a href="{% url 'accounts:login' %}" style="font-weight:700">سجّل الدخول</a></p>
+  </div>
+</div>
+{% endblock %}

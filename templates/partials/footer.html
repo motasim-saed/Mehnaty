@@ -1,0 +1,57 @@
+{# templates/partials/footer.html - الفوتر السفلي #}
+<footer class="site-footer">
+  <div class="footer-container">
+    <div class="footer-brand">
+      <a href="{% url 'home' %}" class="brand-logo brand-logo-light">
+        <span class="brand-icon">🛠️</span>
+        <span>مِهنَتي</span>
+      </a>
+      <p>المنصة الموثوقة الأولى للربط المباشر بين الحرفيين وأصحاب المحلات. بيئة منظمة تعزز الثقة وتلبي احتياجات سوق العمل باحترافية وأمان.</p>
+      <div class="footer-social">
+        <a href="#" aria-label="تويتر / إكس" class="social-btn">𝕏</a>
+        <a href="#" aria-label="انستغرام" class="social-btn">📸</a>
+        <a href="#" aria-label="لينكدإن" class="social-btn">in</a>
+        <a href="#" aria-label="واتساب" class="social-btn">✆</a>
+      </div>
+    </div>
+
+    <div class="footer-col">
+      <h5>روابط سريعة</h5>
+      <ul class="footer-links">
+        <li><a href="{% url 'home' %}">الرئيسية</a></li>
+        <li><a href="{% url 'home' %}#how-it-works">كيف تعمل المنصة</a></li>
+        <li><a href="{% url 'home' %}#stats">إحصائيات المنصة</a></li>
+        <li><a href="{% url 'accounts:register_choice' %}">انضم للمنصة</a></li>
+        <li><a href="{% url 'accounts:login' %}">تسجيل الدخول</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col">
+      <h5>الفئات والخدمات</h5>
+      <ul class="footer-links">
+        <li><a href="{% url 'accounts:register_worker' %}">تسجيل الحرفيين والعمال</a></li>
+        <li><a href="{% url 'accounts:register_shop' %}">تسجيل أصحاب المحلات</a></li>
+        <li><a href="#">نظام الثقة والتقييمات</a></li>
+        <li><a href="#">الأسئلة الشائعة</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col footer-newsletter">
+      <h5>النشرة البريدية</h5>
+      <p>اشترك ليصلك جديد فرص العمل والحرفيين.</p>
+      <form class="newsletter-form" onsubmit="return false;">
+        <input type="email" placeholder="بريدك الإلكتروني" aria-label="البريد الإلكتروني">
+        <button type="submit" class="btn btn-primary btn-sm">اشتراك</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <p>جميع الحقوق محفوظة لمنصة مهنتي &copy; <span id="year">2026</span> — صُنعت بإتقان لخدمة سوق العمل العربي.</p>
+    <div class="footer-bottom-links">
+      <a href="#">سياسة الخصوصية</a>
+      <span>•</span>
+      <a href="#">الشروط والأحكام</a>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}مِهنَتي - منصة الربط بين العمال وأصحاب المحلات{% endblock %}
+
+{% block content %}
+
+{# ===== Hero — زر واحد أساسي فقط (بدون تكرار) ===== #}
+<section class="hero">
+  <div class="hero-inner">
+    <span class="hero-badge"><span class="dot"></span> منصة عربية موثوقة • فصل كامل بين فئات الحسابات</span>
+    <h1>صِل الحرفيين <span class="grad">بأصحاب المحلات</span> بثقة واحتراف</h1>
+    <p>منصة <b style="color:#fff">مِهنَتي</b> تربط بين <b style="color:#fff">العمال أصحاب المهن</b> (سباك، كهربائي، نجار...) وبين <b style="color:#fff">أصحاب المحلات</b> الذين يحتاجون عمالة موثوقة — بلا تشتيت وبدون اختلاط الفئات.</p>
+    <div class="hero-actions">
+      {% if not user.is_authenticated %}
+        {# CTA وحيد أساسي + رابط نصي ثانوي بدل زر مكرر #}
+        <a class="btn btn-primary btn-lg" href="{% url 'accounts:register_choice' %}">أنشئ حسابك مجاناً</a>
+        <p style="margin:.4rem 0 0;font-size:.9rem;color:#cbd5e1">لديك حساب بالفعل؟ <a href="{% url 'accounts:login' %}" style="color:#fff;font-weight:700">سجّل الدخول</a></p>
+      {% else %}
+        <a class="btn btn-primary btn-lg" href="{% url 'accounts:dashboard' %}">الذهاب إلى لوحتي ←</a>
+      {% endif %}
+    </div>
+    <div class="hero-stats-mini">
+      <div><strong>{{ stats.jobs_posted_week }}+</strong><span>وظيفة هذا الأسبوع</span></div>
+      <div><strong>{{ stats.jobs_granted_week }}+</strong><span>وظيفة تم منحها</span></div>
+      <div><strong>{{ stats.workers_registered_week }}+</strong><span>عامل جديد</span></div>
+    </div>
+  </div>
+</section>
+
+{# ===== إحصائيات الأسبوع ===== #}
+<section class="section" id="stats">
+  <div class="section-head">
+    <h2>إحصائيات هذا الأسبوع</h2>
+    <p>أرقام حية تعكس نشاط المنصة وموثوقيتها</p>
+    <div class="bar"></div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon">📢</div>
+      <div><h3>وظائف تم نشرها</h3>
+      <div class="num">{{ stats.jobs_posted_week }}</div>
+      <p>طلبات نشرها أصحاب المحلات</p></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🎯</div>
+      <div><h3>وظائف تم منحها</h3>
+      <div class="num">{{ stats.jobs_granted_week }}</div>
+      <p>تقديمات مقبولة + وظائف مكتملة</p></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🏪</div>
+      <div><h3>محلات مسجلة</h3>
+      <div class="num">{{ stats.shops_registered_week }}</div>
+      <p>حسابات محلات جديدة</p></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">👷</div>
+      <div><h3>عمال مسجلون</h3>
+      <div class="num">{{ stats.workers_registered_week }}</div>
+      <p>حسابات عمال جديدة</p></div>
+    </div>
+  </div>
+</section>
+
+{# ===== كيف تعمل المنصة ===== #}
+<section class="section" id="how-it-works">
+  <div class="section-head">
+    <h2>كيف تعمل المنصة؟</h2>
+    <p>ثلاث خطوات بسيطة تفصلك عن فرصة العمل المثالية</p>
+    <div class="bar"></div>
+  </div>
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-num">1</div>
+      <h3>📝 أنشئ حسابك</h3>
+      <p>اختر نوع حسابك: عامل / صاحب مهنة، أو صاحب محل — كل فئة لها تجربة مخصصة بالكامل.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">2</div>
+      <h3>📢 انشر أو تصفح</h3>
+      <p>صاحب المحل ينشر طلب وظيفة بالمهنة والمدينة والأجر، والعامل يتصفح الفرص المفتوحة ويقدم عليها.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">3</div>
+      <h3>✅ اقبل وامنح</h3>
+      <p>راجع التقديمات، اقبل الأنسب وامنحه الوظيفة — كل ذلك موثق بنظام ثقة وتقييمات شفاف.</p>
+    </div>
+  </div>
+</section>
+
+{# ===== لمن المنصة — بطاقات تعريفية بدون أزرار مكررة ===== #}
+<section class="section" id="roles">
+  <div class="section-head">
+    <h2>مصممة للطرفين</h2>
+    <p>تجربة منفصلة ومنظمة لكل فئة — بلا تشتيت</p>
+    <div class="bar"></div>
+  </div>
+  <div class="roles-grid">
+    <div class="role-card worker">
+      <div class="feature-icon">👷</div>
+      <h3>للعمال والحرفيين</h3>
+      <p>اعرض مهنتك وخبرتك، تصفح دليل المحلات والوظائف المفتوحة، وتابع تقديماتك أولاً بأول.</p>
+    </div>
+    <div class="role-card shop">
+      <div class="feature-icon">🏪</div>
+      <h3>لأصحاب المحلات</h3>
+      <p>تصفح دليل العمال الموثوقين، انشر طلبات التوظيف، واستقبل التقديمات وامنح الوظيفة بضغطة زر.</p>
+    </div>
+    <div class="role-card">
+      <div class="feature-icon">🛡️</div>
+      <h3>نظام الثقة</h3>
+      <p>تقييمات وملفات موثقة وإحصائيات أسبوعية شفافة تضمن تعاملاً آمناً واحترافياً للجميع.</p>
+    </div>
+  </div>
+</section>
+
+{# ===== دعوة أخيرة — زر واحد فقط (كان زرين مكررين) ===== #}
+{% if not user.is_authenticated %}
+<section class="section">
+  <div class="cta-banner">
+    <div>
+      <h3>جاهز تبدأ رحلتك المهنية؟ 🚀</h3>
+      <p>انضم لآلاف الحرفيين وأصحاب المحلات — التسجيل مجاني ويستغرق دقيقة واحدة.</p>
+    </div>
+    <div>
+      <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-lg">ابدأ الآن مجاناً</a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% endblock %}

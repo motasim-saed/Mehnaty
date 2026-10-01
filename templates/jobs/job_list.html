@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>{% if user.role == 'worker' %}💼 الوظائف المفتوحة{% else %}📢 طلباتي المنشورة{% endif %}</h2>
+    <p>{% if user.role == 'worker' %}تصفح الفرص وقدّم بضغطة واحدة{% else %}تابع طلباتك وحالة كل وظيفة{% endif %}</p>
+  </div>
+  {% if user.role == 'shop_owner' %}
+    <a class="btn btn-primary only-desktop" href="{% url 'jobs:job_create' %}">+ وظيفة جديدة</a>
+  {% endif %}
+</div>
+
+{% if jobs %}
+  {# كروت الجوال #}
+  <div class="list only-mobile">
+    {% for j in jobs %}
+      <article class="list-card">
+        <div class="list-card-top">
+          <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></h3>
+          <span class="chip blue">{{ j.get_status_display }}</span>
+        </div>
+        <div class="list-card-meta">
+          <span class="chip">🔧 {{ j.profession_required }}</span>
+          {% if j.city %}<span class="chip">📍 {{ j.city }}</span>{% endif %}
+        </div>
+        <div class="list-card-actions">
+          <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' j.pk %}">عرض التفاصيل</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  {# جدول الديسكتوب #}
+  <div class="table-responsive only-desktop">
+    <table>
+      <tr><th>العنوان</th><th>المهنة</th><th>الحالة</th></tr>
+      {% for j in jobs %}<tr><td><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></td><td>{{ j.profession_required }}</td><td><span class="status-badge">{{ j.get_status_display }}</span></td></tr>{% endfor %}
+    </table>
+  </div>
+{% else %}
+  <div class="empty">
+    <div class="empty-icon">📭</div>
+    <p><strong>لا توجد وظائف حالياً</strong></p>
+    <p>{% if user.role == 'shop_owner' %}انشر أول طلب وظيفة ليصلك الحرفيون{% else %}عُد لاحقاً أو تصفح دليل المحلات{% endif %}</p>
+    {% if user.role == 'shop_owner' %}
+      <p><a class="btn btn-primary" href="{% url 'jobs:job_create' %}">+ انشر وظيفة</a></p>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

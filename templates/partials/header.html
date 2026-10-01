@@ -1,0 +1,50 @@
+{# templates/partials/header.html - الهيدر العلوي + التنقل #}
+<header class="site-header">
+  <div class="nav-container">
+    <a href="{% url 'home' %}" class="brand-logo" aria-label="مِهنَتي - الرئيسية">
+      <span class="brand-icon">🛠️</span>
+      <span class="brand-text">مِهنَتي<small>سوق الحرف الموثوق</small></span>
+    </a>
+
+    {# زر القائمة للجوال #}
+    <button class="nav-toggle" id="navToggle" aria-label="فتح القائمة" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+
+    <nav class="nav-menu" id="navMenu" aria-label="التنقل الرئيسي">
+      <ul class="nav-links">
+        <li><a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">الرئيسية</a></li>
+        {% if user.is_authenticated %}
+          <li><a href="{% url 'accounts:dashboard' %}" class="nav-link">لوحة التحكم</a></li>
+          {% if user.role == 'worker' %}
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link">فرص العمل</a></li>
+            <li><a href="{% url 'accounts:shop_list' %}" class="nav-link">دليل المحلات</a></li>
+          {% else %}
+            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link">دليل العمال</a></li>
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link">طلباتي</a></li>
+          {% endif %}
+        {% else %}
+          <li><a href="{% url 'home' %}#how-it-works" class="nav-link">كيف تعمل المنصة؟</a></li>
+          <li><a href="{% url 'home' %}#roles" class="nav-link">انضم إلينا</a></li>
+        {% endif %}
+      </ul>
+
+      <div class="nav-actions">
+        {% if user.is_authenticated %}
+          <a href="{% url 'accounts:dashboard' %}" class="user-badge" title="لوحة التحكم">
+            <span class="user-avatar">{{ user.username|first|upper }}</span>
+            <span class="user-name">{{ user.username }}</span>
+            <span class="user-role-tag {% if user.role == 'shop_owner' %}shop{% endif %}">{{ user.get_role_display }}</span>
+          </a>
+          <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">خروج</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm">تسجيل الدخول</a>
+          <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm">حساب جديد</a>
+        {% endif %}
+      </div>
+    </nav>
+  </div>
+</header>

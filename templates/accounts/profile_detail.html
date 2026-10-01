@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>👤 {{ profile_user.username }}</h2>
+    <p>{{ profile_user.get_role_display }}{% if profile_user.city %} • {{ profile_user.city }}{% endif %}</p>
+  </div>
+  <span class="chip blue">{{ profile_user.get_role_display }}</span>
+</div>
+<div class="card-box detail-card">
+  <dl>
+    <div class="detail-row"><dt>📍 المدينة</dt><dd>{{ profile_user.city|default:"—" }}</dd></div>
+    <div class="detail-row"><dt>📞 الهاتف</dt><dd dir="ltr">{{ profile_user.phone|default:"—" }}</dd></div>
+    {% if profile_user.role == 'worker' %}
+      <div class="detail-row"><dt>🔧 المهنة</dt><dd>{{ profile_user.worker_profile.profession }}</dd></div>
+      <div class="detail-row"><dt>⭐ الخبرة</dt><dd>{{ profile_user.worker_profile.experience_years }} سنوات</dd></div>
+    {% else %}
+      <div class="detail-row"><dt>🏪 المحل</dt><dd>{{ profile_user.shop_profile.shop_name }}</dd></div>
+      <div class="detail-row"><dt>🏷️ النشاط</dt><dd>{{ profile_user.shop_profile.activity_type }}</dd></div>
+    {% endif %}
+  </dl>
+  {% if profile_user.role == 'worker' %}
+    {% if profile_user.worker_profile.bio %}<p style="margin-bottom:0">{{ profile_user.worker_profile.bio }}</p>{% endif %}
+  {% else %}
+    {% if profile_user.shop_profile.description %}<p style="margin-bottom:0">{{ profile_user.shop_profile.description }}</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

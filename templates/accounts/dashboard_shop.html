@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>🏪 {{ user.shop_profile.shop_name|default:user.username }}</h2>
+    <p>طلبات الوظائف الخاصة بك وحالة التقديمات</p>
+  </div>
+  <a class="btn btn-primary btn-sm only-desktop" href="{% url 'jobs:job_create' %}">+ نشر وظيفة</a>
+</div>
+
+{% if my_jobs %}
+  <div class="list">
+    {% for j in my_jobs %}
+      <article class="list-card">
+        <div class="list-card-top">
+          <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></h3>
+          <span class="chip blue">{{ j.get_status_display }}</span>
+        </div>
+        <div class="list-card-meta">
+          <span class="chip">📥 {{ j.applications.count }} تقديمات</span>
+        </div>
+        <div class="list-card-actions">
+          <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}">مراجعة التقديمات</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' j.pk %}">التفاصيل</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <div class="empty-icon">📢</div>
+    <p><strong>لم تنشر أي وظيفة بعد</strong></p>
+    <p>انشر أول طلب وسيصلك الحرفيون مباشرة.</p>
+    <p><a class="btn btn-primary" href="{% url 'jobs:job_create' %}">+ نشر وظيفة جديدة</a></p>
+  </div>
+{% endif %}
+
+<p style="margin-top:1rem"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">👷 تصفح دليل العمال</a></p>
+{% endblock %}

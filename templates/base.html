@@ -1,0 +1,92 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="مِهنَتي — منصة عربية تربط الحرفيين والعمال الموثوقين بأصحاب المحلات والأعمال.">
+  <title>{% block title %}مِهنَتي - منصة الربط بين أصحاب المهن وأصحاب المحلات{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  {# الهيدر العلوي #}
+  {% include 'partials/header.html' %}
+
+  {# المحتوى الرئيسي #}
+  <main class="main-container">
+    {% include 'partials/messages.html' %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {# الفوتر السفلي #}
+  {% include 'partials/footer.html' %}
+
+  {# شريط سفلي للجوال — التنقل الأساسي فقط (بدون تكرار) #}
+  <nav class="bottom-nav" aria-label="التنقل السريع">
+    <div class="bottom-nav-inner">
+      <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+        <span class="ico">🏠</span><span>الرئيسية</span>
+      </a>
+      {% if user.is_authenticated %}
+        {% if user.role == 'worker' %}
+          <a href="{% url 'jobs:job_list' %}"><span class="ico">💼</span><span>الوظائف</span></a>
+          <a href="{% url 'accounts:shop_list' %}"><span class="ico">🏪</span><span>المحلات</span></a>
+        {% else %}
+          <a href="{% url 'accounts:worker_list' %}"><span class="ico">👷</span><span>العمال</span></a>
+          <a href="{% url 'jobs:job_list' %}"><span class="ico">📢</span><span>طلباتي</span></a>
+        {% endif %}
+        <a href="{% url 'accounts:dashboard' %}"><span class="ico">📊</span><span>لوحتي</span></a>
+      {% else %}
+        <a href="{% url 'home' %}#how-it-works"><span class="ico">❓</span><span>كيف نعمل</span></a>
+        <a href="{% url 'accounts:login' %}"><span class="ico">🔑</span><span>دخول</span></a>
+        <a href="{% url 'accounts:register_choice' %}" class="primary"><span class="pill">✨ حساب جديد</span></a>
+      {% endif %}
+    </div>
+  </nav>
+
+  {# زر عائم وحيد للنشر (صاحب المحل فقط) — يغني عن تكرار زر النشر في كل صفحة #}
+  {% if user.is_authenticated and user.role == 'shop_owner' %}
+    <a href="{% url 'jobs:job_create' %}" class="fab" aria-label="نشر وظيفة جديدة">+</a>
+  {% endif %}
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('navToggle');
+      var menu = document.getElementById('navMenu');
+      if (toggle && menu) {
+        toggle.addEventListener('click', function () {
+          var open = menu.classList.toggle('open');
+          toggle.classList.toggle('open', open);
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          toggle.setAttribute('aria-label', open ? 'إغلاق القائمة' : 'فتح القائمة');
+        });
+        // إغلاق القائمة عند اختيار رابط (تجربة جوال أفضل)
+        menu.addEventListener('click', function (e) {
+          if (e.target.closest('a')) {
+            menu.classList.remove('open');
+            toggle.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+          }
+        });
+        // إغلاق عند الضغط خارج القائمة
+        document.addEventListener('click', function (e) {
+          if (!menu.classList.contains('open')) return;
+          if (e.target.closest('.nav-container')) return;
+          menu.classList.remove('open');
+          toggle.classList.remove('open');
+          toggle.setAttribute('aria-expanded', 'false');
+        });
+      }
+      var y = document.getElementById('year');
+      if (y) y.textContent = new Date().getFullYear();
+    })();
+  </script>
+  {% block extra_js %}{% endblock %}
+
+</body>
+</html>

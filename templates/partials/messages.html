@@ -1,0 +1,13 @@
+{# templates/partials/messages.html - رسائل التنبيه #}
+{% if messages %}
+  <div class="messages-container" role="alert">
+    {% for message in messages %}
+      <div class="alert-item alert-{{ message.tags|default:'info' }}">
+        <span class="alert-icon">
+          {% if message.tags == 'success' %}✓{% elif message.tags == 'error' %}✕{% elif message.tags == 'warning' %}⚠{% else %}ℹ{% endif %}
+        </span>
+        <span>{{ message }}</span>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
