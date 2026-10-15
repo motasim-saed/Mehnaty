@@ -1,13 +1,13 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import views, views_seek
 from .api import JobViewSet
 
 app_name = "jobs"
 
 router = DefaultRouter()
-router.register("api/jobs", JobViewSet, basename="api-jobs")
+router.register("jobs", JobViewSet, basename="api-jobs")
 
 urlpatterns = [
     path("", views.job_list, name="job_list"),
@@ -21,5 +21,19 @@ urlpatterns = [
         views.application_decision,
         name="application_decision",
     ),
-    path("", include(router.urls)),
+    # — نظام طلب وظيفة مباشر (الشاشة الرئيسية) —
+    path("seek/", views_seek.seek_job_step1, name="seek_step1"),
+    path("seek/<int:activity_id>/", views_seek.seek_job_step2, name="seek_step2"),
+    path("seek/<int:activity_id>/<int:role_id>/shops/", views_seek.seek_job_step3, name="seek_step3"),
+    path("seek/submit/", views_seek.seek_job_submit, name="seek_submit"),
+    path("seek/my-requests/", views_seek.my_seek_requests, name="my_seek_requests"),
+    path("seek/inbox/", views_seek.seek_inbox, name="seek_inbox"),
+    path("seek/requests/<int:pk>/<str:decision>/", views_seek.seek_decision, name="seek_decision"),
+    # — باقات الاشتراكات —
+    path("plans/", views_seek.subscription_plans, name="subscription_plans"),
+    # — API —
+    path("api/roles/<int:activity_id>/", views_seek.api_get_roles, name="api_get_roles"),
+    path("api/shops/<int:activity_id>/", views_seek.api_get_shops_for_activity, name="api_get_shops"),
+    path("api/", include(router.urls)),
 ]
+

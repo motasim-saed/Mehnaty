@@ -1,10 +1,236 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}{% if worker_type == 'professional' %}تسجيل عامل مهني{% else %}تسجيل باحث أكاديمي{% endif %} - مِهنَتي{% endblock %}
+
 {% block content %}
-<div class="auth-wrap">
-  <div class="auth-card">
-    <h2>👷 تسجيل عامل جديد</h2>
-    <p class="muted">اعرض مهنتك وابدأ باستقبال فرص العمل.</p>
-    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">إنشاء الحساب</button></form>
+<div class="auth-wrap auth-wrap-wide">
+
+  <div class="page-header page-header-centered">
+    {% if worker_type == 'professional' %}
+      <h2 class="page-title-lg">🔧 تسجيل عامل مهني</h2>
+      <p class="page-sub-muted">سجّل مهنتك وسنوات خبرتك — ستظهر لأصحاب العمل</p>
+    {% else %}
+      <h2 class="page-title-lg">🎓 تسجيل باحث أكاديمي</h2>
+      <p class="page-sub-muted">أنشئ ملفك الأكاديمي — التخصص والجامعة والسيرة الذاتية</p>
+    {% endif %}
   </div>
+
+  <form method="post" enctype="multipart/form-data" class="worker-form" id="workerRegisterForm" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="worker_type" value="{{ worker_type }}">
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {# ===== 1) كيف تعرفت على المنصة ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>📣 {{ form.how_heard.label }}</h3>
+      </div>
+      <div class="selection-grid heard-grid">
+        {% for radio in form.how_heard %}
+          <label class="select-option-card">
+            {{ radio.tag }}
+            <span class="option-content">
+              <span class="option-check-circle"></span>
+              <span class="option-title">{{ radio.choice_label }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      {% if form.how_heard.errors %}<div class="field-error">{{ form.how_heard.errors }}</div>{% endif %}
+    </section>
+
+    {# ===== 2) البيانات الأساسية (مشتركة) ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap"><h3>👤 البيانات الأساسية</h3></div>
+      <div class="form-group">
+        <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+        {{ form.full_name }}
+        {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <span class="form-label-bold">⚧ {{ form.gender.label }}</span>
+        <div class="selection-grid gender-grid">
+          {% for radio in form.gender %}
+            <label class="select-option-card">
+              {{ radio.tag }}
+              <span class="option-content">
+                <span class="option-check-circle"></span>
+                <span class="option-title">{{ radio.choice_label }}</span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+        {% if form.gender.help_text %}<small class="helptext">{{ form.gender.help_text }}</small>{% endif %}
+        {% if form.gender.errors %}<div class="field-error">{{ form.gender.errors }}</div>{% endif %}
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+          {{ form.phone }}
+          {% if form.phone.help_text %}<small class="helptext">{{ form.phone.help_text }}</small>{% endif %}
+          {% if form.phone.errors %}<div class="field-error">{{ form.phone.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.whatsapp.id_for_label }}">{{ form.whatsapp.label }}</label>
+          {{ form.whatsapp }}
+          {% if form.whatsapp.errors %}<div class="field-error">{{ form.whatsapp.errors }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="{{ form.age.id_for_label }}">{{ form.age.label }}</label>
+          {{ form.age }}
+          {% if form.age.errors %}<div class="field-error">{{ form.age.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
+          {{ form.city }}
+          {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.district.id_for_label }}">{{ form.district.label }}</label>
+        {{ form.district }}
+        {% if form.district.errors %}<div class="field-error">{{ form.district.errors }}</div>{% endif %}
+      </div>
+    </section>
+
+    {% if worker_type == 'professional' %}
+    {# ===== المهني: المهن + الخبرة فقط ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>🔧 {{ form.professions.label }}</h3>
+        <p class="sec-hint">حتى 3 مهن — الأولى التي تضغط عليها هي الرئيسية ★</p>
+      </div>
+      <details class="collapse-card" open>
+        <summary>📋 قائمة المهن — اضغط للطي / الفتح</summary>
+        <div class="professions-checkbox-grid" id="professionsGrid">
+          {% for choice in form.professions %}
+            <label class="profession-chip" data-value="{{ choice.data.value }}">
+              {{ choice.tag }}
+              <span class="chip-content">
+                <span class="chip-label">{{ choice.choice_label }}</span>
+                <span class="chip-rank-badge is-hidden"></span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </details>
+      {% if form.professions.errors %}<div class="field-error">{{ form.professions.errors }}</div>{% endif %}
+
+      <div id="otherProfessionHint" class="alert alert-info is-hidden">
+        📝 اخترت «مهنة أخرى» — اكتب اسم مهنتك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك لأصحاب العمل المناسبين.
+      </div>
+
+      <div class="form-grid-2 mt-1">
+        <div class="form-group">
+          <label for="{{ form.experience_years.id_for_label }}">{{ form.experience_years.label }}</label>
+          {{ form.experience_years }}
+          {% if form.experience_years.errors %}<div class="field-error">{{ form.experience_years.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.daily_rate.id_for_label }}">{{ form.daily_rate.label }}</label>
+          {{ form.daily_rate }}
+          {% if form.daily_rate.errors %}<div class="field-error">{{ form.daily_rate.errors }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="form-group bio-gap">
+        <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }}</label>
+        {{ form.bio }}
+      </div>
+    </section>
+    {% else %}
+    {# ===== الأكاديمي: التخصص + الجامعة + CV فقط ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>🎓 {{ form.specializations.label }}</h3>
+        <p class="sec-hint">تخصص واحد أو اثنان كحد أقصى — الأول هو الأساسي ★</p>
+      </div>
+      <details class="collapse-card" open>
+        <summary>📋 قائمة التخصصات — اضغط للطي / الفتح</summary>
+        <div class="professions-checkbox-grid" id="specsGrid">
+          {% for choice in form.specializations %}
+            <label class="profession-chip" data-value="{{ choice.data.value }}">
+              {{ choice.tag }}
+              <span class="chip-content">
+                <span class="chip-label">{{ choice.choice_label }}</span>
+                <span class="chip-rank-badge is-hidden"></span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </details>
+      {% if form.specializations.errors %}<div class="field-error">{{ form.specializations.errors }}</div>{% endif %}
+
+      <div id="otherSpecHint" class="alert alert-info is-hidden">
+        📝 اخترت «تخصص آخر» — اكتب اسم تخصصك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك للجهات المناسبة.
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="{{ form.university.id_for_label }}">{{ form.university.label }}</label>
+          {{ form.university }}
+          {% if form.university.errors %}<div class="field-error">{{ form.university.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.graduation_year.id_for_label }}">{{ form.graduation_year.label }}</label>
+          {{ form.graduation_year }}
+          {% if form.graduation_year.errors %}<div class="field-error">{{ form.graduation_year.errors }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.cv_file.id_for_label }}">{{ form.cv_file.label }}</label>
+        {{ form.cv_file }}
+        {% if form.cv_file.help_text %}<small class="helptext">{{ form.cv_file.help_text }}</small>{% endif %}
+        {% if form.cv_file.errors %}<div class="field-error">{{ form.cv_file.errors }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }}</label>
+        {{ form.bio }}
+      </div>
+    </section>
+    {% endif %}
+
+    {# ===== البطاقة والتوثيق (مشترك) ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>🪪 البطاقة الشخصية والتوثيق <span class="req danger-text">*</span></h3>
+        <p class="sec-hint">تُستخدم للتوثيق فقط — تُضغط تلقائياً إلى WebP.</p>
+      </div>
+      <label class="upload-id-box" for="id_id_image">
+        <span class="upload-preview" id="idPreview">
+          <span class="upload-icon-circle">📷</span>
+          <span class="upload-main-text" > JPG / PNGاضغط هنا لرفع صورة البطاقة</span>
+          <!-- <span class="upload-sub-text">  — يُضغط تلقائياً إلى WebP</span> -->
+        </span>
+        {{ form.id_image }}
+      </label>
+      {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
+      <div class="form-group mt-1">
+        <label for="{{ form.national_id.id_for_label }}">{{ form.national_id.label }}</label>
+        {{ form.national_id }}
+        {% if form.national_id.errors %}<div class="field-error">{{ form.national_id.errors }}</div>{% endif %}
+      </div>
+      <div class="form-group bio-gap">
+        <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+        {{ form.notes }}
+        {% if form.notes.help_text %}<small class="helptext">{{ form.notes.help_text }}</small>{% endif %}
+        {% if form.notes.errors %}<div class="field-error">{{ form.notes.errors }}</div>{% endif %}
+      </div>
+    </section>
+
+    <div class="form-submit-wrap form-submit-gap">
+      <button class="btn btn-primary btn-lg submit-register-btn" type="submit">
+        <span> إنشاء حساب </span>
+        <span class="btn-arr">←</span>
+      </button>
+    </div>
+  </form>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/worker_register.js' %}?v=7.3" defer></script>
 {% endblock %}

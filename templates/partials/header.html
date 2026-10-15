@@ -1,45 +1,85 @@
 {# templates/partials/header.html - الهيدر العلوي + التنقل #}
 <header class="site-header">
   <div class="nav-container">
-    <a href="{% url 'home' %}" class="brand-logo" aria-label="مِهنَتي - الرئيسية">
+    <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'home' %}{% endif %}" class="brand-logo" aria-label="مِهنَتي">
       <span class="brand-icon">🛠️</span>
-      <span class="brand-text">مِهنَتي<small>سوق الحرف الموثوق</small></span>
+      <span class="brand-text">مِهنَتي<small>سوق المهن والتعليم والأعمال</small></span>
     </a>
 
-    {# زر القائمة للجوال #}
-    <button class="nav-toggle" id="navToggle" aria-label="فتح القائمة" aria-expanded="false">
-      <span></span><span></span><span></span>
-    </button>
+    {# إجراءات سريعة للجوال فقط (بدون قائمة جانبية — الاعتماد على الشريط السفلي) #}
+    <div class="nav-quick">
+      {% if user.is_authenticated %}
+        <details class="user-menu user-menu-mobile">
+          <summary class="user-badge" aria-label="حسابي">
+            <span class="user-avatar">{{ user.display_name|first|upper }}</span>
+          </summary>
+          <div class="user-menu-drop">
+            <div class="user-menu-head">
+              <strong>{{ user.display_name }}</strong>
+              <span class="user-role-tag {% if user.role == 'shop_owner' %}shop{% elif user.role == 'institution' %}inst{% endif %}">{{ user.get_role_display }}</span>
+            </div>
+            <a href="{% url 'accounts:profile_detail' user.username %}" class="user-menu-item">👤 ملفي الشخصي</a>
+            <a href="{% url 'accounts:dashboard' %}" class="user-menu-item">📊 لوحة التحكم</a>
+            <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
+              {% csrf_token %}
+              <button type="submit" class="link-underline-btn">🚪 تسجيل الخروج</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm">دخول</a>
+        <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm">تسجيل</a>
+      {% endif %}
+    </div>
 
+    {# قائمة الديسكتوب فقط — مخفية تماماً على الجوال #}
     <nav class="nav-menu" id="navMenu" aria-label="التنقل الرئيسي">
       <ul class="nav-links">
-        <li><a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">الرئيسية</a></li>
         {% if user.is_authenticated %}
-          <li><a href="{% url 'accounts:dashboard' %}" class="nav-link">لوحة التحكم</a></li>
+          <li><a href="{% url 'accounts:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 لوحة التحكم</a></li>
           {% if user.role == 'worker' %}
-            <li><a href="{% url 'jobs:job_list' %}" class="nav-link">فرص العمل</a></li>
-            <li><a href="{% url 'accounts:shop_list' %}" class="nav-link">دليل المحلات</a></li>
-          {% else %}
-            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link">دليل العمال</a></li>
-            <li><a href="{% url 'jobs:job_list' %}" class="nav-link">طلباتي</a></li>
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}">💼 فرص العمل</a></li>
+            <li><a href="{% url 'jobs:my_applications' %}" class="nav-link {% if request.resolver_match.url_name == 'my_applications' %}active{% endif %}">📝 تقديماتي</a></li>
+          {% elif user.role == 'shop_owner' %}
+            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}">👷 العمال</a></li>
+            <li><a href="{% url 'jobs:seek_inbox' %}" class="nav-link {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}">📥 المتقدمون</a></li>
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}">📢 طلباتي</a></li>
+          {% elif user.role == 'institution' %}
+            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}">👷 العمال</a></li>
+            <li><a href="{% url 'jobs:seek_inbox' %}" class="nav-link {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}">📥 المتقدمون</a></li>
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}">📢 طلباتي</a></li>
           {% endif %}
         {% else %}
-          <li><a href="{% url 'home' %}#how-it-works" class="nav-link">كيف تعمل المنصة؟</a></li>
-          <li><a href="{% url 'home' %}#roles" class="nav-link">انضم إلينا</a></li>
+          <li><a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" data-nav-section="lp-hero">الرئيسية</a></li>
+          <li><a href="{% url 'home' %}#about-platform" class="nav-link" data-nav-section="about-platform">نبذة عن المنصة</a></li>
+          <li><a href="{% url 'home' %}#how-it-works" class="nav-link" data-nav-section="how-it-works">كيف تبدأ</a></li>
+          <li><a href="{% url 'home' %}#about-us" class="nav-link" data-nav-section="about-us">من نحن</a></li>
+          <li><a href="{% url 'home' %}#contact-us" class="nav-link" data-nav-section="contact-us">اتصل بنا</a></li>
         {% endif %}
       </ul>
 
       <div class="nav-actions">
         {% if user.is_authenticated %}
-          <a href="{% url 'accounts:dashboard' %}" class="user-badge" title="لوحة التحكم">
-            <span class="user-avatar">{{ user.username|first|upper }}</span>
-            <span class="user-name">{{ user.username }}</span>
-            <span class="user-role-tag {% if user.role == 'shop_owner' %}shop{% endif %}">{{ user.get_role_display }}</span>
-          </a>
-          <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-ghost btn-sm">خروج</button>
-          </form>
+          <details class="user-menu">
+            <summary class="user-badge" aria-label="حسابي">
+              <span class="user-avatar">{{ user.display_name|first|upper }}</span>
+              <span class="user-id-block">
+                <span class="user-name">{{ user.display_name }}</span>
+                <span class="user-sub">
+                  {% if user.role == 'worker' %}{% if user.worker_profile.worker_type == 'academic' %}{{ user.worker_profile.specialization|default:"باحث أكاديمي" }}{% elif user.worker_profile.profession %}{{ user.worker_profile.profession.name }}{% else %}عامل{% endif %}{% elif user.role == 'shop_owner' %}{{ user.shop_profile.activity_name|default:"صاحب محل" }}{% elif user.role == 'institution' %}{{ user.institution_profile.type_name|default:"مؤسسة تعليمية" }}{% endif %}
+                </span>
+              </span>
+              <span class="user-role-tag {% if user.role == 'shop_owner' %}shop{% elif user.role == 'institution' %}inst{% endif %}">{{ user.get_role_display }}</span>
+            </summary>
+            <div class="user-menu-drop">
+              <a href="{% url 'accounts:profile_detail' user.username %}" class="user-menu-item">👤 ملفي الشخصي</a>
+              <a href="{% url 'accounts:dashboard' %}" class="user-menu-item">📊 لوحة التحكم</a>
+              <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
+                {% csrf_token %}
+                <button type="submit" class="link-underline-btn">🚪 تسجيل الخروج</button>
+              </form>
+            </div>
+          </details>
         {% else %}
           <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm">تسجيل الدخول</a>
           <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm">حساب جديد</a>

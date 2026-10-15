@@ -1,57 +1,85 @@
-{# templates/partials/footer.html - الفوتر السفلي #}
+{# templates/partials/footer.html - الفوتر السفلي الشامل والمناسب لكافة الأجهزة #}
 <footer class="site-footer">
   <div class="footer-container">
-    <div class="footer-brand">
-      <a href="{% url 'home' %}" class="brand-logo brand-logo-light">
-        <span class="brand-icon">🛠️</span>
-        <span>مِهنَتي</span>
-      </a>
-      <p>المنصة الموثوقة الأولى للربط المباشر بين الحرفيين وأصحاب المحلات. بيئة منظمة تعزز الثقة وتلبي احتياجات سوق العمل باحترافية وأمان.</p>
-      <div class="footer-social">
-        <a href="#" aria-label="تويتر / إكس" class="social-btn">𝕏</a>
-        <a href="#" aria-label="انستغرام" class="social-btn">📸</a>
-        <a href="#" aria-label="لينكدإن" class="social-btn">in</a>
-        <a href="#" aria-label="واتساب" class="social-btn">✆</a>
+    
+    <div class="footer-grid-simple">
+      <div class="footer-brand-info">
+        <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'home' %}{% endif %}" class="brand-logo-simple">
+          <span class="brand-icon">🛠️</span>
+          <span class="brand-title">مِهنَتي</span>
+        </a>
+        <p class="footer-desc">
+          المنصة العربية الموثوقة للربط المباشر بين الكفاءات وأصحاب المهن وأصحاب المحلات والمؤسسات التعليمية والأعمال.
+        </p>
+      </div>
+
+      {% if user.is_authenticated %}
+        <div class="footer-links-group">
+          <h4>التنقل والخدمات</h4>
+          <ul class="footer-nav-links">
+            <li><a href="{% url 'accounts:dashboard' %}">📊 لوحة التحكم</a></li>
+            <li><a href="{% url 'accounts:profile_detail' user.username %}">👤 ملفي الشخصي</a></li>
+            {% if user.role == 'worker' %}
+              <li><a href="{% url 'jobs:job_list' %}">💼 فرص العمل</a></li>
+              <li><a href="{% url 'accounts:shop_list' %}">🏪 المحلات والمؤسسات</a></li>
+            {% elif user.role == 'shop_owner' %}
+              <li><a href="{% url 'accounts:worker_list' %}">👷 الكفاءات والعمال</a></li>
+              <li><a href="{% url 'jobs:job_list' %}">📢 طلباتي</a></li>
+            {% elif user.role == 'institution' %}
+              <li><a href="{% url 'accounts:worker_list' %}">🎓 الكوادر والمتقدمون</a></li>
+              <li><a href="{% url 'jobs:job_list' %}">📢 طلباتي</a></li>
+            {% endif %}
+          </ul>
+        </div>
+
+        <div class="footer-links-group">
+          <h4>الحساب والأمان</h4>
+          <ul class="footer-nav-links">
+            {% if not user.is_verified %}
+              <li><a href="{% url 'accounts:fix_verification' %}">🛡️ مراجعة وتوثيق الحساب</a></li>
+            {% endif %}
+            <li><a href="#">📋 الشروط والأحكام</a></li>
+            <li><a href="#">🔒 سياسة الخصوصية</a></li>
+            <li>
+              <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
+                {% csrf_token %}
+                <button type="submit" class="link-underline-btn">🚪 تسجيل الخروج</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      {% else %}
+        <div class="footer-links-group">
+          <h4>أقسام المنصة</h4>
+          <ul class="footer-nav-links">
+            <li><a href="{% url 'home' %}">الرئيسية</a></li>
+            <li><a href="{% url 'home' %}#about-platform">نبذة عن المنصة</a></li>
+            <li><a href="{% url 'home' %}#how-it-works">كيف تبدأ</a></li>
+            <li><a href="{% url 'home' %}#about-us">من نحن</a></li>
+            <li><a href="{% url 'home' %}#contact-us">اتصل بنا</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-links-group">
+          <h4>الخدمات والحسابات</h4>
+          <ul class="footer-nav-links">
+            <li><a href="{% url 'accounts:login' %}">تسجيل الدخول</a></li>
+            <li><a href="{% url 'accounts:register_choice' %}">إنشاء حساب جديد</a></li>
+            <li><a href="#">الشروط والأحكام</a></li>
+            <li><a href="#">سياسة الخصوصية</a></li>
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="footer-bottom-simple">
+      <p>© <span id="year">2026</span> منصة مِهنَتي — جميع الحقوق محفوظة.</p>
+      <div class="footer-legal">
+        <a href="#">الشروط والأحكام</a>
+        <span>•</span>
+        <a href="#">سياسة الخصوصية</a>
       </div>
     </div>
 
-    <div class="footer-col">
-      <h5>روابط سريعة</h5>
-      <ul class="footer-links">
-        <li><a href="{% url 'home' %}">الرئيسية</a></li>
-        <li><a href="{% url 'home' %}#how-it-works">كيف تعمل المنصة</a></li>
-        <li><a href="{% url 'home' %}#stats">إحصائيات المنصة</a></li>
-        <li><a href="{% url 'accounts:register_choice' %}">انضم للمنصة</a></li>
-        <li><a href="{% url 'accounts:login' %}">تسجيل الدخول</a></li>
-      </ul>
-    </div>
-
-    <div class="footer-col">
-      <h5>الفئات والخدمات</h5>
-      <ul class="footer-links">
-        <li><a href="{% url 'accounts:register_worker' %}">تسجيل الحرفيين والعمال</a></li>
-        <li><a href="{% url 'accounts:register_shop' %}">تسجيل أصحاب المحلات</a></li>
-        <li><a href="#">نظام الثقة والتقييمات</a></li>
-        <li><a href="#">الأسئلة الشائعة</a></li>
-      </ul>
-    </div>
-
-    <div class="footer-col footer-newsletter">
-      <h5>النشرة البريدية</h5>
-      <p>اشترك ليصلك جديد فرص العمل والحرفيين.</p>
-      <form class="newsletter-form" onsubmit="return false;">
-        <input type="email" placeholder="بريدك الإلكتروني" aria-label="البريد الإلكتروني">
-        <button type="submit" class="btn btn-primary btn-sm">اشتراك</button>
-      </form>
-    </div>
-  </div>
-
-  <div class="footer-bottom">
-    <p>جميع الحقوق محفوظة لمنصة مهنتي &copy; <span id="year">2026</span> — صُنعت بإتقان لخدمة سوق العمل العربي.</p>
-    <div class="footer-bottom-links">
-      <a href="#">سياسة الخصوصية</a>
-      <span>•</span>
-      <a href="#">الشروط والأحكام</a>
-    </div>
   </div>
 </footer>

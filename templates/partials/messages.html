@@ -1,12 +1,21 @@
-{# templates/partials/messages.html - رسائل التنبيه #}
+{# templates/partials/messages.html - رسائل منبثقة (Toast) — JS في static/js/toast.js #}
 {% if messages %}
-  <div class="messages-container" role="alert">
+  <div class="toast-container" id="toastContainer" role="alert" aria-live="polite">
     {% for message in messages %}
-      <div class="alert-item alert-{{ message.tags|default:'info' }}">
-        <span class="alert-icon">
-          {% if message.tags == 'success' %}✓{% elif message.tags == 'error' %}✕{% elif message.tags == 'warning' %}⚠{% else %}ℹ{% endif %}
+      <div class="toast-item toast-{{ message.tags|default:'info' }}">
+        <span class="toast-icon">
+          {% if message.tags == 'success' %}
+            <i class="fa-solid fa-circle-check"></i>
+          {% elif message.tags == 'error' %}
+            <i class="fa-solid fa-circle-xmark"></i>
+          {% elif message.tags == 'warning' %}
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          {% else %}
+            <i class="fa-solid fa-circle-info"></i>
+          {% endif %}
         </span>
-        <span>{{ message }}</span>
+        <span class="toast-msg">{{ message }}</span>
+        <button class="toast-close" type="button" aria-label="إغلاق">×</button>
       </div>
     {% endfor %}
   </div>

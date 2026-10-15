@@ -1,0 +1,380 @@
+/* ==========================================================================
+   Mehnaty Jobs & Opportunities Styles
+   ========================================================================== */
+
+.jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.4rem;
+  margin-top: 1.5rem;
+}
+
+.job-card {
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid var(--slate-200);
+  padding: 1.4rem;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.job-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--primary-light);
+}
+
+.job-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.8rem;
+}
+.job-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--slate-900);
+  margin: 0;
+}
+.job-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 8px;
+  background: var(--primary-subtle);
+  color: var(--primary-dark);
+}
+
+.job-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--slate-500);
+  font-size: 0.85rem;
+  margin-bottom: 0.9rem;
+  flex-wrap: wrap;
+}
+.job-meta-item { display: flex; align-items: center; gap: 0.3rem; }
+
+.job-desc-snippet {
+  font-size: 0.88rem;
+  color: var(--slate-600);
+  line-height: 1.6;
+  margin-bottom: 1.2rem;
+}
+
+.job-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--slate-100);
+}
+.job-salary {
+  font-weight: 800;
+  color: var(--secondary-dark);
+  font-size: 0.95rem;
+}
+
+/* ==========================================================================
+   طلب وظيفة مباشر — الخطوة 1 و 2 (seek)
+   ========================================================================== */
+.seek-page { max-width: 960px; margin: 0 auto; }
+.seek-header { text-align: center; margin-bottom: 1.4rem; }
+.seek-title { font-size: 1.5rem; font-weight: 900; color: var(--slate-900); margin: 0 0 0.3rem; }
+.seek-subtitle { color: var(--slate-500); font-size: 0.92rem; margin: 0.2rem 0 0.8rem; line-height: 1.7; }
+.seek-badge, .seek-badge.badge-free-mode, .seek-badge.badge-pro, .seek-badge.badge-trial, .seek-badge.badge-expired {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-size: 0.82rem; font-weight: 800;
+  padding: 0.35rem 0.9rem; border-radius: 9999px;
+  background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+}
+.badge-pro { background: #ecfdf5 !important; color: #065f46 !important; border-color: #a7f3d0 !important; }
+.badge-trial { background: #fffbeb !important; color: #92400e !important; border-color: #fde68a !important; }
+.badge-expired { background: #fef2f2 !important; color: #991b1b !important; border-color: #fecaca !important; }
+.badge-free-mode { background: #f0fdfa !important; color: #0f766e !important; border-color: #99f6e4 !important; }
+.seek-steps-bar {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0.6rem; margin-bottom: 1.6rem; flex-wrap: wrap;
+}
+.seek-step {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: #fff; border: 1px solid var(--slate-200);
+  border-radius: 9999px; padding: 0.4rem 1rem;
+  font-size: 0.85rem; font-weight: 700; color: var(--slate-500);
+}
+.seek-step.active { border-color: var(--primary); color: var(--primary-dark); background: var(--primary-subtle); }
+.seek-step.done { border-color: #a7f3d0; color: #065f46; background: #ecfdf5; }
+.seek-step-num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--slate-200); color: var(--slate-700);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 900;
+}
+.seek-step.active .seek-step-num { background: var(--primary); color: #fff; }
+.seek-step.done .seek-step-num { background: #10b981; color: #fff; }
+.seek-step-line { width: 40px; height: 2px; background: var(--slate-200); border-radius: 2px; }
+.seek-step-line.done { background: #10b981; }
+.seek-section-title { font-size: 1.1rem; font-weight: 900; color: var(--slate-800); margin: 1.4rem 0 0.2rem; }
+.seek-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem; margin: 1rem 0 1.6rem;
+}
+.seek-card {
+  background: #fff; border: 1.5px solid var(--slate-200); border-radius: 16px;
+  padding: 1.2rem 1rem; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  transition: all 0.2s ease; text-decoration: none;
+}
+.seek-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--primary-light); }
+.seek-card-matched { border-color: #93c5fd; background: linear-gradient(180deg, #eff6ff 0%, #fff 60%); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12); }
+.seek-card-icon { font-size: 2.2rem; line-height: 1; }
+.seek-card-name { font-weight: 900; color: var(--slate-900); font-size: 1rem; }
+.seek-card-roles { font-size: 0.8rem; font-weight: 700; color: #1d4ed8; line-height: 1.6; }
+.seek-card-roles-muted { color: var(--slate-500); font-weight: 600; }
+.seek-card-count { font-size: 0.75rem; color: var(--slate-500); background: var(--slate-100); padding: 0.15rem 0.6rem; border-radius: 9999px; }
+.seek-terms-note {
+  display: flex; gap: 0.5rem; align-items: flex-start;
+  background: #f8fafc; border: 1px solid var(--slate-200);
+  border-radius: 12px; padding: 0.8rem 1rem;
+  font-size: 0.85rem; color: var(--slate-600); margin-top: 1rem; line-height: 1.7;
+}
+/* الخطوة 2: بطاقات الوظائف الفرعية */
+.seek-roles-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.9rem; margin: 1rem 0;
+}
+.seek-role-card {
+  position: relative; background: #fff; border: 1.5px solid var(--slate-200);
+  border-radius: 14px; padding: 1rem 0.8rem; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  cursor: pointer; transition: all 0.2s ease;
+}
+.seek-role-card:hover { border-color: var(--primary-light); box-shadow: var(--shadow-sm); }
+.seek-role-card input { position: absolute; top: 0.6rem; right: 0.6rem; transform: scale(1.2); accent-color: var(--primary); }
+.seek-role-card:has(input:checked) { border-color: var(--primary); background: var(--primary-subtle); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2); }
+.seek-role-check {
+  position: absolute; top: 0.5rem; left: 0.6rem;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--primary); color: #fff; font-size: 0.75rem; font-weight: 900;
+  display: none; align-items: center; justify-content: center;
+}
+.seek-role-card:has(input:checked) .seek-role-check { display: inline-flex; }
+.seek-role-icon { font-size: 1.9rem; }
+.seek-role-name { font-weight: 800; color: var(--slate-900); font-size: 0.95rem; }
+.seek-role-tag { font-size: 0.72rem; font-weight: 800; padding: 0.15rem 0.6rem; border-radius: 9999px; }
+.pro-tag { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.academic-tag { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.seek-role-desc { font-size: 0.78rem; color: var(--slate-500); line-height: 1.6; }
+.seek-extra-fields {
+  background: #fff; border: 1px solid var(--slate-200); border-radius: 14px;
+  padding: 1.1rem; display: grid; gap: 0.9rem; margin-top: 1rem;
+}
+.seek-field-group { display: flex; flex-direction: column; gap: 0.35rem; text-align: right; }
+.seek-field-group label { font-weight: 800; font-size: 0.88rem; color: var(--slate-700); }
+.seek-field-group .form-control {
+  border: 1.5px solid var(--slate-200); border-radius: 10px;
+  padding: 0.6rem 0.9rem; font-family: inherit; font-size: 0.92rem; width: 100%;
+}
+.seek-field-group .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+.seek-actions { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-top: 1.2rem; flex-wrap: wrap; }
+.seek-submit-btn { flex: 1; min-width: 200px; }
+
+/* ==========================================================================
+   الخطوة 2: بطاقات الوظائف كروابط (بدلاً من radio)
+   ========================================================================== */
+.seek-role-card {
+  text-decoration: none;
+}
+.seek-role-matched {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #eff6ff 0%, #fff 60%);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+}
+.seek-role-arrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 0.3rem;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.seek-role-card:hover .seek-role-arrow {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   الخطوة 3: اختيار المحلات / المؤسسات
+   ========================================================================== */
+.seek-limit-note {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 0.5rem 1rem;
+  color: #92400e;
+  font-weight: 800;
+  display: inline-block;
+}
+
+/* عداد الاختيارات */
+.seek-selection-counter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #f8fafc;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 12px;
+  padding: 0.7rem 1.2rem;
+  margin-bottom: 1rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--slate-600);
+  transition: all 0.3s ease;
+  position: sticky;
+  top: 70px;
+  z-index: 10;
+}
+.seek-selection-counter.has-selection {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.15);
+}
+.seek-selection-counter.at-limit {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.15);
+}
+.counter-icon { font-size: 1.1rem; }
+.counter-text { flex: 1; }
+
+/* شبكة المحلات */
+.seek-shops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.9rem;
+  margin: 1rem 0 1.6rem;
+}
+
+/* بطاقة المحل */
+.seek-shop-card {
+  position: relative;
+  background: #fff;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.seek-shop-card:hover {
+  border-color: var(--primary-light);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
+  transform: translateY(-2px);
+}
+
+/* إخفاء الـ checkbox الأصلي */
+.seek-shop-card input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* أيقونة التحديد */
+.seek-shop-check {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 8px;
+  border: 2px solid var(--slate-300);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  margin-top: 2px;
+}
+.seek-shop-check .check-icon {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: all 0.2s ease;
+}
+
+/* عند التحديد */
+.seek-shop-card:has(input:checked) {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, #eff6ff 0%, #f0f7ff 100%);
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.18);
+}
+.seek-shop-card:has(input:checked) .seek-shop-check {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+}
+.seek-shop-card:has(input:checked) .check-icon {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* معلومات المحل */
+.seek-shop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+  text-align: right;
+}
+.seek-shop-name {
+  font-weight: 800;
+  color: var(--slate-900);
+  font-size: 0.95rem;
+}
+.seek-shop-city {
+  font-size: 0.82rem;
+  color: var(--slate-500);
+  font-weight: 600;
+}
+.seek-shop-address {
+  font-size: 0.78rem;
+  color: var(--slate-400);
+}
+.seek-shop-type {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #92400e;
+  background: #fef3c7;
+  padding: 0.1rem 0.5rem;
+  border-radius: 9999px;
+  display: inline-block;
+  width: fit-content;
+}
+
+/* بطاقة المؤسسة الأكاديمية */
+.seek-shop-card-academic:has(input:checked) {
+  border-color: #f59e0b;
+  background: linear-gradient(135deg, #fffbeb 0%, #fff 100%);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.18);
+}
+.seek-shop-card-academic:has(input:checked) .seek-shop-check {
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+
+/* حالة التعطيل عند الوصول للحد */
+.seek-shop-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  filter: grayscale(40%);
+}
+.seek-shop-disabled .seek-shop-check {
+  border-color: var(--slate-200);
+  background: var(--slate-100);
+}

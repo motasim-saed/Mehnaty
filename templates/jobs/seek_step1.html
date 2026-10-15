@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}طلب وظيفة — مِهنَتي{% endblock %}
+
+{% block content %}
+<section class="seek-page">
+  <div class="seek-header">
+    <h2 class="seek-title">🎯 طلب وظيفة جديدة</h2>
+    <p class="seek-subtitle">حدد الجهة التي تتقدم إليها — تخصصك أولاً 🎯 ثم جميع الأماكن الأخرى</p>
+    {% if worker_terms %}
+      <p class="seek-subtitle">مهنتك / تخصصك: <strong>{{ worker_terms|join:"، " }}</strong></p>
+    {% endif %}
+
+    {# شارة الاشتراك / الرصيد #}
+    <div class="seek-badge {{ badge.class }}">
+      <span>{{ badge.text }}</span>
+    </div>
+  </div>
+
+  <div class="seek-steps-bar">
+    <div class="seek-step active">
+      <span class="seek-step-num">1</span>
+      <span class="seek-step-label">اختر النشاط</span>
+    </div>
+    <div class="seek-step-line"></div>
+    <div class="seek-step">
+      <span class="seek-step-num">2</span>
+      <span class="seek-step-label">حدد الوظيفة</span>
+    </div>
+    <div class="seek-step-line"></div>
+    <div class="seek-step">
+      <span class="seek-step-num">3</span>
+      <span class="seek-step-label">تأكيد وإرسال</span>
+    </div>
+  </div>
+
+  {% if annotated %}
+    {% if matched %}
+      <h3 class="seek-section-title">🎯 أنشطة تخصصك ({{ matched|length }})</h3>
+      <p class="seek-subtitle">هذه الأماكن توجد في وظائفها الفرعية مهنتك أو تخصصك — مهنياً كنت أو متعلماً</p>
+      <div class="seek-grid">
+        {% for item in matched %}
+          <a href="{% url 'jobs:seek_step2' item.activity.pk %}" class="seek-card seek-card-matched">
+            <span class="seek-card-icon">{{ item.activity.icon }}</span>
+            <span class="seek-card-name">{{ item.activity.name }}</span>
+            <span class="seek-card-roles">🎯 تخصصك: {{ item.matched_roles|join:"، " }}</span>
+            {% if item.total_roles %}<span class="seek-card-count">{{ item.total_roles }} وظيفة فرعية</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if others %}
+      <h3 class="seek-section-title">🏪 جميع الأماكن الأخرى ({{ others|length }})</h3>
+      <p class="seek-subtitle">بقية الجهات — تصفح وظائفها الفرعية فقد تجد ما يناسب خبرتك</p>
+      <div class="seek-grid">
+        {% for item in others %}
+          <a href="{% url 'jobs:seek_step2' item.activity.pk %}" class="seek-card">
+            <span class="seek-card-icon">{{ item.activity.icon }}</span>
+            <span class="seek-card-name">{{ item.activity.name }}</span>
+            {% if item.total_roles %}
+              <span class="seek-card-roles seek-card-roles-muted">{{ item.total_roles }} وظيفة فرعية — اضغط لعرضها</span>
+            {% else %}
+              <span class="seek-card-roles seek-card-roles-muted">تُضاف وظائفه الفرعية قريباً</span>
+            {% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">🏪</div>
+      <p><strong>لا توجد أنشطة مفعّلة حالياً</strong></p>
+      <p>عُد لاحقاً بعد أن تضيف الإدارة الأنشطة والوظائف الفرعية.</p>
+      <p><a class="btn btn-outline" href="{% url 'accounts:profile_detail' user.username %}">عرض ملفي</a></p>
+    </div>
+  {% endif %}
+
+  {% if settings.subscription_terms_note %}
+    <div class="seek-terms-note">
+      <span class="seek-terms-ico">ℹ️</span>
+      <span>{{ settings.subscription_terms_note }}</span>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

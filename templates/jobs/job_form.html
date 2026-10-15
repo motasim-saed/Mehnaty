@@ -1,10 +1,93 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block content %}
-<div class="auth-wrap" style="max-width:640px">
+<div class="auth-wrap auth-form-narrow">
   <div class="auth-card">
     <h2>📢 نشر طلب وظيفة</h2>
-    <p class="muted">صِف المهنة والمدينة والأجر بوضوح ليصلك الأنسب.</p>
-    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">نشر الطلب</button></form>
+    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً لمن سجل نفس المهنة أو التخصص (مهنيين وأكاديميين). 🎯</p>
+    <form method="post" class="auth-form-rtl" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-error auth-alert-gap">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="form-group form-group-gap">
+        <label for="{{ form.title.id_for_label }}" class="form-label-bold">{{ form.title.label }}</label>
+        {{ form.title }}
+        {% if form.title.errors %}<div class="field-error">{{ form.title.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group form-group-gap">
+        <label for="{{ form.activity_role.id_for_label }}" class="form-label-bold">{{ form.activity_role.label }}</label>
+        {{ form.activity_role }}
+        {% if form.activity_role.help_text %}<small class="helptext">{{ form.activity_role.help_text }}</small>{% endif %}
+        {% if form.activity_role.errors %}<div class="field-error">{{ form.activity_role.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group form-group-gap">
+        <span class="form-label-bold">⏰ فترة الدوام (واحدة افتراضياً)</span>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="{{ form.shift_one_from.id_for_label }}">{{ form.shift_one_from.label }}</label>
+            {{ form.shift_one_from }}
+            {% if form.shift_one_from.errors %}<div class="field-error">{{ form.shift_one_from.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.shift_one_to.id_for_label }}">{{ form.shift_one_to.label }}</label>
+            {{ form.shift_one_to }}
+            {% if form.shift_one_to.errors %}<div class="field-error">{{ form.shift_one_to.errors }}</div>{% endif %}
+          </div>
+        </div>
+        <label class="checkline" for="{{ form.is_two_shifts.id_for_label }}">{{ form.is_two_shifts }} {{ form.is_two_shifts.label }}</label>
+        <div id="secondShiftBlock" class="is-hidden">
+          <span class="form-label-bold">⏰ الفترة الثانية (باستراحة بينهما)</span>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="{{ form.shift_two_from.id_for_label }}">{{ form.shift_two_from.label }}</label>
+              {{ form.shift_two_from }}
+              {% if form.shift_two_from.errors %}<div class="field-error">{{ form.shift_two_from.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+              <label for="{{ form.shift_two_to.id_for_label }}">{{ form.shift_two_to.label }}</label>
+              {{ form.shift_two_to }}
+              {% if form.shift_two_to.errors %}<div class="field-error">{{ form.shift_two_to.errors }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group form-group-gap">
+        <span class="form-label-bold">🏠 المزايا</span>
+        <label class="checkline" for="{{ form.housing.id_for_label }}">{{ form.housing }} {{ form.housing.label }}</label>
+        <label class="checkline" for="{{ form.meals.id_for_label }}">{{ form.meals }} {{ form.meals.label }}</label>
+      </div>
+
+      <div class="form-group form-group-gap">
+        <label for="{{ form.salary_offer.id_for_label }}" class="form-label-bold">{{ form.salary_offer.label }}</label>
+        {{ form.salary_offer }}
+        {% if form.salary_offer.help_text %}<small class="helptext">{{ form.salary_offer.help_text }}</small>{% endif %}
+        {% if form.salary_offer.errors %}<div class="field-error">{{ form.salary_offer.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group form-group-gap">
+        <label for="{{ form.description.id_for_label }}" class="form-label-bold">{{ form.description.label }}</label>
+        {{ form.description }}
+        {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group form-group-gap">
+        <label for="{{ form.notes.id_for_label }}" class="form-label-bold">{{ form.notes.label }}</label>
+        {{ form.notes }}
+        {% if form.notes.help_text %}<small class="helptext">{{ form.notes.help_text }}</small>{% endif %}
+        {% if form.notes.errors %}<div class="field-error">{{ form.notes.errors }}</div>{% endif %}
+      </div>
+
+      <button class="btn btn-primary btn-submit-block" type="submit">نشر الطلب</button>
+    </form>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/job_form.js' %}?v=7.4" defer></script>
 {% endblock %}

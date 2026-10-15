@@ -3,47 +3,110 @@
 <div class="page-header">
   <div>
     <h2>{% if user.role == 'worker' %}💼 الوظائف المفتوحة{% else %}📢 طلباتي المنشورة{% endif %}</h2>
-    <p>{% if user.role == 'worker' %}تصفح الفرص وقدّم بضغطة واحدة{% else %}تابع طلباتك وحالة كل وظيفة{% endif %}</p>
+    <p>{% if user.role == 'worker' %}تخصصك أولاً 🎯 ثم بقية الفرص{% else %}تابع طلباتك وحالة كل وظيفة{% endif %}</p>
   </div>
-  {% if user.role == 'shop_owner' %}
-    <a class="btn btn-primary only-desktop" href="{% url 'jobs:job_create' %}">+ وظيفة جديدة</a>
+  {% if user.is_employer %}
+    <a class="btn btn-primary" href="{% url 'jobs:job_create' %}">+ وظيفة جديدة</a>
   {% endif %}
 </div>
 
-{% if jobs %}
-  {# كروت الجوال #}
-  <div class="list only-mobile">
-    {% for j in jobs %}
-      <article class="list-card">
-        <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></h3>
-          <span class="chip blue">{{ j.get_status_display }}</span>
-        </div>
-        <div class="list-card-meta">
-          <span class="chip">🔧 {{ j.profession_required }}</span>
-          {% if j.city %}<span class="chip">📍 {{ j.city }}</span>{% endif %}
-        </div>
-        <div class="list-card-actions">
-          <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' j.pk %}">عرض التفاصيل</a>
-        </div>
-      </article>
-    {% endfor %}
+{% if user.role == 'worker' %}
+  <div class="flex-gap">
+    <a class="btn btn-sm {% if matched_only %}btn-primary{% else %}btn-outline{% endif %}" href="{% url 'jobs:job_list' %}?filter=matched">🎯 تخصصي ({{ matched_count }})</a>
+    <a class="btn btn-sm {% if not matched_only %}btn-primary{% else %}btn-outline{% endif %}" href="{% url 'jobs:job_list' %}?filter=all">الكل ({{ total_count }})</a>
   </div>
-  {# جدول الديسكتوب #}
-  <div class="table-responsive only-desktop">
-    <table>
-      <tr><th>العنوان</th><th>المهنة</th><th>الحالة</th></tr>
-      {% for j in jobs %}<tr><td><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></td><td>{{ j.profession_required }}</td><td><span class="status-badge">{{ j.get_status_display }}</span></td></tr>{% endfor %}
-    </table>
-  </div>
+  {% if not full_access %}
+    <div class="alert alert-warning">
+      🔒 يظهر الاسم والتخصص فقط — <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك لفتح التفاصيل والتقديم ⚡</a>
+    </div>
+  {% endif %}
+{% endif %}
+
+{% if user.role == 'worker' %}
+  {% if annotated %}
+    <div class="list only-mobile">
+      {% for r in annotated %}
+        <article class="list-card">
+          <div class="list-card-top">
+            {% if full_access %}
+              <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a></h3>
+            {% else %}
+              <h3 class="list-card-title">{{ r.job.title }}</h3>
+            {% endif %}
+            <span class="chip blue">{{ r.job.get_status_display }}</span>
+          </div>
+          {% if r.is_match %}
+            <div class="list-card-meta">
+              <span class="chip green">🎯 تخصصك: {{ r.reasons|join:" • " }}</span>
+            </div>
+          {% endif %}
+          <div class="list-card-meta">
+            <span class="chip">🔧 {{ r.job.role_display }}</span>
+            {% if r.job.city %}<span class="chip">📍 {{ r.job.city }}</span>{% endif %}
+          </div>
+          {% if full_access %}
+            <div class="list-card-actions">
+              <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' r.job.pk %}">عرض التفاصيل</a>
+            </div>
+          {% else %}
+            <div class="list-card-meta"><span class="chip">🔒 التفاصيل للمشتركين</span></div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+    <div class="table-responsive only-desktop">
+      <table>
+        <tr><th>العنوان</th><th>التخصص</th><th>المطابقة</th><th>الحالة</th><th>إجراء</th></tr>
+        {% for r in annotated %}
+          <tr>
+            <td>{% if full_access %}<a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a>{% else %}{{ r.job.title }}{% endif %}</td>
+            <td>{{ r.job.role_display }}</td>
+            <td>{% if r.is_match %}<span class="status-badge">🎯 {{ r.reasons|join:" • " }}</span>{% else %}<span>—</span>{% endif %}</td>
+            <td><span class="status-badge">{{ r.job.get_status_display }}</span></td>
+            <td>{% if full_access %}<a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' r.job.pk %}">التفاصيل</a>{% else %}<span>🔒</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">📭</div>
+      <p><strong>{% if matched_only %}لا توجد وظائف بتخصصك حالياً{% else %}لا توجد وظائف حالياً{% endif %}</strong></p>
+      <p>{% if matched_only %}جرّب عرض الكل أو عُد لاحقاً{% else %}عُد لاحقاً{% endif %}</p>
+      {% if matched_only %}<p><a class="btn btn-outline" href="{% url 'jobs:job_list' %}?filter=all">عرض كل الوظائف</a></p>{% endif %}
+    </div>
+  {% endif %}
 {% else %}
-  <div class="empty">
-    <div class="empty-icon">📭</div>
-    <p><strong>لا توجد وظائف حالياً</strong></p>
-    <p>{% if user.role == 'shop_owner' %}انشر أول طلب وظيفة ليصلك الحرفيون{% else %}عُد لاحقاً أو تصفح دليل المحلات{% endif %}</p>
-    {% if user.role == 'shop_owner' %}
-      <p><a class="btn btn-primary" href="{% url 'jobs:job_create' %}">+ انشر وظيفة</a></p>
-    {% endif %}
-  </div>
+  {% if jobs %}
+    <div class="list only-mobile">
+      {% for j in jobs %}
+        <article class="list-card">
+          <div class="list-card-top">
+            <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></h3>
+            <span class="chip blue">{{ j.get_status_display }}</span>
+          </div>
+          <div class="list-card-meta">
+            <span class="chip">🔧 {{ j.role_display }}</span>
+            {% if j.city %}<span class="chip">📍 {{ j.city }}</span>{% endif %}
+          </div>
+          <div class="list-card-actions">
+            <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' j.pk %}">عرض التفاصيل</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+    <div class="table-responsive only-desktop">
+      <table>
+        <tr><th>العنوان</th><th>المهنة</th><th>الحالة</th></tr>
+        {% for j in jobs %}<tr><td><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></td><td>{{ j.role_display }}</td><td><span class="status-badge">{{ j.get_status_display }}</span></td></tr>{% endfor %}
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">📭</div>
+      <p><strong>لا توجد وظائف حالياً</strong></p>
+      <p>{% if user.is_employer %}انشر أول طلب وظيفة ليصلك الحرفيون — استخدم زر النشر بالأعلى{% else %}عُد لاحقاً أو تصفح دليل المحلات{% endif %}</p>
+    </div>
+  {% endif %}
 {% endif %}
 {% endblock %}

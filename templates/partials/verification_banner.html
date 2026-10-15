@@ -1,0 +1,53 @@
+{# templates/partials/verification_banner.html - بطاقة تنبيه وتوضيح حالة التوثيق للمستخدم #}
+{% if user.is_authenticated and not user.is_superuser %}
+  {% if user.is_pending_verification %}
+    <div class="verification-alert alert-pending" role="alert">
+      <div class="alert-icon-box">⏳</div>
+      <div class="alert-content">
+        <div class="alert-header">
+          <h4 class="alert-title">حسابك قيد المراجعة والتوثيق</h4>
+          <span class="badge badge-amber">بانتظار موافقة فريق الدعم</span>
+        </div>
+        <p class="alert-desc">
+          أهلاً بك في <strong>مِهنَتي</strong>! يتم حالياً تدقيق ومراجعة بياناتك وصور التوثيق لضمان أعلى مستويات الأمان والموثوقية لجميع الأعضاء.
+          يمكنك تصفح واستكشاف المنصة بحرية، وسيتم تفعيل ميزات التقديم والنشر فور اعتماد الحساب.
+        </p>
+      </div>
+    </div>
+  {% elif user.is_rejected_verification %}
+    <div class="verification-alert alert-rejected" role="alert">
+      <div class="alert-icon-box">⚠️</div>
+      <div class="alert-content">
+        <div class="alert-header">
+          <h4 class="alert-title">ملاحظة من فريق الدعم: مطلوب تصحيح بعض البيانات</h4>
+          <span class="badge badge-red">يحتاج إلى إجراء</span>
+        </div>
+        
+        {% if user.verification_rejection_reason %}
+          <div class="rejection-message-box">
+            <span class="box-label">💬 رسالة فريق الدعم لك:</span>
+            <p class="box-text">{{ user.verification_rejection_reason }}</p>
+          </div>
+        {% endif %}
+
+        <div class="alert-actions">
+          <a href="{% url 'accounts:fix_verification' %}" class="btn btn-warning-action">
+            {% if user.verification_issue_field == 'id_image' %}
+              📷 تحديث صورة البطاقة الشخصية
+            {% elif user.verification_issue_field == 'location' %}
+              📍 تصحيح وتحديد الموقع على الخريطة
+            {% elif user.verification_issue_field == 'license' %}
+              📄 تعديل السجل التجاري / الترخيص
+            {% elif user.verification_issue_field == 'info' %}
+              ✏️ تعديل وتصحيح البيانات الشخصية
+            {% else %}
+              🛠️ تصحيح البيانات وإعادة إرسال الحساب للتوثيق
+            {% endif %}
+          </a>
+        </div>
+      </div>
+    </div>
+  {% elif user.is_verified %}
+    {# حساب موثق بالكامل - يمكن إظهار شارة صغيرة إن لزم #}
+  {% endif %}
+{% endif %}

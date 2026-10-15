@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block title %}باقات الاشتراك — مِهنَتي{% endblock %}
+
+{% block content %}
+<section class="plans-page">
+  <div class="plans-header">
+    <h2 class="plans-title">💎 باقات الاشتراك والأسعار</h2>
+    <p class="plans-subtitle">اختر الباقة المناسبة واستفد من مزايا التقديم والتوظيف بدون حدود</p>
+
+    {% if badge %}
+      <div class="seek-badge {{ badge.class }}">
+        <span>{{ badge.text }}</span>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if settings.free_mode_enabled %}
+    <div class="plans-free-mode-banner">
+      <span class="plans-free-ico">🎁</span>
+      <div>
+        <strong>المنصة في وضع مجاني شامل حالياً!</strong>
+        <p>جميع الطلبات والوظائف والخدمات مفتوحة ومجانية لكل المستخدمين بدون أي قيود.</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {# باقات العمال والباحثين عن عمل #}
+  {% if worker_plans %}
+    <h3 class="plans-section-title">👷 باقات العمال والباحثين عن عمل</h3>
+    <div class="plans-grid">
+      {% for plan in worker_plans %}
+        <div class="plan-card {% if plan.badge %}plan-featured{% endif %}">
+          {% if plan.badge %}
+            <div class="plan-badge-ribbon">{{ plan.badge }}</div>
+          {% endif %}
+          <div class="plan-name">{{ plan.name }}</div>
+          <div class="plan-price">
+            {% if plan.is_free or plan.price == 0 %}
+              <span class="plan-price-free">مجانية 🎁</span>
+            {% else %}
+              <span class="plan-price-amount">{{ plan.price|floatformat:0 }}</span>
+              <span class="plan-price-unit">ريال</span>
+            {% endif %}
+          </div>
+          <div class="plan-duration">{{ plan.duration_days }} يوم</div>
+
+          <ul class="plan-features">
+            <li>📝 {{ plan.job_requests_limit|default:"∞" }} طلب وظيفة{% if plan.job_requests_limit == 0 %} (غير محدود){% endif %}</li>
+            {% for feat in plan.feature_list %}
+              <li>✨ {{ feat }}</li>
+            {% endfor %}
+          </ul>
+
+          {% if user.is_authenticated %}
+            <a href="https://wa.me/{{ settings.support_whatsapp }}?text=أريد%20الاشتراك%20في%20باقة%20{{ plan.name|urlencode }}" target="_blank" class="btn btn-primary btn-sm plan-btn">
+              اشترك الآن 🚀
+            </a>
+          {% else %}
+            <a href="{% url 'accounts:register_choice' %}" class="btn btn-outline btn-sm plan-btn">
+              سجّل أولاً ثم اشترك
+            </a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {# باقات أصحاب المحلات والمؤسسات #}
+  {% if employer_plans %}
+    <h3 class="plans-section-title" style="margin-top:2rem;">🏪 باقات أصحاب المحلات والشركات والمؤسسات</h3>
+    <div class="plans-grid">
+      {% for plan in employer_plans %}
+        <div class="plan-card {% if plan.badge %}plan-featured{% endif %}">
+          {% if plan.badge %}
+            <div class="plan-badge-ribbon">{{ plan.badge }}</div>
+          {% endif %}
+          <div class="plan-name">{{ plan.name }}</div>
+          <div class="plan-price">
+            {% if plan.is_free or plan.price == 0 %}
+              <span class="plan-price-free">مجانية 🎁</span>
+            {% else %}
+              <span class="plan-price-amount">{{ plan.price|floatformat:0 }}</span>
+              <span class="plan-price-unit">ريال</span>
+            {% endif %}
+          </div>
+          <div class="plan-duration">{{ plan.duration_days }} يوم</div>
+
+          <ul class="plan-features">
+            <li>📢 {{ plan.job_posts_limit|default:"∞" }} إعلان وظيفة{% if plan.job_posts_limit == 0 %} (غير محدود){% endif %}</li>
+            <li>👁️ {{ plan.applicant_unlocks_limit|default:"∞" }} فتح أرقام{% if plan.applicant_unlocks_limit == 0 %} (غير محدود){% endif %}</li>
+            {% for feat in plan.feature_list %}
+              <li>✨ {{ feat }}</li>
+            {% endfor %}
+          </ul>
+
+          {% if user.is_authenticated %}
+            <a href="https://wa.me/{{ settings.support_whatsapp }}?text=أريد%20الاشتراك%20في%20باقة%20{{ plan.name|urlencode }}" target="_blank" class="btn btn-primary btn-sm plan-btn">
+              اشترك الآن 🚀
+            </a>
+          {% else %}
+            <a href="{% url 'accounts:register_choice' %}" class="btn btn-outline btn-sm plan-btn">
+              سجّل أولاً ثم اشترك
+            </a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if not worker_plans and not employer_plans %}
+    <div class="empty">
+      <div class="empty-icon">💎</div>
+      <p><strong>لا توجد باقات اشتراك حالياً</strong> — يتم إضافتها من الإدارة.</p>
+    </div>
+  {% endif %}
+
+  {% if settings.subscription_terms_note %}
+    <div class="seek-terms-note" style="margin-top:2rem;">
+      <span class="seek-terms-ico">📌</span>
+      <span>{{ settings.subscription_terms_note }}</span>
+    </div>
+  {% endif %}
+
+  <div class="plans-contact">
+    <p>للاشتراك أو الاستفسار تواصل معنا:</p>
+    <div class="plans-contact-btns">
+      <a href="https://wa.me/{{ settings.support_whatsapp }}" target="_blank" class="btn btn-whatsapp">
+        <i class="fa-brands fa-whatsapp"></i> واتساب الاشتراكات
+      </a>
+      <a href="tel:{{ settings.support_phone }}" class="btn btn-outline">
+        📞 اتصل بنا
+      </a>
+    </div>
+  </div>
+</section>
+{% endblock %}

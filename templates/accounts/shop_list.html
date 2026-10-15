@@ -1,26 +1,62 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="page-header">
-  <div><h2>🏪 دليل المحلات</h2><p>اكتشف المحلات التي تنشر فرص عمل</p></div>
+  <div><h2> دليل المحلات والمؤسسات</h2><p>اكتشف المحلات والمؤسسات التعليمية التي تنشر فرص عمل</p></div>
 </div>
+
 {% if shops %}
-  <div class="list">
-    {% for s in shops %}
-      <article class="list-card">
-        <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' s.user.username %}">{{ s.shop_name }}</a></h3>
-        </div>
-        <div class="list-card-meta">
-          <span class="chip">{{ s.activity_type|default:"نشاط عام" }}</span>
-          <span class="chip">📍 {{ s.user.city|default:"—" }}</span>
-        </div>
-        <div class="list-card-actions">
-          <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' s.user.username %}">عرض الملف</a>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-{% else %}
-  <div class="empty"><div class="empty-icon">🏪</div><p><strong>لا توجد محلات مسجلة بعد</strong></p></div>
+  <details class="collapse-card" open>
+    <summary>🏪 المحلات والورش ({{ shops|length }}) — اضغط للطي / الفتح</summary>
+    <div class="list">
+      {% for s in shops %}
+        <article class="list-card">
+          <div class="list-card-top">
+            <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' s.user.username %}">{{ s.shop_name }}</a></h3>
+          </div>
+          <div class="list-card-meta">
+            <span class="chip">{{ s.activity_name }}</span>
+            <span class="chip">📍 {{ s.user.city|default:"—" }}</span>
+          </div>
+          <div class="list-card-actions">
+            <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' s.user.username %}">عرض الملف</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </details>
+{% endif %}
+
+{% if institutions %}
+  <details class="collapse-card" open>
+    <summary>🏫 المؤسسات التعليمية ({{ institutions|length }}) — اضغط للطي / الفتح</summary>
+    <div class="list">
+      {% for inst in institutions %}
+        <article class="list-card">
+          <div class="list-card-top">
+            <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' inst.user.username %}">{{ inst.institution_name }}</a></h3>
+            {% if inst.institution_type %}
+              <span class="chip blue">{{ inst.institution_type }}</span>
+            {% endif %}
+          </div>
+          <div class="list-card-meta">
+            <span class="chip">📍 {{ inst.user.city|default:"—" }}</span>
+            {% if inst.institution_phone %}
+              <span class="chip">📞 {{ inst.institution_phone }}</span>
+            {% elif inst.user.phone %}
+              <span class="chip">📞 {{ inst.user.phone }}</span>
+            {% endif %}
+          </div>
+          <div class="list-card-actions">
+            <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' inst.user.username %}">عرض الملف</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </details>
+{% endif %}
+
+{% if not shops and not institutions %}
+  <div class="empty"><div class="empty-icon">🏪</div><p><strong>لا توجد محلات أو مؤسسات مسجلة بعد</strong></p></div>
 {% endif %}
 {% endblock %}
+

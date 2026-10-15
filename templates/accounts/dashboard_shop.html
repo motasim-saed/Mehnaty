@@ -1,12 +1,17 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-header">
+<div class="page-header flex-between">
   <div>
-    <h2>🏪 {{ user.shop_profile.shop_name|default:user.username }}</h2>
+    <h2>🏪 {{ user.display_name }}</h2>
     <p>طلبات الوظائف الخاصة بك وحالة التقديمات</p>
   </div>
-  <a class="btn btn-primary btn-sm only-desktop" href="{% url 'jobs:job_create' %}">+ نشر وظيفة</a>
+  <div class="flex-gap">
+    <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}"> ملف المحل</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'jobs:job_create' %}">+ نشر وظيفة</a>
+  </div>
 </div>
+
+{% include 'partials/verification_banner.html' %}
 
 {% if my_jobs %}
   <div class="list">
@@ -30,10 +35,33 @@
   <div class="empty">
     <div class="empty-icon">📢</div>
     <p><strong>لم تنشر أي وظيفة بعد</strong></p>
-    <p>انشر أول طلب وسيصلك الحرفيون مباشرة.</p>
-    <p><a class="btn btn-primary" href="{% url 'jobs:job_create' %}">+ نشر وظيفة جديدة</a></p>
+    <p>انشر أول طلب وسيصلك الحرفيون مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
 
-<p style="margin-top:1rem"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">👷 تصفح دليل العمال</a></p>
+<p class="mt-1"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}"> تصفح دليل العمال</a></p>
+
+<h3 class="mt-15">📥 طلبات الباحثين عن نشاطك ({{ seek_inbox_total|default:0 }})</h3>
+{% if seek_inbox %}
+  <div class="list">
+    {% for item in seek_inbox %}
+      <article class="list-card">
+        <div class="list-card-top">
+          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' item.request.user.username %}">👤 {{ item.request.user.display_name }}</a></h3>
+          <span class="chip green">🎯 {{ item.reasons|join:" • " }}</span>
+        </div>
+        <div class="list-card-meta">
+          <span class="chip">{{ item.request.activity.icon }} {{ item.request.activity_role.name|default:item.request.activity.name }}</span>
+          {% if item.request.city %}<span class="chip">📍 {{ item.request.city }}</span>{% endif %}
+        </div>
+        <div class="list-card-actions">
+          <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_inbox' %}">مراجعة الطلب</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_inbox' %}">عرض كل الطلبات ({{ seek_inbox_total }})</a></p>
+{% else %}
+  <div class="empty"><div class="empty-icon">📭</div><p>لا توجد طلبات موجهة لنشاطك حالياً.</p></div>
+{% endif %}
 {% endblock %}

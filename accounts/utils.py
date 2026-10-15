@@ -1,0 +1,138 @@
+"""أدوات مساعدة لضغط الصور وتحويلها إلى WebP لتقليل الحجم."""
+
+import os
+from io import BytesIO
+
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import InMemoryUploadedFile
+from PIL import Image
+
+
+def compress_image_to_webp(uploaded_file, max_dimension=1280, quality=80):
+    """
+    تحويل أي صورة مرفوعة (JPG/PNG/...) إلى WebP مضغوطة بحجم أقل.
+
+    - تصغير الأبعاد بحيث لا يتجاوز أكبر ضلع max_dimension مع الحفاظ على النسبة.
+    - تحويل RGBA/P إلى RGB عند الحاجة.
+    - إرجاع ملف جديد جاهز للحفظ في ImageField (بامتداد .webp).
+
+    :param uploaded_file: ملف مرفوع من request.FILES أو ContentFile
+    :param max_dimension: أكبر عرض/طول مسموح (الافتراضي 1280)
+    :param quality: جودة WebP من 1-100 (الافتراضي 80 — توازن ممتاز حجم/جودة)
+    :return: InMemoryUploadedFile بصيغة webp أو الملف الأصلي إذا تعذر التحويل
+    """
+    if not uploaded_file:
+        return uploaded_file
+
+    # تجاهل الملفات التي هي أصلاً ليست صوراً (مثل PDF للسيرة الذاتية)
+    content_type = getattr(uploaded_file, "content_type", "") or ""
+    name = getattr(uploaded_file, "name", "") or "upload"
+    ext = os.path.splitext(name)[1].lower()
+    is_image = content_type.startswith("image/") or ext in (
+        ".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".gif", ".webp",
+    )
+    if not is_image:
+        return uploaded_file
+
+    # إذا كان webp أصلاً وحجمه صغير، أعده كما هو
+    if ext == ".webp" and getattr(uploaded_file, "size", 0) and uploaded_file.size < 300 * 1024:
+        return uploaded_file
+
+    try:
+        # قراءة الصورة
+        if hasattr(uploaded_file, "seek"):
+            try:
+                uploaded_file.seek(0)
+            except Exception:
+                pass
+        image = Image.open(uploaded_file)
+
+        # معالجة الصور المتحركة: نأخذ أول إطار فقط لتوفير الحجم
+        try:
+            image.seek(0)
+        except Exception:
+            pass
+
+        # توحيد نظام الألوان (WebP يدعم RGB/RGBA لكن P/L تحتاج تحويل)
+        if image.mode in ("P", "L", "CMYK"):
+            image = image.convert("RGB")
+        elif image.mode == "LA":
+            # دمج ألفا مع خلفية بيضاء لتقليل الحجم
+            bg = Image.new("RGB", image.size, (255, 255, 255))
+            bg.paste(image.convert("RGB"), mask=image.split()[-1])
+            image = bg
+
+        # تصغير الأبعاد مع الحفاظ على النسبة
+        w, h = image.size
+        largest = max(w, h)
+        if largest > max_dimension:
+            ratio = max_dimension / float(largest)
+            new_size = (int(w * ratio), int(h * ratio))
+            image = image.resize(new_size, Image.LANCZOS)
+
+        # حفظ كـ WebP في الذاكرة
+        buffer = BytesIO()
+        save_kwargs = {"format": "WEBP", "quality": quality, "method": 6}
+        # الحفاظ على الشفافية إن وجدت
+        if image.mode == "RGBA":
+            save_kwargs["lossless"] = False
+        image.save(buffer, **save_kwargs)
+        buffer.seek(0)
+
+        base_name = os.path.splitext(os.path.basename(name))[0] or "image"
+        # تنظيف الاسم من رموز غير آمنة
+        safe_base = "".join(c for c in base_name if c.isalnum() or c in ("-", "_")) or "image"
+        new_name = f"{safe_base}.webp"
+        size = buffer.getbuffer().nbytes
+
+        return InMemoryUploadedFile(
+            file=buffer,
+            field_name=getattr(uploaded_file, "field_name", None),
+            name=new_name,
+            content_type="image/webp",
+            size=size,
+            charset=None,
+        )
+    except Exception:
+        # عند أي فشل نعيد الملف الأصلي ولا نكسر التسجيل
+        try:
+            if hasattr(uploaded_file, "seek"):
+                uploaded_file.seek(0)
+        except Exception:
+            pass
+        return uploaded_file
+
+
+def compress_profile_images(profile, quality=80, max_dimension=1280):
+    """
+    ضغط صورة البطاقة (id_image) وتحويلها إلى webp.
+    تُستدعى من WorkerProfile.save() لضمان الضغط حتى عند الرفع من الأدمن.
+    """
+    for field_name in ("id_image",):
+        field_file = getattr(profile, field_name, None)
+        if not field_file or not getattr(field_file, "name", None):
+            continue
+        # تخطّي الملفات المحفوظة مسبقاً بصيغة webp
+        if str(field_file.name).lower().endswith(".webp"):
+            continue
+        try:
+            # field_file.file قد يكون File مفتوح — نمرره للضغط
+            raw = field_file.file
+            raw.seek(0)
+            # نحتاج اسماً و content_type للضغط
+            raw.name = field_file.name
+            compressed = compress_image_to_webp(
+                raw, max_dimension=max_dimension, quality=quality
+            )
+            if compressed is not raw:
+                # احفظ بدون استدعاء save() متكرر
+                field = profile._meta.get_field(field_name)
+                # توليد اسم جديد داخل مجلد upload_to
+                upload_to = field.upload_to
+                if callable(upload_to):
+                    new_path = upload_to(profile, compressed.name)
+                else:
+                    new_path = os.path.join(str(upload_to), compressed.name)
+                field_file.save(new_path, ContentFile(compressed.read()), save=False)
+        except Exception:
+            continue

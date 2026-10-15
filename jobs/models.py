@@ -3,7 +3,7 @@ from django.db import models
 
 
 class Job(models.Model):
-    """طلب وظيفة ينشره صاحب المحل - يراه العمال فقط"""
+    """طلب وظيفة ينشره صاحب المحل أو المؤسسة التعليمية — يراه العمال والمتعلمون"""
 
     class Status(models.TextChoices):
         OPEN = "open", "مفتوح"
@@ -11,48 +11,191 @@ class Job(models.Model):
         DONE = "done", "مكتمل / تم منح الوظيفة"
         CLOSED = "closed", "مغلق"
 
+    class TargetWorker(models.TextChoices):
+        ALL = "all", "الجميع (مهنيين وأكاديميين)"
+        PROFESSIONAL = "professional", "أصحاب المهن والحرف"
+        ACADEMIC = "academic", "المتعلمون وحملة المؤهلات"
+
     shop_owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posted_jobs"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posted_jobs", verbose_name="صاحب العمل"
     )
     title = models.CharField(max_length=200, verbose_name="عنوان الوظيفة")
-    description = models.TextField(verbose_name="وصف العمل المطلوب")
-    profession_required = models.CharField(max_length=100, verbose_name="المهنة المطلوبة")
-    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة")
-    salary_offer = models.DecimalField(
-        max_digits=10, decimal_places=2, null=True, blank=True, verbose_name="الأجر المعروض"
+    activity = models.ForeignKey(
+        "accounts.ShopActivity",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="jobs",
+        verbose_name="نوع النشاط التجاري",
     )
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    activity_role = models.ForeignKey(
+        "accounts.ActivityRole",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="jobs",
+        verbose_name="الوظيفة الفرعية المطلوبة",
+    )
+    profession_required = models.ForeignKey(
+        "accounts.Profession",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="jobs",
+        verbose_name="المهنة المطلوبة (للحرفيين)",
+    )
+    target_worker = models.CharField(
+        max_length=20,
+        choices=TargetWorker.choices,
+        default=TargetWorker.ALL,
+        verbose_name="الفئة المستهدفة",
+    )
+    description = models.TextField(verbose_name="وصف العمل والمهام المطلوبة")
+    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة / المحافظة")
+    district = models.CharField(max_length=100, blank=True, verbose_name="المديرية / المنطقة")
+    # الدوام: فترة واحدة افتراضياً (من-إلى)، أو فترتان باستراحة بينهما
+    shift_one_from = models.TimeField(null=True, blank=True, verbose_name="بداية الفترة الأولى")
+    shift_one_to = models.TimeField(null=True, blank=True, verbose_name="نهاية الفترة الأولى")
+    is_two_shifts = models.BooleanField(
+        default=False, verbose_name="دوام فترتين",
+        help_text="فعّل إذا كان الدوام فترتين باستراحة بينهما.",
+    )
+    shift_two_from = models.TimeField(null=True, blank=True, verbose_name="بداية الفترة الثانية")
+    shift_two_to = models.TimeField(null=True, blank=True, verbose_name="نهاية الفترة الثانية")
+    housing = models.BooleanField(default=False, verbose_name="يشمل سكن")
+    meals = models.BooleanField(default=False, verbose_name="يشمل تغذية")
+    salary_offer = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        verbose_name="الأجر اليومي",
+        help_text="اتركه فارغاً إذا كان الأجر بالاتفاق بعد المقابلة.",
+    )
+    notes = models.TextField(blank=True, verbose_name="ملاحظات إضافية")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, verbose_name="حالة الوظيفة")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
+        verbose_name = "إعلان وظيفة"
+        verbose_name_plural = "إعلانات الوظائف"
 
     def __str__(self):
         return self.title
 
+    def role_display(self):
+        if self.activity_role:
+            return self.activity_role.name
+        if self.profession_required:
+            return self.profession_required.name
+        return self.title
+
+    @staticmethod
+    def _fmt_time(t):
+        """تنسيق الوقت 8ص / 2:30م."""
+        h, m = t.hour, t.minute
+        suffix = "ص" if h < 12 else "م"
+        h12 = h % 12 or 12
+        return f"{h12}:{m:02d}{suffix}" if m else f"{h12}{suffix}"
+
+    def schedule_display(self):
+        """نص الدوام: «8ص - 2م» أو «فترتان: … (استراحة …)»."""
+        if not (self.shift_one_from and self.shift_one_to):
+            return ""
+        first = f"{self._fmt_time(self.shift_one_from)} - {self._fmt_time(self.shift_one_to)}"
+        if self.is_two_shifts and self.shift_two_from and self.shift_two_to:
+            second = f"{self._fmt_time(self.shift_two_from)} - {self._fmt_time(self.shift_two_to)}"
+            rest = f"{self._fmt_time(self.shift_one_to)} - {self._fmt_time(self.shift_two_from)}"
+            return f"فترتان: {first}، {second} (استراحة {rest})"
+        return first
+
 
 class Application(models.Model):
-    """تقديم عامل على وظيفة"""
+    """تقديم عامل أو متعلم على وظيفة معلنة"""
 
     class Status(models.TextChoices):
-        PENDING = "pending", "قيد المراجعة"
-        ACCEPTED = "accepted", "مقبول (تم منح الوظيفة)"
-        REJECTED = "rejected", "مرفوض"
+        PENDING = "pending", "⏳ قيد المراجعة"
+        ACCEPTED = "accepted", "✅ مقبول (تم منح الوظيفة)"
+        REJECTED = "rejected", "❌ مرفوض"
 
-    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="applications")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="applications", verbose_name="الوظيفة")
     worker = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="job_applications"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="job_applications", verbose_name="المتقدم"
     )
-    message = models.TextField(blank=True, verbose_name="رسالة التقديم")
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    message = models.TextField(blank=True, verbose_name="رسالة التقديم والنبذة")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, verbose_name="الحالة")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
+        verbose_name = "تقديم على وظيفة"
+        verbose_name_plural = "طلبات التقديم على الوظائف"
         constraints = [
             models.UniqueConstraint(fields=["job", "worker"], name="unique_job_worker")
         ]
 
     def __str__(self):
-        return f"{self.worker.username} -> {self.job.title}"
+        return f"{self.worker.display_name} -> {self.job.title}"
+
+
+class DirectJobSeekRequest(models.Model):
+    """طلب وظيفي مباشر يقدمه الباحث عن عمل (عامل أو متعلم) من الشاشة الرئيسية لاستهداف نشاط أو جهة محددة."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "⏳ قيد المعالجة والعرض"
+        CONTACTED = "contacted", "📞 تم التواصل"
+        HIRED = "hired", "🎉 تم التوظيف"
+        CLOSED = "closed", "🔒 مغلق"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="direct_job_requests",
+        verbose_name="مقدم الطلب",
+    )
+    activity = models.ForeignKey(
+        "accounts.ShopActivity",
+        on_delete=models.CASCADE,
+        related_name="direct_requests",
+        verbose_name="نوع النشاط / الجهة المطلوبة",
+    )
+    activity_role = models.ForeignKey(
+        "accounts.ActivityRole",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_requests",
+        verbose_name="الوظيفة الفرعية المحددة",
+    )
+    target_shop = models.ForeignKey(
+        "accounts.ShopProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_requests",
+        verbose_name="محل / جهة محددة (اختياري)",
+        help_text="إذا تُرك فارغاً، يُرسل الطلب كطلب عام لجميع أصحاب المحلات في هذا النشاط بالمدينة.",
+    )
+    target_institution = models.ForeignKey(
+        "accounts.InstitutionProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_requests",
+        verbose_name="مؤسسة تعليمية محددة (اختياري)",
+    )
+    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة المستهدفة للعمل")
+    qualification_or_skills = models.CharField(max_length=255, blank=True, verbose_name="المؤهل أو سنوات الخبرة")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات ورسالة للجهة")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, verbose_name="حالة الطلب")
+    is_free_quota_used = models.BooleanField(default=True, verbose_name="تم استخدام الطلب المجاني")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "طلب توظيف مباشر"
+        verbose_name_plural = "طلبات التوظيف المباشرة (الشاشة الرئيسية)"
+
+    def __str__(self):
+        role_name = self.activity_role.name if self.activity_role else self.activity.name
+        return f"طلب {role_name} — {self.user.display_name}"
+

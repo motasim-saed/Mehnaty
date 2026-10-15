@@ -1,43 +1,72 @@
+import random
+import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
+from django.core.cache import cache
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from jobs.models import Application, Job
 
 from .decorators import role_required
-from .forms import ShopRegisterForm, WorkerRegisterForm
-from .models import ShopProfile, User, WorkerProfile
+from .forms import (
+    AcademicWorkerRegisterForm,
+    ForgotPasswordForm,
+    InstitutionCorrectionForm,
+    InstitutionRegisterForm,
+    ProfessionalWorkerRegisterForm,
+    SetNewPasswordForm,
+    ShopCorrectionForm,
+    ShopRegisterForm,
+    UserLoginForm,
+    WorkerCorrectionForm,
+    WorkerLoginForm,
+    get_worker_form,
+)
+from .models import (
+    InstitutionProfile,
+    InstitutionType,
+    ShopProfile,
+    User,
+    WorkerProfile,
+)
 
 
 # ---------- الشاشة الرئيسية (قبل تسجيل الدخول) ----------
 def home(request):
-    """شاشة تعريفية بالمنصة + بطائق إحصائيات أسبوعية (نصوص أساسية الآن)."""
-    week_ago = timezone.now() - timedelta(days=7)
-
-    stats = {
-        # كم تم تقديم وظائف (طلبات منشورة هذا الأسبوع)
-        "jobs_posted_week": Job.objects.filter(created_at__gte=week_ago).count(),
-        # كم تم منح وظائف (طلبات مكتملة + تقديمات مقبولة هذا الأسبوع)
-        "jobs_granted_week": (
-            Job.objects.filter(status=Job.Status.DONE, updated_at__gte=week_ago).count()
-            + Application.objects.filter(
-                status=Application.Status.ACCEPTED, created_at__gte=week_ago
-            ).count()
-        ),
-        # كم تم تسجيل محلات هذا الأسبوع
-        "shops_registered_week": User.objects.filter(
-            role=User.Roles.SHOP_OWNER, date_joined__gte=week_ago
-        ).count(),
-        # كم تم تسجيل عمال هذا الأسبوع
-        "workers_registered_week": User.objects.filter(
-            role=User.Roles.WORKER, date_joined__gte=week_ago
-        ).count(),
-    }
+    """شاشة تعريفية بالمنصة + إحصائيات سريعة مع كاش متين وفوري."""
+    stats = cache.get("home_stats")
+    if stats is None:
+        try:
+            week_ago = timezone.now() - timedelta(days=7)
+            job_agg = Job.objects.aggregate(
+                total_jobs=Count("id"),
+                jobs_posted_week=Count("id", filter=Q(created_at__gte=week_ago)),
+                jobs_granted_week=Count("id", filter=Q(status=Job.Status.DONE, updated_at__gte=week_ago)),
+            )
+            stats = {
+                "total_workers": User.objects.filter(role=User.Roles.WORKER).count(),
+                "total_jobs": job_agg.get("total_jobs") or 0,
+                "total_applications": Application.objects.count(),
+                "jobs_posted_week": job_agg.get("jobs_posted_week") or 0,
+                "jobs_granted_week": job_agg.get("jobs_granted_week") or 0,
+            }
+        except Exception:
+            stats = {
+                "total_workers": 0,
+                "total_jobs": 0,
+                "total_applications": 0,
+                "jobs_posted_week": 0,
+                "jobs_granted_week": 0,
+            }
+        cache.set("home_stats", stats, 3600)  # كاش لمدة ساعة كاملة
     return render(request, "home.html", {"stats": stats})
 
 
@@ -46,101 +75,783 @@ def register_choice(request):
     return render(request, "accounts/register_choice.html")
 
 
-def register_worker(request):
+def _register_worker(request, worker_type_fixed):
+    """نواة التسجيل المشتركة — كل نوع له مسار مستقل تماماً + تحقق OTP."""
+    FormClass = get_worker_form(worker_type_fixed)
+
     if request.method == "POST":
-        form = WorkerRegisterForm(request.POST)
+        form = FormClass(request.POST, request.FILES)
         if form.is_valid():
-            user = form.save(commit=False)
-            user.role = User.Roles.WORKER
-            user.save()
-            WorkerProfile.objects.create(
-                user=user,
-                profession=form.cleaned_data["profession"],
-                experience_years=form.cleaned_data["experience_years"],
-                bio=form.cleaned_data.get("bio", ""),
-            )
-            login(request, user)
-            messages.success(request, "تم إنشاء حساب عامل بنجاح، أهلاً بك في مهنتي!")
-            return redirect("accounts:dashboard")
+            cd = form.cleaned_data
+            worker_type = worker_type_fixed
+            username_digits = re.sub(r"\D", "", cd.get("phone", ""))
+            if not username_digits:
+                form.add_error("phone", "رقم الهاتف غير صالح.")
+                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type})
+            existing = User.objects.filter(username=username_digits).first()
+            if existing:
+                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
+                if not existing.is_active and existing.role == User.Roles.WORKER:
+                    _issue_otp(request, existing, purpose="register")
+                    messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+                    return redirect("accounts:verify_otp")
+                form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
+                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type})
+            try:
+                with transaction.atomic():
+                    user = form.save(commit=False)
+                    user.role = User.Roles.WORKER
+                    # اسم المستخدم يُولّد تلقائياً من رقم الهاتف (أرقام فقط)
+                    user.username = username_digits
+                    user.full_name = cd.get("full_name", "")
+                    user.phone = cd.get("phone", "")
+                    user.whatsapp = cd.get("whatsapp", "") or cd.get("phone", "")
+                    user.city = cd.get("city", "")
+                    user.email = ""
+                    # الدخول عبر رمز التحقق المرسل للجوال — لا كلمة مرور
+                    user.set_unusable_password()
+                    user.is_active = False  # يُفعَّل بعد التحقق من الرمز
+                    user.save()
+                    profile_kwargs = dict(
+                        user=user,
+                        worker_type=worker_type,
+                        gender=cd.get("gender", ""),
+                        bio=cd.get("bio", ""),
+                        national_id=cd["national_id"],
+                        id_image=cd["id_image"],
+                        how_heard=cd["how_heard"],
+                        district=cd.get("district", ""),
+                        age=cd.get("age") or None,
+                        notes=cd.get("notes", ""),
+                    )
+                    if worker_type == WorkerProfile.WorkerType.PROFESSIONAL:
+                        # بيانات المهني فقط: المهن (من قاعدة البيانات) + سنوات الخبرة
+                        ordered = cd.get("profession_objs", [])
+                        profile_kwargs.update(
+                            profession=ordered[0] if len(ordered) > 0 else None,
+                            profession_2=ordered[1] if len(ordered) > 1 else None,
+                            profession_3=ordered[2] if len(ordered) > 2 else None,
+                            experience_years=cd.get("experience_years", 0) or 0,
+                        )
+                    else:
+                        # بيانات الأكاديمي فقط: التخصصات (من قاعدة البيانات) + الجامعة
+                        specs = cd.get("spec_objs", [])
+                        profile_kwargs.update(
+                            specialization="، ".join(str(s) for s in specs),
+                            spec_main=specs[0] if len(specs) > 0 else None,
+                            spec_second=specs[1] if len(specs) > 1 else None,
+                            university=cd.get("university", ""),
+                            graduation_year=cd.get("graduation_year"),
+                            cv_file=cd.get("cv_file"),
+                        )
+                    WorkerProfile.objects.create(**profile_kwargs)
+            except IntegrityError:
+                form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
+                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type})
+            _issue_otp(request, user, purpose="register")
+            messages.success(request, "تم إنشاء حسابك — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
+            return redirect("accounts:verify_otp")
     else:
-        form = WorkerRegisterForm()
-    return render(request, "accounts/register_worker.html", {"form": form})
+        form = FormClass(initial={"worker_type": worker_type_fixed})
+    return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type_fixed})
+
+
+# ---------- التحقق برمز الجوال (OTP) ----------
+def _make_otp_code():
+    """طوال فترة التطوير: رمز ثابت 1234 — يُستبدل بعشوائي + SMS عند الإطلاق."""
+    if getattr(settings, "OTP_DEV_MODE", True):
+        return getattr(settings, "OTP_DEV_CODE", "1234")
+    return f"{random.randint(1000, 9999)}"
+
+
+def _get_daily_otp_count(phone):
+    """حساب عدد مرات إرسال الرمز لرقم الجوال اليوم لمنع الضغط والـ Spam."""
+    if not phone:
+        return 0
+    digits = re.sub(r"\D", "", str(phone))
+    today_str = timezone.now().strftime("%Y-%m-%d")
+    cache_key = f"otp_daily_{today_str}_{digits}"
+    return cache.get(cache_key, 0)
+
+
+def _increment_daily_otp_count(phone):
+    """زيادة عداد الإرسال اليومي لرقم الجوال."""
+    if not phone:
+        return 0
+    digits = re.sub(r"\D", "", str(phone))
+    today_str = timezone.now().strftime("%Y-%m-%d")
+    cache_key = f"otp_daily_{today_str}_{digits}"
+    current = cache.get(cache_key, 0)
+    cache.set(cache_key, current + 1, timeout=86400)
+    return current + 1
+
+
+def _issue_otp(request, user, purpose="register"):
+    """إصدار رمز وتخزينه في الجلسة مع صلاحية 3 دقائق وفحص الحد اليومي (3 مرات)."""
+    max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
+    current_count = _get_daily_otp_count(user.phone)
+    if current_count >= max_daily:
+        return None
+
+    code = _make_otp_code()
+    expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 3)
+    expires_at = timezone.now() + timedelta(minutes=expiry_minutes)
+
+    request.session["otp_user_id"] = user.pk
+    request.session["otp_phone"] = user.phone
+    request.session["otp_code"] = code
+    request.session["otp_purpose"] = purpose
+    request.session["otp_expires_at"] = expires_at.isoformat()
+
+    _increment_daily_otp_count(user.phone)
+    return code
+
+
+def _clear_otp(request):
+    for key in ("otp_user_id", "otp_phone", "otp_code", "otp_purpose", "otp_expires_at"):
+        request.session.pop(key, None)
+
+
+def verify_otp(request):
+    """شاشة التحقق: صلاحية 3 دقائق، عداد تنازلي، وحد أقصى 3 محاولات يومياً."""
+    user_id = request.session.get("otp_user_id")
+    phone = request.session.get("otp_phone", "")
+    if not user_id:
+        messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
+        return redirect("accounts:otp_login")
+    user = get_object_or_404(User, pk=user_id)
+    dev_mode = getattr(settings, "OTP_DEV_MODE", True)
+
+    expires_raw = request.session.get("otp_expires_at")
+    remaining_seconds = 0
+    if expires_raw:
+        try:
+            from datetime import datetime as _dt
+            exp = _dt.fromisoformat(expires_raw)
+            if timezone.is_naive(exp):
+                exp = timezone.make_aware(exp, timezone.get_current_timezone())
+            remaining_seconds = max(0, int((exp - timezone.now()).total_seconds()))
+        except Exception:
+            remaining_seconds = 0
+
+    max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
+    current_count = _get_daily_otp_count(phone)
+    resends_left = max(0, max_daily - current_count)
+
+    context = {
+        "phone": phone,
+        "remaining_seconds": remaining_seconds,
+        "resends_left": resends_left,
+        "max_daily": max_daily,
+    }
+
+    if request.method == "POST":
+        code = re.sub(r"\D", "", request.POST.get("code", ""))
+        expected = str(request.session.get("otp_code", ""))
+
+        if remaining_seconds <= 0:
+            messages.error(request, "انتهت صلاحية الرمز (3 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
+            return render(request, "accounts/verify_otp.html", context)
+
+        if code and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
+            if not user.is_active:
+                user.is_active = True
+                user.save(update_fields=["is_active"])
+
+            purpose = request.session.get("otp_purpose", "register")
+            _clear_otp(request)
+
+            if purpose in ("register", "reset_password", "set_password"):
+                request.session["set_password_user_id"] = user.pk
+                if purpose == "register":
+                    messages.success(request, f"أهلاً بك يا {user.display_name}! تم تأكيد رقم جوالك، يرجى الآن تعيين كلمة السر لحسابك.")
+                else:
+                    messages.success(request, f"أهلاً بك يا {user.display_name}! تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر الجديدة.")
+                return redirect("accounts:set_password")
+
+            login(request, user)
+            display_name = user.display_name
+            messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
+            return redirect("accounts:dashboard")
+        messages.error(request, "الرمز المدخل غير صحيح — يرجى التأكد وإعادة المحاولة.")
+
+    return render(request, "accounts/verify_otp.html", context)
+
+
+def resend_otp(request):
+    """إعادة إرسال الرمز للجلسة المعلّقة (بحد أقصى 3 مرات باليوم وبعد انتهاء المهلة)."""
+    if request.method != "POST":
+        return redirect("accounts:verify_otp")
+    user_id = request.session.get("otp_user_id")
+    if not user_id:
+        messages.error(request, "لا يوجد تحقق معلّق.")
+        return redirect("accounts:otp_login")
+    user = get_object_or_404(User, pk=user_id)
+    phone = user.phone or request.session.get("otp_phone", "")
+
+    max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
+    current_count = _get_daily_otp_count(phone)
+    if current_count >= max_daily:
+        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم). يرجى المحاولة لاحقاً.")
+        return redirect("accounts:verify_otp")
+
+    purpose = request.session.get("otp_purpose", "register")
+    code = _issue_otp(request, user, purpose=purpose)
+    if code:
+        messages.success(request, "تم إرسال رمز تحقق جديد إلى جوالك.")
+    else:
+        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
+    return redirect("accounts:verify_otp")
+
+
+def otp_login(request):
+    """الدخول برمز التحقق: أدخل رقم الجوال → نرسل الرمز → شاشة التحقق (للعمال وأصحاب المحلات والمؤسسات)."""
+    if request.method == "POST":
+        raw = request.POST.get("phone", "")
+        digits = re.sub(r"\D", "", raw or "")
+        user = User.objects.filter(username=digits).first() or \
+            User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+        if not user or user.role not in (User.Roles.WORKER, User.Roles.SHOP_OWNER, User.Roles.INSTITUTION):
+            messages.error(request, "لا يوجد حساب بهذا الرقم — أنشئ حساباً جديداً أولاً.")
+            return render(request, "accounts/otp_login.html", {})
+        _issue_otp(request, user, purpose="login")
+        messages.success(request, "تم إرسال رمز التحقق إلى جوالك.")
+        return redirect("accounts:verify_otp")
+    return render(request, "accounts/otp_login.html", {})
+
+
+def register_professional(request):
+    """الدخول المستقل لفورم المهن فقط."""
+    return _register_worker(request, WorkerProfile.WorkerType.PROFESSIONAL)
+
+
+def register_academic(request):
+    """الدخول المستقل لفورم الأكاديمي فقط."""
+    return _register_worker(request, WorkerProfile.WorkerType.ACADEMIC)
+
+
+def register_worker(request):
+    """مسار قديم للتوافق — يوجّه حسب ?type= إلى المسار المستقل."""
+    requested = (request.GET.get("type") or request.POST.get("worker_type") or "").strip()
+    if requested == WorkerProfile.WorkerType.PROFESSIONAL:
+        return _register_worker(request, WorkerProfile.WorkerType.PROFESSIONAL)
+    return _register_worker(request, WorkerProfile.WorkerType.ACADEMIC)
 
 
 def register_shop(request):
+    """تسجيل صاحب المحل — نفس دورة العامل: إنشاء حساب غير مفعّل + تحقق OTP."""
     if request.method == "POST":
-        form = ShopRegisterForm(request.POST)
+        form = ShopRegisterForm(request.POST, request.FILES)
         if form.is_valid():
-            user = form.save(commit=False)
-            user.role = User.Roles.SHOP_OWNER
-            user.save()
-            ShopProfile.objects.create(
-                user=user,
-                shop_name=form.cleaned_data["shop_name"],
-                activity_type=form.cleaned_data["activity_type"],
-                address=form.cleaned_data.get("address", ""),
-                description=form.cleaned_data.get("description", ""),
-            )
-            login(request, user)
-            messages.success(request, "تم إنشاء حساب محل بنجاح، أهلاً بك في مهنتي!")
-            return redirect("accounts:dashboard")
+            cd = form.cleaned_data
+            username_digits = re.sub(r"\D", "", cd.get("phone", ""))
+            if not username_digits:
+                form.add_error("phone", "رقم الهاتف غير صالح.")
+                return render(request, "accounts/register_shop.html", {"form": form})
+            existing = User.objects.filter(username=username_digits).first()
+            if existing:
+                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
+                if not existing.is_active and existing.role == User.Roles.SHOP_OWNER:
+                    _issue_otp(request, existing, purpose="register")
+                    messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+                    return redirect("accounts:verify_otp")
+                form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
+                return render(request, "accounts/register_shop.html", {"form": form})
+            try:
+                with transaction.atomic():
+                    user = User(
+                        username=username_digits,
+                        role=User.Roles.SHOP_OWNER,
+                        full_name=cd.get("full_name", ""),
+                        phone=cd.get("phone", ""),
+                        whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
+                        city=cd.get("city", ""),
+                        email="",
+                        is_active=False,  # يُفعَّل بعد التحقق من الرمز
+                    )
+                    user.set_unusable_password()
+                    user.save()
+                    ShopProfile.objects.create(
+                        user=user,
+                        shop_name=cd.get("shop_name", ""),
+                        activity=cd.get("activity"),
+                        address=cd.get("address", ""),
+                        latitude=cd.get("latitude"),
+                        longitude=cd.get("longitude"),
+                        description=cd.get("description", ""),
+                        notes=cd.get("notes", ""),
+                        id_image=cd.get("id_image"),
+                        shop_image=cd.get("shop_image"),
+                        commercial_reg_no=cd.get("commercial_reg_no", ""),
+                    )
+            except IntegrityError:
+                form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
+                return render(request, "accounts/register_shop.html", {"form": form})
+            _issue_otp(request, user, purpose="register")
+            messages.success(request, "تم إنشاء حساب محلك — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
+            return redirect("accounts:verify_otp")
     else:
         form = ShopRegisterForm()
     return render(request, "accounts/register_shop.html", {"form": form})
 
 
-class CustomLoginView(LoginView):
-    template_name = "accounts/login.html"
+def register_institution(request):
+    """تسجيل صاحب المؤسسة التعليمية (مدرسة، معهد، جامعة، أكاديمية، مركز تدريب) مع تحقق OTP."""
+    if request.method == "POST":
+        form = InstitutionRegisterForm(request.POST, request.FILES)
+        if form.is_valid():
+            cd = form.cleaned_data
+            username_digits = re.sub(r"\D", "", cd.get("phone", ""))
+            if not username_digits:
+                form.add_error("phone", "رقم الهاتف غير صالح.")
+                return render(request, "accounts/register_institution.html", {"form": form})
+            existing = User.objects.filter(username=username_digits).first()
+            if existing:
+                if not existing.is_active and existing.role == User.Roles.INSTITUTION:
+                    _issue_otp(request, existing, purpose="register")
+                    messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+                    return redirect("accounts:verify_otp")
+                form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
+                return render(request, "accounts/register_institution.html", {"form": form})
+            try:
+                with transaction.atomic():
+                    user = User(
+                        username=username_digits,
+                        role=User.Roles.INSTITUTION,
+                        full_name=cd.get("full_name", ""),
+                        phone=cd.get("phone", ""),
+                        whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
+                        city=cd.get("city", ""),
+                        email="",
+                        is_active=False,
+                    )
+                    user.set_unusable_password()
+                    user.save()
+                    InstitutionProfile.objects.create(
+                        user=user,
+                        institution_name=cd.get("institution_name", ""),
+                        institution_type=cd.get("institution_type"),
+                        institution_phone=cd.get("phone", ""),
+                        manager_name=cd.get("full_name", ""),
+                        address=cd.get("address", ""),
+                        latitude=cd.get("latitude"),
+                        longitude=cd.get("longitude"),
+                        description=cd.get("description", ""),
+                        notes=cd.get("notes", ""),
+                        commercial_reg_no=cd.get("commercial_reg_no", ""),
+                        id_image=cd.get("id_image"),
+                        institution_image=cd.get("institution_image"),
+                    )
+            except IntegrityError:
+                form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
+                return render(request, "accounts/register_institution.html", {"form": form})
+            _issue_otp(request, user, purpose="register")
+            messages.success(request, "تم إنشاء حساب المؤسسة التعليمية — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
+            return redirect("accounts:verify_otp")
+    else:
+        form = InstitutionRegisterForm()
+    return render(request, "accounts/register_institution.html", {"form": form})
+
+
+def login_view(request):
+    """شاشة تسجيل الدخول الموحدة لجميع المستخدمين برقم الجوال وكلمة السر."""
+    if request.user.is_authenticated:
+        return redirect("accounts:dashboard")
+
+    if request.method == "POST":
+        form = UserLoginForm(request.POST)
+        if form.is_valid():
+            # إذا كان الحساب مسجلاً قديماً بدون كلمة سر
+            if hasattr(form, "user_needs_password_set"):
+                user = form.user_needs_password_set
+                code = _issue_otp(request, user, purpose="set_password")
+                if code:
+                    messages.info(request, "حسابك يحتاج إلى تعيين كلمة سر — تم إرسال رمز التحقق إلى جوالك للمتابعة.")
+                    return redirect("accounts:verify_otp")
+                else:
+                    messages.error(request, "تم استنفاد الحد الأقصى لإرسال الرمز لهذا اليوم (3 مرات).")
+                    return render(request, "accounts/login.html", {"form": form})
+
+            # إذا كان الحساب غير مفعّل
+            if hasattr(form, "user_needs_verification"):
+                user = form.user_needs_verification
+                code = _issue_otp(request, user, purpose="register")
+                if code:
+                    messages.info(request, "حسابك غير موثّق بعد — تم إرسال رمز التحقق إلى جوالك لتأكيد الحساب.")
+                    return redirect("accounts:verify_otp")
+                else:
+                    messages.error(request, "تم استنفاد الحد الأقصى لإرسال الرمز لهذا اليوم (3 مرات).")
+                    return render(request, "accounts/login.html", {"form": form})
+
+            user = form.user_cache
+            login(request, user)
+            display_name = user.display_name
+            messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
+            next_url = request.GET.get("next") or "accounts:dashboard"
+            return redirect(next_url)
+    else:
+        form = UserLoginForm()
+
+    return render(request, "accounts/login.html", {"form": form})
+
+
+def forgot_password_view(request):
+    """شاشة نسيت كلمة السر — إرسال رمز التحقق إلى رقم الجوال بنفس مدة الرمز وحد الـ 3 مرات."""
+    if request.user.is_authenticated:
+        return redirect("accounts:dashboard")
+
+    if request.method == "POST":
+        form = ForgotPasswordForm(request.POST)
+        if form.is_valid():
+            phone = form.cleaned_data["phone"]
+            digits = re.sub(r"\D", "", phone)
+            user = User.objects.filter(username=digits).first() or \
+                   User.objects.filter(phone=phone).first() or \
+                   User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+
+            if not user:
+                form.add_error("phone", "لا يوجد حساب مسجل برقم الجوال هذا. يرجى التأكد أو إنشاء حساب جديد.")
+                return render(request, "accounts/forgot_password.html", {"form": form})
+
+            max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
+            current_count = _get_daily_otp_count(user.phone or phone)
+            if current_count >= max_daily:
+                messages.error(request, f"لقد استنفدت الحد الأقصى لطلب الرمز ({max_daily} مرات في اليوم). يرجى المحاولة غداً أو التواصل مع الدعم.")
+                return render(request, "accounts/forgot_password.html", {"form": form})
+
+            code = _issue_otp(request, user, purpose="reset_password")
+            if code:
+                messages.success(request, "تم إرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
+                return redirect("accounts:verify_otp")
+            else:
+                messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
+    else:
+        form = ForgotPasswordForm()
+
+    return render(request, "accounts/forgot_password.html", {"form": form})
+
+
+def set_password_view(request):
+    """شاشة تعيين كلمة السر وتأكيدها بعد التحقق من رقم الجوال."""
+    user_id = request.session.get("set_password_user_id")
+    if user_id:
+        user = get_object_or_404(User, pk=user_id)
+    elif request.user.is_authenticated:
+        user = request.user
+    else:
+        messages.error(request, "انتهت الجلسة — يرجى تسجيل الدخول أو تأكيد رقم الجوال أولاً.")
+        return redirect("accounts:login")
+
+    if request.method == "POST":
+        form = SetNewPasswordForm(request.POST)
+        if form.is_valid():
+            new_password = form.cleaned_data["password1"]
+            user.set_password(new_password)
+            user.save(update_fields=["password"])
+            request.session.pop("set_password_user_id", None)
+            login(request, user)
+            display_name = user.display_name
+            messages.success(request, f"مرحباً بك يا {display_name}! تم حفظ كلمة السر وتفعيل حسابك بنجاح.")
+            return redirect("accounts:dashboard")
+    else:
+        form = SetNewPasswordForm()
+
+    return render(request, "accounts/set_password.html", {"form": form, "user_obj": user})
+
+
+# للتوافقية
+CustomLoginView = login_view
 
 
 # ---------- لوحة التحكم ----------
 @login_required
 def dashboard(request):
     if request.user.is_worker():
-        # العامل يرى المحلات + الوظائف المفتوحة فقط
-        recent_jobs = Job.objects.filter(status=Job.Status.OPEN)[:5]
-        my_apps = request.user.job_applications.all()[:5]
+        # لوحة العامل: بطاقة طلب وظيفة + إحصائيات + تخصصي + طلباتي الأخيرة
+        from jobs.services import get_activities_for_worker, get_jobs_for_worker
+
+        profile = getattr(request.user, "worker_profile", None)
+        badge = request.user.get_subscription_badge()
+        annotated_activities = get_activities_for_worker(request.user)
+        matched_activities = [a for a in annotated_activities if a["is_matched"]][:6]
+        annotated_jobs = get_jobs_for_worker(request.user)
+        matched_jobs = [r for r in annotated_jobs if r["is_match"]][:5]
+        seek_reqs = request.user.direct_job_requests.select_related("activity", "activity_role")[:5]
+        my_apps = request.user.job_applications.select_related("job")[:5]
         return render(
             request,
             "accounts/dashboard_worker.html",
-            {"recent_jobs": recent_jobs, "my_apps": my_apps},
+            {
+                "badge": badge,
+                "profile": profile,
+                "matched_activities": matched_activities,
+                "matched_count": len(matched_activities),
+                "activities_total": len(annotated_activities),
+                "matched_jobs": matched_jobs,
+                "matched_jobs_total": len([r for r in annotated_jobs if r["is_match"]]),
+                "jobs_total": len(annotated_jobs),
+                "seek_reqs": seek_reqs,
+                "seek_total": request.user.direct_job_requests.count(),
+                "my_apps": my_apps,
+                "apps_total": request.user.job_applications.count(),
+                "has_quota": request.user.has_job_quota(),
+            },
+        )
+    elif request.user.role == User.Roles.INSTITUTION:
+        # المؤسسة التعليمية ترى وظائفها + طلبات الباحثين الموجهة لها
+        from jobs.services import get_seek_inbox_for_employer
+
+        my_jobs = request.user.posted_jobs.all()[:5]
+        full_inbox = get_seek_inbox_for_employer(request.user)
+        return render(
+            request,
+            "accounts/dashboard_institution.html",
+            {"my_jobs": my_jobs, "seek_inbox": full_inbox[:5], "seek_inbox_total": len(full_inbox)},
         )
     else:
-        # صاحب المحل يرى العمال + وظائفه فقط
+        # صاحب المحل: وظائفه + طلبات الباحثين عن نشاطه
+        from jobs.services import get_seek_inbox_for_employer
+
         my_jobs = request.user.posted_jobs.all()[:5]
-        return render(request, "accounts/dashboard_shop.html", {"my_jobs": my_jobs})
+        full_inbox = get_seek_inbox_for_employer(request.user)
+        return render(
+            request,
+            "accounts/dashboard_shop.html",
+            {"my_jobs": my_jobs, "seek_inbox": full_inbox[:5], "seek_inbox_total": len(full_inbox)},
+        )
 
 
 # ---------- القوائم: كل حساب يرى الفئة المعاكسة فقط ----------
 @login_required
 @role_required("worker")
 def shop_list(request):
-    """العامل يرى قائمة المحلات فقط (لا يرى العمال)."""
+    """العامل يرى قائمة المحلات والمؤسسات التعليمية."""
     shops = ShopProfile.objects.select_related("user").all()
-    return render(request, "accounts/shop_list.html", {"shops": shops})
+    institutions = InstitutionProfile.objects.select_related("user", "institution_type").all()
+    return render(
+        request, "accounts/shop_list.html",
+        {"shops": shops, "institutions": institutions}
+    )
 
 
 @login_required
-@role_required("shop_owner")
+@role_required(["shop_owner", "institution"])
 def worker_list(request):
-    """صاحب المحل يرى قائمة العمال فقط (لا يرى المحلات)."""
-    workers = WorkerProfile.objects.select_related("user").filter(user__role=User.Roles.WORKER)
-    profession = request.GET.get("profession", "")
-    city = request.GET.get("city", "")
-    if profession:
-        workers = workers.filter(profession__icontains=profession)
+    """دليل العمال: فقط المنتمون لنشاط صاحب المحل (أدواره الفرعية).
+
+    - مشترك / وضع مجاني: ملفات كاملة قابلة للفتح.
+    - غير مشترك: الاسم الأول + المهنة/التخصص فقط، بلا روابط ولا تفاصيل.
+    """
+    from jobs.services import worker_belongs_to_activity
+
+    workers = WorkerProfile.objects.select_related(
+        "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
+    ).filter(user__role=User.Roles.WORKER)
+    worker_type = (request.GET.get("worker_type") or "").strip()
+    if worker_type in (WorkerProfile.WorkerType.PROFESSIONAL, WorkerProfile.WorkerType.ACADEMIC):
+        workers = workers.filter(worker_type=worker_type)
+    q_text = (request.GET.get("profession", "") or request.GET.get("q", "")).strip()
+    city = request.GET.get("city", "").strip()
+    if q_text:
+        from django.db.models import Q
+        # بحث موحد: للمهني بالمهنة، وللأكاديمي بالتخصص/الجامعة
+        codes = [c for c, label in WorkerProfile.Professions.choices if q_text in label]
+        query = Q(specialization__icontains=q_text) | Q(university__icontains=q_text)
+        if codes:
+            query |= Q(profession__in=codes) | Q(profession_2__in=codes) | Q(profession_3__in=codes)
+        else:
+            query |= Q(profession__icontains=q_text)
+        workers = workers.filter(query)
     if city:
         workers = workers.filter(user__city__icontains=city)
+
+    # النطاق: نشاط صاحب المحل فقط (المؤسسة بلا نشاط ترى الجميع)
+    activity = None
+    try:
+        shop = request.user.shop_profile
+    except Exception:
+        shop = None
+    if shop is not None and getattr(shop, "activity_id", None):
+        from accounts.models import ShopActivity
+
+        activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
+    workers = [w for w in workers if worker_belongs_to_activity(w, activity)]
+
+    counts = {
+        "all": WorkerProfile.objects.filter(user__role=User.Roles.WORKER).count(),
+        "professional": WorkerProfile.objects.filter(
+            user__role=User.Roles.WORKER, worker_type=WorkerProfile.WorkerType.PROFESSIONAL
+        ).count(),
+        "academic": WorkerProfile.objects.filter(
+            user__role=User.Roles.WORKER, worker_type=WorkerProfile.WorkerType.ACADEMIC
+        ).count(),
+    }
     return render(
-        request, "accounts/worker_list.html", {"workers": workers}
+        request, "accounts/worker_list.html",
+        {
+            "workers": workers, "worker_type": worker_type, "counts": counts,
+            "full_access": request.user.has_full_directory_access(),
+            "employer_activity": activity,
+        },
     )
 
 
 @login_required
 def profile_detail(request, username):
-    """عرض بروفايل: يمنع رؤية نفس الفئة (عامل لا يرى عامل، محل لا يرى محل)."""
+    """عرض بروفايل: يمنع رؤية نفس الفئة (عامل لا يرى عامل، صاحب عمل لا يرى صاحب عمل)."""
     profile_user = get_object_or_404(User, username=username)
     if request.user.role == profile_user.role and request.user != profile_user:
         messages.error(request, "لا يمكنك عرض حسابات من نفس فئتك، فقط الفئة المعاكسة.")
         return redirect("accounts:dashboard")
+    # ملفات العمال بتفاصيلها للمشتركين فقط — غير المشترك يرى الاسم والمهنة في الدليل دون فتح
+    if (
+        profile_user.role == User.Roles.WORKER
+        and request.user != profile_user
+        and request.user.is_employer()
+        and not request.user.has_full_directory_access()
+    ):
+        messages.error(request, "🔒 ملفات العمال بتفاصيلها للمشتركين — اشترك لفتح الملفات والتواصل.")
+        return redirect("jobs:subscription_plans")
     return render(request, "accounts/profile_detail.html", {"profile_user": profile_user})
+
+
+@login_required
+def fix_verification(request):
+    """شاشة مراجعة وتصحيح البيانات في حال وجود ملاحظات من فريق الدعم."""
+    user = request.user
+    role = user.role
+
+    # الحساب الموثق مغلق التعديل — لا وصول مباشر بالرابط بعد الاعتماد
+    if user.is_verified() and not user.is_superuser:
+        messages.info(request, "حسابك موثق ومعتمد 🔒 — البيانات الشخصية مغلقة ولا يمكن تعديلها.")
+        return redirect("accounts:dashboard")
+
+    if role == User.Roles.WORKER:
+        profile = getattr(user, "worker_profile", None)
+        if request.method == "POST":
+            form = WorkerCorrectionForm(request.POST, request.FILES)
+            if form.is_valid():
+                cd = form.cleaned_data
+                user.full_name = cd["full_name"]
+                user.city = cd["city"]
+                user.verification_status = User.VerificationStatus.PENDING
+                user.verification_rejection_reason = ""
+                user.verification_issue_field = ""
+                user.save(update_fields=["full_name", "city", "verification_status", "verification_rejection_reason", "verification_issue_field"])
+
+                if profile:
+                    profile.district = cd.get("district", "")
+                    profile.national_id = cd.get("national_id", "")
+                    profile.bio = cd.get("bio", "")
+                    profile.notes = cd.get("notes", "")
+                    if cd.get("gender"):
+                        profile.gender = cd["gender"]
+                    if cd.get("id_image"):
+                        profile.id_image = cd["id_image"]
+                    profile.save()
+                messages.success(request, "تم حفظ التعديلات بنجاح وإرسال حسابك للمراجعة والاعتماد لدى فريق الدعم.")
+                return redirect("accounts:dashboard")
+        else:
+            initial = {
+                "full_name": user.full_name,
+                "city": user.city,
+                "district": profile.district if profile else "",
+                "national_id": profile.national_id if profile else "",
+                "bio": profile.bio if profile else "",
+            }
+            form = WorkerCorrectionForm(initial=initial)
+
+    elif role == User.Roles.SHOP_OWNER:
+        profile = getattr(user, "shop_profile", None)
+        if request.method == "POST":
+            form = ShopCorrectionForm(request.POST, request.FILES)
+            if form.is_valid():
+                cd = form.cleaned_data
+                user.full_name = cd["full_name"]
+                user.city = cd["city"]
+                user.verification_status = User.VerificationStatus.PENDING
+                user.verification_rejection_reason = ""
+                user.verification_issue_field = ""
+                user.save(update_fields=["full_name", "city", "verification_status", "verification_rejection_reason", "verification_issue_field"])
+
+                if profile:
+                    profile.shop_name = cd["shop_name"]
+                    profile.address = cd.get("address", "")
+                    if cd.get("latitude") is not None and cd.get("longitude") is not None:
+                        profile.latitude = cd["latitude"]
+                        profile.longitude = cd["longitude"]
+                    profile.commercial_reg_no = cd.get("commercial_reg_no", "")
+                    if cd.get("id_image"):
+                        profile.id_image = cd["id_image"]
+                    if cd.get("shop_image"):
+                        profile.shop_image = cd["shop_image"]
+                    profile.save()
+                messages.success(request, "تم حفظ التعديلات بنجاح وإرسال حسابك للمراجعة والاعتماد لدى فريق الدعم.")
+                return redirect("accounts:dashboard")
+        else:
+            initial = {
+                "shop_name": profile.shop_name if profile else "",
+                "full_name": user.full_name,
+                "city": user.city,
+                "address": profile.address if profile else "",
+                "latitude": profile.latitude if profile else None,
+                "longitude": profile.longitude if profile else None,
+                "commercial_reg_no": profile.commercial_reg_no if profile else "",
+            }
+            form = ShopCorrectionForm(initial=initial)
+
+    elif role == User.Roles.INSTITUTION:
+        profile = getattr(user, "institution_profile", None)
+        if request.method == "POST":
+            form = InstitutionCorrectionForm(request.POST, request.FILES)
+            if form.is_valid():
+                cd = form.cleaned_data
+                user.full_name = cd["manager_name"]
+                user.city = cd["city"]
+                user.verification_status = User.VerificationStatus.PENDING
+                user.verification_rejection_reason = ""
+                user.verification_issue_field = ""
+                user.save(update_fields=["full_name", "city", "verification_status", "verification_rejection_reason", "verification_issue_field"])
+
+                if profile:
+                    profile.institution_name = cd["institution_name"]
+                    profile.manager_name = cd["manager_name"]
+                    profile.address = cd.get("address", "")
+                    if cd.get("latitude") is not None and cd.get("longitude") is not None:
+                        profile.latitude = cd["latitude"]
+                        profile.longitude = cd["longitude"]
+                    profile.commercial_reg_no = cd.get("commercial_reg_no", "")
+                    if cd.get("id_image"):
+                        profile.id_image = cd["id_image"]
+                    if cd.get("institution_image"):
+                        profile.institution_image = cd["institution_image"]
+                    profile.save()
+                messages.success(request, "تم حفظ التعديلات بنجاح وإرسال حسابك للمراجعة والاعتماد لدى فريق الدعم.")
+                return redirect("accounts:dashboard")
+        else:
+            initial = {
+                "institution_name": profile.institution_name if profile else "",
+                "manager_name": profile.manager_name if profile else user.full_name,
+                "city": user.city,
+                "address": profile.address if profile else "",
+                "latitude": profile.latitude if profile else None,
+                "longitude": profile.longitude if profile else None,
+                "commercial_reg_no": profile.commercial_reg_no if profile else "",
+            }
+            form = InstitutionCorrectionForm(initial=initial)
+    else:
+        messages.info(request, "حسابك لا يحتاج لتصحيح بيانات.")
+        return redirect("accounts:dashboard")
+
+    return render(
+        request,
+        "accounts/fix_verification.html",
+        {
+            "form": form,
+            "user_obj": user,
+            "profile": profile,
+            "issue_field": user.verification_issue_field,
+            "rejection_reason": user.verification_rejection_reason,
+        },
+    )
+

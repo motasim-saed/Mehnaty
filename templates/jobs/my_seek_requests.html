@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}طلباتي الوظيفية — مِهنَتي{% endblock %}
+
+{% block content %}
+<section class="seek-page">
+  <div class="seek-header">
+    <h2 class="seek-title">📋 طلباتي الوظيفية المباشرة</h2>
+    <p class="seek-subtitle">تابع حالة طلباتك التي أرسلتها لأصحاب المحلات والشركات</p>
+
+    <div class="seek-badge {{ badge.class }}">
+      <span>{{ badge.text }}</span>
+    </div>
+  </div>
+
+  <div class="seek-actions" style="margin-bottom:1rem;">
+    <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">➕ طلب وظيفة جديدة</a>
+    <a href="{% url 'jobs:subscription_plans' %}" class="btn btn-outline btn-sm">💎 باقات الاشتراك</a>
+  </div>
+
+  {% if reqs %}
+    <div class="list">
+      {% for r in reqs %}
+        <article class="list-card">
+          <div class="list-card-top">
+            <h3 class="list-card-title">
+              {{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}
+            </h3>
+            <span class="chip {% if r.status == 'hired' %}green{% elif r.status == 'contacted' %}blue{% elif r.status == 'pending' %}amber{% else %}gray{% endif %}">
+              {{ r.get_status_display }}
+            </span>
+          </div>
+          <div class="list-card-meta">
+            {% if r.city %}<span class="chip">📍 {{ r.city }}</span>{% endif %}
+            {% if r.qualification_or_skills %}<span class="chip">🎓 {{ r.qualification_or_skills }}</span>{% endif %}
+            <span class="chip">📅 {{ r.created_at|date:"Y/m/d" }}</span>
+          </div>
+          {% if r.notes %}
+            <p class="list-card-notes">{{ r.notes|truncatewords:20 }}</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">📝</div>
+      <p><strong>لم تقدم أي طلب وظيفي مباشر بعد</strong></p>
+      <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary">ابدأ بطلب وظيفة الآن 🚀</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

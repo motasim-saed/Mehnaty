@@ -1,17 +1,238 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+
+
+class PlatformSettings(models.Model):
+    """إعدادات المنصة والاشتراكات وفترات التجربة المجانية — يتحكم بها الأدمن بالكامل."""
+
+    site_name = models.CharField(max_length=100, default="مِهنَتي", verbose_name="اسم المنصة")
+    free_mode_enabled = models.BooleanField(
+        default=False,
+        verbose_name="تفعيل الوضع المجاني الشامل (مؤقت / تسويقي)",
+        help_text="عند تفعيله، تصبح جميع الطلبات والخدمات ونشر الوظائف مجانية بدون أي قيود لجميع المستخدمين.",
+    )
+    default_free_days = models.PositiveIntegerField(
+        default=30,
+        verbose_name="أيام الفترة التجريبية المجانية للحساب الجديد (يوم)",
+        help_text="عدد الأيام التي يستفيد منها الحساب الجديد فور تسجيله.",
+    )
+    default_free_job_requests = models.PositiveIntegerField(
+        default=1,
+        verbose_name="عدد طلبات الوظائف المجانية للعمال/المتعلمين الجدد",
+        help_text="كم طلب وظيفة مجاني متاح للمستخدم الجديد (الطلب الأول مجاني = 1).",
+    )
+    default_free_job_posts = models.PositiveIntegerField(
+        default=3,
+        verbose_name="عدد إعلانات الوظائف المجانية لأصحاب المحلات/المؤسسات الجدد",
+        help_text="كم إعلان وظيفة يمكن لصاحب العمل نشره مجاناً قبل الحاجة لاشتراك.",
+    )
+    default_free_applicant_unlocks = models.PositiveIntegerField(
+        default=5,
+        verbose_name="عدد المتقدمين المسموح لأصحاب العمل فتح أرقامهم مجاناً",
+        help_text="الحد الأقصى لفتح بيانات وأرقام هواتف المتقدمين قبل الاشتراك.",
+    )
+    support_phone = models.CharField(max_length=50, blank=True, default="770000000", verbose_name="هاتف الدعم والاشتراكات")
+    support_whatsapp = models.CharField(max_length=50, blank=True, default="770000000", verbose_name="واتساب الاشتراكات وتأكيد السداد")
+    max_shop_selections = models.PositiveIntegerField(
+        default=3,
+        verbose_name="أقصى عدد محلات/جهات يختارها العامل عند التقديم",
+        help_text="كم محل أو مؤسسة يمكن للعامل اختيارها في طلب الوظيفة الواحد (0 = بدون تحديد — يختار الكل).",
+    )
+    subscription_terms_note = models.TextField(
+        blank=True,
+        default="الطلب الأول مجاني دائماً لكافة المستخدمين. للاستفادة من طلبات إضافية يرجى تفعيل إحدى باقات الاشتراك.",
+        verbose_name="ملاحظة شروط الاشتراك والأسعار (تظهر للمستخدمين)",
+    )
+
+    class Meta:
+        verbose_name = "⚙️ إعدادات المنصة وفترات التجربة المجانية"
+        verbose_name_plural = "⚙️ إعدادات المنصة وفترات التجربة المجانية"
+
+    def __str__(self):
+        mode = "🟢 مجاني شامل" if self.free_mode_enabled else "💼 نظام الباقات"
+        return f"إعدادات المنصة والاشتراكات — {mode}"
+
+    @classmethod
+    def get_settings(cls):
+        obj, _ = cls.objects.get_or_create(id=1)
+        return obj
+
+
+class SubscriptionPlan(models.Model):
+    """باقات الاشتراكات — يحدد الأدمن السعر وعدد الأيام والحدود والمزايا."""
+
+    class TargetRole(models.TextChoices):
+        ALL = "all", "🌟 لجميع الفئات"
+        WORKER = "worker", "👷 للعمال والباحثين عن عمل"
+        EMPLOYER = "employer", "🏪 لأصحاب المحلات والشركات والمؤسسات"
+
+    name = models.CharField(max_length=150, verbose_name="اسم الباقة")
+    badge = models.CharField(max_length=50, blank=True, default="", verbose_name="شارة الباقة (مثلاً: الأكثر طلباً 🔥)")
+    target_role = models.CharField(
+        max_length=20, choices=TargetRole.choices, default=TargetRole.ALL, verbose_name="الفئة المستهدفة"
+    )
+    duration_days = models.PositiveIntegerField(default=30, verbose_name="مدة الاشتراك (بالأيام)", help_text="مثال: 7، 30، 90، 365")
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="سعر الباقة (ريال)")
+    is_free = models.BooleanField(default=False, verbose_name="باقة مجانية / تجريبية")
+
+    job_requests_limit = models.PositiveIntegerField(
+        default=10,
+        verbose_name="حد طلبات الوظائف المتاحة (0 = غير محدود)",
+        help_text="كم طلب وظيفة مسموح للعامل تقديمه خلال فترة الباقة.",
+    )
+    job_posts_limit = models.PositiveIntegerField(
+        default=5,
+        verbose_name="حد نشر إعلانات الوظائف (0 = غير محدود)",
+        help_text="كم وظيفة يمكن لصاحب العمل نشرها خلال فترة الباقة.",
+    )
+    applicant_unlocks_limit = models.PositiveIntegerField(
+        default=20,
+        verbose_name="حد فتح أرقام المتقدمين والاتصال بهم (0 = غير محدود)",
+        help_text="كم متقدم يمكن لصاحب العمل رؤية أرقام هواتفهم والتواصل معهم.",
+    )
+
+    features = models.TextField(
+        blank=True,
+        verbose_name="مزايا الباقة (سطر لكل ميزة)",
+        help_text="اكتب كل ميزة في سطر منفصل، وستظهر كنقاط مرتبة في صفحة الاشتراك.",
+    )
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة وظاهرة للمستخدمين")
+    order = models.PositiveIntegerField(default=0, verbose_name="ترتيب العرض")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "price", "duration_days"]
+        verbose_name = "باقة اشتراك"
+        verbose_name_plural = "باقات الاشتراكات والأسعار"
+
+    def __str__(self):
+        price_str = "مجانية" if self.is_free or self.price == 0 else f"{self.price:g} ريال"
+        return f"{self.name} ({self.duration_days} يوم — {price_str})"
+
+    def feature_list(self):
+        if not self.features:
+            return []
+        return [f.strip() for f in self.features.splitlines() if f.strip()]
+
+
+class UserSubscription(models.Model):
+    """سجل اشتراكات المستخدمين الفعلية."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "✅ نشط وفعال"
+        EXPIRED = "expired", "⌛ منتهي الصلاحية"
+        CANCELLED = "cancelled", "❌ ملغي"
+
+    user = models.ForeignKey(
+        "accounts.User", on_delete=models.CASCADE, related_name="subscriptions", verbose_name="المستخدم"
+    )
+    plan = models.ForeignKey(
+        SubscriptionPlan, on_delete=models.SET_NULL, null=True, related_name="user_subscriptions", verbose_name="الباقة"
+    )
+    start_date = models.DateTimeField(default=timezone.now, verbose_name="تاريخ بدء الاشتراك")
+    end_date = models.DateTimeField(verbose_name="تاريخ انتهاء الاشتراك")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE, verbose_name="حالة الاشتراك")
+
+    job_requests_used = models.PositiveIntegerField(default=0, verbose_name="الطلبات المستهلكة")
+    job_posts_used = models.PositiveIntegerField(default=0, verbose_name="الوظائف المنشورة المستهلكة")
+    applicant_unlocks_used = models.PositiveIntegerField(default=0, verbose_name="أرقام المتقدمين المفتوحة")
+
+    is_paid = models.BooleanField(default=True, verbose_name="مدفوع / معتمد")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات الإدارة / رقم الحوالة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+        verbose_name = "اشتراك مستخدم"
+        verbose_name_plural = "اشتراكات المستخدمين"
+
+    def __str__(self):
+        return f"{self.user.display_name} — {self.plan.name if self.plan else 'اشتراك مخصص'}"
+
+    def is_valid(self):
+        return self.status == self.Status.ACTIVE and self.end_date >= timezone.now()
+
+    def remaining_days(self):
+        if self.end_date < timezone.now():
+            return 0
+        return max(0, (self.end_date - timezone.now()).days + 1)
 
 
 class User(AbstractUser):
-    """مستخدم مخصص بنوعين فقط: عامل / صاحب محل"""
+    """مستخدم مخصص: عامل / صاحب محل / مؤسسة تعليمية"""
 
     class Roles(models.TextChoices):
-        WORKER = "worker", "عامل / صاحب مهنة"
+        WORKER = "worker", "عامل "
         SHOP_OWNER = "shop_owner", "صاحب محل"
+        INSTITUTION = "institution", "مؤسسة تعليمية  "
+
+    class VerificationStatus(models.TextChoices):
+        PENDING = "pending", "⏳ قيد المراجعة والتوثيق"
+        VERIFIED = "verified", "✅ موثّق ومعتمد"
+        REJECTED = "rejected", "⚠️ يحتاج تصحيح بيانات"
+
+    class IssueField(models.TextChoices):
+        ID_IMAGE = "id_image", "📷 صورة البطاقة / الهوية الشخصية"
+        LOCATION = "location", "📍 الموقع والعنوان الجغرافي"
+        INFO = "info", "✏️ البيانات الشخصية / الاسم"
+        LICENSE = "license", "📄 السجل التجاري / الترخيص"
+        OTHER = "other", "🔍 ملاحظة أخرى"
 
     role = models.CharField(max_length=20, choices=Roles.choices, verbose_name="نوع الحساب")
+    full_name = models.CharField(max_length=150, blank=True, verbose_name="الاسم الكامل")
     phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
-    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة")
+    whatsapp = models.CharField(max_length=20, blank=True, verbose_name="رقم الواتساب (اختياري)")
+    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة / المحافظة")
+
+    # حالة التوثيق والتحقق من فريق الدعم
+    verification_status = models.CharField(
+        max_length=20,
+        choices=VerificationStatus.choices,
+        default=VerificationStatus.PENDING,
+        db_index=True,
+        verbose_name="حالة توثيق الحساب",
+    )
+    verification_rejection_reason = models.TextField(
+        blank=True,
+        verbose_name="رسالة الدعم للمستخدم (سبب طلب التعديل)",
+        help_text="تظهر هذه الرسالة مباشرة للمستخدم في لوحة تحكمه لإرشاده لما يجب تعديله.",
+    )
+    verification_issue_field = models.CharField(
+        max_length=30,
+        choices=IssueField.choices,
+        blank=True,
+        default="",
+        verbose_name="موضع الخلل المحدد",
+        help_text="يحدد الزر التفاعلي المباشر الذي سيظهر للمستخدم لإصلاح المشكلة فوراً.",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ الاعتماد والتوثيق")
+
+    # نظام الرصيد وفترات التجربة المجانية والاشتراكات
+    free_jobs_quota = models.PositiveIntegerField(
+        default=1,
+        verbose_name="رصيد طلبات الوظائف المجانية المتبقية",
+        help_text="الطلب الأول مجاني دائماً، والطلبات الإضافية بعد نفاد الرصيد تتطلب اشتراكاً.",
+    )
+    free_posts_quota = models.PositiveIntegerField(
+        default=3,
+        verbose_name="رصيد إعلانات الوظائف المجانية لأصحاب العمل",
+    )
+    free_trial_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="تاريخ انتهاء الفترة التجريبية المجانية",
+    )
+    is_subscribed = models.BooleanField(
+        default=False,
+        verbose_name="مشترك في باقة مدفوعة",
+    )
+    subscription_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="تاريخ انتهاء الاشتراك",
+    )
 
     def is_worker(self):
         return self.role == self.Roles.WORKER
@@ -19,22 +240,415 @@ class User(AbstractUser):
     def is_shop_owner(self):
         return self.role == self.Roles.SHOP_OWNER
 
+    def is_institution(self):
+        return self.role == self.Roles.INSTITUTION
+
+    def is_employer(self):
+        """صاحب عمل: محل أو مؤسسة تعليمية (كلاهما ينشر وظائف ويبحث عن كوادر)."""
+        return self.role in (self.Roles.SHOP_OWNER, self.Roles.INSTITUTION)
+
+    def is_verified(self):
+        """هل الحساب موثّق ومعتمد من فريق الدعم؟"""
+        return self.verification_status == self.VerificationStatus.VERIFIED or self.is_superuser
+
+    def is_pending_verification(self):
+        """هل الحساب بانتظار المراجعة والتوثيق؟"""
+        return self.verification_status == self.VerificationStatus.PENDING
+
+    def is_rejected_verification(self):
+        """هل تم إرجاع الحساب لوجود خلل في البيانات يحتاج تصحيح؟"""
+        return self.verification_status == self.VerificationStatus.REJECTED
+
+    def get_active_subscription(self):
+        """الحصول على الاشتراك الفعال الساري للمستخدم."""
+        return self.subscriptions.filter(status=UserSubscription.Status.ACTIVE, end_date__gte=timezone.now()).first()
+
+    def has_job_quota(self):
+        """فحص هل يحق للعامل طلب أو التقديم على وظيفة (وضع مجاني، اشتراك ساري، أو رصيد مجاني)."""
+        if self.is_superuser or self.is_staff:
+            return True
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        sub = self.get_active_subscription()
+        if sub:
+            if not sub.plan or sub.plan.job_requests_limit == 0:
+                return True
+            return sub.job_requests_used < sub.plan.job_requests_limit
+        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+            return True
+        return self.free_jobs_quota > 0
+
+    def use_job_quota(self):
+        """خصم طلب واحد من الرصيد أو تسجيله في الاشتراك."""
+        if self.is_superuser or self.is_staff:
+            return True
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        sub = self.get_active_subscription()
+        if sub:
+            sub.job_requests_used += 1
+            sub.save(update_fields=["job_requests_used"])
+            return True
+        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+            return True
+        if self.free_jobs_quota > 0:
+            self.free_jobs_quota -= 1
+            self.save(update_fields=["free_jobs_quota"])
+            return True
+        return False
+
+    def can_post_job(self):
+        """فحص هل يحق لصاحب العمل نشر وظيفة جديدة."""
+        if self.is_superuser or self.is_staff:
+            return True
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        sub = self.get_active_subscription()
+        if sub:
+            if not sub.plan or sub.plan.job_posts_limit == 0:
+                return True
+            return sub.job_posts_used < sub.plan.job_posts_limit
+        if self.free_posts_quota > 0:
+            return True
+        return False
+
+    def use_job_post_quota(self):
+        """خصم إعلان وظيفة واحد من رصيد صاحب العمل."""
+        if self.is_superuser or self.is_staff:
+            return True
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        sub = self.get_active_subscription()
+        if sub:
+            sub.job_posts_used += 1
+            sub.save(update_fields=["job_posts_used"])
+            return True
+        if self.free_posts_quota > 0:
+            self.free_posts_quota -= 1
+            self.save(update_fields=["free_posts_quota"])
+            return True
+        return False
+
+    def has_full_directory_access(self):
+        """وصول كامل لدليل العمال (فتح الملفات والتفاصيل): مشترك، فترة مجانية، أو وضع مجاني."""
+        if self.is_superuser or self.is_staff:
+            return True
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        if self.get_active_subscription() is not None:
+            return True
+        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+            return True
+        if self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
+            return True
+        return False
+
+    def get_subscription_badge(self):
+        """شارة الاشتراك لعرضها في لوحة التحكم."""
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return {"text": "وضع المنصة المجاني 🎁", "class": "badge-free-mode", "is_active": True}
+        sub = self.get_active_subscription()
+        if sub:
+            days = sub.remaining_days()
+            plan_name = sub.plan.name if sub.plan else "اشتراك نشط"
+            return {"text": f"{plan_name} ({days} يوم متبقي) ⭐", "class": "badge-pro", "is_active": True, "sub": sub}
+        if self.free_jobs_quota > 0:
+            return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح) 🎉", "class": "badge-trial", "is_active": True}
+        return {"text": "انتهت الطلبات المجانية — اشترك الآن ⚡", "class": "badge-expired", "is_active": False}
+
+    @property
+    def display_name(self):
+        """الاسم المخصص للمستخدم: اسم المحل للمحل، اسم المؤسسة للمؤسسة، والاسم الكامل للشخص."""
+        if self.role == self.Roles.SHOP_OWNER and hasattr(self, "shop_profile") and self.shop_profile.shop_name:
+            return self.shop_profile.shop_name
+        if self.role == self.Roles.INSTITUTION and hasattr(self, "institution_profile") and self.institution_profile.institution_name:
+            return self.institution_profile.institution_name
+        return self.full_name or self.username
+
+    class Meta:
+        constraints = [
+            # رقم الهاتف فريد (مع السماح بتعدد الفارغ للصفوف القديمة)
+            models.UniqueConstraint(
+                fields=["phone"], condition=~Q(phone=""),
+                name="unique_user_phone_nonblank",
+            ),
+        ]
+
     def __str__(self):
         return f"{self.username} ({self.get_role_display()})"
 
 
-class WorkerProfile(models.Model):
-    """بروفايل العامل - يظهر لأصحاب المحلات فقط"""
+class Profession(models.Model):
+    """المهن والحرف — يدخلها الأدمن من لوحة التحكم وتظهر في فورم التسجيل والبحث."""
 
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="worker_profile")
-    profession = models.CharField(max_length=100, verbose_name="المهنة")
-    experience_years = models.PositiveIntegerField(default=0, verbose_name="سنوات الخبرة")
-    bio = models.TextField(blank=True, verbose_name="نبذة تعريفية")
-    daily_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, verbose_name="الأجر اليومي")
-    is_available = models.BooleanField(default=True, verbose_name="متاح للعمل")
+    code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز (للتوافق)")
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهنة")
+    icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "مهنة"
+        verbose_name_plural = "المهن والحرف"
 
     def __str__(self):
-        return f"{self.user.username} - {self.profession}"
+        return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+
+class Specialization(models.Model):
+    """التخصصات الأكاديمية والعلمية — تدخلها الإدارة وتظهر في فورم تسجيل الأكاديمي."""
+
+    code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز (للتوافق)")
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم التخصص")
+    icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّل")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "تخصص أكاديمي"
+        verbose_name_plural = "التخصصات الأكاديمية"
+
+    def __str__(self):
+        return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+
+class ShopActivity(models.Model):
+    """أنواع الأنشطة التجارية — يدخلها الأدمن وتظهر في فورم تسجيل المحل وطلب الوظائف."""
+
+    name = models.CharField(max_length=150, unique=True, verbose_name="اسم النشاط")
+    icon = models.CharField(max_length=20, blank=True, default="🏪", verbose_name="أيقونة النشاط")
+    description = models.CharField(max_length=255, blank=True, default="", verbose_name="وصف مختصر للنشاط")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّل")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "نشاط تجاري"
+        verbose_name_plural = "الأنشطة التجارية"
+
+    def __str__(self):
+        return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+    def active_roles(self):
+        return self.roles.filter(is_active=True)
+
+
+class ActivityRole(models.Model):
+    """الوظائف الفرعية التابعة لكل نوع نشاط تجاري — يدخلها الأدمن من لوحة التحكم."""
+
+    activity = models.ForeignKey(
+        ShopActivity,
+        on_delete=models.CASCADE,
+        related_name="roles",
+        verbose_name="النشاط التجاري التابع له",
+    )
+    name = models.CharField(max_length=150, verbose_name="اسم الوظيفة الفرعية")
+    icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة")
+    description = models.CharField(max_length=255, blank=True, default="", verbose_name="وصف موجز للوظيفة")
+    is_academic = models.BooleanField(
+        default=False,
+        verbose_name="وظيفة أكاديمية / تتطلب مؤهلاً وتخصصاً",
+        help_text="تظهر أيضاً كفرصة للمتعلمين والأكاديميين عند التقديم والبحث.",
+    )
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["activity", "name"]
+        verbose_name = "وظيفة فرعية لنشاط"
+        verbose_name_plural = "الوظائف الفرعية للأنشطة التجارية"
+        constraints = [
+            models.UniqueConstraint(fields=["activity", "name"], name="unique_activity_role")
+        ]
+
+    def __str__(self):
+        icon_part = f"{self.icon} " if self.icon else ""
+        return f"{icon_part}{self.name} ({self.activity.name})"
+
+
+class InstitutionType(models.Model):
+    """أنواع المؤسسات والجهات التعليمية (جامعة، مدرسة، معهد، أكاديمية...) — يديرها الأدمن في قاعدة البيانات."""
+
+    name = models.CharField(max_length=150, unique=True, verbose_name="نوع الجهة التعليمية")
+    icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّل")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "نوع جهة تعليمية"
+        verbose_name_plural = "أنواع الجهات التعليمية"
+
+    def __str__(self):
+        return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+
+class WorkerProfile(models.Model):
+    """بروفايل العامل - يظهر لأصحاب المحلات والمؤسسات"""
+
+    class Professions(models.TextChoices):
+        PLUMBER = "plumber", "سباك"
+        ELECTRICIAN = "electrician", "كهربائي"
+        CARPENTER = "carpenter", "نجار"
+        BLACKSMITH = "blacksmith", "حداد / لحّام"
+        BUILDER = "builder", "بنّاء / مبلّط"
+        PAINTER = "painter", "دهّان"
+        MECHANIC = "mechanic", "ميكانيكي"
+        AC_TECH = "ac_tech", "فني تبريد وتكييف"
+        PHONE_TECH = "phone_tech", "فني جوالات"
+        DRIVER = "driver", "سائق"
+        TAILOR = "tailor", "خياط"
+        BARBER = "barber", "حلاق"
+        COOK = "cook", "طباخ"
+        CLEANER = "cleaner", "عامل نظافة"
+        LOADER = "loader", "عامل تحميل وتنزيل"
+        OTHER = "other", "مهنة أخرى"
+
+    class HeardSource(models.TextChoices):
+        FRIEND = "friend", "👥 صديق / قريب"
+        SOCIAL = "social", "📱 وسائل التواصل "
+        PASSING_AD = "passing_ad", "📢 إعلان عابر  "
+        GOOGLE = "google", "🔍 بحث في جوجل"
+        SHOP_REFERRAL = "shop_referral", " صاحب محل رشّحني"
+        OTHER = "other", " طريقة أخرى"
+
+    class WorkerType(models.TextChoices):
+        PROFESSIONAL = "professional", "🔧 عامل "
+        ACADEMIC = "academic", "🎓  متعلم"
+
+    class Gender(models.TextChoices):
+        MALE = "male", "ذكر"
+        FEMALE = "female", "أنثى"
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="worker_profile")
+    # نوع المتقدم — يحدد أي بيانات تظهر له
+    worker_type = models.CharField(
+        max_length=20, choices=WorkerType.choices, default=WorkerType.PROFESSIONAL,
+        verbose_name="نوع المتقدم", db_index=True,
+    )
+    gender = models.CharField(
+        max_length=10, choices=Gender.choices, default="", blank=True, db_index=True,
+        verbose_name="الجنس",
+    )
+    # --- البيانات الأكاديمية (للباحث عن عمل) ---
+    specialization = models.CharField(max_length=150, default="", blank=True, verbose_name="التخصص 🎓")
+    spec_main = models.ForeignKey(
+        Specialization, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="primary_academics", verbose_name="التخصص الأساسي ★",
+    )
+    spec_second = models.ForeignKey(
+        Specialization, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="secondary_academics", verbose_name="تخصص ثانٍ (اختياري)",
+    )
+    university = models.CharField(max_length=150, default="", blank=True, verbose_name="الجامعة🏛️")
+    graduation_year = models.PositiveIntegerField(null=True, blank=True, verbose_name="سنة التخرج 🎓")
+    cv_file = models.FileField(upload_to="worker_cvs/", blank=True, verbose_name="السيرة الذاتية (PDF)")
+
+    # المهن — تُدار من قاعدة البيانات (موديل Profession) بواسطة الأدمن
+    profession = models.ForeignKey(
+        Profession, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="primary_workers", verbose_name="المهنة الرئيسية ★",
+    )
+    profession_2 = models.ForeignKey(
+        Profession, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="secondary_workers", verbose_name="مهنة إضافية (2)",
+    )
+    profession_3 = models.ForeignKey(
+        Profession, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="third_workers", verbose_name="مهنة إضافية (3)",
+    )
+    experience_years = models.PositiveIntegerField(default=0, blank=True, verbose_name="سنوات الخبرة")
+    bio = models.TextField(blank=True, verbose_name="نبذة تعريفية")
+    notes = models.TextField(
+        blank=True, verbose_name="ملاحظات إضافية",
+        help_text="إن لم تجد مهنتك في القائمة اختر «مهنة أخرى» واكتب اسم مهنتك هنا.",
+    )
+    daily_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, verbose_name="الأجر اليومي المتوقع")
+
+    # الهوية والتوثيق (الافتراضات للصفوف القديمة فقط — الفورم الجديد يلزم بها)
+    national_id = models.CharField(max_length=20, default="", blank=True, verbose_name="رقم البطاقة الشخصية", db_index=True)
+    id_image = models.ImageField(upload_to="worker_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
+    how_heard = models.CharField(max_length=20, choices=HeardSource.choices, default=HeardSource.OTHER, verbose_name="كيف تعرفت على المنصة؟")
+
+    # بيانات إضافية مهمة
+    district = models.CharField(max_length=100, blank=True, verbose_name="المديرية ")
+    age = models.PositiveIntegerField(null=True, blank=True, verbose_name="العمر")
+
+    class Meta:
+        constraints = [
+            # رقم البطاقة فريد (مع السماح بتعدد الفارغ للصفوف القديمة)
+            models.UniqueConstraint(
+                fields=["national_id"], condition=~Q(national_id=""),
+                name="unique_worker_national_id",
+            ),
+        ]
+
+    def __str__(self):
+        if self.worker_type == self.WorkerType.ACADEMIC and self.specialization:
+            return f"{self.user.username} - {self.specialization} 🎓"
+        if self.profession_id and self.profession:
+            return f"{self.user.username} - {self.profession.name}"
+        return f"{self.user.username} - {self.get_worker_type_display()}"
+
+    def is_professional(self):
+        return self.worker_type == self.WorkerType.PROFESSIONAL
+
+    def is_academic(self):
+        return self.worker_type == self.WorkerType.ACADEMIC
+
+    def gender_display(self):
+        """عرض الجنس — «غير محدد» للحسابات القديمة المسجلة قبل إضافة الحقل."""
+        if self.gender == self.Gender.MALE:
+            return "ذكر"
+        if self.gender == self.Gender.FEMALE:
+            return "أنثى"
+        return "غير محدد"
+
+    def all_professions(self):
+        """قائمة المهن (الرئيسية أولاً) للعرض — فارغة للحسابات الأكاديمية."""
+        profs = []
+        for p in (self.profession, self.profession_2, self.profession_3):
+            if p:
+                profs.append(str(p))
+        return profs
+
+    def all_specializations(self):
+        """قائمة التخصصات (الأساسي أولاً) — من علاقات قاعدة البيانات، ثم النص القديم."""
+        names = []
+        for s in (self.spec_main, self.spec_second):
+            if s and getattr(s, "name", None):
+                names.append(s.name)
+        if not names and self.specialization:
+            names.append(self.specialization)
+        return names
+
+    def save(self, *args, **kwargs):
+        """ضغط صورة البطاقة إلى WebP قبل الحفظ لتقليل الحجم."""
+        from .utils import compress_image_to_webp
+
+        for field_name in ("id_image",):
+            f = getattr(self, field_name, None)
+            if f and getattr(f, "name", None):
+                try:
+                    committed = getattr(f, "_committed", True)
+                    name = str(f.name).lower()
+                    if not committed and not name.endswith(".webp"):
+                        raw = f.file
+                        raw.name = f.name
+                        compressed = compress_image_to_webp(raw)
+                        if compressed is not raw:
+                            f.save(compressed.name, compressed, save=False)
+                except Exception:
+                    continue
+        super().save(*args, **kwargs)
 
 
 class ShopProfile(models.Model):
@@ -42,9 +656,119 @@ class ShopProfile(models.Model):
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="shop_profile")
     shop_name = models.CharField(max_length=150, verbose_name="اسم المحل")
-    activity_type = models.CharField(max_length=150, verbose_name="نوع النشاط التجاري")
+    # نوع النشاط من قاعدة البيانات (يدخله الأدمن) — activity_type القديم للتوافق
+    activity = models.ForeignKey(
+        ShopActivity, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="shops", verbose_name="نوع النشاط التجاري",
+    )
+    activity_type = models.CharField(max_length=150, blank=True, verbose_name="نوع النشاط التجاري (نص)")
     address = models.CharField(max_length=255, blank=True, verbose_name="العنوان")
+    latitude = models.FloatField(null=True, blank=True, verbose_name="خط العرض")
+    longitude = models.FloatField(null=True, blank=True, verbose_name="خط الطول")
     description = models.TextField(blank=True, verbose_name="وصف المحل")
+    notes = models.TextField(
+        blank=True, verbose_name="ملاحظات إضافية",
+        help_text="أي تفاصيل إضافية — وإن كان نشاطك غير موجود بالقائمة اذكره هنا.",
+    )
+    id_image = models.ImageField(upload_to="shop_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
+    shop_image = models.ImageField(upload_to="shop_photos/", blank=True, verbose_name="صورة المحل")
+    commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="رقم السجل التجاري (إن وجد)")
 
     def __str__(self):
         return self.shop_name
+
+    def activity_name(self):
+        """اسم النشاط: من قاعدة البيانات أولاً ثم النص القديم."""
+        if self.activity_id and self.activity:
+            return self.activity.name
+        return self.activity_type or "نشاط عام"
+
+    def maps_url(self):
+        """رابط خرائط جوجل للموقع المحدد."""
+        if self.latitude is not None and self.longitude is not None:
+            return f"https://www.google.com/maps?q={self.latitude},{self.longitude}"
+        return ""
+
+    def save(self, *args, **kwargs):
+        """ضغط صور البطاقة والمحل إلى WebP قبل الحفظ."""
+        from .utils import compress_image_to_webp
+
+        for field_name in ("id_image", "shop_image"):
+            f = getattr(self, field_name, None)
+            if f and getattr(f, "name", None):
+                try:
+                    committed = getattr(f, "_committed", True)
+                    name = str(f.name).lower()
+                    if not committed and not name.endswith(".webp"):
+                        raw = f.file
+                        raw.name = f.name
+                        compressed = compress_image_to_webp(raw)
+                        if compressed is not raw:
+                            f.save(compressed.name, compressed, save=False)
+                except Exception:
+                    continue
+        super().save(*args, **kwargs)
+
+
+class InstitutionProfile(models.Model):
+    """بروفايل المؤسسة التعليمية (مدرسة، جامعة، معهد، أكاديمية، مركز تدريب، إلخ)"""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="institution_profile")
+    institution_name = models.CharField(max_length=150, verbose_name="اسم المؤسسة التعليمية ")
+    institution_type = models.ForeignKey(
+        InstitutionType, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="institutions", verbose_name="نوع الجهة التعليمية",
+    )
+    institution_phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف  ")
+    manager_name = models.CharField(max_length=150, blank=True, verbose_name="اسم  المسؤول")
+    address = models.CharField(max_length=255, blank=True, verbose_name="العنوان التفصيلي")
+    latitude = models.FloatField(null=True, blank=True, verbose_name="خط العرض")
+    longitude = models.FloatField(null=True, blank=True, verbose_name="خط الطول")
+    description = models.TextField(blank=True, verbose_name="نبذة / وصف المؤسسة")
+    notes = models.TextField(
+        blank=True, verbose_name="ملاحظات إضافية",
+        help_text="أي تفاصيل إضافية — وإن كان نوع جهتك غير موجود بالقائمة اذكره هنا.",
+    )
+    commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="الرقم التجاري / رقم الترخيص (اختياري)")
+    id_image = models.ImageField(upload_to="institution_ids/", blank=True, verbose_name="صورة البطاقة الشخصية ")
+    institution_image = models.ImageField(upload_to="institution_photos/", blank=True, verbose_name="صورة للمؤسسة")
+
+    class Meta:
+        verbose_name = "بروفايل مؤسسة تعليمية"
+        verbose_name_plural = "المؤسسات التعليمية"
+
+    def __str__(self):
+        return self.institution_name
+
+    def type_name(self):
+        """اسم نوع المؤسسة من قاعدة البيانات."""
+        if self.institution_type_id and self.institution_type:
+            return str(self.institution_type)
+        return "مؤسسة تعليمية"
+
+    def maps_url(self):
+        """رابط خرائط جوجل للموقع المحدد."""
+        if self.latitude is not None and self.longitude is not None:
+            return f"https://www.google.com/maps?q={self.latitude},{self.longitude}"
+        return ""
+
+    def save(self, *args, **kwargs):
+        """ضغط صورة البطاقة وصورة المؤسسة إلى WebP قبل الحفظ لأقل حجم."""
+        from .utils import compress_image_to_webp
+
+        for field_name in ("id_image", "institution_image"):
+            f = getattr(self, field_name, None)
+            if f and getattr(f, "name", None):
+                try:
+                    committed = getattr(f, "_committed", True)
+                    name = str(f.name).lower()
+                    if not committed and not name.endswith(".webp"):
+                        raw = f.file
+                        raw.name = f.name
+                        compressed = compress_image_to_webp(raw)
+                        if compressed is not raw:
+                            f.save(compressed.name, compressed, save=False)
+                except Exception:
+                    continue
+        super().save(*args, **kwargs)
+

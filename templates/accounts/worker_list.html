@@ -1,34 +1,111 @@
 {% extends 'base.html' %}
+{% block title %}دليل العمال — مِهنَتي{% endblock %}
 {% block content %}
 <div class="page-header">
-  <div><h2>👷 دليل العمال</h2><p>ابحث بالمهنة أو المدينة وتواصل مباشرة</p></div>
+  <div>
+    <h2>👷 دليل العمال</h2>
+    <p>
+      {% if employer_activity %}
+        يعرض المنتمين لنشاطك فقط: <strong>{{ employer_activity.name }}</strong> 🎯
+      {% else %}
+        ابحث بالمهنة أو التخصص أو المدينة وتواصل مباشرة
+      {% endif %}
+    </p>
+  </div>
+  <div class="flex-gap">
+    <span class="chip blue">{{ workers|length }} عامل</span>
+  </div>
 </div>
+
+{% if not full_access %}
+  <div class="alert alert-warning">
+    🔒 وضع المعاينة — يظهر الاسم الأول والمهنة/التخصص فقط.
+    <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك الآن لفتح ملفات العمال والتواصل معهم ⚡</a>
+  </div>
+{% endif %}
+
 <div class="card-box">
   <form method="get" class="search-bar">
-    <input name="profession" placeholder="🔧 ابحث بالمهنة (سباك، كهربائي...)" value="{{ request.GET.profession }}" inputmode="search">
+    <input name="profession" placeholder="🔧 ابحث بالمهنة أو التخصص " value="{{ request.GET.profession }}" inputmode="search">
     <input name="city" placeholder="📍 المدينة" value="{{ request.GET.city }}">
     <button class="btn btn-primary" type="submit">بحث</button>
   </form>
 </div>
+
 {% if workers %}
-  <div class="list">
+  {# كروت الجوال #}
+  <div class="list only-mobile">
     {% for w in workers %}
       <article class="list-card">
         <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' w.user.username %}">{{ w.user.username }}</a></h3>
-          <span class="chip {% if w.is_available %}green{% endif %}">{% if w.is_available %}🟢 متاح{% else %}⚪ مشغول{% endif %}</span>
+          {% if full_access %}
+            <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' w.user.username %}">{{ w.user.full_name|default:w.user.username }}</a></h3>
+          {% else %}
+            {% with name=w.user.full_name|default:w.user.username %}
+              <h3 class="list-card-title">{{ name|truncatewords:1|cut:"…" }}</h3>
+            {% endwith %}
+          {% endif %}
+          <span class="chip {% if w.worker_type == 'academic' %}blue{% else %}green{% endif %}">
+            {% if w.worker_type == 'academic' %}🎓 أكاديمي{% else %}🔧 مهني{% endif %}
+          </span>
         </div>
         <div class="list-card-meta">
-          <span class="chip">🔧 {{ w.profession }}</span>
-          <span class="chip">⭐ {{ w.experience_years }} سنوات خبرة</span>
+          {% if w.worker_type == 'academic' %}
+            {% if w.specialization %}<span class="chip">🎓 {{ w.specialization }}</span>{% endif %}
+            {% if w.university %}<span class="chip">🏛️ {{ w.university }}{% if w.graduation_year %} — {{ w.graduation_year }}{% endif %}</span>{% endif %}
+          {% else %}
+            {% if w.profession %}<span class="chip">🔧 {{ w.profession.name }}</span>{% endif %}
+            {% if w.profession_2 %}<span class="chip">+ {{ w.profession_2.name }}</span>{% endif %}
+            {% if w.experience_years %}<span class="chip">⭐ {{ w.experience_years }} سنوات خبرة</span>{% endif %}
+          {% endif %}
+          {% if w.user.city %}<span class="chip">📍 {{ w.user.city }}</span>{% endif %}
         </div>
-        <div class="list-card-actions">
-          <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
-        </div>
+        {% if full_access %}
+          <div class="list-card-actions">
+            <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
+            {% if w.cv_file %}<a class="btn btn-outline btn-sm" href="{{ w.cv_file.url }}" target="_blank">📄 السيرة الذاتية</a>{% endif %}
+          </div>
+        {% else %}
+          <div class="list-card-meta"><span class="chip">🔒 الملف الكامل للمشتركين</span></div>
+        {% endif %}
       </article>
     {% endfor %}
   </div>
+
+  {# جدول اللابتوب #}
+  <div class="table-responsive only-desktop">
+    <table>
+      <tr><th>الاسم</th><th>النوع</th><th>المهنة / التخصص</th><th>المدينة</th><th>إجراء</th></tr>
+      {% for w in workers %}
+        <tr>
+          <td>
+            {% if full_access %}
+              <a href="{% url 'accounts:profile_detail' w.user.username %}">{{ w.user.full_name|default:w.user.username }}</a>
+            {% else %}
+              {% with name=w.user.full_name|default:w.user.username %}{{ name|truncatewords:1|cut:"…" }}{% endwith %}
+            {% endif %}
+          </td>
+          <td>{% if w.worker_type == 'academic' %}🎓 أكاديمي{% else %}🔧 مهني{% endif %}</td>
+          <td>
+            {% if w.worker_type == 'academic' %}{{ w.specialization|default:"—" }}{% else %}{{ w.profession.name|default:"—" }}{% endif %}
+          </td>
+          <td>{{ w.user.city|default:"—" }}</td>
+          <td>
+            {% if full_access %}
+              <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
+            {% else %}
+              <span>🔒</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
 {% else %}
-  <div class="empty"><div class="empty-icon">👷</div><p><strong>لا يوجد عمال مطابقون</strong> — جرّب بحثاً مختلفاً.</p></div>
+  <div class="empty">
+    <div class="empty-icon">👷</div>
+    <p><strong>لا يوجد عمال منتمون لنشاطك حالياً</strong></p>
+    <p>عند تسجيل عمال بنفس وظائف نشاطك سيظهرون هنا فوراً.</p>
+  </div>
 {% endif %}
 {% endblock %}

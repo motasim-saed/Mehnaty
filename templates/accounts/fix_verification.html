@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}تصحيح بيانات التوثيق - مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper fix-wrap">
+  <div class="auth-card fix-card">
+    
+    <div class="auth-header fix-header">
+      <div class="fix-emoji">🛠️</div>
+      <h2 class="fix-title">تصحيح وتحديث بيانات الحساب</h2>
+      <p class="fix-sub">قم بتعديل البيانات المطلوبة أدناه ليتم اعتماد حسابك فوراً من فريق الدعم.</p>
+    </div>
+
+    {% if rejection_reason %}
+      <div class="fix-alert-support">
+        <div class="fix-alert-head">
+          <span>⚠️</span>
+          <span>ملاحظة فريق الدعم:</span>
+        </div>
+        <p class="fix-alert-body">
+          {{ rejection_reason }}
+        </p>
+      </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" novalidate class="fix-verif-form">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="form-errors fix-errors">
+          {% for error in form.non_field_errors %}
+            <p class="mt-0">{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="form-grid fix-grid">
+        {% for field in form %}
+          {% if not field.is_hidden %}
+            <div class="form-group {% if field.name == issue_field %}highlighted-issue-field{% endif %} fix-field">
+              <label for="{{ field.id_for_label }}" class="fix-label">
+                {{ field.label }}
+                {% if field.field.required %}<span class="danger-star">*</span>{% endif %}
+              </label>
+              
+              {{ field }}
+
+              {% if field.help_text %}
+                <small class="help-muted">{{ field.help_text }}</small>
+              {% endif %}
+
+              {% if field.errors %}
+                <div class="fix-field-error">
+                  {% for error in field.errors %}
+                    <span>{{ error }}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          {% else %}
+            {{ field }}
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <div class="fix-actions">
+        <button type="submit" class="btn btn-primary fix-submit">
+          ✓ حفظ التعديلات وإرسال الحساب للتوثيق
+        </button>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-ghost fix-back">
+          العودة للوحة التحكم
+        </a>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+
+{% endblock %}

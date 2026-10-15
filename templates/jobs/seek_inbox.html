@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}طلبات الباحثين — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>📥 طلبات الباحثين عن عمل</h2>
+    <p>كل من طلب نشاطك التجاري يصلك هنا — راجع ملفه ثم تواصل أو وظّف أو أغلق</p>
+  </div>
+  <div class="flex-gap">
+    <span class="chip blue">{{ total }} طلب</span>
+  </div>
+</div>
+
+{% if inbox %}
+  <div class="list">
+    {% for item in inbox %}
+      {% with r=item.request %}
+      <article class="list-card">
+        <div class="list-card-top">
+          <h3 class="list-card-title">
+            <a href="{% url 'accounts:profile_detail' r.user.username %}">👤 {{ r.user.display_name }}</a>
+          </h3>
+          <span class="chip {% if r.status == 'contacted' %}blue{% else %}amber{% endif %}">{{ r.get_status_display }}</span>
+        </div>
+        {% if item.is_match %}
+          <div class="list-card-meta"><span class="chip green">🎯 {{ item.reasons|join:" • " }}</span></div>
+        {% endif %}
+        <div class="list-card-meta">
+          <span class="chip">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</span>
+          {% if r.city %}<span class="chip">📍 {{ r.city }}</span>{% endif %}
+          {% if r.qualification_or_skills %}<span class="chip">🎓 {{ r.qualification_or_skills }}</span>{% endif %}
+          <span class="chip">📅 {{ r.created_at|date:"Y/m/d" }}</span>
+        </div>
+        {% if r.notes %}<p class="quote-muted">“{{ r.notes|truncatewords:25 }}”</p>{% endif %}
+        <div class="list-card-actions">
+          <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' r.user.username %}">👁️ عرض الملف</a>
+          {% if r.status == 'pending' %}
+            <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_decision' r.pk 'contact' %}">📞 تواصل</a>
+          {% endif %}
+          <a class="btn btn-green btn-sm" href="{% url 'jobs:seek_decision' r.pk 'hire' %}">🎉 توظيف</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_decision' r.pk 'close' %}">إغلاق</a>
+        </div>
+      </article>
+      {% endwith %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <div class="empty-icon">📭</div>
+    <p><strong>لا توجد طلبات موجهة لنشاطك حالياً</strong></p>
+    <p>عندما يطلب باحث العمل نشاطك التجاري سيظهر هنا فوراً.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -8,18 +8,27 @@ from .api import ShopListAPI, WorkerListAPI
 app_name = "accounts"
 
 router = DefaultRouter()
-router.register("api/workers", WorkerListAPI, basename="api-workers")
-router.register("api/shops", ShopListAPI, basename="api-shops")
+router.register("workers", WorkerListAPI, basename="api-workers")
+router.register("shops", ShopListAPI, basename="api-shops")
 
 urlpatterns = [
     path("register/", views.register_choice, name="register_choice"),
+    # دخول مستقل لكل فورم: المهن لحاله والأكاديمي لحاله
+    path("register/professional/", views.register_professional, name="register_professional"),
+    path("register/academic/", views.register_academic, name="register_academic"),
     path("register/worker/", views.register_worker, name="register_worker"),
     path("register/shop/", views.register_shop, name="register_shop"),
-    path("login/", views.CustomLoginView.as_view(), name="login"),
-    path("logout/", LogoutView.as_view(), name="logout"),
+    path("register/institution/", views.register_institution, name="register_institution"),
+    path("verify/", views.verify_otp, name="verify_otp"),
+    path("verify/resend/", views.resend_otp, name="resend_otp"),
+    path("login/", views.login_view, name="login"),
+    path("forgot-password/", views.forgot_password_view, name="forgot_password"),
+    path("set-password/", views.set_password_view, name="set_password"),
+    path("logout/", LogoutView.as_view(next_page="home"), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("verification/fix/", views.fix_verification, name="fix_verification"),
     path("shops/", views.shop_list, name="shop_list"),  # للعمال فقط
-    path("workers/", views.worker_list, name="worker_list"),  # لأصحاب المحلات فقط
+    path("workers/", views.worker_list, name="worker_list"),  # لأصحاب المحلات والمؤسسات
     path("u/<str:username>/", views.profile_detail, name="profile_detail"),
-    path("", include(router.urls)),
+    path("api/", include(router.urls)),
 ]

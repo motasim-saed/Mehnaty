@@ -1,10 +1,170 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}تسجيل صاحب محل - مِهنَتي{% endblock %}
+
+{% block extra_head %}
+{# CSS في static/css/maps.css — لا توجد أنماط مضمنة هنا #}
+{% endblock %}
+
 {% block content %}
-<div class="auth-wrap">
-  <div class="auth-card">
-    <h2>🏪 تسجيل صاحب محل</h2>
-    <p class="muted">انشر طلبات التوظيف واستقبل الحرفيين الموثوقين.</p>
-    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-secondary" type="submit">إنشاء الحساب</button></form>
+<div class="auth-wrap auth-wrap-wide">
+
+  <div class="page-header page-header-centered">
+    <h2 class="page-title-lg">🏪 تسجيل صاحب محل</h2>
+    <p class="page-sub-muted">انشر طلبات التوظيف واستقبل الحرفيين الموثوقين — التحقق برمز الجوال.</p>
   </div>
+
+  <form method="post" enctype="multipart/form-data" class="worker-form" id="shopRegisterForm" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {# ===== 1) البيانات الأساسية ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap"><h3> البيانات الأساسية</h3></div>
+      <div class="form-group">
+        <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+        {{ form.full_name }}
+        {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors }}</div>{% endif %}
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+          {{ form.phone }}
+          {% if form.phone.help_text %}<small class="helptext">{{ form.phone.help_text }}</small>{% endif %}
+          {% if form.phone.errors %}<div class="field-error">{{ form.phone.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.whatsapp.id_for_label }}">{{ form.whatsapp.label }}</label>
+          {{ form.whatsapp }}
+          {% if form.whatsapp.errors %}<div class="field-error">{{ form.whatsapp.errors }}</div>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    {# ===== 2) بيانات المحل ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap"><h3> بيانات المحل</h3></div>
+      <div class="form-group">
+        <label for="{{ form.shop_name.id_for_label }}">{{ form.shop_name.label }}</label>
+        {{ form.shop_name }}
+        {% if form.shop_name.errors %}<div class="field-error">{{ form.shop_name.errors }}</div>{% endif %}
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="{{ form.activity.id_for_label }}">{{ form.activity.label }}</label>
+          {{ form.activity }}
+          {% if form.activity.errors %}<div class="field-error">{{ form.activity.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
+          {{ form.city }}
+          {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+        {{ form.description }}
+        {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label for="{{ form.commercial_reg_no.id_for_label }}">{{ form.commercial_reg_no.label }}</label>
+        {{ form.commercial_reg_no }}
+        {% if form.commercial_reg_no.errors %}<div class="field-error">{{ form.commercial_reg_no.errors }}</div>{% endif %}
+      </div>
+    </section>
+
+    {# ===== 3) موقع المحل والعنوان ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>📍 موقع المحل وعنوانه</h3>
+      </div>
+
+      {# زر واحد أساسي يفتح خرائط جوجل ويثبت الدبوس ويلصق الرابط تلقائياً #}
+      <div class="maps-center-block">
+        <button type="button" id="btnOpenAndPinMaps" class="btn-main-maps">
+          <span id="mapsBtnIcon">🗺️</span>
+          <span id="mapsBtnText">تحديد الموقع</span>
+        </button>
+        <div id="mapsStatusMsg" class="maps-status is-success is-hidden"></div>
+      </div>
+
+      {# خانة رابط الخريطة مع زر اللصق السريع #}
+      <div class="form-group form-group-tight">
+        <label for="id_maps_link" class="maps-label-sub">
+          <span>{{ form.maps_link.label }}</span>
+        </label>
+        <div class="input-action-group">
+          {{ form.maps_link }}
+          <button type="button" id="btnPasteAction" class="btn-inline-paste is-paste" title="لصق الرابط من الحافظة">
+            <span class="paste-ico">📋</span>
+            <span class="paste-txt">لصق</span>
+          </button>
+        </div>
+        {% if form.maps_link.help_text %}<small class="helptext">{{ form.maps_link.help_text }}</small>{% endif %}
+        {% if form.maps_link.errors %}<div class="field-error">{{ form.maps_link.errors }}</div>{% endif %}
+      </div>
+
+      {{ form.latitude }}{{ form.longitude }}
+      {% if form.latitude.errors %}<div class="field-error">{{ form.latitude.errors }}</div>{% endif %}
+      {% if form.longitude.errors %}<div class="field-error">{{ form.longitude.errors }}</div>{% endif %}
+
+      {# خانة العنوان الوصفي المكتوب #}
+      <div class="form-group form-group-top">
+        <label for="id_address">
+          <span>{{ form.address.label }}</span>
+          <span class="optional-hint">(اختياري)</span>
+        </label>
+        {{ form.address }}
+        {% if form.address.help_text %}<small class="helptext">{{ form.address.help_text }}</small>{% endif %}
+        {% if form.address.errors %}<div class="field-error">{{ form.address.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group form-group-top">
+        <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+        {{ form.notes }}
+        {% if form.notes.help_text %}<small class="helptext">{{ form.notes.help_text }}</small>{% endif %}
+        {% if form.notes.errors %}<div class="field-error">{{ form.notes.errors }}</div>{% endif %}
+      </div>
+    </section>
+
+    {# ===== 4) الصور والتوثيق ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>📷 الصور والتوثيق</h3>
+        <!-- <p class="sec-hint">صورة البطاقة + صورة واجهة المحل — تُضغط تلقائياً إلى WebP (بحد أقصى 5MB).</p> -->
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="{{ form.id_image.id_for_label }}">{{ form.id_image.label }}</label>
+          <div class="upload-preview" id="idPreview"></div>
+          {{ form.id_image }}
+          {% if form.id_image.help_text %}<small class="helptext">{{ form.id_image.help_text }}</small>{% endif %}
+          {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.shop_image.id_for_label }}">{{ form.shop_image.label }}</label>
+          <div class="upload-preview" id="shopPreview"></div>
+          {{ form.shop_image }}
+          {% if form.shop_image.help_text %}<small class="helptext">{{ form.shop_image.help_text }}</small>{% endif %}
+          {% if form.shop_image.errors %}<div class="field-error">{{ form.shop_image.errors }}</div>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    <div class="form-submit-wrap form-submit-gap">
+      <button class="btn btn-secondary btn-lg submit-register-btn" type="submit">
+        <span>إنشاء حساب  </span>
+        <span class="btn-arr">←</span>
+      </button>
+      <p class="muted form-note-centered">بعد الإنشاء ستصلك شاشة لتأكيد رقم الجوال برمز التحقق.</p>
+    </div>
+  </form>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/shop_register.js' %}?v=7.3" defer></script>
 {% endblock %}

@@ -16,10 +16,8 @@ class JobViewSet(viewsets.ModelViewSet):
             return Job.objects.filter(status=Job.Status.OPEN)
         return Job.objects.filter(shop_owner=user)
 
-    def perform_create(self, request=None, *args, **kwargs):
+    def perform_create(self, serializer):
         user = self.request.user
         if not user.is_shop_owner():
             raise PermissionDenied("فقط أصحاب المحلات يمكنهم نشر وظائف.")
-        kwargs_serializer = self.get_serializer(data=self.request.data)
-        kwargs_serializer.is_valid(raise_exception=True)
-        kwargs_serializer.save(shop_owner=user)
+        serializer.save(shop_owner=user)

@@ -1,0 +1,61 @@
+/* ==========================================================================
+   fix_verification.css — مستخرج من templates/accounts/fix_verification.html
+   ========================================================================== */
+.highlighted-issue-field {
+  background: #fffbeb;
+  border: 1.5px dashed #f59e0b;
+  padding: 0.85rem;
+  border-radius: 8px;
+}
+.fix-verif-form .form-group input,
+.fix-verif-form .form-group textarea,
+.fix-verif-form .form-group select {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  box-sizing: border-box;
+}
+.fix-verif-form .form-group input:focus,
+.fix-verif-form .form-group textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+/* بدائل style="" المتكررة في نفس الصفحة */
+.fix-wrap { max-width: 680px; margin: 1.5rem auto; }
+.fix-card { padding: 2rem; }
+.fix-header { text-align: center; margin-bottom: 1.5rem; }
+.fix-emoji { font-size: 2.5rem; margin-bottom: 0.5rem; }
+.fix-title { font-size: 1.4rem; font-weight: 800; color: #1e293b; }
+.fix-sub { color: #64748b; font-size: 0.95rem; }
+.fix-alert-support {
+  background: #fef2f2; border: 1px solid #fecaca;
+  border-right: 4px solid #ef4444; border-radius: 8px;
+  padding: 1rem; margin-bottom: 1.5rem;
+}
+.fix-alert-head { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: #991b1b; margin-bottom: 0.25rem; }
+.fix-alert-body { color: #7f1d1d; margin: 0; font-size: 0.95rem; line-height: 1.5; }
+.fix-errors { background: #fee2e2; border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; color: #b91c1c; }
+.fix-errors p { margin: 0; }
+.fix-grid { display: flex; flex-direction: column; gap: 1.25rem; }
+.fix-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.fix-label { font-weight: 700; font-size: 0.95rem; color: #334155; }
+.fix-req { color: #ef4444; }
+.fix-help { color: #64748b; font-size: 0.85rem; }
+.fix-field-error { color: #dc2626; font-size: 0.85rem; font-weight: 600; }
+.fix-actions { margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.fix-submit { width: 100%; padding: 0.85rem; font-size: 1.05rem; font-weight: 700; border-radius: 8px; }
+.fix-back { width: 100%; text-align: center; border-radius: 8px; }
+
+/* شارة القفل بعد التوثيق — بديل زر التعديل (غير قابلة للنقر) */
+.locked-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.45rem 1rem; border-radius: 10px;
+  background: #f1f5f9; color: var(--slate-500);
+  border: 1px dashed #cbd5e1;
+  font-size: 0.85rem; font-weight: 700; cursor: not-allowed;
+}

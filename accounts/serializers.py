@@ -15,7 +15,8 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WorkerProfile
-        fields = "__all__"
+        # إخفاء بيانات التوثيق الحساسة — لا تظهر أبداً في الـ API
+        exclude = ["national_id", "id_image"]
 
 
 class ShopProfileSerializer(serializers.ModelSerializer):

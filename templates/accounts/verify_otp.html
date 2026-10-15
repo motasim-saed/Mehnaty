@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}توثيق رقم الجوال — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="auth-wrap auth-wrap-medium">
+  <div class="auth-card auth-card-centered auth-card-centered-sm">
+
+    <div class="auth-icon-circle">📱</div>
+
+    <h2 class="auth-title auth-title-sm">تأكيد رقم الجوال</h2>
+
+    <p class="auth-sub-600">
+      تم إرسال رمز التحقق إلى الرقم
+      {% if phone %}<strong dir="ltr" class="otp-phone">{{ phone }}</strong>{% endif %}
+      <br>أدخل الرمز المكون من 4 أرقام لتأكيد حسابك:
+    </p>
+
+    {# نموذج إدخال رمز التحقق #}
+    <form method="post" id="otpForm" novalidate class="otp-form-gap">
+      {% csrf_token %}
+      <div class="form-group form-group-gap-lg">
+        <label for="id_code" class="form-label-bold">رمز التحقق</label>
+        <input type="text" name="code" id="id_code" inputmode="numeric" dir="ltr"
+               placeholder="• • • •" maxlength="6" autocomplete="one-time-code" required autofocus
+               class="otp-input">
+      </div>
+
+      {# مؤقت العد التنازلي — القيم تُمرر عبر data-attributes بدون JS مضمن #}
+      <div id="otpTimerRoot" data-remaining="{{ remaining_seconds|default:180 }}" data-resends-left="{{ resends_left|default:3 }}" hidden></div>
+      <div id="timerContainer" class="otp-timer">
+        <span>⏱️ تنتهي صلاحية الرمز خلال:</span>
+        <span id="countdownTimer" class="otp-timer-num">--:--</span>
+      </div>
+
+      <button class="btn btn-primary btn-lg btn-submit-block" type="submit">
+        <span>تأكيد الرمز والدخول</span>
+        <span class="btn-arrow-gap">←</span>
+      </button>
+    </form>
+
+    {# نموذج إعادة إرسال الرمز #}
+    <div class="otp-divider">
+      <form method="post" action="{% url 'accounts:resend_otp' %}" id="resendForm">
+        {% csrf_token %}
+        <button class="btn btn-outline btn-sm resend-btn is-disabled" type="submit" id="resendBtn" disabled>
+          <span id="resendBtnText">إعادة إرسال الرمز (انتظر 03:00)</span>
+        </button>
+      </form>
+
+      <p class="otp-note">
+        {% if resends_left > 0 %}
+          متبقي لك <strong>{{ resends_left }}</strong> من {{ max_daily }} محاولات إرسال اليوم.
+        {% else %}
+          <span class="otp-note-danger">استنفدت الحد الأقصى لمحاولات الإرسال لهذا اليوم ({{ max_daily }} مرات).</span>
+        {% endif %}
+      </p>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/otp_timer.js' %}?v=7.3" defer></script>
+{% endblock %}

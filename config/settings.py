@@ -61,9 +61,11 @@ WSGI_APPLICATION = "config.wsgi.application"
 # ---------- Database: Supabase ----------
 # ضع في ملف .env السطر التالي (من Supabase -> Project Settings -> Database -> Connection string):
 # DATABASE_URL=postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres
+# للتطوير المحلي بدون إنترنت: ضع USE_SQLITE=True في .env فيتجاهل DATABASE_URL ويستخدم db.sqlite3.
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+USE_SQLITE = os.getenv("USE_SQLITE", "False") == "True"
 
-if DATABASE_URL:
+if DATABASE_URL and not USE_SQLITE:
     import dj_database_url
 
     DATABASES = {
@@ -79,6 +81,15 @@ else:
 
 AUTH_USER_MODEL = "accounts.User"
 
+# الكاش الداخلي عالي السرعة (Ultra-Fast In-Memory Cache)
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "mehnaty-fast-cache",
+        "TIMEOUT": 3600,
+    }
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -91,14 +102,33 @@ TIME_ZONE = "Asia/Aden"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# الحماية الأساسية للإطلاق
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True") == "True"
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "home"
+
+# التحقق برمز الجوال (OTP) — مدة الصلاحية 3 دقائق وحد الإرسال 3 مرات باليوم
+OTP_DEV_MODE = DEBUG  # طوال فترة التطوير: True — عند الإطلاق: False
+OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "1234")  # الرمز للتطوير الداخلي
+OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "3"))  # 3 دقائق فقط
+OTP_MAX_DAILY_RESENDS = int(os.getenv("OTP_MAX_DAILY_RESENDS", "3"))  # حد أقصى 3 مرات يومياً
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

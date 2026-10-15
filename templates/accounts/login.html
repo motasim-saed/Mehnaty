@@ -1,11 +1,67 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}تسجيل الدخول — مِهنَتي{% endblock %}
+
 {% block content %}
-<div class="auth-wrap">
-  <div class="auth-card">
-    <h2>👋 أهلاً بعودتك</h2>
-    <p class="muted">سجّل الدخول للوصول إلى لوحتك ومتابعة أعمالك.</p>
-    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">دخول</button></form>
-    <p style="text-align:center;margin:1rem 0 0;font-size:.9rem">ليس لديك حساب؟ <a href="{% url 'accounts:register_choice' %}" style="font-weight:700">أنشئ حساباً مجاناً</a></p>
+<div class="auth-wrap auth-wrap-narrow">
+  <div class="auth-card auth-card-centered">
+
+    <div class="auth-icon-circle">🔐</div>
+
+    <h2 class="auth-title">تسجيل الدخول</h2>
+
+    <p class="auth-sub">أدخل رقم الجوال وكلمة السر للوصول إلى حسابك</p>
+
+    <form method="post" id="loginForm" novalidate class="auth-form-rtl">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-error auth-alert-gap">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      {# حقل رقم الجوال #}
+      <div class="form-group form-group-gap">
+        <label for="id_phone" class="form-label-bold">📱 {{ form.phone.label }}</label>
+        {{ form.phone }}
+        {% if form.phone.errors %}
+          <div class="field-error">{{ form.phone.errors }}</div>
+        {% endif %}
+      </div>
+
+      {# حقل كلمة السر #}
+      <div class="form-group form-group-gap-sm">
+        <div class="form-label-row">
+          <label for="id_password" class="form-label-bold-sm">🔒 {{ form.password.label }}</label>
+          <a href="{% url 'accounts:forgot_password' %}" class="forgot-link">نسيت كلمة السر؟</a>
+        </div>
+        <div class="pwd-wrap">
+          {{ form.password }}
+          <button type="button" id="togglePassword" class="pwd-toggle-btn" title="إظهار / إخفاء">👁️</button>
+        </div>
+        {% if form.password.errors %}
+          <div class="field-error">{{ form.password.errors }}</div>
+        {% endif %}
+      </div>
+
+      <button class="btn btn-primary btn-lg btn-submit-block" type="submit">
+        <span>تسجيل الدخول</span>
+        <span class="btn-arrow-gap">←</span>
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <p class="auth-footer-text">
+        ليس لديك حساب بعد؟
+        <a href="{% url 'accounts:register_choice' %}" class="auth-footer-link">أنشئ حسابك الآن ✨</a>
+      </p>
+    </div>
+
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/login.js' %}?v=7.3" defer></script>
 {% endblock %}

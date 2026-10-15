@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}الدخول برمز التحقق — مِهنَتي{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card simple-centered">
+    <h2> الدخول برمز التحقق</h2>
+    <p class="muted">مخصصة لحسابات العمال — أدخل رقم جوالك وسنرسل لك رمزاً من 4 أرقام.</p>
+    <form method="post" class="mt-1">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="id_phone">رقم الجوال</label>
+        <input type="tel" name="phone" id="id_phone" dir="ltr" inputmode="tel"
+               placeholder="77XXXXXXXX" required class="centered-box">
+      </div>
+      <button class="btn btn-primary btn-lg" type="submit" class="w-full form-group-top">إرسال الرمز ←</button>
+    </form>
+    <p class="muted-note">
+      صاحب محل؟ <a href="{% url 'accounts:login' %}" class="link-bold">الدخول بكلمة المرور</a>
+      • ليس لديك حساب؟ <a href="{% url 'accounts:register_choice' %}" class="link-bold">أنشئ حساباً</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

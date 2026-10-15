@@ -1,14 +1,90 @@
 {% extends 'base.html' %}
+{% block title %}إنشاء حساب جديد — اختر نوع حسابك | مِهنَتي{% endblock %}
+
 {% block content %}
-<div class="auth-wrap">
-  <div class="auth-card" style="text-align:center">
-    <h2>✨ إنشاء حساب جديد</h2>
-    <p class="muted">اختر نوع حسابك — خطوة واحدة تفصلك عن البدء.</p>
-    <div style="display:flex;flex-direction:column;gap:.7rem;margin-top:1rem">
-      <a class="btn btn-primary btn-lg" href="{% url 'accounts:register_worker' %}">👷 أنا عامل / صاحب مهنة</a>
-      <a class="btn btn-secondary btn-lg" href="{% url 'accounts:register_shop' %}">🏪 أنا صاحب محل</a>
+<div class="reg-choice-wrapper">
+  
+  <div class="reg-choice-header">
+    <div class="reg-choice-badge">
+      <span>✨</span> خطوة واحدة تفصلك عن الانضمام
     </div>
-    <p style="margin:1rem 0 0;font-size:.9rem">لديك حساب؟ <a href="{% url 'accounts:login' %}" style="font-weight:700">سجّل الدخول</a></p>
+    <h1 class="reg-choice-title">اختر نوع حسابك في مِهنَتي</h1>
+    <p class="reg-choice-sub">
+      حدد طبيعة نشاطك للبدء في الاستفادة من خدمات المنصة والوصول إلى أفضل الفرص والكفاءات.
+    </p>
   </div>
+
+  <div class="reg-types-list">
+    
+    {# 1. صاحب مهنة / حرفي — زر مستقل لفورم المهن #}
+    <a href="{% url 'accounts:register_professional' %}" class="reg-type-card reg-type-craftsman" id="reg-craftsman">
+      <div class="reg-type-main">
+        <div class="reg-type-icon">🛠️</div>
+        <div class="reg-type-info">
+          <h3>
+            صاحب مهنة / حرفي وفني
+            <span class="reg-type-badge-mini">مهن وحرف</span>
+          </h3>
+          <p>سباكة، كهرباء، نجارة، تكييف، صيانة، مقاولات وكافة المهن الميدانية.</p>
+        </div>
+      </div>
+      <div class="reg-type-action">←</div>
+    </a>
+
+    {# 2. متعلم / باحث عن وظيفة — زر مستقل لفورم الأكاديمي #}
+    <a href="{% url 'accounts:register_academic' %}" class="reg-type-card reg-type-learner" id="reg-learner">
+      <div class="reg-type-main">
+        <div class="reg-type-icon">🎓</div>
+        <div class="reg-type-info">
+          <h3>
+            متعلم / كادر يبحث عن فرصة
+            <span class="reg-type-badge-mini">تعليم وكفاءات</span>
+          </h3>
+          <p>تدريس، تدريب، لغات، برمجة، تصميم، بحوث، واستشارات علمية.</p>
+        </div>
+      </div>
+      <div class="reg-type-action">←</div>
+    </a>
+
+    {# 3. صاحب محل / ورشة #}
+    <a href="{% url 'accounts:register_shop' %}" class="reg-type-card reg-type-shop" id="reg-shop">
+      <div class="reg-type-main">
+        <div class="reg-type-icon">🏪</div>
+        <div class="reg-type-info">
+          <h3>
+            صاحب محل أو ورشة
+            <span class="reg-type-badge-mini">محلات وورش</span>
+          </h3>
+          <p>محلات تجارية، ورش تصليح وصيانة، ومراكز خدمة تبحث عن عمالة وفنيين.</p>
+        </div>
+      </div>
+      <div class="reg-type-action">←</div>
+    </a>
+
+    {# 4. مؤسسة تعليمية / أكاديمية #}
+    <a href="{% url 'accounts:register_institution' %}" class="reg-type-card reg-type-academy" id="reg-academy">
+      <div class="reg-type-main">
+        <div class="reg-type-icon">🏫</div>
+        <div class="reg-type-info">
+          <h3>
+            مؤسسة تعليمية / أكاديمية
+            <span class="reg-type-badge-mini">قطاع أكاديمي</span>
+          </h3>
+          <p>مدارس، معاهد، جامعات، مراكز تدريب تبحث عن معلمين ومدربين معتمدين وكوادر أكاديمية.</p>
+        </div>
+      </div>
+      <div class="reg-type-action">←</div>
+    </a>
+
+
+   
+
+  </div>
+
+  <div class="reg-choice-footer">
+    <span>لديك حساب بالفعل؟</span>
+    <a href="{% url 'accounts:login' %}">سجّل الدخول إلى حسابك ←</a>
+  </div>
+
 </div>
 {% endblock %}

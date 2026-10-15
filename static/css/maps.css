@@ -1,0 +1,87 @@
+/* ==========================================================================
+   maps.css — مكونات الخرائط والرفع (مستخرج من register_shop.html)
+   ========================================================================== */
+.upload-preview img,
+.js-preview-img {
+  max-height: 160px;
+  border-radius: 10px;
+  margin-top: 0.4rem;
+  object-fit: contain;
+}
+.js-preview-img-lg {
+  max-height: 180px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.btn-main-maps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #fff !important;
+  font-size: 1rem;
+  font-weight: 800;
+  padding: 0.85rem 1.4rem;
+  border-radius: 14px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+  transition: all 0.25s ease;
+}
+.btn-main-maps:hover {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.4);
+}
+
+.input-action-group { display: flex; gap: 0.4rem; align-items: stretch; }
+.input-action-group input { flex: 1; }
+
+.btn-inline-paste {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0 1.2rem;
+  min-height: 46px;
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+/* فارغ = لصق (أزرق) / فيه نص = نسخ (بنفسجي مميز) */
+.btn-inline-paste.is-paste {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+}
+.btn-inline-paste.is-copy {
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.32);
+}
+.btn-inline-paste:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.07);
+  box-shadow: 0 7px 18px rgba(37, 99, 235, 0.36);
+}
+.btn-inline-paste:active { transform: translateY(0); }
+.btn-inline-paste .paste-ico { font-size: 1.05rem; }
+.btn-inline-paste:hover { background: #e2e8f0; border-color: #94a3b8; }
+
+/* حالة رسالة الخريطة — بديل style="display:none;color:..." */
+#mapsStatusMsg.is-hidden,
+.maps-status.is-hidden,
+.is-hidden { display: none !important; }
+#mapsStatusMsg.is-success,
+.maps-status.is-success { font-size: 0.86rem; margin-top: 0.6rem; font-weight: 700; color: #16a34a; }
+#mapsStatusMsg.is-info,
+.maps-status.is-info { font-size: 0.86rem; margin-top: 0.6rem; font-weight: 700; color: #2563eb; }
+#mapsBtnIcon { font-size: 1.3rem; }
