@@ -4,3 +4,4 @@ djangorestframework==3.18.1
 Pillow==13.0.0
 python-dotenv==1.2.4
 gunicorn
+whitenoise
