@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-header flex-between">
   <div>
-    <h2>🏫 {{ user.display_name }}</h2>
+    <h2> {{ user.display_name }}</h2>
     <p>
       {% if user.institution_profile.institution_type %}
         {{ user.institution_profile.institution_type }}
@@ -30,7 +30,7 @@
           <span class="chip blue">{{ j.get_status_display }}</span>
         </div>
         <div class="list-card-meta">
-          <span class="chip">📥 {{ j.applications.count }} تقديمات</span>
+          <span class="chip"> {{ j.applications.count }} تقديمات</span>
         </div>
         <div class="list-card-actions">
           <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}">مراجعة التقديمات</a>
@@ -41,26 +41,26 @@
   </div>
 {% else %}
   <div class="empty">
-    <div class="empty-icon">📢</div>
+    <div class="empty-icon"></div>
     <p><strong>لم تنشر أي وظيفة بعد</strong></p>
     <p>انشر أول طلب كادر أكاديمي أو مهني وسيصلك المتقدمون مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
 
-<p class="mt-1"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">👷 تصفح العمال</a></p>
+<p class="mt-1"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}"> تصفح المعلمين والكفاءات</a></p>
 
-<h3 class="mt-15">📥 طلبات الباحثين الموجهة لك ({{ seek_inbox_total|default:0 }})</h3>
+<h3 class="mt-15"> طلبات الباحثين الموجهة لك ({{ seek_inbox_total|default:0 }})</h3>
 {% if seek_inbox %}
   <div class="list">
     {% for item in seek_inbox %}
       <article class="list-card">
         <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' item.request.user.username %}">👤 {{ item.request.user.display_name }}</a></h3>
-          <span class="chip green">🎯 {{ item.reasons|join:" • " }}</span>
+          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' item.request.user.username %}"> {{ item.request.user.display_name }}</a></h3>
+          <span class="chip green"> {{ item.reasons|join:"• " }}</span>
         </div>
         <div class="list-card-meta">
           <span class="chip">{{ item.request.activity.icon }} {{ item.request.activity_role.name|default:item.request.activity.name }}</span>
-          {% if item.request.city %}<span class="chip">📍 {{ item.request.city }}</span>{% endif %}
+          {% if item.request.city %}<span class="chip"> {{ item.request.city }}</span>{% endif %}
         </div>
         <div class="list-card-actions">
           <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_inbox' %}">مراجعة الطلب</a>
@@ -70,6 +70,6 @@
   </div>
   <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_inbox' %}">عرض كل الطلبات ({{ seek_inbox_total }})</a></p>
 {% else %}
-  <div class="empty"><div class="empty-icon">📭</div><p>لا توجد طلبات موجهة لك حالياً.</p></div>
+  <div class="empty"><div class="empty-icon"></div><p>لا توجد طلبات موجهة لك حالياً.</p></div>
 {% endif %}
 {% endblock %}

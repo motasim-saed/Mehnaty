@@ -9,10 +9,10 @@ document.addEventListener('DOMContentLoaded', function () {
     toggleBtn.addEventListener('click', function () {
       if (pwdInput.type === 'password') {
         pwdInput.type = 'text';
-        toggleBtn.textContent = '🙈';
+        toggleBtn.textContent = '';
       } else {
         pwdInput.type = 'password';
-        toggleBtn.textContent = '👁️';
+        toggleBtn.textContent = '';
       }
     });
   }

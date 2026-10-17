@@ -5,7 +5,7 @@
 <section class="seek-page">
   <div class="seek-header">
     <h2 class="seek-title">{{ activity.icon }} {{ activity.name }}</h2>
-    <p class="seek-subtitle">حدد الوظيفة الفرعية التي ترغب بالتقديم عليها — جميع وظائف هذا المكان تظهر هنا، وتخصصك أولاً 🎯</p>
+    <p class="seek-subtitle">حدد الوظيفة الفرعية التي ترغب بالتقديم عليها — جميع وظائف هذا المكان تظهر هنا، وتخصصك أولاً </p>
     {% if worker_terms %}
       <p class="seek-subtitle">مهنتك / تخصصك: <strong>{{ worker_terms|join:"، " }}</strong> — مهنياً كنت أو متعلماً</p>
     {% endif %}
@@ -17,7 +17,7 @@
 
   <div class="seek-steps-bar">
     <div class="seek-step done">
-      <span class="seek-step-num">✓</span>
+      <span class="seek-step-num"></span>
       <span class="seek-step-label">{{ activity.name }}</span>
     </div>
     <div class="seek-step-line done"></div>
@@ -38,20 +38,20 @@
   </div>
 
   {% if roles %}
-    <p class="seek-subtitle">🎯 أدوار تخصصك أولاً — ثم بقية أدوار النشاط</p>
+    <p class="seek-subtitle"> أدوار تخصصك أولاً — ثم بقية أدوار النشاط</p>
 
     <div class="seek-roles-grid">
       {% for role in roles %}
         <a href="{% url 'jobs:seek_step3' activity.pk role.pk %}"
            class="seek-role-card {% if role.is_academic %}seek-role-academic{% endif %} {% if role.pk in matched_role_ids %}seek-role-matched{% endif %}">
-          <span class="seek-role-icon">{{ role.icon|default:"💼" }}</span>
+          <span class="seek-role-icon">{{ role.icon|default:"" }}</span>
           <span class="seek-role-name">{{ role.name }}</span>
           {% if role.pk in matched_role_ids %}
-            <span class="seek-role-tag pro-tag">🎯 تخصصك</span>
+            <span class="seek-role-tag pro-tag"> تخصصك</span>
           {% elif role.is_academic %}
-            <span class="seek-role-tag academic-tag">🎓 أكاديمي</span>
+            <span class="seek-role-tag academic-tag"> أكاديمي</span>
           {% else %}
-            <span class="seek-role-tag pro-tag">🔧 مهني</span>
+            <span class="seek-role-tag pro-tag"> مهني</span>
           {% endif %}
           {% if role.description %}
             <span class="seek-role-desc">{{ role.description }}</span>
@@ -66,7 +66,7 @@
     </div>
   {% else %}
     <div class="empty">
-      <div class="empty-icon">📋</div>
+      <div class="empty-icon"></div>
       <p><strong>لا توجد وظائف فرعية لهذا النشاط حالياً</strong> — يتم إضافتها من الإدارة.</p>
       <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline">→ اختر نشاط آخر</a>
     </div>

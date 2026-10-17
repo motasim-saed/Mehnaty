@@ -11,24 +11,20 @@ from .services import get_jobs_for_worker, job_match_for_worker
 
 @login_required
 def job_list(request):
-    """العامل: وظائف تخصصه افتراضياً 🎯 — صاحب العمل: وظائفه فقط."""
+    """العامل: وظائف تخصصه ومهنته فقط — صاحب العمل: وظائفه فقط."""
     if request.user.is_worker():
         annotated = get_jobs_for_worker(request.user)
-        # الافتراضي: تخصص العامل فقط — ?filter=all لعرض الكل
-        matched_only = request.GET.get("filter", "matched") == "matched"
-        matched_count = sum(1 for r in annotated if r["is_match"])
-        total_count = len(annotated)
-        if matched_only:
-            annotated = [r for r in annotated if r["is_match"]]
+        # العامل يرى حصراً الوظائف المطابقة لمهنته أو تخصصه
+        annotated = [r for r in annotated if r["is_match"]]
+        matched_count = len(annotated)
         return render(
             request,
             "jobs/job_list.html",
             {
                 "annotated": annotated,
                 "jobs": [r["job"] for r in annotated],
-                "matched_only": matched_only,
                 "matched_count": matched_count,
-                "total_count": total_count,
+                "total_count": matched_count,
                 "full_access": request.user.has_job_quota(),
             },
         )
@@ -44,23 +40,49 @@ def job_create(request):
         return redirect("accounts:dashboard")
 
     if request.method == "POST":
-        form = JobForm(request.POST, user=request.user)
+        kind = request.POST.get("kind", JobForm.KIND_STAFF)
+        form = JobForm(request.POST, user=request.user, kind=kind)
         if form.is_valid():
             job = form.save(commit=False)
             job.shop_owner = request.user
-            # النشاط من حساب صاحب العمل نفسه — لا يُختار في الفورم
+            # النشاط من نشاط المحل نفسه — المؤسسات التعليمية بلا نشاط تجاري
             try:
                 shop = request.user.shop_profile
             except Exception:
                 shop = None
             if shop is not None and getattr(shop, "activity_id", None):
                 job.activity = shop.activity
+
+            # المدينة والمديرية تلقائياً من بيانات صاحب العمل إذا لم تُحدد
+            if not job.city and getattr(request.user, "city", ""):
+                job.city = request.user.city
+            if not job.district and getattr(request.user, "district", ""):
+                job.district = request.user.district
+
+            # ربط المهنة المطلوبة تلقائياً مع جدول Profession إذا تطابقت مع مسمى الدور الشاغر
+            if job.activity_role and not job.profession_required:
+                from accounts.models import Profession
+                from .services import normalize_ar
+                role_norm = normalize_ar(job.activity_role.name)
+                for p in Profession.objects.all():
+                    if normalize_ar(p.name) == role_norm:
+                        job.profession_required = p
+                        break
+
             job.save()
-            messages.success(request, "تم نشر طلب الوظيفة — سيظهر الآن للعمال والأكاديميين المسجلين بنفس المهنة/التخصص. 🎯")
+            messages.success(request, "تم نشر طلب الوظيفة — سيظهر الآن للعمال والأكاديميين المسجلين بنفس المهنة/التخصص فقط.")
             return redirect("jobs:job_list")
     else:
-        form = JobForm(user=request.user)
-    return render(request, "jobs/job_form.html", {"form": form})
+        kind = request.GET.get("kind", JobForm.KIND_STAFF)
+        form = JobForm(user=request.user, kind=kind)
+    import json
+
+    return render(request, "jobs/job_form.html", {
+        "form": form,
+        "teaching_map_json": json.dumps({str(k): v for k, v in form.teaching_map.items()}),
+        "is_institution_owner": getattr(form, "owner_institution_type", None) is not None,
+        "kind": form.kind,
+    })
 
 
 @login_required
@@ -146,7 +168,7 @@ def application_decision(request, pk, decision):
     app = get_object_or_404(Application, pk=pk, job__shop_owner=request.user)
     if decision == "accept":
         app.status = Application.Status.ACCEPTED
-        app.job.status = Job.Status.DONE  # تم منح الوظيفة
+        app.job.status = Job.Status.DONE # تم منح الوظيفة
         app.job.save()
         messages.success(request, "تم قبول العامل ومنح الوظيفة.")
     elif decision == "reject":

@@ -3,15 +3,15 @@
 {% block content %}
 <div class="page-header flex-between">
   <div>
-    <h2>👋 أهلاً بك، {{ user.display_name }}</h2>
+    <h2> أهلاً بك، {{ user.display_name }}</h2>
     <p>
       {% if profile %}
-        {% if profile.is_academic %}🎓 متعلم
+        {% if profile.is_academic %} متعلم
           {% if profile.all_specializations %} • {{ profile.all_specializations|join:"، " }}{% endif %}
-        {% else %}🔧 عامل
+        {% else %} عامل
           {% if profile.all_professions %} • {{ profile.all_professions|join:"، " }}{% endif %}
         {% endif %}
-        {% if user.city %} • 📍 {{ user.city }}{% endif %}
+        {% if user.city %} • {{ user.city }}{% endif %}
       {% else %}
         من هنا تطلب وظيفتك وتصل لأصحاب العمل المناسبين
       {% endif %}
@@ -21,35 +21,20 @@
     {% endif %}
   </div>
   <div class="flex-gap">
-    <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}">👤 ملفي</a>
-    <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}">🎯 طلب وظيفة</a>
+    <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}"> ملفي</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}"> طلب وظيفة</a>
   </div>
 </div>
 
 {% include 'partials/verification_banner.html' %}
 
-{# إحصائيات سريعة #}
-<div class="dash-stats-grid">
-  <div class="dash-stat-box">
-    <div><div class="dash-stat-val">{{ matched_jobs_total|default:0 }}</div><div class="dash-stat-lbl">🎯 وظائف تخصصك</div></div>
-  </div>
-  <div class="dash-stat-box">
-    <div><div class="dash-stat-val">{{ seek_total|default:0 }}</div><div class="dash-stat-lbl">📋 طلباتي المباشرة</div></div>
-  </div>
-  <div class="dash-stat-box">
-    <div><div class="dash-stat-val">{{ apps_total|default:0 }}</div><div class="dash-stat-lbl">📝 تقديماتي</div></div>
-  </div>
-  <div class="dash-stat-box">
-    <div><div class="dash-stat-val">{{ matched_count|default:0 }}</div><div class="dash-stat-lbl">🏪 أنشطة تناسبك</div></div>
-  </div>
-</div>
 
 {# بطاقة طلب الوظيفة الرئيسية #}
 <section class="request-hero">
-  <div class="request-hero-icon">🎯</div>
+  <div class="request-hero-icon"></div>
   <h3 class="request-hero-title">انشر طلب وظيفتك الآن</h3>
   <p class="request-hero-sub">
-    حدد الجهة التي تتقدم إليها من جميع الأماكن — تخصصك يظهر أولاً 🎯
+    حدد الجهة التي تتقدم إليها من جميع الأماكن — تخصصك يظهر أولاً 
     وسنرسل طلبك لجميع أصحاب العمل في النشاط ليراجعوا ملفك ويتواصلوا معك.
   </p>
 
@@ -72,25 +57,25 @@
     <span>نشر طلب وظيفة</span>
     <span class="btn-arrow-gap">←</span>
   </a>
-  <p class="request-hero-note">⚡ تخصصك أولاً — ثم جميع الأماكن الأخرى بلا استثناء</p>
+  <p class="request-hero-note"> تخصصك أولاً — ثم جميع الأماكن الأخرى بلا استثناء</p>
 </section>
 
 {# أنشطة تخصصك #}
-<h3 class="h3-section">🎯 أنشطة تخصصك</h3>
+<h3 class="h3-section"> أنشطة تخصصك</h3>
 {% if matched_activities %}
   <div class="seek-grid">
     {% for item in matched_activities %}
       <a href="{% url 'jobs:seek_step2' item.activity.pk %}" class="seek-card seek-card-matched">
         <span class="seek-card-icon">{{ item.activity.icon }}</span>
         <span class="seek-card-name">{{ item.activity.name }}</span>
-        <span class="seek-card-roles">🎯 {{ item.matched_roles|join:"، " }}</span>
+        <span class="seek-card-roles"> {{ item.matched_roles|join:"، " }}</span>
       </a>
     {% endfor %}
   </div>
   <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_step1' %}">عرض جميع الأماكن ({{ activities_total }}) ←</a></p>
 {% else %}
   <div class="empty">
-    <div class="empty-icon">🏪</div>
+    <div class="empty-icon"></div>
     <p><strong>اختر من جميع الأماكن المتاحة</strong></p>
     <p>لم نجد تطابقاً حرفياً لمهنتك بعد — تصفح كل الجهات واختر ما يناسب خبرتك.</p>
     <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_step1' %}">تصفح جميع الأماكن</a></p>
@@ -98,18 +83,18 @@
 {% endif %}
 
 {# وظائف تخصصك #}
-<h3 class="h3-section">💼 وظائف تخصصك</h3>
+<h3 class="h3-section"> الوظائف الشاغرة لمهنتك ({% if profile.all_professions %}{{ profile.all_professions|join:"، " }}{% elif profile.all_specializations %}{{ profile.all_specializations|join:"، " }}{% else %}تخصصك{% endif %})</h3>
 {% if matched_jobs %}
   <div class="list">
     {% for r in matched_jobs %}
       <article class="list-card">
         <div class="list-card-top">
           <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a></h3>
-          <span class="chip green">🎯 {{ r.reasons|join:" • "|truncatechars:60 }}</span>
+          <span class="chip green"> {{ r.reasons|join:"• "|truncatechars:60 }}</span>
         </div>
         <div class="list-card-meta">
-          <span class="chip">🔧 {{ r.job.role_display }}</span>
-          {% if r.job.city %}<span class="chip">📍 {{ r.job.city }}</span>{% endif %}
+          <span class="chip"> {{ r.job.role_display }}</span>
+          {% if r.job.city %}<span class="chip"> {{ r.job.city }}</span>{% endif %}
         </div>
         <div class="list-card-actions">
           <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' r.job.pk %}">عرض التفاصيل</a>
@@ -117,19 +102,20 @@
       </article>
     {% endfor %}
   </div>
-  <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:job_list' %}">عرض كل الوظائف ({{ jobs_total }}) ←</a></p>
+  <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:job_list' %}">عرض كل وظائف مهنتك ({{ matched_jobs_total }}) ←</a></p>
 {% else %}
   <div class="empty">
-    <div class="empty-icon">📭</div>
-    <p><strong>لا توجد وظائف بتخصصك حالياً</strong></p>
-    <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:job_list' %}?filter=all">تصفح كل الوظائف</a></p>
+    <div class="empty-icon"></div>
+    <p><strong>لا توجد وظائف شاغرة لمهنتك ({% if profile.all_professions %}{{ profile.all_professions|join:"، " }}{% elif profile.all_specializations %}{{ profile.all_specializations|join:"، " }}{% else %}تخصصك{% endif %}) حالياً</strong></p>
+    <p>سيتم إشعارك وعرض الوظائف هنا فور قيام أي صاحب محل بنشر وظيفة تطلب مهنتك.</p>
+    <p><a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}">تقديم طلب وظيفة مباشرة للمحلات </a></p>
   </div>
 {% endif %}
 
 {# آخر طلباتي + تقديماتي #}
 <div class="worker-two-col">
   <div>
-    <h3 class="h3-section">📋 آخر طلباتي المباشرة</h3>
+    <h3 class="h3-section"> آخر طلباتي المباشرة</h3>
     {% if seek_reqs %}
       <div class="list">
         {% for r in seek_reqs %}
@@ -138,17 +124,17 @@
               <h3 class="list-card-title">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</h3>
               <span class="chip">{{ r.get_status_display }}</span>
             </div>
-            <div class="list-card-meta"><span class="chip">📅 {{ r.created_at|date:"Y/m/d" }}</span></div>
+            <div class="list-card-meta"><span class="chip"> {{ r.created_at|date:"Y/m/d" }}</span></div>
           </article>
         {% endfor %}
       </div>
       <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:my_seek_requests' %}">كل طلباتي ({{ seek_total }}) ←</a></p>
     {% else %}
-      <div class="empty"><div class="empty-icon">📝</div><p>لم ترسل أي طلب بعد — <a class="link-bold" href="{% url 'jobs:seek_step1' %}">ابدأ الآن 🚀</a></p></div>
+      <div class="empty"><div class="empty-icon"></div><p>لم ترسل أي طلب بعد — <a class="link-bold" href="{% url 'jobs:seek_step1' %}">ابدأ الآن </a></p></div>
     {% endif %}
   </div>
   <div>
-    <h3 class="h3-section">📝 آخر تقديماتي</h3>
+    <h3 class="h3-section"> آخر تقديماتي</h3>
     {% if my_apps %}
       <div class="list">
         {% for a in my_apps %}
@@ -162,7 +148,7 @@
       </div>
       <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:my_applications' %}">كل تقديماتي ({{ apps_total }}) ←</a></p>
     {% else %}
-      <div class="empty"><div class="empty-icon">💼</div><p>لم تقدم على أي وظيفة بعد — <a class="link-bold" href="{% url 'jobs:job_list' %}">تصفح الوظائف</a></p></div>
+      <div class="empty"><div class="empty-icon"></div><p>لم تقدم على أي وظيفة بعد — <a class="link-bold" href="{% url 'jobs:job_list' %}">تصفح الوظائف</a></p></div>
     {% endif %}
   </div>
 </div>

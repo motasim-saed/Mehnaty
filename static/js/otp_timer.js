@@ -1,7 +1,7 @@
 /**
  * otp_timer.js — مؤقت رمز التحقق + تفعيل زر إعادة الإرسال.
  * الإعدادات تُمرر من القالب عبر data-attributes على #otpTimerRoot:
- *   data-remaining="180" data-resends-left="3"
+ * data-remaining="180" data-resends-left="3"
  * مستخرج من templates/accounts/verify_otp.html
  */
 document.addEventListener('DOMContentLoaded', function () {
@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function formatTime(sec) {
     var m = Math.floor(sec / 60);
     var s = sec % 60;
-    return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+    return (m < 10 ? '0' + m : m) +':'+ (s < 10 ? '0' + s : s);
   }
 
   function updateTimer() {
@@ -28,14 +28,14 @@ document.addEventListener('DOMContentLoaded', function () {
         resendBtn.classList.add('is-disabled');
       }
       if (resendBtnText) {
-        resendBtnText.textContent = 'إعادة إرسال الرمز بعد (' + formatTime(remainingSeconds) + ')';
+        resendBtnText.textContent = 'إعادة إرسال الرمز بعد ('+ formatTime(remainingSeconds) +')';
       }
       remainingSeconds--;
     } else {
       if (timerEl) timerEl.textContent = '00:00';
       if (timerEl) timerEl.classList.add('is-expired');
       if (timerContainer) {
-        timerContainer.innerHTML = '<span class="otp-expired-msg">⚠️ انتهت صلاحية الرمز (3 دقائق) — اطلب رمزاً جديداً:</span>';
+        timerContainer.innerHTML = '<span class="otp-expired-msg"> انتهت صلاحية الرمز (3 دقائق) — اطلب رمزاً جديداً:</span>';
       }
       if (resendBtn && resendsLeft > 0) {
         resendBtn.disabled = false;

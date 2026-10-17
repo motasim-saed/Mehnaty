@@ -66,7 +66,7 @@ def home(request):
                 "jobs_posted_week": 0,
                 "jobs_granted_week": 0,
             }
-        cache.set("home_stats", stats, 3600)  # كاش لمدة ساعة كاملة
+        cache.set("home_stats", stats, 3600) # كاش لمدة ساعة كاملة
     return render(request, "home.html", {"stats": stats})
 
 
@@ -110,7 +110,7 @@ def _register_worker(request, worker_type_fixed):
                     user.email = ""
                     # الدخول عبر رمز التحقق المرسل للجوال — لا كلمة مرور
                     user.set_unusable_password()
-                    user.is_active = False  # يُفعَّل بعد التحقق من الرمز
+                    user.is_active = False # يُفعَّل بعد التحقق من الرمز
                     user.save()
                     profile_kwargs = dict(
                         user=user,
@@ -367,7 +367,7 @@ def register_shop(request):
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
                         city=cd.get("city", ""),
                         email="",
-                        is_active=False,  # يُفعَّل بعد التحقق من الرمز
+                        is_active=False, # يُفعَّل بعد التحقق من الرمز
                     )
                     user.set_unusable_password()
                     user.save()
@@ -609,15 +609,40 @@ def dashboard(request):
             {"my_jobs": my_jobs, "seek_inbox": full_inbox[:5], "seek_inbox_total": len(full_inbox)},
         )
     else:
-        # صاحب المحل: وظائفه + طلبات الباحثين عن نشاطه
-        from jobs.services import get_seek_inbox_for_employer
+        # صاحب المحل: وظائفه + طلبات الباحثين عن نشاطه + العمال المنتمون لأدوار نشاطه
+        from jobs.services import get_seek_inbox_for_employer, worker_belongs_to_activity
 
         my_jobs = request.user.posted_jobs.all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
+
+        shop_activity = None
+        try:
+            shop = request.user.shop_profile
+            shop_activity = shop.activity if shop else None
+        except Exception:
+            shop_activity = None
+
+        matching_workers = []
+        matching_total = 0
+        if shop_activity:
+            all_w = WorkerProfile.objects.select_related(
+                "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second"
+            ).filter(user__role=User.Roles.WORKER)
+            matched_w = [w for w in all_w if worker_belongs_to_activity(w, shop_activity)]
+            matching_total = len(matched_w)
+            matching_workers = matched_w[:5]
+
         return render(
             request,
             "accounts/dashboard_shop.html",
-            {"my_jobs": my_jobs, "seek_inbox": full_inbox[:5], "seek_inbox_total": len(full_inbox)},
+            {
+                "my_jobs": my_jobs,
+                "seek_inbox": full_inbox[:5],
+                "seek_inbox_total": len(full_inbox),
+                "shop_activity": shop_activity,
+                "matching_workers": matching_workers,
+                "matching_workers_total": matching_total,
+            },
         )
 
 
@@ -642,7 +667,7 @@ def worker_list(request):
     - مشترك / وضع مجاني: ملفات كاملة قابلة للفتح.
     - غير مشترك: الاسم الأول + المهنة/التخصص فقط، بلا روابط ولا تفاصيل.
     """
-    from jobs.services import worker_belongs_to_activity
+    from jobs.services import institution_role_names, worker_belongs_to_activity, worker_belongs_to_roles
 
     workers = WorkerProfile.objects.select_related(
         "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
@@ -665,8 +690,11 @@ def worker_list(request):
     if city:
         workers = workers.filter(user__city__icontains=city)
 
-    # النطاق: نشاط صاحب المحل فقط (المؤسسة بلا نشاط ترى الجميع)
+    # النطاق الصارم: صاحب المحل يرى فقط المنتمين لأدوار نشاطه،
+    # والمؤسسة ترى فقط المنتمين لأدوار نوع مؤسستها — لا يظهر غيرهم أبداً.
     activity = None
+    employer_scope_name = ""
+    employer_role_names = []
     try:
         shop = request.user.shop_profile
     except Exception:
@@ -675,23 +703,38 @@ def worker_list(request):
         from accounts.models import ShopActivity
 
         activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
-    workers = [w for w in workers if worker_belongs_to_activity(w, activity)]
+        if activity is not None:
+            employer_scope_name = activity.name
+            employer_role_names = [r.name for r in activity.roles.filter(is_active=True)]
+        workers = [w for w in workers if worker_belongs_to_activity(w, activity)]
+    else:
+        try:
+            institution = request.user.institution_profile
+        except Exception:
+            institution = None
+        inst_type = institution.institution_type if institution else None
+        if inst_type is not None:
+            employer_scope_name = inst_type.name
+            employer_role_names = institution_role_names(inst_type)
+        if employer_role_names:
+            # مؤسسة بنوع معرّف الأدوار: فلترة صارمة — فقط المنتمون لأدوارها
+            workers = [w for w in workers if worker_belongs_to_roles(w, employer_role_names)]
+        # مؤسسة بلا نوع/أدوار: ترى الجميع (لا تقييد ممكن)
 
     counts = {
-        "all": WorkerProfile.objects.filter(user__role=User.Roles.WORKER).count(),
-        "professional": WorkerProfile.objects.filter(
-            user__role=User.Roles.WORKER, worker_type=WorkerProfile.WorkerType.PROFESSIONAL
-        ).count(),
-        "academic": WorkerProfile.objects.filter(
-            user__role=User.Roles.WORKER, worker_type=WorkerProfile.WorkerType.ACADEMIC
-        ).count(),
+        "all": len(workers),
+        "professional": sum(1 for w in workers if w.worker_type == WorkerProfile.WorkerType.PROFESSIONAL),
+        "academic": sum(1 for w in workers if w.worker_type == WorkerProfile.WorkerType.ACADEMIC),
     }
+    is_institution_viewer = request.user.role == User.Roles.INSTITUTION
     return render(
         request, "accounts/worker_list.html",
         {
             "workers": workers, "worker_type": worker_type, "counts": counts,
             "full_access": request.user.has_full_directory_access(),
             "employer_activity": activity,
+            "employer_scope_name": employer_scope_name,
+            "is_institution_viewer": is_institution_viewer,
         },
     )
 
@@ -710,7 +753,7 @@ def profile_detail(request, username):
         and request.user.is_employer()
         and not request.user.has_full_directory_access()
     ):
-        messages.error(request, "🔒 ملفات العمال بتفاصيلها للمشتركين — اشترك لفتح الملفات والتواصل.")
+        messages.error(request, "ملفات العمال بتفاصيلها للمشتركين — اشترك لفتح الملفات والتواصل.")
         return redirect("jobs:subscription_plans")
     return render(request, "accounts/profile_detail.html", {"profile_user": profile_user})
 
@@ -723,7 +766,7 @@ def fix_verification(request):
 
     # الحساب الموثق مغلق التعديل — لا وصول مباشر بالرابط بعد الاعتماد
     if user.is_verified() and not user.is_superuser:
-        messages.info(request, "حسابك موثق ومعتمد 🔒 — البيانات الشخصية مغلقة ولا يمكن تعديلها.")
+        messages.info(request, "حسابك موثق ومعتمد — البيانات الشخصية مغلقة ولا يمكن تعديلها.")
         return redirect("accounts:dashboard")
 
     if role == User.Roles.WORKER:

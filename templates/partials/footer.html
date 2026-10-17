@@ -1,15 +1,15 @@
-{# templates/partials/footer.html - الفوتر السفلي الشامل والمناسب لكافة الأجهزة #}
+{# templates/partials/footer.html - الفوتر السفلي الشامل والمناسب لكافة الأجهزة مع قسم المساعدة الدائم #}
 <footer class="site-footer">
   <div class="footer-container">
     
     <div class="footer-grid-simple">
       <div class="footer-brand-info">
         <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'home' %}{% endif %}" class="brand-logo-simple">
-          <span class="brand-icon">🛠️</span>
+          <span class="brand-icon"></span>
           <span class="brand-title">مِهنَتي</span>
         </a>
         <p class="footer-desc">
-          المنصة العربية الموثوقة للربط المباشر بين الكفاءات وأصحاب المهن وأصحاب المحلات والمؤسسات التعليمية والأعمال.
+          المنصة العربية الموثوقة للربط المباشر بين الكفاءات والعمال وأصحاب المحلات والمؤسسات التعليمية والأعمال.
         </p>
       </div>
 
@@ -17,17 +17,20 @@
         <div class="footer-links-group">
           <h4>التنقل والخدمات</h4>
           <ul class="footer-nav-links">
-            <li><a href="{% url 'accounts:dashboard' %}">📊 لوحة التحكم</a></li>
-            <li><a href="{% url 'accounts:profile_detail' user.username %}">👤 ملفي الشخصي</a></li>
+            <li><a href="{% url 'accounts:dashboard' %}"> لوحة التحكم</a></li>
+            <li><a href="{% url 'accounts:profile_detail' user.username %}"> ملفي الشخصي</a></li>
             {% if user.role == 'worker' %}
-              <li><a href="{% url 'jobs:job_list' %}">💼 فرص العمل</a></li>
-              <li><a href="{% url 'accounts:shop_list' %}">🏪 المحلات والمؤسسات</a></li>
+              <li><a href="{% url 'jobs:job_list' %}"> فرص العمل</a></li>
+              <li><a href="{% url 'jobs:seek_step1' %}"> طلب وظيفة مباشر</a></li>
+              <li><a href="{% url 'jobs:my_seek_requests' %}"> طلباتي المباشرة</a></li>
             {% elif user.role == 'shop_owner' %}
-              <li><a href="{% url 'accounts:worker_list' %}">👷 الكفاءات والعمال</a></li>
-              <li><a href="{% url 'jobs:job_list' %}">📢 طلباتي</a></li>
+              <li><a href="{% url 'accounts:worker_list' %}"> الكفاءات والعمال</a></li>
+              <li><a href="{% url 'jobs:seek_inbox' %}"> طلبات المتقدمين</a></li>
+              <li><a href="{% url 'jobs:job_list' %}"> وظائفي المنشورة</a></li>
             {% elif user.role == 'institution' %}
-              <li><a href="{% url 'accounts:worker_list' %}">🎓 الكوادر والمتقدمون</a></li>
-              <li><a href="{% url 'jobs:job_list' %}">📢 طلباتي</a></li>
+              <li><a href="{% url 'accounts:worker_list' %}"> الكوادر والمتقدمون</a></li>
+              <li><a href="{% url 'jobs:seek_inbox' %}"> طلبات المتقدمين</a></li>
+              <li><a href="{% url 'jobs:job_list' %}"> وظائفي المنشورة</a></li>
             {% endif %}
           </ul>
         </div>
@@ -36,14 +39,15 @@
           <h4>الحساب والأمان</h4>
           <ul class="footer-nav-links">
             {% if not user.is_verified %}
-              <li><a href="{% url 'accounts:fix_verification' %}">🛡️ مراجعة وتوثيق الحساب</a></li>
+              <li><a href="{% url 'accounts:fix_verification' %}"> مراجعة وتوثيق الحساب</a></li>
             {% endif %}
-            <li><a href="#">📋 الشروط والأحكام</a></li>
-            <li><a href="#">🔒 سياسة الخصوصية</a></li>
+            <li><a href="{% url 'jobs:subscription_plans' %}"> باقات الاشتراك</a></li>
+            <li><a href="#"> الشروط والأحكام</a></li>
+            <li><a href="#"> سياسة الخصوصية</a></li>
             <li>
               <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
                 {% csrf_token %}
-                <button type="submit" class="link-underline-btn">🚪 تسجيل الخروج</button>
+                <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>
               </form>
             </li>
           </ul>
@@ -65,11 +69,41 @@
           <ul class="footer-nav-links">
             <li><a href="{% url 'accounts:login' %}">تسجيل الدخول</a></li>
             <li><a href="{% url 'accounts:register_choice' %}">إنشاء حساب جديد</a></li>
+            <li><a href="{% url 'jobs:subscription_plans' %}">باقات الاشتراك</a></li>
             <li><a href="#">الشروط والأحكام</a></li>
             <li><a href="#">سياسة الخصوصية</a></li>
           </ul>
         </div>
       {% endif %}
+
+      {# قسم المساعدة واتصل بنا الدائم في جميع الحسابات (عمال، محلات، مؤسسات، وزوار) #}
+      <div class="footer-links-group footer-help-box">
+        <h4> مساعدة واتصل بنا</h4>
+        <p class="footer-help-text">
+          لديك استفسار أو مشكلة في حسابك؟ فريق الدعم جاهز لمساعدتك مباشرة:
+        </p>
+        
+        <div class="footer-support-actions footer-support-row">
+          <a href="https://wa.me/{{ platform_settings.clean_whatsapp_number|default:'967770000000' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن مشكلة في حسابي ({{ user.display_name|default:'مستخدم' }} - {{ user.get_role_display|default:'' }}){% endfilter %}"
+             target="_blank" rel="noopener" class="footer-btn footer-btn-wa" title="تواصل عبر واتساب" aria-label="واتساب">
+            <svg class="wa-svg-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2zm5.8 14.19c-.24.67-1.39 1.29-1.92 1.37-.49.07-1.12.1-3.26-.78-2.58-1.07-4.22-3.7-4.35-3.87-.13-.18-1.05-1.4-1.05-2.67 0-1.27.66-1.89.89-2.14.24-.25.52-.31.69-.31.18 0 .35 0 .5.01.16.01.38-.06.59.45.22.53.75 1.83.82 1.96.07.14.11.3.02.48-.09.18-.14.29-.27.45-.14.16-.29.35-.41.48-.14.14-.29.29-.12.57.16.29.73 1.21 1.57 1.95 1.08.96 1.99 1.26 2.27 1.4.29.14.45.12.62-.07.17-.2.74-.86.94-1.15.2-.29.4-.24.67-.14.27.1.72.81 2.01 1.45.29.15.48.22.55.34.07.12.07.7-.17 1.37z"/>
+            </svg>
+            <span>واتساب</span>
+          </a>
+
+          {% if platform_settings.support_phone %}
+            <a href="tel:{{ platform_settings.support_phone }}" class="footer-btn footer-btn-phone" title="اتصل بالدعم: {{ platform_settings.support_phone }}" aria-label="اتصال">
+              <span class="btn-ico"></span>
+              <span>اتصال</span>
+            </a>
+          {% endif %}
+        </div>
+
+        <div class="footer-help-badge">
+          <span> استجابة سريعة لجميع الاستفسارات والمشكلات</span>
+        </div>
+      </div>
     </div>
 
     <div class="footer-bottom-simple">
@@ -78,6 +112,8 @@
         <a href="#">الشروط والأحكام</a>
         <span>•</span>
         <a href="#">سياسة الخصوصية</a>
+        <span>•</span>
+        <a href="{% if platform_settings.support_whatsapp %}https://wa.me/{{ platform_settings.support_whatsapp }}{% else %}#{% endif %}" target="_blank" rel="noopener"> المساعدة والدعم</a>
       </div>
     </div>
 

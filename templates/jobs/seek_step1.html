@@ -1,85 +1,202 @@
 {% extends 'base.html' %}
-{% block title %}طلب وظيفة — مِهنَتي{% endblock %}
+{% block title %}طلب وظيفة مباشر — مِهنَتي{% endblock %}
 
 {% block content %}
 <section class="seek-page">
   <div class="seek-header">
-    <h2 class="seek-title">🎯 طلب وظيفة جديدة</h2>
-    <p class="seek-subtitle">حدد الجهة التي تتقدم إليها — تخصصك أولاً 🎯 ثم جميع الأماكن الأخرى</p>
+    <h2 class="seek-title"> نشر طلب وظيفة مباشر</h2>
+    <p class="seek-subtitle">
+      حدد أنواع الأنشطة التجارية التي ترغب بالتقديم إليها — الأنشطة التي تطلب مهنتك تظهر أولاً 
+    </p>
+    {% if max_selections > 0 %}
+      <div class="seek-limit-note">
+        <span> يمكنك اختيار حتى <strong>{{ max_selections }}</strong> أنواع تجارية كحد أقصى</span>
+      </div>
+    {% endif %}
     {% if worker_terms %}
-      <p class="seek-subtitle">مهنتك / تخصصك: <strong>{{ worker_terms|join:"، " }}</strong></p>
+      <p class="seek-subtitle">مهنتك / تخصصك المسجل: <strong>{{ worker_terms|join:"، " }}</strong></p>
     {% endif %}
 
-    {# شارة الاشتراك / الرصيد #}
     <div class="seek-badge {{ badge.class }}">
       <span>{{ badge.text }}</span>
     </div>
   </div>
 
-  <div class="seek-steps-bar">
-    <div class="seek-step active">
-      <span class="seek-step-num">1</span>
-      <span class="seek-step-label">اختر النشاط</span>
-    </div>
-    <div class="seek-step-line"></div>
-    <div class="seek-step">
-      <span class="seek-step-num">2</span>
-      <span class="seek-step-label">حدد الوظيفة</span>
-    </div>
-    <div class="seek-step-line"></div>
-    <div class="seek-step">
-      <span class="seek-step-num">3</span>
-      <span class="seek-step-label">تأكيد وإرسال</span>
-    </div>
-  </div>
+  <form method="post" action="{% url 'jobs:seek_submit' %}" id="seekTypeForm" data-max-selections="{{ max_selections|default:0 }}">
+    {% csrf_token %}
 
-  {% if annotated %}
+    {# عداد الاختيارات المباشر #}
+    <div class="seek-selection-counter" id="typeSelectionCounter">
+      <span class="counter-icon"></span>
+      <span class="counter-text">
+        تم تحديد: <strong id="selectedTypeCount">0</strong>
+        {% if max_selections > 0 %}
+          / <strong>{{ max_selections }}</strong>
+        {% endif %}
+        أنواع تجارية
+      </span>
+    </div>
+
     {% if matched %}
-      <h3 class="seek-section-title">🎯 أنشطة تخصصك ({{ matched|length }})</h3>
-      <p class="seek-subtitle">هذه الأماكن توجد في وظائفها الفرعية مهنتك أو تخصصك — مهنياً كنت أو متعلماً</p>
-      <div class="seek-grid">
+      <div class="seek-section-header">
+        <h3 class="seek-section-title"> أنشطة تجارية تطلب مهنتك وتخصصك ({{ matched|length }})</h3>
+        <span class="seek-section-sub">تتضمن وظائف فرعية تطابق تخصصك المسجل مباشرة</span>
+      </div>
+
+      <div class="seek-type-grid">
         {% for item in matched %}
-          <a href="{% url 'jobs:seek_step2' item.activity.pk %}" class="seek-card seek-card-matched">
-            <span class="seek-card-icon">{{ item.activity.icon }}</span>
-            <span class="seek-card-name">{{ item.activity.name }}</span>
-            <span class="seek-card-roles">🎯 تخصصك: {{ item.matched_roles|join:"، " }}</span>
-            {% if item.total_roles %}<span class="seek-card-count">{{ item.total_roles }} وظيفة فرعية</span>{% endif %}
-          </a>
+          <label class="seek-type-card matched" for="act_{{ item.activity.pk }}">
+            <input type="checkbox" name="activity_ids" value="{{ item.activity.pk }}"
+                   id="act_{{ item.activity.pk }}" class="type-checkbox" onchange="updateTypeCounter()">
+            <div class="seek-type-check">
+              <span class="check-icon"></span>
+            </div>
+            <div class="seek-type-content">
+              <div class="seek-type-top">
+                <span class="seek-type-icon">{{ item.activity.icon }}</span>
+                <span class="seek-type-name">{{ item.activity.name }}</span>
+              </div>
+              <div class="seek-type-role-badge">
+                <span> الوظيفة الفرعية: {{ item.matched_roles|join:"، " }}</span>
+              </div>
+            </div>
+          </label>
         {% endfor %}
       </div>
     {% endif %}
 
     {% if others %}
-      <h3 class="seek-section-title">🏪 جميع الأماكن الأخرى ({{ others|length }})</h3>
-      <p class="seek-subtitle">بقية الجهات — تصفح وظائفها الفرعية فقد تجد ما يناسب خبرتك</p>
-      <div class="seek-grid">
+      <div class="seek-section-header" style="margin-top: 1.8rem;">
+        <h3 class="seek-section-title"> بقية الأنشطة والتصنيفات التجارية ({{ others|length }})</h3>
+        <span class="seek-section-sub">يمكنك أيضاً تحديد أي نشاط آخر إذا كانت لديك خبرة فيه</span>
+      </div>
+
+      <div class="seek-type-grid">
         {% for item in others %}
-          <a href="{% url 'jobs:seek_step2' item.activity.pk %}" class="seek-card">
-            <span class="seek-card-icon">{{ item.activity.icon }}</span>
-            <span class="seek-card-name">{{ item.activity.name }}</span>
-            {% if item.total_roles %}
-              <span class="seek-card-roles seek-card-roles-muted">{{ item.total_roles }} وظيفة فرعية — اضغط لعرضها</span>
-            {% else %}
-              <span class="seek-card-roles seek-card-roles-muted">تُضاف وظائفه الفرعية قريباً</span>
-            {% endif %}
-          </a>
+          <label class="seek-type-card" for="act_{{ item.activity.pk }}">
+            <input type="checkbox" name="activity_ids" value="{{ item.activity.pk }}"
+                   id="act_{{ item.activity.pk }}" class="type-checkbox" onchange="updateTypeCounter()">
+            <div class="seek-type-check">
+              <span class="check-icon"></span>
+            </div>
+            <div class="seek-type-content">
+              <div class="seek-type-top">
+                <span class="seek-type-icon">{{ item.activity.icon }}</span>
+                <span class="seek-type-name">{{ item.activity.name }}</span>
+              </div>
+              {% if item.total_roles %}
+                <div class="seek-type-roles-count">
+                  <span>{{ item.total_roles }} وظيفة فرعية متاحة</span>
+                </div>
+              {% endif %}
+            </div>
+          </label>
         {% endfor %}
       </div>
     {% endif %}
-  {% else %}
-    <div class="empty">
-      <div class="empty-icon">🏪</div>
-      <p><strong>لا توجد أنشطة مفعّلة حالياً</strong></p>
-      <p>عُد لاحقاً بعد أن تضيف الإدارة الأنشطة والوظائف الفرعية.</p>
-      <p><a class="btn btn-outline" href="{% url 'accounts:profile_detail' user.username %}">عرض ملفي</a></p>
+
+    {% if not matched and not others %}
+      <div class="empty">
+        <div class="empty-icon"></div>
+        <p><strong>لا توجد أنشطة تجارية مفعّلة حالياً</strong></p>
+      </div>
+    {% endif %}
+
+    {# حقول بيانات الطلب #}
+    <div class="seek-extra-fields" style="margin-top: 2rem;">
+      <h3 class="seek-section-title"> تفاصيل نشر الطلب</h3>
+      <div class="seek-field-group">
+        <label for="seek_city"> المدينة المستهدفة للعمل</label>
+        <input type="text" name="city" id="seek_city" value="{{ user.city|default:'' }}"
+               placeholder="مثال: صنعاء / عدن / تعز" class="form-control" required>
+        <small class="field-hint">سيصل طلبك لأصحاب المحلات المعتمدة في الأنشطة المختارة بهذه المدينة.</small>
+      </div>
+
+      <div class="seek-field-group">
+        <label for="seek_qual"> المؤهل أو سنوات الخبرة (اختياري)</label>
+        <input type="text" name="qualification" id="seek_qual"
+               placeholder="مثال: خبرة 4 سنوات في الطبخ الشرقي والغربي / دبلوم مهني" class="form-control">
+      </div>
+
+      <div class="seek-field-group">
+        <label for="seek_notes"> رسالة وملاحظات لأصحاب العمل (اختياري)</label>
+        <textarea name="notes" id="seek_notes" rows="3"
+                  placeholder="اكتب نبذة عن رغبتك بالعمل وساعات الدوام المفضلة أو أي ميزة لديك..." class="form-control"></textarea>
+      </div>
     </div>
-  {% endif %}
+
+    <div class="seek-actions" style="margin-top: 1.5rem;">
+      <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline">← إلغاء والعودة</a>
+      <button type="submit" class="btn btn-primary btn-lg seek-submit-btn" id="publishBtn" disabled>
+        <span> نشر طلب الوظيفة للمحلات</span>
+      </button>
+    </div>
+  </form>
 
   {% if settings.subscription_terms_note %}
     <div class="seek-terms-note">
-      <span class="seek-terms-ico">ℹ️</span>
+      <span class="seek-terms-ico">ℹ</span>
       <span>{{ settings.subscription_terms_note }}</span>
     </div>
   {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const formEl = document.getElementById('seekTypeForm');
+  const MAX_SELECTIONS = parseInt(formEl ? formEl.dataset.maxSelections : '0', 10) || 0;
+  const counterEl = document.getElementById('selectedTypeCount');
+  const publishBtn = document.getElementById('publishBtn');
+  const checkboxes = document.querySelectorAll('.type-checkbox');
+  const counterBox = document.getElementById('typeSelectionCounter');
+
+  function updateTypeCounter() {
+    const checked = document.querySelectorAll('.type-checkbox:checked').length;
+    if (counterEl) counterEl.textContent = checked;
+
+    // تفعيل/تعطيل زر النشر
+    if (publishBtn) publishBtn.disabled = checked === 0;
+
+    if (checked > 0) {
+      counterBox?.classList.add('has-selection');
+    } else {
+      counterBox?.classList.remove('has-selection');
+    }
+
+    // تطبيق الحد الأقصى إن وُجد
+    if (MAX_SELECTIONS > 0) {
+      checkboxes.forEach(cb => {
+        if (!cb.checked) {
+          cb.disabled = checked >= MAX_SELECTIONS;
+          cb.closest('.seek-type-card')?.classList.toggle('seek-type-disabled', checked >= MAX_SELECTIONS);
+        }
+      });
+
+      if (checked >= MAX_SELECTIONS) {
+        counterBox?.classList.add('at-limit');
+      } else {
+        counterBox?.classList.remove('at-limit');
+      }
+    }
+  }
+
+  // تحقق عند الضغط على إرسال
+  document.getElementById('seekTypeForm')?.addEventListener('submit', function(e) {
+    const checked = document.querySelectorAll('.type-checkbox:checked').length;
+    if (checked === 0) {
+      e.preventDefault();
+      alert('يرجى تحديد نوع نشاط تجاري واحد على الأقل قبل النشر.');
+      return;
+    }
+    if (MAX_SELECTIONS > 0 && checked > MAX_SELECTIONS) {
+      e.preventDefault();
+      alert(`يمكنك اختيار ${MAX_SELECTIONS} أنشطة تجارية كحد أقصى.`);
+      return;
+    }
+  });
+
+  // تهيئة
+  updateTypeCounter();
+</script>
 {% endblock %}

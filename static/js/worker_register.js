@@ -79,12 +79,12 @@ document.addEventListener('DOMContentLoaded', function () {
           if (badge) { badge.classList.add('is-hidden'); badge.textContent = ''; }
         }
       });
-      selectionOrder.forEach(function (cb, index) {        var chip = cb.closest('.profession-chip');
+      selectionOrder.forEach(function (cb, index) { var chip = cb.closest('.profession-chip');
         if (!chip) return;
         var badge = chip.querySelector('.chip-rank-badge');
         if (!badge) return;
         badge.classList.remove('is-hidden');
-        if (index === 0) { chip.classList.add('is-primary'); badge.className = 'chip-rank-badge badge-primary'; badge.textContent = 'الرئيسية ★'; }
+        if (index === 0) { chip.classList.add('is-primary'); badge.className = 'chip-rank-badge badge-primary'; badge.textContent = 'الرئيسية'; }
         else if (index === 1) { badge.className = 'chip-rank-badge badge-sec2'; badge.textContent = 'إضافية (2)'; }
         else if (index === 2) { badge.className = 'chip-rank-badge badge-sec3'; badge.textContent = 'إضافية (3)'; }
       });
@@ -142,7 +142,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var badge = chip.querySelector('.chip-rank-badge');
         if (!badge) return;
         badge.classList.remove('is-hidden');
-        if (index === 0) { chip.classList.add('is-primary'); badge.className = 'chip-rank-badge badge-primary'; badge.textContent = 'الأساسي ★'; }
+        if (index === 0) { chip.classList.add('is-primary'); badge.className = 'chip-rank-badge badge-primary'; badge.textContent = 'الأساسي'; }
         else if (index === 1) { badge.className = 'chip-rank-badge badge-sec2'; badge.textContent = 'ثانٍ (2)'; }
       });
     }

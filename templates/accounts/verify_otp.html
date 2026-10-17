@@ -6,7 +6,7 @@
 <div class="auth-wrap auth-wrap-medium">
   <div class="auth-card auth-card-centered auth-card-centered-sm">
 
-    <div class="auth-icon-circle">📱</div>
+    <div class="auth-icon-circle"></div>
 
     <h2 class="auth-title auth-title-sm">تأكيد رقم الجوال</h2>
 
@@ -29,7 +29,7 @@
       {# مؤقت العد التنازلي — القيم تُمرر عبر data-attributes بدون JS مضمن #}
       <div id="otpTimerRoot" data-remaining="{{ remaining_seconds|default:180 }}" data-resends-left="{{ resends_left|default:3 }}" hidden></div>
       <div id="timerContainer" class="otp-timer">
-        <span>⏱️ تنتهي صلاحية الرمز خلال:</span>
+        <span>⏱ تنتهي صلاحية الرمز خلال:</span>
         <span id="countdownTimer" class="otp-timer-num">--:--</span>
       </div>
 

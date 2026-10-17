@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="page-header">
-  <div><h2>📝 تقديماتي</h2><p>تابع حالة كل تقديم أرسلته</p></div>
+  <div><h2> تقديماتي</h2><p>تابع حالة كل تقديم أرسلته</p></div>
   <div class="flex-gap">
-    <a class="btn btn-outline btn-sm" href="{% url 'jobs:my_seek_requests' %}">📋 طلباتي المباشرة</a>
-    <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}">🎯 طلب وظيفة</a>
+    <a class="btn btn-outline btn-sm" href="{% url 'jobs:my_seek_requests' %}"> طلباتي المباشرة</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}"> طلب وظيفة</a>
   </div>
 </div>
 {% if apps %}
@@ -15,7 +15,7 @@
           <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' a.job.pk %}">{{ a.job.title }}</a></h3>
           <span class="chip {% if a.status == 'accepted' %}green{% elif 'pending' %}amber{% else %}blue{% endif %}">{{ a.get_status_display }}</span>
         </div>
-        <div class="list-card-meta"><span class="chip">📅 {{ a.created_at|date:"Y-m-d" }}</span></div>
+        <div class="list-card-meta"><span class="chip"> {{ a.created_at|date:"Y-m-d" }}</span></div>
       </article>
     {% endfor %}
   </div>
@@ -24,6 +24,6 @@
     {% for a in apps %}<tr><td><a href="{% url 'jobs:job_detail' a.job.pk %}">{{ a.job.title }}</a></td><td><span class="status-badge">{{ a.get_status_display }}</span></td><td>{{ a.created_at }}</td></tr>{% endfor %}</table>
   </div>
 {% else %}
-  <div class="empty"><div class="empty-icon">📭</div><p><strong>لا توجد تقديمات بعد</strong></p><p><a class="btn btn-primary" href="{% url 'jobs:job_list' %}">تصفح الوظائف المفتوحة</a></p></div>
+  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong></p><p><a class="btn btn-primary" href="{% url 'jobs:job_list' %}">تصفح الوظائف المفتوحة</a></p></div>
 {% endif %}
 {% endblock %}

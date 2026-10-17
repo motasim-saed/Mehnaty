@@ -267,7 +267,7 @@ class ProfessionalWorkerRegisterForm(BaseWorkerRegisterForm):
 
     professions = forms.MultipleChoiceField(
         choices=[],
-        label="اختر المهن التي تجيدها (الأولى هي الرئيسية ★) *",
+        label="اختر المهن التي تجيدها (الأولى هي الرئيسية ) *",
         widget=forms.CheckboxSelectMultiple, required=True,
     )
     experience_years = forms.IntegerField(

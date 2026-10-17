@@ -3,10 +3,21 @@
 {% block content %}
 <div class="auth-wrap auth-form-narrow">
   <div class="auth-card">
-    <h2>📢 نشر طلب وظيفة</h2>
-    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً لمن سجل نفس المهنة أو التخصص (مهنيين وأكاديميين). 🎯</p>
+    <h2> نشر طلب وظيفة</h2>
+    {% if is_institution_owner %}
+    <p class="muted">اختر نوع التوظيف أولاً — ثم أكمل الفورم المناسب.</p>
+    <div class="form-group form-group-gap">
+      <div class="form-grid-2">
+        <a class="btn {% if kind == 'staff' %}btn-primary{% else %}btn-outline{% endif %} btn-submit-block" href="?kind=staff">الموظفون (توظيف عادي)</a>
+        <a class="btn {% if kind == 'teacher' %}btn-primary{% else %}btn-outline{% endif %} btn-submit-block" href="?kind=teacher">المعلمون (تدريس)</a>
+      </div>
+    </div>
+    {% else %}
+    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً لمن سجل نفس المهنة أو التخصص (مهنيين وأكاديميين). </p>
+    {% endif %}
     <form method="post" class="auth-form-rtl" novalidate>
       {% csrf_token %}
+      {% if is_institution_owner %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
       {% if form.non_field_errors %}
         <div class="alert alert-error auth-alert-gap">{{ form.non_field_errors }}</div>
       {% endif %}
@@ -24,8 +35,29 @@
         {% if form.activity_role.errors %}<div class="field-error">{{ form.activity_role.errors }}</div>{% endif %}
       </div>
 
+      {% if form.sessions_per_week %}
+      <div id="teachingBlock" class="form-group form-group-gap">
+        <span class="form-label-bold"> بيانات التدريس</span>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="{{ form.sessions_per_week.id_for_label }}">{{ form.sessions_per_week.label }}</label>
+            {{ form.sessions_per_week }}
+            {% if form.sessions_per_week.help_text %}<small class="helptext">{{ form.sessions_per_week.help_text }}</small>{% endif %}
+            {% if form.sessions_per_week.errors %}<div class="field-error">{{ form.sessions_per_week.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.lecture_duration_minutes.id_for_label }}">{{ form.lecture_duration_minutes.label }}</label>
+            {{ form.lecture_duration_minutes }}
+            {% if form.lecture_duration_minutes.help_text %}<small class="helptext">{{ form.lecture_duration_minutes.help_text }}</small>{% endif %}
+            {% if form.lecture_duration_minutes.errors %}<div class="field-error">{{ form.lecture_duration_minutes.errors }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      {{ teaching_map_json|json_script:"teaching-map" }}
+
       <div class="form-group form-group-gap">
-        <span class="form-label-bold">⏰ فترة الدوام (واحدة افتراضياً)</span>
+        <span class="form-label-bold"> فترة الدوام {% if is_institution_owner %}(اختياري){% else %}(واحدة افتراضياً){% endif %}</span>
         <div class="form-grid-2">
           <div class="form-group">
             <label for="{{ form.shift_one_from.id_for_label }}">{{ form.shift_one_from.label }}</label>
@@ -56,11 +88,13 @@
         </div>
       </div>
 
+      {% if form.housing %}
       <div class="form-group form-group-gap">
-        <span class="form-label-bold">🏠 المزايا</span>
+        <span class="form-label-bold"> المزايا</span>
         <label class="checkline" for="{{ form.housing.id_for_label }}">{{ form.housing }} {{ form.housing.label }}</label>
         <label class="checkline" for="{{ form.meals.id_for_label }}">{{ form.meals }} {{ form.meals.label }}</label>
       </div>
+      {% endif %}
 
       <div class="form-group form-group-gap">
         <label for="{{ form.salary_offer.id_for_label }}" class="form-label-bold">{{ form.salary_offer.label }}</label>
@@ -89,5 +123,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/job_form.js' %}?v=7.4" defer></script>
+<script src="{% static 'js/job_form.js' %}?v=8.0" defer></script>
 {% endblock %}

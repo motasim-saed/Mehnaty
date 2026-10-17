@@ -7,10 +7,10 @@
 
   <div class="page-header page-header-centered">
     {% if worker_type == 'professional' %}
-      <h2 class="page-title-lg">🔧 تسجيل عامل مهني</h2>
+      <h2 class="page-title-lg"> تسجيل عامل مهني</h2>
       <p class="page-sub-muted">سجّل مهنتك وسنوات خبرتك — ستظهر لأصحاب العمل</p>
     {% else %}
-      <h2 class="page-title-lg">🎓 تسجيل باحث أكاديمي</h2>
+      <h2 class="page-title-lg"> تسجيل باحث أكاديمي</h2>
       <p class="page-sub-muted">أنشئ ملفك الأكاديمي — التخصص والجامعة والسيرة الذاتية</p>
     {% endif %}
   </div>
@@ -26,7 +26,7 @@
     {# ===== 1) كيف تعرفت على المنصة ===== #}
     <section class="form-section">
       <div class="section-title-wrap">
-        <h3>📣 {{ form.how_heard.label }}</h3>
+        <h3> {{ form.how_heard.label }}</h3>
       </div>
       <div class="selection-grid heard-grid">
         {% for radio in form.how_heard %}
@@ -44,14 +44,14 @@
 
     {# ===== 2) البيانات الأساسية (مشتركة) ===== #}
     <section class="form-section">
-      <div class="section-title-wrap"><h3>👤 البيانات الأساسية</h3></div>
+      <div class="section-title-wrap"><h3> البيانات الأساسية</h3></div>
       <div class="form-group">
         <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
         {{ form.full_name }}
         {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors }}</div>{% endif %}
       </div>
       <div class="form-group">
-        <span class="form-label-bold">⚧ {{ form.gender.label }}</span>
+        <span class="form-label-bold"> {{ form.gender.label }}</span>
         <div class="selection-grid gender-grid">
           {% for radio in form.gender %}
             <label class="select-option-card">
@@ -102,11 +102,11 @@
     {# ===== المهني: المهن + الخبرة فقط ===== #}
     <section class="form-section">
       <div class="section-title-wrap">
-        <h3>🔧 {{ form.professions.label }}</h3>
-        <p class="sec-hint">حتى 3 مهن — الأولى التي تضغط عليها هي الرئيسية ★</p>
+        <h3> {{ form.professions.label }}</h3>
+        <p class="sec-hint">حتى 3 مهن — الأولى التي تضغط عليها هي الرئيسية </p>
       </div>
       <details class="collapse-card" open>
-        <summary>📋 قائمة المهن — اضغط للطي / الفتح</summary>
+        <summary> قائمة المهن — اضغط للطي / الفتح</summary>
         <div class="professions-checkbox-grid" id="professionsGrid">
           {% for choice in form.professions %}
             <label class="profession-chip" data-value="{{ choice.data.value }}">
@@ -122,7 +122,7 @@
       {% if form.professions.errors %}<div class="field-error">{{ form.professions.errors }}</div>{% endif %}
 
       <div id="otherProfessionHint" class="alert alert-info is-hidden">
-        📝 اخترت «مهنة أخرى» — اكتب اسم مهنتك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك لأصحاب العمل المناسبين.
+         اخترت «مهنة أخرى» — اكتب اسم مهنتك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك لأصحاب العمل المناسبين.
       </div>
 
       <div class="form-grid-2 mt-1">
@@ -146,11 +146,11 @@
     {# ===== الأكاديمي: التخصص + الجامعة + CV فقط ===== #}
     <section class="form-section">
       <div class="section-title-wrap">
-        <h3>🎓 {{ form.specializations.label }}</h3>
-        <p class="sec-hint">تخصص واحد أو اثنان كحد أقصى — الأول هو الأساسي ★</p>
+        <h3> {{ form.specializations.label }}</h3>
+        <p class="sec-hint">تخصص واحد أو اثنان كحد أقصى — الأول هو الأساسي </p>
       </div>
       <details class="collapse-card" open>
-        <summary>📋 قائمة التخصصات — اضغط للطي / الفتح</summary>
+        <summary> قائمة التخصصات — اضغط للطي / الفتح</summary>
         <div class="professions-checkbox-grid" id="specsGrid">
           {% for choice in form.specializations %}
             <label class="profession-chip" data-value="{{ choice.data.value }}">
@@ -166,7 +166,7 @@
       {% if form.specializations.errors %}<div class="field-error">{{ form.specializations.errors }}</div>{% endif %}
 
       <div id="otherSpecHint" class="alert alert-info is-hidden">
-        📝 اخترت «تخصص آخر» — اكتب اسم تخصصك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك للجهات المناسبة.
+         اخترت «تخصص آخر» — اكتب اسم تخصصك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك للجهات المناسبة.
       </div>
       <div class="form-grid-2">
         <div class="form-group">
@@ -196,14 +196,14 @@
     {# ===== البطاقة والتوثيق (مشترك) ===== #}
     <section class="form-section">
       <div class="section-title-wrap">
-        <h3>🪪 البطاقة الشخصية والتوثيق <span class="req danger-text">*</span></h3>
+        <h3> البطاقة الشخصية والتوثيق <span class="req danger-text">*</span></h3>
         <p class="sec-hint">تُستخدم للتوثيق فقط — تُضغط تلقائياً إلى WebP.</p>
       </div>
       <label class="upload-id-box" for="id_id_image">
         <span class="upload-preview" id="idPreview">
-          <span class="upload-icon-circle">📷</span>
+          <span class="upload-icon-circle"></span>
           <span class="upload-main-text" > JPG / PNGاضغط هنا لرفع صورة البطاقة</span>
-          <!-- <span class="upload-sub-text">  — يُضغط تلقائياً إلى WebP</span> -->
+          <!-- <span class="upload-sub-text"> — يُضغط تلقائياً إلى WebP</span> -->
         </span>
         {{ form.id_image }}
       </label>

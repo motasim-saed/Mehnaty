@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function () {
     mapsStatusMsg.classList.remove('is-hidden');
     mapsStatusMsg.classList.toggle('is-success', kind === 'success');
     mapsStatusMsg.classList.toggle('is-info', kind === 'info');
-    mapsStatusMsg.textContent = '✅ ' + msg;
+    mapsStatusMsg.textContent = '' + msg;
   }
 
   function applyLocationValue(url, feedbackMsg) {
@@ -87,17 +87,17 @@ document.addEventListener('DOMContentLoaded', function () {
           function (pos) {
             var lat = pos.coords.latitude.toFixed(6);
             var lng = pos.coords.longitude.toFixed(6);
-            var gmapsUrl = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+            var gmapsUrl = 'https://www.google.com/maps?q='+ lat +','+ lng;
             applyLocationValue(gmapsUrl, 'تم تثبيت الرابط');
             window.open(gmapsUrl, '_blank');
-            mapsBtnIcon.textContent = '🗺️';
+            mapsBtnIcon.textContent = '';
             mapsBtnText.textContent = 'تحديد الموقع';
           },
           function () {
             var city = (cityInput && cityInput.value.trim()) || 'صنعاء';
             var fallbackUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(city);
             window.open(fallbackUrl, '_blank');
-            mapsBtnIcon.textContent = '🗺️';
+            mapsBtnIcon.textContent = '';
             mapsBtnText.textContent = 'تحديد الموقع';
             if (mapsStatusMsg) {
               mapsStatusMsg.classList.remove('is-hidden');
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
       } else {
         window.open('https://maps.google.com', '_blank');
-        mapsBtnIcon.textContent = '🗺️';
+        mapsBtnIcon.textContent = '';
         mapsBtnText.textContent = 'تحديد الموقع';
       }
     });
@@ -123,13 +123,13 @@ document.addEventListener('DOMContentLoaded', function () {
     btnPasteAction.classList.toggle('is-copy', hasText);
     btnPasteAction.classList.toggle('is-paste', !hasText);
     btnPasteAction.title = hasText ? 'نسخ الرابط إلى الحافظة' : 'لصق الرابط من الحافظة';
-    if (ico) ico.textContent = hasText ? '⧉' : '📋';
+    if (ico) ico.textContent = hasText ? '⧉' : '';
     if (txt) txt.textContent = hasText ? 'نسخ' : 'لصق';
   }
 
   function copyMapsLink() {
     var val = mapsLinkInput.value.trim();
-    function done() { showStatus('تم نسخ رابط الموقع ✅', 'success'); }
+    function done() { showStatus('تم نسخ رابط الموقع', 'success'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(val).then(done).catch(function () {
         mapsLinkInput.select();

@@ -47,11 +47,11 @@ class PlatformSettings(models.Model):
     )
 
     class Meta:
-        verbose_name = "⚙️ إعدادات المنصة وفترات التجربة المجانية"
-        verbose_name_plural = "⚙️ إعدادات المنصة وفترات التجربة المجانية"
+        verbose_name = "إعدادات المنصة وفترات التجربة المجانية"
+        verbose_name_plural = "إعدادات المنصة وفترات التجربة المجانية"
 
     def __str__(self):
-        mode = "🟢 مجاني شامل" if self.free_mode_enabled else "💼 نظام الباقات"
+        mode = "مجاني شامل" if self.free_mode_enabled else " نظام الباقات"
         return f"إعدادات المنصة والاشتراكات — {mode}"
 
     @classmethod
@@ -64,12 +64,12 @@ class SubscriptionPlan(models.Model):
     """باقات الاشتراكات — يحدد الأدمن السعر وعدد الأيام والحدود والمزايا."""
 
     class TargetRole(models.TextChoices):
-        ALL = "all", "🌟 لجميع الفئات"
-        WORKER = "worker", "👷 للعمال والباحثين عن عمل"
-        EMPLOYER = "employer", "🏪 لأصحاب المحلات والشركات والمؤسسات"
+        ALL = "all", "لجميع الفئات"
+        WORKER = "worker", "للعمال والباحثين عن عمل"
+        EMPLOYER = "employer", "لأصحاب المحلات والشركات والمؤسسات"
 
     name = models.CharField(max_length=150, verbose_name="اسم الباقة")
-    badge = models.CharField(max_length=50, blank=True, default="", verbose_name="شارة الباقة (مثلاً: الأكثر طلباً 🔥)")
+    badge = models.CharField(max_length=50, blank=True, default="", verbose_name="شارة الباقة (مثلاً: الأكثر طلباً)")
     target_role = models.CharField(
         max_length=20, choices=TargetRole.choices, default=TargetRole.ALL, verbose_name="الفئة المستهدفة"
     )
@@ -121,9 +121,9 @@ class UserSubscription(models.Model):
     """سجل اشتراكات المستخدمين الفعلية."""
 
     class Status(models.TextChoices):
-        ACTIVE = "active", "✅ نشط وفعال"
+        ACTIVE = "active", "نشط وفعال"
         EXPIRED = "expired", "⌛ منتهي الصلاحية"
-        CANCELLED = "cancelled", "❌ ملغي"
+        CANCELLED = "cancelled", "ملغي"
 
     user = models.ForeignKey(
         "accounts.User", on_delete=models.CASCADE, related_name="subscriptions", verbose_name="المستخدم"
@@ -164,21 +164,21 @@ class User(AbstractUser):
     """مستخدم مخصص: عامل / صاحب محل / مؤسسة تعليمية"""
 
     class Roles(models.TextChoices):
-        WORKER = "worker", "عامل "
+        WORKER = "worker", "عامل"
         SHOP_OWNER = "shop_owner", "صاحب محل"
-        INSTITUTION = "institution", "مؤسسة تعليمية  "
+        INSTITUTION = "institution", "مؤسسة تعليمية"
 
     class VerificationStatus(models.TextChoices):
         PENDING = "pending", "⏳ قيد المراجعة والتوثيق"
-        VERIFIED = "verified", "✅ موثّق ومعتمد"
-        REJECTED = "rejected", "⚠️ يحتاج تصحيح بيانات"
+        VERIFIED = "verified", "موثّق ومعتمد"
+        REJECTED = "rejected", "يحتاج تصحيح بيانات"
 
     class IssueField(models.TextChoices):
-        ID_IMAGE = "id_image", "📷 صورة البطاقة / الهوية الشخصية"
-        LOCATION = "location", "📍 الموقع والعنوان الجغرافي"
-        INFO = "info", "✏️ البيانات الشخصية / الاسم"
-        LICENSE = "license", "📄 السجل التجاري / الترخيص"
-        OTHER = "other", "🔍 ملاحظة أخرى"
+        ID_IMAGE = "id_image", "صورة البطاقة / الهوية الشخصية"
+        LOCATION = "location", "الموقع والعنوان الجغرافي"
+        INFO = "info", "البيانات الشخصية / الاسم"
+        LICENSE = "license", "السجل التجاري / الترخيص"
+        OTHER = "other", "ملاحظة أخرى"
 
     role = models.CharField(max_length=20, choices=Roles.choices, verbose_name="نوع الحساب")
     full_name = models.CharField(max_length=150, blank=True, verbose_name="الاسم الكامل")
@@ -352,15 +352,15 @@ class User(AbstractUser):
         """شارة الاشتراك لعرضها في لوحة التحكم."""
         settings = PlatformSettings.get_settings()
         if settings.free_mode_enabled:
-            return {"text": "وضع المنصة المجاني 🎁", "class": "badge-free-mode", "is_active": True}
+            return {"text": "وضع المنصة المجاني", "class": "badge-free-mode", "is_active": True}
         sub = self.get_active_subscription()
         if sub:
             days = sub.remaining_days()
             plan_name = sub.plan.name if sub.plan else "اشتراك نشط"
-            return {"text": f"{plan_name} ({days} يوم متبقي) ⭐", "class": "badge-pro", "is_active": True, "sub": sub}
+            return {"text": f"{plan_name} ({days} يوم متبقي)", "class": "badge-pro", "is_active": True, "sub": sub}
         if self.free_jobs_quota > 0:
-            return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح) 🎉", "class": "badge-trial", "is_active": True}
-        return {"text": "انتهت الطلبات المجانية — اشترك الآن ⚡", "class": "badge-expired", "is_active": False}
+            return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح)", "class": "badge-trial", "is_active": True}
+        return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
 
     @property
     def display_name(self):
@@ -382,6 +382,98 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.username} ({self.get_role_display()})"
+
+
+class ShopUserManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(role=User.Roles.SHOP_OWNER)
+
+
+class InstitutionUserManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(role=User.Roles.INSTITUTION)
+
+
+class CraftWorkerUserManager(models.Manager):
+    """العمال الحرفيون/المهنيون فقط — شاشة منفصلة في الإدارة."""
+
+    def get_queryset(self):
+        return (
+            super().get_queryset()
+            .filter(role=User.Roles.WORKER, worker_profile__worker_type="professional")
+        )
+
+
+class AcademicWorkerUserManager(models.Manager):
+    """المتعلمون/الأكاديميون فقط — شاشة منفصلة في الإدارة."""
+
+    def get_queryset(self):
+        return (
+            super().get_queryset()
+            .filter(role=User.Roles.WORKER, worker_profile__worker_type="academic")
+        )
+
+
+class PendingVerificationUserManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            verification_status=User.VerificationStatus.PENDING
+        )
+
+
+class ShopUser(User):
+    """بروكسي لفرز أصحاب المحلات — يظهر كقسم مستقل في الإدارة (بدون جدول جديد)."""
+
+    objects = ShopUserManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "صاحب محل / نشاط تجاري"
+        verbose_name_plural = "فرز أصحاب المحلات والأنشطة"
+
+
+class InstitutionUser(User):
+    """بروكسي لفرز المؤسسات التعليمية — قسم مستقل في الإدارة."""
+
+    objects = InstitutionUserManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "جهة / مؤسسة تعليمية"
+        verbose_name_plural = "فرز المؤسسات التعليمية"
+
+
+class CraftWorkerUser(User):
+    """بروكسي لفرز العمال الحرفيين/المهنيين — شاشة مستقلة في الإدارة."""
+
+    objects = CraftWorkerUserManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "عامل حرفي / مهني"
+        verbose_name_plural = "فرز العمال الحرفيين والمهنيين"
+
+
+class AcademicWorkerUser(User):
+    """بروكسي لفرز المتعلمين/الأكاديميين — شاشة مستقلة في الإدارة."""
+
+    objects = AcademicWorkerUserManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "متعلّم / أكاديمي (معلم)"
+        verbose_name_plural = "فرز المتعلمين والمعلمين"
+
+
+class PendingVerificationUser(User):
+    """بروكسي لمركز مراجعة التوثيق — يعرض فقط الحسابات قيد المراجعة."""
+
+    objects = PendingVerificationUserManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "طلب توثيق حساب"
+        verbose_name_plural = "مركز توثيق الحسابات (مراجعة واعتماد)"
 
 
 class Profession(models.Model):
@@ -424,7 +516,7 @@ class ShopActivity(models.Model):
     """أنواع الأنشطة التجارية — يدخلها الأدمن وتظهر في فورم تسجيل المحل وطلب الوظائف."""
 
     name = models.CharField(max_length=150, unique=True, verbose_name="اسم النشاط")
-    icon = models.CharField(max_length=20, blank=True, default="🏪", verbose_name="أيقونة النشاط")
+    icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة النشاط")
     description = models.CharField(max_length=255, blank=True, default="", verbose_name="وصف مختصر للنشاط")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّل")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -442,13 +534,27 @@ class ShopActivity(models.Model):
 
 
 class ActivityRole(models.Model):
-    """الوظائف الفرعية التابعة لكل نوع نشاط تجاري — يدخلها الأدمن من لوحة التحكم."""
+    """الوظائف الفرعية: إما تابعة لنشاط تجاري (محلات) أو لنوع مؤسسة تعليمية (مدارس/جامعات...).
+
+    - الأدمن يعرّف لكل نوع مؤسسة وظائفه الفرعية (معلم رياضيات، محاسب، حارس...).
+    - علامة (تدريس) تحدد هل تظهر فورم التدريس (الحصص ومدة المحاضرة) عند نشر الوظيفة.
+    """
 
     activity = models.ForeignKey(
         ShopActivity,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="roles",
         verbose_name="النشاط التجاري التابع له",
+    )
+    institution_type = models.ForeignKey(
+        "InstitutionType",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="roles",
+        verbose_name="نوع المؤسسة التعليمية التابع لها",
     )
     name = models.CharField(max_length=150, verbose_name="اسم الوظيفة الفرعية")
     icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة")
@@ -458,20 +564,48 @@ class ActivityRole(models.Model):
         verbose_name="وظيفة أكاديمية / تتطلب مؤهلاً وتخصصاً",
         help_text="تظهر أيضاً كفرصة للمتعلمين والأكاديميين عند التقديم والبحث.",
     )
+    is_teaching = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="وظيفة تدريسية",
+        help_text="تفعيله يجعل فورم نشر الوظيفة يطلب عدد الحصص بالأسبوع ومدة الحصة (معلم/محاضر فقط).",
+    )
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["activity", "name"]
+        ordering = ["activity", "institution_type", "name"]
         verbose_name = "وظيفة فرعية لنشاط"
-        verbose_name_plural = "الوظائف الفرعية للأنشطة التجارية"
+        verbose_name_plural = "الوظائف الفرعية للأنشطة والمؤسسات"
         constraints = [
-            models.UniqueConstraint(fields=["activity", "name"], name="unique_activity_role")
+            models.UniqueConstraint(fields=["activity", "name"], name="unique_activity_role"),
+            models.UniqueConstraint(fields=["institution_type", "name"], name="unique_institution_role"),
         ]
 
     def __str__(self):
         icon_part = f"{self.icon} " if self.icon else ""
-        return f"{icon_part}{self.name} ({self.activity.name})"
+        owner = ""
+        if self.activity_id and self.activity:
+            owner = self.activity.name
+        elif self.institution_type_id and self.institution_type:
+            owner = self.institution_type.name
+        return f"{icon_part}{self.name} ({owner})" if owner else f"{icon_part}{self.name}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if bool(self.activity_id) == bool(self.institution_type_id):
+            raise ValidationError(
+                "الوظيفة الفرعية يجب أن تتبع جهة واحدة فقط: نشاطاً تجارياً أو نوع مؤسسة تعليمية."
+            )
+
+    def owner_name(self):
+        if self.activity_id and self.activity:
+            return self.activity.name
+        if self.institution_type_id and self.institution_type:
+            return self.institution_type.name
+        return "—"
 
 
 class InstitutionType(models.Model):
@@ -489,6 +623,9 @@ class InstitutionType(models.Model):
 
     def __str__(self):
         return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+    def active_roles(self):
+        return self.roles.filter(is_active=True)
 
 
 class WorkerProfile(models.Model):
@@ -513,16 +650,16 @@ class WorkerProfile(models.Model):
         OTHER = "other", "مهنة أخرى"
 
     class HeardSource(models.TextChoices):
-        FRIEND = "friend", "👥 صديق / قريب"
-        SOCIAL = "social", "📱 وسائل التواصل "
-        PASSING_AD = "passing_ad", "📢 إعلان عابر  "
-        GOOGLE = "google", "🔍 بحث في جوجل"
-        SHOP_REFERRAL = "shop_referral", " صاحب محل رشّحني"
-        OTHER = "other", " طريقة أخرى"
+        FRIEND = "friend", "صديق / قريب"
+        SOCIAL = "social", "وسائل التواصل"
+        PASSING_AD = "passing_ad", "إعلان عابر"
+        GOOGLE = "google", "بحث في جوجل"
+        SHOP_REFERRAL = "shop_referral", "صاحب محل رشّحني"
+        OTHER = "other", "طريقة أخرى"
 
     class WorkerType(models.TextChoices):
-        PROFESSIONAL = "professional", "🔧 عامل "
-        ACADEMIC = "academic", "🎓  متعلم"
+        PROFESSIONAL = "professional", "عامل"
+        ACADEMIC = "academic", "متعلم"
 
     class Gender(models.TextChoices):
         MALE = "male", "ذكر"
@@ -539,23 +676,23 @@ class WorkerProfile(models.Model):
         verbose_name="الجنس",
     )
     # --- البيانات الأكاديمية (للباحث عن عمل) ---
-    specialization = models.CharField(max_length=150, default="", blank=True, verbose_name="التخصص 🎓")
+    specialization = models.CharField(max_length=150, default="", blank=True, verbose_name="التخصص")
     spec_main = models.ForeignKey(
         Specialization, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="primary_academics", verbose_name="التخصص الأساسي ★",
+        related_name="primary_academics", verbose_name="التخصص الأساسي",
     )
     spec_second = models.ForeignKey(
         Specialization, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="secondary_academics", verbose_name="تخصص ثانٍ (اختياري)",
     )
-    university = models.CharField(max_length=150, default="", blank=True, verbose_name="الجامعة🏛️")
-    graduation_year = models.PositiveIntegerField(null=True, blank=True, verbose_name="سنة التخرج 🎓")
+    university = models.CharField(max_length=150, default="", blank=True, verbose_name="الجامعة")
+    graduation_year = models.PositiveIntegerField(null=True, blank=True, verbose_name="سنة التخرج")
     cv_file = models.FileField(upload_to="worker_cvs/", blank=True, verbose_name="السيرة الذاتية (PDF)")
 
     # المهن — تُدار من قاعدة البيانات (موديل Profession) بواسطة الأدمن
     profession = models.ForeignKey(
         Profession, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="primary_workers", verbose_name="المهنة الرئيسية ★",
+        related_name="primary_workers", verbose_name="المهنة الرئيسية",
     )
     profession_2 = models.ForeignKey(
         Profession, on_delete=models.SET_NULL, null=True, blank=True,
@@ -579,7 +716,7 @@ class WorkerProfile(models.Model):
     how_heard = models.CharField(max_length=20, choices=HeardSource.choices, default=HeardSource.OTHER, verbose_name="كيف تعرفت على المنصة؟")
 
     # بيانات إضافية مهمة
-    district = models.CharField(max_length=100, blank=True, verbose_name="المديرية ")
+    district = models.CharField(max_length=100, blank=True, verbose_name="المديرية")
     age = models.PositiveIntegerField(null=True, blank=True, verbose_name="العمر")
 
     class Meta:
@@ -593,7 +730,7 @@ class WorkerProfile(models.Model):
 
     def __str__(self):
         if self.worker_type == self.WorkerType.ACADEMIC and self.specialization:
-            return f"{self.user.username} - {self.specialization} 🎓"
+            return f"{self.user.username} - {self.specialization}"
         if self.profession_id and self.profession:
             return f"{self.user.username} - {self.profession.name}"
         return f"{self.user.username} - {self.get_worker_type_display()}"
@@ -714,13 +851,13 @@ class InstitutionProfile(models.Model):
     """بروفايل المؤسسة التعليمية (مدرسة، جامعة، معهد، أكاديمية، مركز تدريب، إلخ)"""
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="institution_profile")
-    institution_name = models.CharField(max_length=150, verbose_name="اسم المؤسسة التعليمية ")
+    institution_name = models.CharField(max_length=150, verbose_name="اسم المؤسسة التعليمية")
     institution_type = models.ForeignKey(
         InstitutionType, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="institutions", verbose_name="نوع الجهة التعليمية",
     )
-    institution_phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف  ")
-    manager_name = models.CharField(max_length=150, blank=True, verbose_name="اسم  المسؤول")
+    institution_phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
+    manager_name = models.CharField(max_length=150, blank=True, verbose_name="اسم المسؤول")
     address = models.CharField(max_length=255, blank=True, verbose_name="العنوان التفصيلي")
     latitude = models.FloatField(null=True, blank=True, verbose_name="خط العرض")
     longitude = models.FloatField(null=True, blank=True, verbose_name="خط الطول")
@@ -730,7 +867,7 @@ class InstitutionProfile(models.Model):
         help_text="أي تفاصيل إضافية — وإن كان نوع جهتك غير موجود بالقائمة اذكره هنا.",
     )
     commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="الرقم التجاري / رقم الترخيص (اختياري)")
-    id_image = models.ImageField(upload_to="institution_ids/", blank=True, verbose_name="صورة البطاقة الشخصية ")
+    id_image = models.ImageField(upload_to="institution_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
     institution_image = models.ImageField(upload_to="institution_photos/", blank=True, verbose_name="صورة للمؤسسة")
 
     class Meta:

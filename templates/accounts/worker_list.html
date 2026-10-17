@@ -1,33 +1,33 @@
 {% extends 'base.html' %}
-{% block title %}دليل العمال — مِهنَتي{% endblock %}
+{% block title %}{% if is_institution_viewer %}دليل المعلمين والكفاءات{% else %}دليل العمال{% endif %} — مِهنَتي{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
-    <h2>👷 دليل العمال</h2>
+    <h2>{% if is_institution_viewer %} دليل المعلمين والكفاءات{% else %} دليل العمال{% endif %}</h2>
     <p>
-      {% if employer_activity %}
-        يعرض المنتمين لنشاطك فقط: <strong>{{ employer_activity.name }}</strong> 🎯
+      {% if employer_scope_name %}
+        يعرض المنتمين {% if is_institution_viewer %}لنوع مؤسستك{% else %}لنشاطك{% endif %} فقط: <strong>{{ employer_scope_name }}</strong> 
       {% else %}
         ابحث بالمهنة أو التخصص أو المدينة وتواصل مباشرة
       {% endif %}
     </p>
   </div>
   <div class="flex-gap">
-    <span class="chip blue">{{ workers|length }} عامل</span>
+    <span class="chip blue">{{ workers|length }} {% if is_institution_viewer %}معلم/{% else %}عامل{% endif %}</span>
   </div>
 </div>
 
 {% if not full_access %}
   <div class="alert alert-warning">
-    🔒 وضع المعاينة — يظهر الاسم الأول والمهنة/التخصص فقط.
-    <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك الآن لفتح ملفات العمال والتواصل معهم ⚡</a>
+     وضع المعاينة 
+    <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك الآن لفتح ملفات الاشخاص والتواصل معهم </a>
   </div>
 {% endif %}
 
 <div class="card-box">
   <form method="get" class="search-bar">
-    <input name="profession" placeholder="🔧 ابحث بالمهنة أو التخصص " value="{{ request.GET.profession }}" inputmode="search">
-    <input name="city" placeholder="📍 المدينة" value="{{ request.GET.city }}">
+    <input name="profession" placeholder="ابحث بالمهنة أو التخصص " value="{{ request.GET.profession }}" inputmode="search">
+    <input name="city" placeholder="المدينة" value="{{ request.GET.city }}">
     <button class="btn btn-primary" type="submit">بحث</button>
   </form>
 </div>
@@ -46,27 +46,27 @@
             {% endwith %}
           {% endif %}
           <span class="chip {% if w.worker_type == 'academic' %}blue{% else %}green{% endif %}">
-            {% if w.worker_type == 'academic' %}🎓 أكاديمي{% else %}🔧 مهني{% endif %}
+            {% if w.worker_type == 'academic' %} أكاديمي{% else %} مهني{% endif %}
           </span>
         </div>
         <div class="list-card-meta">
           {% if w.worker_type == 'academic' %}
-            {% if w.specialization %}<span class="chip">🎓 {{ w.specialization }}</span>{% endif %}
-            {% if w.university %}<span class="chip">🏛️ {{ w.university }}{% if w.graduation_year %} — {{ w.graduation_year }}{% endif %}</span>{% endif %}
+            {% if w.specialization %}<span class="chip"> {{ w.specialization }}</span>{% endif %}
+            {% if w.university %}<span class="chip"> {{ w.university }}{% if w.graduation_year %} — {{ w.graduation_year }}{% endif %}</span>{% endif %}
           {% else %}
-            {% if w.profession %}<span class="chip">🔧 {{ w.profession.name }}</span>{% endif %}
+            {% if w.profession %}<span class="chip"> {{ w.profession.name }}</span>{% endif %}
             {% if w.profession_2 %}<span class="chip">+ {{ w.profession_2.name }}</span>{% endif %}
-            {% if w.experience_years %}<span class="chip">⭐ {{ w.experience_years }} سنوات خبرة</span>{% endif %}
+            {% if w.experience_years %}<span class="chip"> {{ w.experience_years }} سنوات خبرة</span>{% endif %}
           {% endif %}
-          {% if w.user.city %}<span class="chip">📍 {{ w.user.city }}</span>{% endif %}
+          {% if w.user.city %}<span class="chip"> {{ w.user.city }}</span>{% endif %}
         </div>
         {% if full_access %}
           <div class="list-card-actions">
             <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
-            {% if w.cv_file %}<a class="btn btn-outline btn-sm" href="{{ w.cv_file.url }}" target="_blank">📄 السيرة الذاتية</a>{% endif %}
+            {% if w.cv_file %}<a class="btn btn-outline btn-sm" href="{{ w.cv_file.url }}" target="_blank"> السيرة الذاتية</a>{% endif %}
           </div>
         {% else %}
-          <div class="list-card-meta"><span class="chip">🔒 الملف الكامل للمشتركين</span></div>
+          <div class="list-card-meta"><span class="chip"> الملف الكامل للمشتركين</span></div>
         {% endif %}
       </article>
     {% endfor %}
@@ -85,7 +85,7 @@
               {% with name=w.user.full_name|default:w.user.username %}{{ name|truncatewords:1|cut:"…" }}{% endwith %}
             {% endif %}
           </td>
-          <td>{% if w.worker_type == 'academic' %}🎓 أكاديمي{% else %}🔧 مهني{% endif %}</td>
+          <td>{% if w.worker_type == 'academic' %} أكاديمي{% else %} مهني{% endif %}</td>
           <td>
             {% if w.worker_type == 'academic' %}{{ w.specialization|default:"—" }}{% else %}{{ w.profession.name|default:"—" }}{% endif %}
           </td>
@@ -94,7 +94,7 @@
             {% if full_access %}
               <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
             {% else %}
-              <span>🔒</span>
+              <span></span>
             {% endif %}
           </td>
         </tr>
@@ -103,9 +103,9 @@
   </div>
 {% else %}
   <div class="empty">
-    <div class="empty-icon">👷</div>
-    <p><strong>لا يوجد عمال منتمون لنشاطك حالياً</strong></p>
-    <p>عند تسجيل عمال بنفس وظائف نشاطك سيظهرون هنا فوراً.</p>
+    <div class="empty-icon">{% if is_institution_viewer %}{% else %}{% endif %}</div>
+    <p><strong>لا يوجد {% if is_institution_viewer %}معلمون أو كفاءات منتمون لنوع مؤسستك حالياً{% else %}عمال منتمون لنشاطك حالياً{% endif %}</strong></p>
+    <p>عند تسجيل {% if is_institution_viewer %}معلمين بنفس وظائف نوع مؤسستك{% else %}عمال بنفس وظائف نشاطك{% endif %} سيظهرون هنا فوراً.</p>
   </div>
 {% endif %}
 {% endblock %}

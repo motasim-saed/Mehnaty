@@ -11,14 +11,14 @@
 {% if user.role == 'worker' and match %}
   {% if match.is_match %}
     <div class="alert alert-success">
-      🎯 هذه الوظيفة بتخصصك: {{ match.reasons|join:" • " }}
+       هذه الوظيفة بتخصصك: {{ match.reasons|join:"• " }}
     </div>
   {% endif %}
 {% endif %}
 
 {% if user.role == 'worker' and not full_access %}
   <div class="alert alert-warning">
-    🔒 يظهر الاسم والتخصص فقط — <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك لفتح التفاصيل والتقديم ⚡</a>
+     يظهر الاسم والتخصص فقط — <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك لفتح التفاصيل والتقديم </a>
   </div>
 {% endif %}
 
@@ -26,18 +26,19 @@
 <div class="card-box detail-card">
   <p class="mt-0">{{ job.description }}</p>
   <dl>
-    <div class="detail-row"><dt>🔧 الوظيفة الشاغرة</dt><dd>{{ job.role_display }}</dd></div>
-    {% if job.activity %}<div class="detail-row"><dt>🏪 النشاط</dt><dd>{{ job.activity.name }}</dd></div>{% endif %}
-    <div class="detail-row"><dt>📍 المدينة</dt><dd>{{ job.city|default:"—" }}</dd></div>
+    <div class="detail-row"><dt> الوظيفة الشاغرة</dt><dd>{{ job.role_display }}</dd></div>
+    {% if job.activity %}<div class="detail-row"><dt> النشاط</dt><dd>{{ job.activity.name }}</dd></div>{% endif %}
+    {% if job.is_teaching_job and job.teaching_display %}<div class="detail-row"><dt> التدريس</dt><dd>{{ job.teaching_display }}</dd></div>{% endif %}
+    <div class="detail-row"><dt> المدينة</dt><dd>{{ job.city|default:"—" }}</dd></div>
     {% if job.schedule_display %}<div class="detail-row"><dt>⏰ الدوام</dt><dd>{{ job.schedule_display }}</dd></div>{% endif %}
-    <div class="detail-row"><dt>🏠 السكن</dt><dd>{% if job.housing %}✅ مشمول{% else %}—{% endif %}</dd></div>
-    <div class="detail-row"><dt>🍽️ التغذية</dt><dd>{% if job.meals %}✅ مشمولة{% else %}—{% endif %}</dd></div>
-    <div class="detail-row"><dt>💰 الأجر اليومي</dt><dd>{% if job.salary_offer %}{{ job.salary_offer }}{% else %}بالاتفاق بعد المقابلة 🤝{% endif %}</dd></div>
-    <div class="detail-row"><dt>📌 الحالة</dt><dd>{{ job.get_status_display }}</dd></div>
+    <div class="detail-row"><dt> السكن</dt><dd>{% if job.housing %} مشمول{% else %}—{% endif %}</dd></div>
+    <div class="detail-row"><dt> التغذية</dt><dd>{% if job.meals %} مشمولة{% else %}—{% endif %}</dd></div>
+    <div class="detail-row"><dt> الأجر اليومي</dt><dd>{% if job.salary_offer %}{{ job.salary_offer }}{% else %}بالاتفاق بعد المقابلة {% endif %}</dd></div>
+    <div class="detail-row"><dt> الحالة</dt><dd>{{ job.get_status_display }}</dd></div>
   </dl>
   {% if job.notes %}
     <div class="mt-1 info-box">
-      <span class="info-lbl">📌 ملاحظات صاحب العمل</span>
+      <span class="info-lbl"> ملاحظات صاحب العمل</span>
       <p class="section-text">{{ job.notes }}</p>
     </div>
   {% endif %}
@@ -46,7 +47,7 @@
 
 {% if user.role == 'worker' and full_access %}
   {% if already_applied %}
-    <div class="empty"><div class="empty-icon">✅</div><p><strong>لقد قدمت على هذه الوظيفة</strong> — تابع حالتها من صفحة تقديماتي.</p>
+    <div class="empty"><div class="empty-icon"></div><p><strong>لقد قدمت على هذه الوظيفة</strong> — تابع حالتها من صفحة تقديماتي.</p>
       <p><a class="btn btn-outline" href="{% url 'jobs:my_applications' %}">عرض تقديماتي</a></p>
     </div>
   {% elif can_apply %}

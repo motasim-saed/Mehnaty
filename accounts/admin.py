@@ -1,16 +1,25 @@
-from django.contrib import admin
+"""إدارة مِهنَتي — تعتمد بالكامل على فورمات جانغو الأصلية (بدون صفحات HTML/CSS يدوية)."""
+
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 
 from .models import (
+    AcademicWorkerUser,
     ActivityRole,
+    CraftWorkerUser,
     InstitutionProfile,
     InstitutionType,
+    InstitutionUser,
+    PendingVerificationUser,
     PlatformSettings,
     Profession,
     ShopActivity,
     ShopProfile,
+    ShopUser,
     Specialization,
     SubscriptionPlan,
     User,
@@ -18,162 +27,97 @@ from .models import (
     WorkerProfile,
 )
 
+# ---------- هوية الإدارة (تمييز أصلي من جانغو) ----------
+admin.site.site_header = "مِهنَتي — إدارة المنصة"
+admin.site.site_title = "مِهنَتي | الإدارة"
+admin.site.index_title = "لوحة إدارة مِهنَتي"
 
+
+# ---------- أدوات مساعدة للشارات (inline styles فقط — بدون ملفات CSS) ----------
+def badge(text, bg="#64748b", fg="#ffffff"):
+    return format_html(
+        '<span style="display:inline-block;padding:2px 10px;border-radius:9999px;'
+        "font-weight:700;font-size:12px;background:{};color:{};white-space:nowrap;\">{}</span>",
+        bg,
+        fg,
+        text,
+    )
+
+
+def thumb(url):
+    return format_html(
+        '<a href="{}" target="_blank">'
+        '<img src="{}" style="height:44px;width:58px;object-fit:cover;border-radius:6px;'
+        'border:1px solid #cbd5e1;" /></a>',
+        url,
+        url,
+    )
+
+
+# ================= إعدادات المنصة =================
 @admin.register(PlatformSettings)
 class PlatformSettingsAdmin(admin.ModelAdmin):
-    list_display = (
-        "site_name",
-        "free_mode_status",
-        "default_free_days",
-        "default_free_job_requests",
-        "max_shop_selections",
-        "default_free_job_posts",
-        "support_phone",
-    )
+    list_display = ("site_name", "free_mode_status", "default_free_days", "support_phone")
+    list_per_page = 20
+
     fieldsets = (
-        (
-            "🌟 إعدادات الوضع المجاني الشامل",
-            {
-                "fields": ("free_mode_enabled", "site_name"),
-                "description": "تفعيل هذا الخيار يجعل المنصة مجانية 100% لجميع المستخدمين والوظائف بدون أي قيود.",
-            },
-        ),
-        (
-            "🎁 الفترة التجريبية المجانية للحسابات الجديدة",
-            {
-                "fields": (
-                    "default_free_days",
-                    "default_free_job_requests",
-                    "default_free_job_posts",
-                    "default_free_applicant_unlocks",
-                    "max_shop_selections",
-                ),
-                "description": "تحديد عدد الأيام المجانية وعدد الطلبات المتاحة فور إنشاء أي حساب جديد.",
-            },
-        ),
-        (
-            "📞 قنوات الدعم والسداد",
-            {
-                "fields": ("support_phone", "support_whatsapp", "subscription_terms_note"),
-            },
-        ),
+        ("الوضع المجاني الشامل", {
+            "fields": ("free_mode_enabled", "site_name"),
+            "description": "تفعيل هذا الخيار يجعل المنصة مجانية 100% لجميع المستخدمين بدون أي قيود.",
+        }),
+        ("الفترة التجريبية للحسابات الجديدة", {
+            "fields": (
+                "default_free_days",
+                "default_free_job_requests",
+                "default_free_job_posts",
+                "default_free_applicant_unlocks",
+                "max_shop_selections",
+            ),
+        }),
+        ("الدعم والسداد", {
+            "fields": ("support_phone", "support_whatsapp", "subscription_terms_note"),
+        }),
     )
 
-    @admin.display(description="الوضع الحالي للمنصة")
+    @admin.display(description="الوضع الحالي")
     def free_mode_status(self, obj):
         if obj.free_mode_enabled:
-            return format_html(
-                '<span class="admin-badge admin-badge-lg badge-green">🟢 مجاني شامل ومفتوح</span>'
-            )
-        return format_html(
-            '<span class="admin-badge admin-badge-lg badge-blue">💼 نظام باقات واشتراكات</span>'
-        )
+            return badge("مجاني شامل ومفتوح", bg="#059669")
+        return badge("نظام باقات واشتراكات", bg="#2563eb")
 
     def has_add_permission(self, request):
-        # السماح بصف واحد فقط للإعدادات
         if self.model.objects.exists():
             return False
         return super().has_add_permission(request)
 
 
+# ================= الباقات =================
 @admin.register(SubscriptionPlan)
 class SubscriptionPlanAdmin(admin.ModelAdmin):
     list_display = (
-        "name",
-        "target_role",
-        "duration_days_display",
-        "price_display",
-        "is_free_badge",
-        "job_requests_limit_display",
-        "job_posts_limit_display",
-        "is_active",
-        "order",
+        "name", "target_role", "duration_days", "price",
+        "is_free", "job_requests_limit", "job_posts_limit", "is_active", "order",
     )
-    list_filter = ("target_role", "is_free", "is_active", "duration_days")
+    list_filter = ("target_role", "is_free", "is_active")
     search_fields = ("name", "badge", "features")
     list_editable = ("is_active", "order")
-
-    fieldsets = (
-        ("📌 بيانات الباقة الأساسية", {"fields": ("name", "badge", "target_role", "order", "is_active")}),
-        (
-            "💰 السعر والمدة",
-            {
-                "fields": ("duration_days", "price", "is_free"),
-                "description": "حدد عدد الأيام والسعر. إذا كانت باقة مجانية ترويجية فعّل خيار مجانية.",
-            },
-        ),
-        (
-            "🎯 حدود الاستخدام خلال فترة الباقة",
-            {
-                "fields": ("job_requests_limit", "job_posts_limit", "applicant_unlocks_limit"),
-                "description": "أدخل 0 إذا كان الاستخدام غير محدود (Unlimited).",
-            },
-        ),
-        ("✨ المزايا والنقاط التسويقية", {"fields": ("features",)}),
-    )
-
-    @admin.display(description="المدة")
-    def duration_days_display(self, obj):
-        return f"{obj.duration_days} يوم"
-
-    @admin.display(description="السعر")
-    def price_display(self, obj):
-        if obj.is_free or obj.price == 0:
-            return format_html('<span class="text-free">مجانية 🎁</span>')
-        return format_html('<span class="text-price">{} ريال</span>', obj.price)
-
-    @admin.display(description="النوع")
-    def is_free_badge(self, obj):
-        if obj.is_free:
-            return format_html('<span class="admin-badge badge-free">مجانية</span>')
-        return format_html('<span class="admin-badge badge-paid">مدفوعة</span>')
-
-    @admin.display(description="طلبات الوظائف")
-    def job_requests_limit_display(self, obj):
-        return "غير محدود ∞" if obj.job_requests_limit == 0 else f"{obj.job_requests_limit} طلب"
-
-    @admin.display(description="نشر الوظائف")
-    def job_posts_limit_display(self, obj):
-        return "غير محدود ∞" if obj.job_posts_limit == 0 else f"{obj.job_posts_limit} وظيفة"
+    list_per_page = 25
+    ordering = ("order", "price")
 
 
+# ================= اشتراكات المستخدمين =================
 @admin.register(UserSubscription)
 class UserSubscriptionAdmin(admin.ModelAdmin):
-    list_display = (
-        "user",
-        "plan",
-        "status_badge",
-        "remaining_days_display",
-        "usage_summary",
-        "is_paid",
-        "start_date",
-        "end_date",
-    )
+    list_display = ("user", "plan", "status", "start_date", "end_date", "is_paid")
     list_filter = ("status", "is_paid", "plan", "start_date")
     search_fields = ("user__username", "user__full_name", "user__phone", "notes")
     raw_id_fields = ("user",)
-
-    @admin.display(description="الحالة")
-    def status_badge(self, obj):
-        if obj.is_valid():
-            return format_html('<span class="admin-badge badge-green">✅ نشط</span>')
-        elif obj.status == UserSubscription.Status.CANCELLED:
-            return format_html('<span class="admin-badge badge-red">❌ ملغي</span>')
-        return format_html('<span class="admin-badge badge-gray">⌛ منتهي</span>')
-
-    @admin.display(description="الأيام المتبقية")
-    def remaining_days_display(self, obj):
-        days = obj.remaining_days()
-        if days > 0:
-            return format_html('<span class="text-days-ok">{} يوم</span>', days)
-        return format_html('<span class="text-expired">منتهي</span>')
-
-    @admin.display(description="الاستهلاك")
-    def usage_summary(self, obj):
-        return f"طلبات: {obj.job_requests_used} | إعلانات: {obj.job_posts_used}"
+    date_hierarchy = "start_date"
+    list_per_page = 25
 
 
-@admin.action(description="✅ اعتماد وتوثيق الحسابات المحددة")
+# ================= أكشنات التوثيق (فورمات جانغو الأصلية — بدون صفحات مخصصة) =================
+@admin.action(description="اعتماد وتوثيق الحسابات المحددة")
 def mark_users_as_verified(modeladmin, request, queryset):
     updated = queryset.update(
         verification_status=User.VerificationStatus.VERIFIED,
@@ -184,165 +128,379 @@ def mark_users_as_verified(modeladmin, request, queryset):
 
 @admin.action(description="⏳ إعادة الحسابات المحددة إلى قيد المراجعة")
 def mark_users_as_pending(modeladmin, request, queryset):
-    updated = queryset.update(
-        verification_status=User.VerificationStatus.PENDING,
-    )
+    updated = queryset.update(verification_status=User.VerificationStatus.PENDING)
     modeladmin.message_user(request, f"تم تحويل {updated} حساب إلى قيد المراجعة.")
 
 
+@admin.action(description="إرجاع الحسابات لتصحيح البيانات (بدون حذف)")
+def mark_users_as_rejected(modeladmin, request, queryset):
+    updated = queryset.update(verification_status=User.VerificationStatus.REJECTED)
+    modeladmin.message_user(
+        request,
+        f"تم إرجاع {updated} حساب لتصحيح البيانات."
+        "يمكنك فتح كل حساب وكتابة رسالة التوجيه في حقل (رسالة الدعم للمستخدم).",
+    )
+
+
+# ---------- Inlines للبروفايلات (فورم جانغو الأصلي داخل صفحة المستخدم) ----------
+class WorkerProfileInline(admin.StackedInline):
+    model = WorkerProfile
+    can_delete = False
+    extra = 0
+    fields = ("worker_type", "gender", "profession", "specialization", "national_id", "id_image")
+
+
+class ShopProfileInline(admin.StackedInline):
+    model = ShopProfile
+    can_delete = False
+    extra = 0
+    fields = ("shop_name", "activity", "address", "id_image", "shop_image", "commercial_reg_no")
+
+
+class InstitutionProfileInline(admin.StackedInline):
+    model = InstitutionProfile
+    can_delete = False
+    extra = 0
+    fields = ("institution_name", "institution_type", "institution_phone", "id_image", "institution_image")
+
+
+# ================= المستخدمون =================
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     list_display = (
-        "username",
-        "full_name",
-        "role",
-        "phone",
-        "city",
-        "free_jobs_quota",
-        "is_subscribed",
-        "verification_badge",
-        "verified_at",
-        "is_active",
-        "is_staff",
+        "username", "full_name", "role", "phone", "city",
+        "verification_badge", "is_subscribed", "is_active", "is_staff",
     )
     list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "email")
-    actions = [mark_users_as_verified, mark_users_as_pending]
+    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
+    date_hierarchy = "date_joined"
+    list_per_page = 30
+    inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline]
 
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
-        (
-            "💼 رصيد التقديم والاشتراكات",
-            {
-                "fields": (
-                    "free_jobs_quota",
-                    "is_subscribed",
-                    "subscription_expires_at",
-                ),
-                "description": "إدارة رصيد الطلبات المجانية والاشتراكات للمستخدمين.",
-            },
-        ),
-        (
-            "🛡️ إدارة التوثيق والتحقق (فريق الدعم)",
-            {
-                "fields": (
-                    "verification_status",
-                    "verification_issue_field",
-                    "verification_rejection_reason",
-                    "verified_at",
-                ),
-                "description": "يمكنك هنا اعتماد الحساب، أو رفضه مع تحديد موضع الخلل ورسالة توجيهية للمستخدم لتعديل بياناته دون حذف حسابه.",
-            },
-        ),
+        ("الرصيد والاشتراكات", {
+            "fields": ("free_jobs_quota", "free_posts_quota", "is_subscribed", "subscription_expires_at"),
+        }),
+        ("التوثيق والتحقق (فريق الدعم)", {
+            "fields": (
+                "verification_status",
+                "verification_issue_field",
+                "verification_rejection_reason",
+                "verified_at",
+            ),
+            "description": "لاعتماد الحساب اختر (موثّق)، ولإرجاعه اختر (يحتاج تصحيح بيانات)"
+                           "واكتب رسالة التوجيه للمستخدم في الحقل المخصص — ستظهر له فوراً في لوحة تحكمه.",
+        }),
     )
 
     @admin.display(description="حالة التوثيق")
     def verification_badge(self, obj):
         if obj.verification_status == User.VerificationStatus.VERIFIED:
-            return format_html(
-                '<span class="admin-badge admin-badge-lg badge-green">✅ موثّق</span>'
-            )
-        elif obj.verification_status == User.VerificationStatus.REJECTED:
-            return format_html(
-                '<span class="admin-badge admin-badge-lg badge-red" title="{}">⚠️ يحتاج تصحيح</span>',
-                obj.verification_rejection_reason or "بيانات غير مكتملة",
-            )
-        return format_html(
-            '<span class="admin-badge admin-badge-lg badge-amber">⏳ قيد المراجعة</span>'
+            return badge("موثّق", bg="#059669")
+        if obj.verification_status == User.VerificationStatus.REJECTED:
+            return badge("يحتاج تصحيح", bg="#dc2626")
+        return badge("⏳ قيد المراجعة", bg="#d97706")
+
+
+def _verification_badge_for(obj):
+    if obj.verification_status == User.VerificationStatus.VERIFIED:
+        return badge("موثّق", bg="#059669")
+    if obj.verification_status == User.VerificationStatus.REJECTED:
+        return badge("يحتاج تصحيح", bg="#dc2626")
+    return badge("⏳ قيد المراجعة", bg="#d97706")
+
+
+def _worker_kind_display(obj):
+    try:
+        profile = obj.worker_profile
+    except Exception:
+        return "-"
+    if profile.worker_type == WorkerProfile.WorkerType.ACADEMIC:
+        return " متعلّم"
+    return " حرفي"
+
+
+# قاعدة مشتركة لإدارات الفرز (نفس فورم المستخدم الأصلية)
+class _FilteredUserAdminBase(BaseUserAdmin):
+    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
+    date_hierarchy = "date_joined"
+    list_per_page = 30
+    inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline]
+    fieldsets = BaseUserAdmin.fieldsets + (
+        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
+        ("الرصيد والاشتراكات", {
+            "fields": ("free_jobs_quota", "free_posts_quota", "is_subscribed", "subscription_expires_at"),
+        }),
+        ("التوثيق والتحقق (فريق الدعم)", {
+            "fields": (
+                "verification_status",
+                "verification_issue_field",
+                "verification_rejection_reason",
+                "verified_at",
+            ),
+            "description": "لاعتماد الحساب اختر (موثّق)، ولإلغاء التوثيق أعد الحالة إلى (قيد المراجعة)،"
+                           "ولإرجاعه اختر (يحتاج تصحيح بيانات) واكتب رسالة التوجيه للمستخدم.",
+        }),
+    )
+
+    @admin.display(description="حالة التوثيق")
+    def verification_badge(self, obj):
+        return _verification_badge_for(obj)
+
+
+@admin.register(ShopUser)
+class ShopUserAdmin(_FilteredUserAdminBase):
+    """ فرز أصحاب المحلات والأنشطة التجارية."""
+
+    list_display = ("username", "shop_name_display", "phone", "city", "verification_badge", "date_joined")
+    list_filter = ("verification_status", "city", "is_active")
+    search_fields = ("username", "full_name", "phone", "shop_profile__shop_name", "city")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(role=User.Roles.SHOP_OWNER)
+
+    @admin.display(description="اسم المحل")
+    def shop_name_display(self, obj):
+        try:
+            return obj.shop_profile.shop_name or "—"
+        except Exception:
+            return "—"
+
+
+@admin.register(InstitutionUser)
+class InstitutionUserAdmin(_FilteredUserAdminBase):
+    """ فرز المؤسسات والجهات التعليمية."""
+
+    list_display = ("username", "institution_name_display", "phone", "city", "verification_badge", "date_joined")
+    list_filter = ("verification_status", "city", "is_active")
+    search_fields = ("username", "full_name", "phone", "institution_profile__institution_name", "city")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(role=User.Roles.INSTITUTION)
+
+    @admin.display(description="اسم المؤسسة")
+    def institution_name_display(self, obj):
+        try:
+            return obj.institution_profile.institution_name or "—"
+        except Exception:
+            return "—"
+
+
+@admin.register(CraftWorkerUser)
+class CraftWorkerUserAdmin(_FilteredUserAdminBase):
+    """ فرز العمال الحرفيين والمهنيين — شاشة مستقلة."""
+
+    list_display = (
+        "username", "full_name", "profession_display", "phone", "city",
+        "verification_badge", "date_joined",
+    )
+    list_filter = ("verification_status", "city", "is_active")
+    search_fields = ("username", "full_name", "phone", "city", "worker_profile__national_id")
+
+    @admin.display(description="المهنة")
+    def profession_display(self, obj):
+        try:
+            return str(obj.worker_profile.profession) if obj.worker_profile.profession_id else "—"
+        except Exception:
+            return "—"
+
+
+@admin.register(AcademicWorkerUser)
+class AcademicWorkerUserAdmin(_FilteredUserAdminBase):
+    """ فرز المتعلمين والمعلمين — شاشة مستقلة."""
+
+    list_display = (
+        "username", "full_name", "specialization_display", "university_display",
+        "phone", "city", "verification_badge", "date_joined",
+    )
+    list_filter = ("verification_status", "city", "is_active")
+    search_fields = (
+        "username", "full_name", "phone", "city",
+        "worker_profile__specialization", "worker_profile__university",
+    )
+
+    @admin.display(description="التخصص")
+    def specialization_display(self, obj):
+        try:
+            names = obj.worker_profile.all_specializations()
+            return "، ".join(names) if names else "—"
+        except Exception:
+            return "—"
+
+    @admin.display(description="الجامعة")
+    def university_display(self, obj):
+        try:
+            return obj.worker_profile.university or "—"
+        except Exception:
+            return "—"
+
+
+@admin.register(PendingVerificationUser)
+class PendingVerificationUserAdmin(_FilteredUserAdminBase):
+    """ مركز توثيق الحسابات — مراجعة الطلبات واعتمادها أو إلغاء التوثيق."""
+
+    list_display = (
+        "username", "full_name", "role", "phone", "city",
+        "verification_badge", "review_link", "date_joined",
+    )
+    list_filter = ("role", "city")
+    search_fields = ("username", "full_name", "phone", "city")
+
+    def get_queryset(self, request):
+        return (
+            super().get_queryset(request)
+            .filter(verification_status=User.VerificationStatus.PENDING)
+            .order_by("date_joined")
         )
 
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "<int:user_id>/review/",
+                self.admin_site.admin_view(self.review_view),
+                name="accounts_pendingverificationuser_review",
+            ),
+        ]
+        return custom + urls
 
+    @admin.display(description="مراجعة")
+    def review_link(self, obj):
+        return format_html(
+            '<a class="button" style="white-space:nowrap;"'
+            'href="{}"> مراجعة واعتماد</a>',
+            f"{obj.pk}/review/",
+        )
+
+    def review_view(self, request, user_id):
+        target = get_object_or_404(User, pk=user_id)
+        profile_data, images = self._collect_profile(target)
+        if request.method == "POST":
+            decision = request.POST.get("decision")
+            if decision == "approve":
+                target.verification_status = User.VerificationStatus.VERIFIED
+                target.verified_at = timezone.now()
+                target.verification_rejection_reason = ""
+                target.save(update_fields=[
+                    "verification_status", "verified_at", "verification_rejection_reason",
+                ])
+                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح", messages.SUCCESS)
+                return redirect("admin:accounts_pendingverificationuser_changelist")
+            if decision == "reject":
+                target.verification_status = User.VerificationStatus.REJECTED
+                target.verification_issue_field = request.POST.get("issue_field", "") or target.verification_issue_field
+                target.verification_rejection_reason = request.POST.get("rejection_reason", "").strip()
+                target.save(update_fields=[
+                    "verification_status", "verification_issue_field", "verification_rejection_reason",
+                ])
+                self.message_user(request, f"تم إرجاع {target.username} لتصحيح البيانات", messages.WARNING)
+                return redirect("admin:accounts_pendingverificationuser_changelist")
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "target": target,
+            "profile_data": profile_data,
+            "images": images,
+            "title": f"مراجعة حساب {target.username}",
+        }
+        return render(request, "admin/accounts/pendingverificationuser/review.html", context)
+
+    @staticmethod
+    def _collect_profile(user):
+        """يجمع بيانات البروفايل والصور حسب نوع الحساب لعرضها في صفحة المراجعة."""
+        rows, images = [], []
+
+        def add(label, value):
+            if value not in (None, "", []):
+                rows.append((label, value))
+
+        add("اسم المستخدم", user.username)
+        add("الاسم الكامل", user.full_name)
+        add("نوع الحساب", user.get_role_display())
+        add("الهاتف", user.phone)
+        add("المدينة", user.city)
+        if hasattr(user, "worker_profile"):
+            try:
+                p = user.worker_profile
+                add("التصنيف", _worker_kind_display(user))
+                add("المهنة", str(p.profession) if p.profession_id else "")
+                add("التخصص", p.specialization or (str(p.spec_main) if p.spec_main_id else ""))
+                add("الجامعة", p.university)
+                add("رقم البطاقة", p.national_id)
+                if p.id_image:
+                    images.append(("صورة البطاقة", p.id_image.url))
+            except Exception:
+                pass
+        if hasattr(user, "shop_profile"):
+            try:
+                p = user.shop_profile
+                add("اسم المحل", p.shop_name)
+                add("النشاط", p.activity_name())
+                add("العنوان", p.address)
+                add("السجل التجاري", p.commercial_reg_no)
+                if p.id_image:
+                    images.append(("صورة البطاقة", p.id_image.url))
+                if p.shop_image:
+                    images.append(("صورة المحل", p.shop_image.url))
+            except Exception:
+                pass
+        if hasattr(user, "institution_profile"):
+            try:
+                p = user.institution_profile
+                add("اسم المؤسسة", p.institution_name)
+                add("نوع الجهة", p.type_name())
+                add("هاتف المؤسسة", p.institution_phone)
+                add("السجل / الترخيص", p.commercial_reg_no)
+                if p.id_image:
+                    images.append(("بطاقة المسؤول", p.id_image.url))
+                if p.institution_image:
+                    images.append(("صورة المؤسسة", p.institution_image.url))
+            except Exception:
+                pass
+        return rows, images
+
+
+# ================= بروفايل العامل =================
 @admin.register(WorkerProfile)
 class WorkerProfileAdmin(admin.ModelAdmin):
-    list_display = (
-        "user",
-        "worker_type",
-        "gender",
-        "profession",
-        "specialization",
-        "spec_main",
-        "university",
-        "national_id",
-        "id_image_preview",
-    )
-    list_filter = ("worker_type", "gender", "profession", "spec_main", "graduation_year", "how_heard", "university")
-    search_fields = ("user__username", "user__full_name", "national_id", "user__phone", "specialization", "university")
-    readonly_fields = ("id_image_preview_large",)
+    list_display = ("user", "worker_type", "gender", "profession", "national_id", "id_image_preview")
+    list_filter = ("worker_type", "gender", "profession", "graduation_year")
+    search_fields = ("user__username", "user__full_name", "national_id", "user__phone")
+    raw_id_fields = ("user", "profession", "spec_main")
+    list_per_page = 30
 
-    @admin.display(description="معاينة البطاقة")
+    @admin.display(description="البطاقة")
     def id_image_preview(self, obj):
         if obj.id_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb" /></a>',
-                obj.id_image.url,
-                obj.id_image.url,
-            )
+            return thumb(obj.id_image.url)
         return "-"
 
-    @admin.display(description="معاينة البطاقة بالحجم الكامل")
-    def id_image_preview_large(self, obj):
-        if obj.id_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb-lg" /></a>',
-                obj.id_image.url,
-                obj.id_image.url,
-            )
-        return "لا توجد صورة مرفوعة"
 
-
+# ================= بروفايل المحل =================
 @admin.register(ShopProfile)
 class ShopProfileAdmin(admin.ModelAdmin):
-    list_display = ("shop_name", "user", "activity", "commercial_reg_no", "id_image_preview", "shop_image_preview")
+    list_display = ("shop_name", "user", "activity", "commercial_reg_no", "id_image_preview")
     list_filter = ("activity",)
     search_fields = ("shop_name", "user__username", "user__phone", "commercial_reg_no")
-    readonly_fields = ("id_image_preview_large", "shop_image_preview_large")
+    raw_id_fields = ("user", "activity")
+    list_per_page = 30
 
-    @admin.display(description="معاينة البطاقة")
+    @admin.display(description="البطاقة")
     def id_image_preview(self, obj):
         if obj.id_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb" /></a>',
-                obj.id_image.url,
-                obj.id_image.url,
-            )
+            return thumb(obj.id_image.url)
         return "-"
 
-    @admin.display(description="معاينة المحل")
-    def shop_image_preview(self, obj):
-        if obj.shop_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb" /></a>',
-                obj.shop_image.url,
-                obj.shop_image.url,
-            )
-        return "-"
 
-    @admin.display(description="معاينة البطاقة (كبير)")
-    def id_image_preview_large(self, obj):
-        if obj.id_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb-lg" /></a>',
-                obj.id_image.url,
-                obj.id_image.url,
-            )
-        return "لا توجد صورة مرفوعة"
-
-    @admin.display(description="معاينة المحل (كبير)")
-    def shop_image_preview_large(self, obj):
-        if obj.shop_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb-lg" /></a>',
-                obj.shop_image.url,
-                obj.shop_image.url,
-            )
-        return "لا توجد صورة مرفوعة"
-
-
+# ================= المهن والتخصصات والأنشطة =================
 @admin.register(Profession)
 class ProfessionAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "icon", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name", "code")
+    list_editable = ("is_active",)
 
 
 @admin.register(Specialization)
@@ -355,8 +513,19 @@ class SpecializationAdmin(admin.ModelAdmin):
 
 class ActivityRoleInline(admin.TabularInline):
     model = ActivityRole
-    extra = 2
-    fields = ("name", "icon", "is_academic", "is_active", "description")
+    extra = 1
+    fields = ("name", "icon", "is_academic", "is_teaching", "is_active", "description")
+
+
+class InstitutionRoleInline(admin.TabularInline):
+    """الوظائف الفرعية لنوع المؤسسة — تُعرّف هنا مباشرة (معلم، محاسب، حارس...)."""
+
+    model = ActivityRole
+    fk_name = "institution_type"
+    extra = 1
+    fields = ("name", "icon", "is_academic", "is_teaching", "is_active", "description")
+    verbose_name = "وظيفة فرعية لنوع المؤسسة"
+    verbose_name_plural = "الوظائف الفرعية لنوع المؤسسة (التدريس / عمل عادي)"
 
 
 @admin.register(ShopActivity)
@@ -366,92 +535,52 @@ class ShopActivityAdmin(admin.ModelAdmin):
     search_fields = ("name", "description")
     inlines = [ActivityRoleInline]
 
-    @admin.display(description="عدد الوظائف الفرعية")
+    @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
-        count = obj.roles.count()
-        return format_html(
-            '<span class="admin-badge badge-count">{} وظيفة</span>',
-            count,
-        )
+        return obj.roles.count()
 
 
 @admin.register(ActivityRole)
 class ActivityRoleAdmin(admin.ModelAdmin):
-    list_display = ("name", "activity", "icon", "is_academic_badge", "is_active", "created_at")
-    list_filter = ("activity", "is_academic", "is_active")
-    search_fields = ("name", "activity__name", "description")
-    list_editable = ("is_active",)
+    list_display = ("name", "owner_display", "icon", "is_academic_badge", "is_teaching", "is_active", "created_at")
+    list_filter = ("activity", "institution_type", "is_academic", "is_teaching", "is_active")
+    search_fields = ("name", "activity__name", "institution_type__name", "description")
+    list_editable = ("is_active", "is_teaching")
+
+    @admin.display(description="الجهة التابعة لها")
+    def owner_display(self, obj):
+        return obj.owner_name()
 
     @admin.display(description="الفئة المستهدفة")
     def is_academic_badge(self, obj):
         if obj.is_academic:
-            return format_html(
-                '<span class="admin-badge badge-academic">🎓 أكاديمي / متعلم</span>'
-            )
-        return format_html(
-            '<span class="admin-badge badge-craft">🔧 مهني / حرفي</span>'
-        )
+            return badge("أكاديمي / متعلم", bg="#1d4ed8")
+        return badge("مهني / حرفي", bg="#b45309")
 
 
 @admin.register(InstitutionType)
 class InstitutionTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "icon", "is_active", "created_at")
+    list_display = ("name", "icon", "roles_count", "is_active", "created_at")
     list_filter = ("is_active",)
     search_fields = ("name",)
     list_editable = ("is_active",)
+    inlines = [InstitutionRoleInline]
+
+    @admin.display(description="الوظائف الفرعية")
+    def roles_count(self, obj):
+        return obj.roles.count()
 
 
 @admin.register(InstitutionProfile)
 class InstitutionProfileAdmin(admin.ModelAdmin):
-    list_display = (
-        "institution_name",
-        "user",
-        "institution_type",
-        "institution_phone",
-        "commercial_reg_no",
-        "id_image_preview",
-        "institution_image_preview",
-    )
+    list_display = ("institution_name", "user", "institution_type", "institution_phone", "id_image_preview")
     list_filter = ("institution_type",)
-    search_fields = ("institution_name", "user__username", "user__phone", "institution_phone", "commercial_reg_no")
-    readonly_fields = ("id_image_preview_large", "institution_image_preview_large")
+    search_fields = ("institution_name", "user__username", "user__phone", "institution_phone")
+    raw_id_fields = ("user", "institution_type")
+    list_per_page = 30
 
     @admin.display(description="بطاقة المسؤول")
     def id_image_preview(self, obj):
         if obj.id_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb" /></a>',
-                obj.id_image.url,
-                obj.id_image.url,
-            )
+            return thumb(obj.id_image.url)
         return "-"
-
-    @admin.display(description="صورة المؤسسة")
-    def institution_image_preview(self, obj):
-        if obj.institution_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb" /></a>',
-                obj.institution_image.url,
-                obj.institution_image.url,
-            )
-        return "-"
-
-    @admin.display(description="بطاقة المسؤول (كبير)")
-    def id_image_preview_large(self, obj):
-        if obj.id_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb-lg" /></a>',
-                obj.id_image.url,
-                obj.id_image.url,
-            )
-        return "لا توجد صورة مرفوعة"
-
-    @admin.display(description="صورة المؤسسة (كبير)")
-    def institution_image_preview_large(self, obj):
-        if obj.institution_image:
-            return format_html(
-                '<a href="{}" target="_blank"><img src="{}" class="admin-thumb-lg" /></a>',
-                obj.institution_image.url,
-                obj.institution_image.url,
-            )
-        return "لا توجد صورة مرفوعة"

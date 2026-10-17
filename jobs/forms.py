@@ -6,19 +6,34 @@ from .models import Application, Job
 
 
 class JobForm(forms.ModelForm):
-    """نشر وظيفة: الاسم + الدور الفرعي من نشاط حساب صاحب العمل فقط.
+    """نشر وظيفة — ثلاثة سياقات:
 
-    - نوع النشاط لا يُعرض — يُؤخذ تلقائياً من نشاط المحل المسجل.
-    - قائمة الوظائف الفرعية تُفلتر بنشاط صاحب العمل الحالي.
-    - المطابقة تتم عبر اسم الدور مقابل مهن العمال وتخصصات الأكاديميين.
-    - الدوام فترة واحدة (من-إلى) افتراضياً، أو فترتان باستراحة بينهما.
+    - صاحب المحل: وظائف نشاط محله + الدوام إلزامي + سكن/تغذية (الفورم السابق كما هو).
+    - المؤسسة (زر الموظفين): وظائف التوظيف فقط (غير تدريسية) — فورم العمال:
+      الدوام اختياري وبلا سكن/تغذية وبلا حصص.
+    - المؤسسة (زر المعلمين): وظائف التدريس فقط — فورم المعلمين:
+      عدد الحصص بالأسبوع ومدة الحصة، والدوام اختياري وبلا سكن/تغذية.
     """
+
+    KIND_STAFF = "staff"
+    KIND_TEACHER = "teacher"
+    KIND_CHOICES = (KIND_STAFF, KIND_TEACHER)
 
     activity_role = forms.ModelChoiceField(
         queryset=ActivityRole.objects.none(),
         label="الوظيفة الشاغرة المطلوبة *",
         empty_label="— اختر الوظيفة —",
         help_text="تصل وظيفتك تلقائياً لمن سجل نفس المهنة أو التخصص — مهنيين وأكاديميين.",
+    )
+    sessions_per_week = forms.IntegerField(
+        label="عدد الحصص المطلوبة بالأسبوع *",
+        min_value=1, max_value=60, required=False,
+        help_text="مثال: 12 حصة أسبوعياً.",
+    )
+    lecture_duration_minutes = forms.IntegerField(
+        label="مدة الحصة / المحاضرة (بالدقيقة) *",
+        min_value=15, max_value=300, required=False,
+        help_text="مثال: 45 دقيقة للحصة المدرسية.",
     )
     shift_one_from = forms.TimeField(
         label="من *", widget=forms.TimeInput(attrs={"type": "time"}), required=True,
@@ -38,6 +53,8 @@ class JobForm(forms.ModelForm):
         fields = [
             "title",
             "activity_role",
+            "sessions_per_week",
+            "lecture_duration_minutes",
             "shift_one_from",
             "shift_one_to",
             "is_two_shifts",
@@ -67,30 +84,124 @@ class JobForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"rows": 2, "placeholder": "ملاحظات إضافية للمتقدمين..."}),
         }
 
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user=None, kind=None, **kwargs):
         super().__init__(*args, **kwargs)
-        activity = None
+        self.shop_activity = None
+        self.owner_institution_type = None
+        self.teaching_map = {}
+        # الزر المختار في شاشة المؤسسة: موظفين (افتراضي) أو معلمين
+        self.kind = kind if kind in self.KIND_CHOICES else self.KIND_STAFF
         if user is not None and getattr(user, "is_authenticated", False):
             try:
                 shop = user.shop_profile
             except Exception:
                 shop = None
             if shop is not None and getattr(shop, "activity_id", None):
-                activity = shop.activity
-        if activity is not None:
-            self.fields["activity_role"].queryset = ActivityRole.objects.filter(
-                is_active=True, activity=activity
+                self.shop_activity = shop.activity
+            else:
+                try:
+                    institution = user.institution_profile
+                except Exception:
+                    institution = None
+                if institution is not None and getattr(institution, "institution_type_id", None):
+                    self.owner_institution_type = institution.institution_type
+        if self.shop_activity is not None:
+            roles = ActivityRole.objects.filter(
+                is_active=True, activity=self.shop_activity
             ).select_related("activity")
             self.fields["activity_role"].help_text = (
-                f"وظائف نشاطك ({activity.name}) فقط — تصل لمن سجل نفس المهنة أو التخصص."
+                f"وظائف نشاطك ({self.shop_activity.name}) فقط — تصل لمن سجل نفس المهنة أو التخصص."
             )
+        elif self.owner_institution_type is not None:
+            if self.is_teacher_kind:
+                roles = ActivityRole.objects.filter(
+                    is_active=True,
+                    institution_type=self.owner_institution_type,
+                    is_teaching=True,
+                ).select_related("institution_type")
+                self.fields["activity_role"].label = "المهمة التدريسية المطلوبة *"
+                self.fields["activity_role"].help_text = (
+                    f"وظائف التدريس لنوع مؤسستك ({self.owner_institution_type.name}) —"
+                    " حدد عدد الحصص ومدة الحصة."
+                )
+            else:
+                roles = ActivityRole.objects.filter(
+                    is_active=True,
+                    institution_type=self.owner_institution_type,
+                    is_teaching=False,
+                ).select_related("institution_type")
+                self.fields["activity_role"].label = "الموظف المطلوب *"
+                self.fields["activity_role"].help_text = (
+                    f"وظائف التوظيف لنوع مؤسستك ({self.owner_institution_type.name}) —"
+                    " فورم الموظفين العادي بلا حصص."
+                )
+                # فورم الموظفين: بلا حقول تدريس
+                del self.fields["sessions_per_week"]
+                del self.fields["lecture_duration_minutes"]
+            # المؤسسات: الدوام اختياري وبلا سكن/تغذية
+            self.fields["shift_one_from"].required = False
+            self.fields["shift_one_to"].required = False
+            self.fields["shift_one_from"].label = "من (اختياري)"
+            self.fields["shift_one_to"].label = "إلى (اختياري)"
+            del self.fields["housing"]
+            del self.fields["meals"]
         else:
-            self.fields["activity_role"].queryset = ActivityRole.objects.filter(
-                is_active=True
-            ).select_related("activity")
+            roles = ActivityRole.objects.filter(is_active=True).select_related(
+                "activity", "institution_type"
+            )
+        self.fields["activity_role"].queryset = roles
+        self.teaching_map = {r.pk: bool(r.is_teaching) for r in roles}
+        # تحديد صريح عند النشر: كل وظيفة موسومة [تعليم ] أو [توظيف ]
+        # التعليم = يدرّس (تفتح فورم الحصص) — التوظيف = عمل عادي (الفورم السابق)
+        def _role_label(role):
+            tag = "[تعليم]" if role.is_teaching else " [توظيف]"
+            return f"{tag} {role.name}"
+        self.fields["activity_role"].label_from_instance = _role_label
+
+    @property
+    def is_teacher_kind(self):
+        return self.kind == self.KIND_TEACHER
+
+    @property
+    def is_institution_form(self):
+        return self.owner_institution_type is not None
 
     def clean(self):
         cleaned = super().clean()
+        role = cleaned.get("activity_role")
+        if role:
+            # الوظيفة يجب أن تنتمي لجهة صاحب العمل (نشاط محله أو نوع مؤسسته)
+            if self.shop_activity is not None and role.activity_id != self.shop_activity.id:
+                self.add_error(
+                    "activity_role",
+                    f"الوظيفة الفرعية يجب أن تنتمي لنشاط محلك ({self.shop_activity.name}) فقط.",
+                )
+            elif self.owner_institution_type is not None and (
+                role.institution_type_id != self.owner_institution_type.id
+            ):
+                self.add_error(
+                    "activity_role",
+                    f"الوظيفة يجب أن تنتمي لنوع مؤسستك ({self.owner_institution_type.name}) فقط.",
+                )
+            # الزر يجب أن يطابق نوع الوظيفة: معلمين = تدريس، موظفين = توظيف
+            if self.is_institution_form:
+                if self.is_teacher_kind and not getattr(role, "is_teaching", False):
+                    self.add_error("activity_role", "زر المعلمين مخصص لوظائف التدريس فقط.")
+                elif not self.is_teacher_kind and getattr(role, "is_teaching", False):
+                    self.add_error("activity_role", "زر الموظفين مخصص لوظائف التوظيف (غير التدريس).")
+            # فورم التدريس: الحصص والمدة لازمان — وغير التدريس: تُمسحان
+            if getattr(role, "is_teaching", False):
+                if not cleaned.get("sessions_per_week"):
+                    self.add_error("sessions_per_week", "حدد عدد الحصص المطلوبة بالأسبوع.")
+                if not cleaned.get("lecture_duration_minutes"):
+                    self.add_error(
+                        "lecture_duration_minutes", "حدد مدة الحصة / المحاضرة بالدقيقة."
+                    )
+            else:
+                cleaned["sessions_per_week"] = None
+                cleaned["lecture_duration_minutes"] = None
+                self.instance.sessions_per_week = None
+                self.instance.lecture_duration_minutes = None
         # الفترة الثانية لازمة فقط عند تفعيل دوام الفترتين
         if cleaned.get("is_two_shifts"):
             if not cleaned.get("shift_two_from") or not cleaned.get("shift_two_to"):

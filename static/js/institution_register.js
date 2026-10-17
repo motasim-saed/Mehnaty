@@ -2,10 +2,10 @@
  * institution_register.js
  * ------------------------------------------
  * يتحكم في صفحة تسجيل المؤسسة التعليمية:
- *  1) معاينة صورة البطاقة وصورة المؤسسة قبل الرفع (مع فحص الحجم 5MB).
- *  2) زر "تحديد الموقع على خرائط جوجل" — يحدد الإحداثيات GPS أو يفتح الخريطة.
- *  3) زر "📋 لصق" — يلصق رابط الخريطة من الحافظة ويستخرج lat/lng تلقائياً.
- *  4) أي تغيير يدوي في حقل رابط الخريطة يُحدّث lat/lng فوراً.
+ * 1) معاينة صورة البطاقة وصورة المؤسسة قبل الرفع (مع فحص الحجم 5MB).
+ * 2) زر "تحديد الموقع على خرائط جوجل" — يحدد الإحداثيات GPS أو يفتح الخريطة.
+ * 3) زر " لصق" — يلصق رابط الخريطة من الحافظة ويستخرج lat/lng تلقائياً.
+ * 4) أي تغيير يدوي في حقل رابط الخريطة يُحدّث lat/lng فوراً.
  * ------------------------------------------
  */
 
@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', function () {
      1) معاينة الصور مع فحص الحجم
      ============================================================ */
   function bindPreview(inputId, previewId) {
-    var input   = document.getElementById(inputId);
+    var input = document.getElementById(inputId);
     var preview = document.getElementById(previewId);
     if (!input || !preview) return;
 
@@ -47,15 +47,15 @@ document.addEventListener('DOMContentLoaded', function () {
   /* ============================================================
      2) مرجعيات DOM — حقول الخريطة
      ============================================================ */
-  var latInput        = document.getElementById('id_latitude');
-  var lngInput        = document.getElementById('id_longitude');
-  var mapsLinkInput   = document.getElementById('id_maps_link');
-  var cityInput       = document.getElementById('id_city');
-  var btnOpenMaps     = document.getElementById('btnOpenAndPinMaps');
-  var mapsBtnIcon     = document.getElementById('mapsBtnIcon');
-  var mapsBtnText     = document.getElementById('mapsBtnText');
-  var mapsStatusMsg   = document.getElementById('mapsStatusMsg');
-  var btnPasteAction  = document.getElementById('btnPasteAction');
+  var latInput = document.getElementById('id_latitude');
+  var lngInput = document.getElementById('id_longitude');
+  var mapsLinkInput = document.getElementById('id_maps_link');
+  var cityInput = document.getElementById('id_city');
+  var btnOpenMaps = document.getElementById('btnOpenAndPinMaps');
+  var mapsBtnIcon = document.getElementById('mapsBtnIcon');
+  var mapsBtnText = document.getElementById('mapsBtnText');
+  var mapsStatusMsg = document.getElementById('mapsStatusMsg');
+  var btnPasteAction = document.getElementById('btnPasteAction');
 
 
   /* ============================================================
@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (mapsStatusMsg) {
       mapsStatusMsg.classList.remove('is-hidden');
       mapsStatusMsg.classList.add('is-success');
-      mapsStatusMsg.textContent = '✅ ' + (msg || 'تم تثبيت رابط الموقع!');
+      mapsStatusMsg.textContent = '' + (msg || 'تم تثبيت رابط الموقع!');
     }
     refreshMapsBtn();
   }
@@ -121,13 +121,13 @@ document.addEventListener('DOMContentLoaded', function () {
     btnPasteAction.classList.toggle('is-copy', hasText);
     btnPasteAction.classList.toggle('is-paste', !hasText);
     btnPasteAction.title = hasText ? 'نسخ الرابط إلى الحافظة' : 'لصق الرابط من الحافظة';
-    if (ico) ico.textContent = hasText ? '⧉' : '📋';
+    if (ico) ico.textContent = hasText ? '⧉' : '';
     if (txt) txt.textContent = hasText ? 'نسخ' : 'لصق';
   }
 
   function copyMapsLink() {
     var val = mapsLinkInput.value.trim();
-    function done() { applyLocation(val, 'تم نسخ رابط الموقع ✅'); }
+    function done() { applyLocation(val, 'تم نسخ رابط الموقع'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(val).then(done).catch(function () {
         mapsLinkInput.select();
@@ -150,37 +150,37 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
-          // ✅ نجح — حصلنا على الإحداثيات
+          // نجح — حصلنا على الإحداثيات
           function (pos) {
             var lat = pos.coords.latitude.toFixed(6);
             var lng = pos.coords.longitude.toFixed(6);
-            var url = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+            var url = 'https://www.google.com/maps?q='+ lat +','+ lng;
             applyLocation(url, 'تم تثبيت الموقع! فُتحت الخريطة لتأكيده أو تعديله.');
             window.open(url, '_blank');
-            if (mapsBtnIcon) mapsBtnIcon.textContent = '🗺️';
+            if (mapsBtnIcon) mapsBtnIcon.textContent = '';
             if (mapsBtnText) mapsBtnText.textContent = 'تحديد موقع المؤسسة على خرائط جوجل';
           },
-          // ❌ رُفض أو فشل
+          // رُفض أو فشل
           function () {
-            var city        = (cityInput && cityInput.value.trim()) || 'صنعاء';
+            var city = (cityInput && cityInput.value.trim()) || 'صنعاء';
             var fallbackUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(city);
             window.open(fallbackUrl, '_blank');
-            if (mapsBtnIcon) mapsBtnIcon.textContent = '🗺️';
+            if (mapsBtnIcon) mapsBtnIcon.textContent = '';
             if (mapsBtnText) mapsBtnText.textContent = 'تحديد موقع المؤسسة على خرائط جوجل';
             if (mapsStatusMsg) {
               mapsStatusMsg.classList.remove('is-hidden');
               mapsStatusMsg.classList.remove('is-success');
               mapsStatusMsg.classList.add('is-info');
               mapsStatusMsg.innerHTML =
-                'ℹ️ حدد موقع المؤسسة في الخريطة، ثم اضغط <b>(مشاركة / نسخ الرابط)</b>' +
-                ' واضغط زر <b>(📋 لصق)</b> هنا.';
+                'ℹ حدد موقع المؤسسة في الخريطة، ثم اضغط <b>(مشاركة / نسخ الرابط)</b>' +
+                ' واضغط زر <b>( لصق)</b> هنا.';
             }
           },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
         );
       } else {
         window.open('https://maps.google.com', '_blank');
-        if (mapsBtnIcon) mapsBtnIcon.textContent = '🗺️';
+        if (mapsBtnIcon) mapsBtnIcon.textContent = '';
         if (mapsBtnText) mapsBtnText.textContent = 'تحديد موقع المؤسسة على خرائط جوجل';
       }
     });

@@ -24,31 +24,31 @@
           <h1 class="profile-name">{{ profile_user.display_name }}</h1>
           <div class="profile-badges-row">
             {% if profile_user.is_verified %}
-              <span class="badge-status-pill badge-verified">✅ موثّق رسمياً</span>
+              <span class="badge-status-pill badge-verified"> موثّق رسمياً</span>
             {% elif profile_user.is_pending_verification %}
               <span class="badge-status-pill badge-pending">⏳ قيد التوثيق</span>
             {% elif profile_user.is_rejected_verification %}
-              <span class="badge-status-pill badge-rejected">⚠️ يحتاج تصحيح</span>
+              <span class="badge-status-pill badge-rejected"> يحتاج تصحيح</span>
             {% endif %}
 
             <span class="badge-status-pill badge-role">
               {% if profile_user.role == 'worker' %}
                 {% if profile_user.worker_profile.worker_type == 'academic' %}
-                  🎓 باحث أكاديمي
+                   باحث أكاديمي
                 {% else %}
-                  🔧 حرفي مهني
+                   حرفي مهني
                 {% endif %}
               {% elif profile_user.role == 'shop_owner' %}
-                🏪 صاحب محل
+                 صاحب محل
               {% elif profile_user.role == 'institution' %}
-                🏛️ مؤسسة تعليمية
+                 مؤسسة تعليمية
               {% endif %}
             </span>
           </div>
         </div>
 
         <p class="profile-subtitle">
-          {% if profile_user.city %}📍 {{ profile_user.city }}{% endif %}
+          {% if profile_user.city %} {{ profile_user.city }}{% endif %}
           {% if profile_user.role == 'worker' and profile_user.worker_profile.district %} — {{ profile_user.worker_profile.district }}{% endif %}
           {% if profile_user.role == 'shop_owner' and profile_user.shop_profile.activity %} • {{ profile_user.shop_profile.activity.name }}{% endif %}
           {% if profile_user.role == 'institution' and profile_user.institution_profile.institution_type %} • {{ profile_user.institution_profile.institution_type.name }}{% endif %}
@@ -59,16 +59,16 @@
     <div class="profile-hero-actions">
       {% if request.user == profile_user %}
         {% if profile_user.is_verified %}
-          <span class="locked-badge" title="حسابك موثق ومعتمد — لا يمكن تعديل البيانات الشخصية">🔒 البيانات موثقة — التعديل مغلق</span>
+          <span class="locked-badge" title="حسابك موثق ومعتمد — لا يمكن تعديل البيانات الشخصية"> البيانات موثقة — التعديل مغلق</span>
         {% else %}
-          <a href="{% url 'accounts:fix_verification' %}" class="btn btn-outline btn-sm">✏️ تعديل وتحديث بياناتي</a>
+          <a href="{% url 'accounts:fix_verification' %}" class="btn btn-outline btn-sm"> تعديل وتحديث بياناتي</a>
         {% endif %}
       {% else %}
         {% if profile_user.phone %}
-          <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال مباشر</a>
+          <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm"> اتصال مباشر</a>
         {% endif %}
         {% if profile_user.whatsapp %}
-          <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+          <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:'' }}" target="_blank" class="btn btn-whatsapp btn-sm"> واتساب</a>
         {% endif %}
       {% endif %}
     </div>
@@ -88,7 +88,7 @@
         {% if wp.worker_type == 'academic' %}
           {# بيانات الأكاديمي #}
           <div class="info-section">
-            <h3 class="section-title">🎓 المؤهل والبيانات الأكاديمية</h3>
+            <h3 class="section-title"> المؤهل والبيانات الأكاديمية</h3>
             <div class="info-grid-2">
               <div class="info-box">
                 <span class="info-lbl">التخصص الأكاديمي</span>
@@ -113,7 +113,7 @@
             {% if wp.cv_file %}
               <div class="mt-1">
                 <a href="{{ wp.cv_file.url }}" target="_blank" class="btn btn-primary btn-sm">
-                  📄 عرض وتحميل السيرة الذاتية (CV)
+                   عرض وتحميل السيرة الذاتية (CV)
                 </a>
               </div>
             {% endif %}
@@ -122,17 +122,17 @@
         {% else %}
           {# بيانات الحرفي المهني #}
           <div class="info-section">
-            <h3 class="section-title">🔧 المهن والخبرات الحرفية</h3>
+            <h3 class="section-title"> المهن والخبرات الحرفية</h3>
             
             <div class="profs-badges-container badges-row">
               {% if wp.profession %}
-                <span class="chip-prof main-prof">⭐ {{ wp.profession.name }} (المهنة الرئيسية)</span>
+                <span class="chip-prof main-prof"> {{ wp.profession.name }} (المهنة الرئيسية)</span>
               {% endif %}
               {% if wp.profession_2 %}
-                <span class="chip-prof">🔧 {{ wp.profession_2.name }}</span>
+                <span class="chip-prof"> {{ wp.profession_2.name }}</span>
               {% endif %}
               {% if wp.profession_3 %}
-                <span class="chip-prof">🔧 {{ wp.profession_3.name }}</span>
+                <span class="chip-prof"> {{ wp.profession_3.name }}</span>
               {% endif %}
             </div>
 
@@ -163,14 +163,14 @@
 
         {% if wp.bio %}
           <div class="info-section mt-15">
-            <h3 class="section-title">📝 نبذة تعريفية</h3>
+            <h3 class="section-title"> نبذة تعريفية</h3>
             <p class="section-text">{{ wp.bio }}</p>
           </div>
         {% endif %}
 
         {% if wp.notes %}
           <div class="info-section mt-15">
-            <h3 class="section-title">📌 ملاحظات إضافية</h3>
+            <h3 class="section-title"> ملاحظات إضافية</h3>
             <p class="section-text">{{ wp.notes }}</p>
           </div>
         {% endif %}
@@ -180,7 +180,7 @@
     {% elif profile_user.role == 'shop_owner' %}
       {% with sp=profile_user.shop_profile %}
         <div class="info-section">
-          <h3 class="section-title">🏪 معلومات المحل والنشاط</h3>
+          <h3 class="section-title"> معلومات المحل والنشاط</h3>
           <div class="info-grid-2">
             <div class="info-box">
               <span class="info-lbl">اسم المحل</span>
@@ -212,7 +212,7 @@
           {% if sp.maps_url %}
             <div class="mt-1">
               <a href="{{ sp.maps_url }}" target="_blank" class="btn btn-outline btn-sm">
-                📍 فتح موقع المحل على خرائط Google
+                 فتح موقع المحل على خرائط Google
               </a>
             </div>
           {% endif %}
@@ -220,14 +220,14 @@
 
         {% if sp.description %}
           <div class="info-section mt-15">
-            <h3 class="section-title">📋 نبذة عن المحل</h3>
+            <h3 class="section-title"> نبذة عن المحل</h3>
             <p class="section-text">{{ sp.description }}</p>
           </div>
         {% endif %}
 
         {% if sp.notes %}
           <div class="info-section mt-15">
-            <h3 class="section-title">📌 ملاحظات إضافية</h3>
+            <h3 class="section-title"> ملاحظات إضافية</h3>
             <p class="section-text">{{ sp.notes }}</p>
           </div>
         {% endif %}
@@ -237,7 +237,7 @@
     {% elif profile_user.role == 'institution' %}
       {% with ip=profile_user.institution_profile %}
         <div class="info-section">
-          <h3 class="section-title">🏛️ بيانات المؤسسة التعليمية</h3>
+          <h3 class="section-title"> بيانات المؤسسة التعليمية</h3>
           <div class="info-grid-2">
             <div class="info-box">
               <span class="info-lbl">اسم المؤسسة</span>
@@ -267,7 +267,7 @@
           {% if ip.maps_url %}
             <div class="mt-1">
               <a href="{{ ip.maps_url }}" target="_blank" class="btn btn-outline btn-sm">
-                📍 فتح موقع المؤسسة على خرائط Google
+                 فتح موقع المؤسسة على خرائط Google
               </a>
             </div>
           {% endif %}
@@ -275,14 +275,14 @@
 
         {% if ip.description %}
           <div class="info-section mt-15">
-            <h3 class="section-title">📋 نبذة عن المؤسسة</h3>
+            <h3 class="section-title"> نبذة عن المؤسسة</h3>
             <p class="section-text">{{ ip.description }}</p>
           </div>
         {% endif %}
 
         {% if ip.notes %}
           <div class="info-section mt-15">
-            <h3 class="section-title">📌 ملاحظات إضافية</h3>
+            <h3 class="section-title"> ملاحظات إضافية</h3>
             <p class="section-text">{{ ip.notes }}</p>
           </div>
         {% endif %}

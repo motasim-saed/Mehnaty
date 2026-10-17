@@ -369,12 +369,203 @@
 }
 
 /* حالة التعطيل عند الوصول للحد */
-.seek-shop-disabled {
+.seek-shop-disabled, .seek-type-disabled {
   opacity: 0.45;
   pointer-events: none;
   filter: grayscale(40%);
 }
-.seek-shop-disabled .seek-shop-check {
+.seek-shop-disabled .seek-shop-check, .seek-type-disabled .seek-type-check {
   border-color: var(--slate-200);
   background: var(--slate-100);
+}
+
+/* ==========================================================================
+   بطاقات الأنشطة والأنواع التجارية الصغيرة (Seek Commercial Types Grid)
+   ========================================================================== */
+.seek-section-header {
+  margin-bottom: 0.8rem;
+}
+.seek-section-sub {
+  font-size: 0.84rem;
+  color: var(--slate-500);
+  display: block;
+  margin-top: 0.15rem;
+}
+
+.seek-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.85rem;
+  margin: 0.8rem 0 1.5rem;
+}
+
+.seek-type-card {
+  position: relative;
+  background: #fff;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.seek-type-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+  transform: translateY(-2px);
+}
+.seek-type-card.matched {
+  border-color: #bfdbfe;
+  background: linear-gradient(180deg, #f8fbff 0%, #fff 100%);
+}
+.seek-type-card input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.seek-type-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--slate-300);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: all 0.2s ease;
+  background: #fff;
+}
+.seek-type-check .check-icon {
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 900;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: all 0.2s ease;
+}
+.seek-type-card:has(input:checked) {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, #eff6ff 0%, #fff 100%);
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.18);
+  transform: translateY(-2px);
+}
+.seek-type-card:has(input:checked) .seek-type-check {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.seek-type-card:has(input:checked) .seek-type-check .check-icon {
+  opacity: 1;
+  transform: scale(1);
+}
+.seek-type-content {
+  flex: 1;
+  min-width: 0;
+}
+.seek-type-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.seek-type-icon {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.seek-type-name {
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--slate-800);
+}
+.seek-type-role-badge {
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e40af;
+  background: #dbeafe;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  display: inline-block;
+}
+.seek-type-roles-count {
+  margin-top: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--slate-400);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   المحلات المستهدفة في شاشة طلباتي (Seek Recipient Shops)
+   ========================================================================== */
+.seek-request-card {
+  padding: 1.2rem;
+  margin-bottom: 1rem;
+}
+.role-tag {
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.88rem;
+  margin-right: 0.4rem;
+}
+.seek-recipient-shops {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--slate-200);
+}
+.recipient-shops-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--slate-700);
+  margin-bottom: 0.5rem;
+}
+.recipient-shops-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.shop-pill {
+  background: #f1f5f9;
+  border: 1px solid var(--slate-200);
+  border-radius: 8px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--slate-700);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.shop-pill .pill-city {
+  color: var(--primary);
+  font-weight: 700;
+}
+.shop-pill .pill-addr {
+  color: var(--slate-400);
+  font-size: 0.74rem;
+}
+.recipient-shops-empty {
+  font-size: 0.8rem;
+  color: var(--slate-500);
+  font-style: italic;
+  margin: 0;
+}
+
+/* ==========================================================================
+   تمييز الوظائف المطابقة للطلب في شاشة الوظائف
+   ========================================================================== */
+.list-card-seek-matched {
+  border-right: 4px solid #8b5cf6 !important;
+  background: linear-gradient(180deg, #faf5ff 0%, #fff 70%);
+}
+.chip.purple, .status-badge.purple {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+  font-weight: 800;
+}
+.row-seek-matched {
+  background: #faf5ff !important;
 }

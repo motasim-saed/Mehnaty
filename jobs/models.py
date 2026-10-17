@@ -69,6 +69,17 @@ class Job(models.Model):
         verbose_name="الأجر اليومي",
         help_text="اتركه فارغاً إذا كان الأجر بالاتفاق بعد المقابلة.",
     )
+    # --- حقول التدريس (للمؤسسات التعليمية فقط — تُملأ عندما تكون الوظيفة تدريسية) ---
+    sessions_per_week = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="عدد الحصص المطلوبة بالأسبوع",
+        help_text="مثال: 12 حصة أسبوعياً.",
+    )
+    lecture_duration_minutes = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة الحصة / المحاضرة (بالدقيقة)",
+        help_text="مثال: 45 دقيقة للحصة المدرسية.",
+    )
     notes = models.TextField(blank=True, verbose_name="ملاحظات إضافية")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, verbose_name="حالة الوظيفة")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -81,6 +92,23 @@ class Job(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def is_teaching_job(self):
+        """هل هذه وظيفة تدريسية؟ (حسب علامة الدور الفرعي)."""
+        role = getattr(self, "activity_role", None)
+        return bool(role and getattr(role, "is_teaching", False))
+
+    def teaching_display(self):
+        """نص التدريس: «12 حصة/أسبوع • الحصة 45 دقيقة»."""
+        if not self.is_teaching_job:
+            return ""
+        parts = []
+        if self.sessions_per_week:
+            parts.append(f"{self.sessions_per_week} حصة/أسبوع")
+        if self.lecture_duration_minutes:
+            parts.append(f"الحصة {self.lecture_duration_minutes} دقيقة")
+        return " • ".join(parts)
 
     def role_display(self):
         if self.activity_role:
@@ -114,8 +142,8 @@ class Application(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "pending", "⏳ قيد المراجعة"
-        ACCEPTED = "accepted", "✅ مقبول (تم منح الوظيفة)"
-        REJECTED = "rejected", "❌ مرفوض"
+        ACCEPTED = "accepted", "مقبول (تم منح الوظيفة)"
+        REJECTED = "rejected", "مرفوض"
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="applications", verbose_name="الوظيفة")
     worker = models.ForeignKey(
@@ -142,9 +170,9 @@ class DirectJobSeekRequest(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "pending", "⏳ قيد المعالجة والعرض"
-        CONTACTED = "contacted", "📞 تم التواصل"
-        HIRED = "hired", "🎉 تم التوظيف"
-        CLOSED = "closed", "🔒 مغلق"
+        CONTACTED = "contacted", "تم التواصل"
+        HIRED = "hired", "تم التوظيف"
+        CLOSED = "closed", "مغلق"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

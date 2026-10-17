@@ -2,7 +2,7 @@
 {% block content %}
 <div class="page-header flex-between">
   <div>
-    <h2>🏪 {{ user.display_name }}</h2>
+    <h2> {{ user.display_name }}</h2>
     <p>طلبات الوظائف الخاصة بك وحالة التقديمات</p>
   </div>
   <div class="flex-gap">
@@ -22,7 +22,7 @@
           <span class="chip blue">{{ j.get_status_display }}</span>
         </div>
         <div class="list-card-meta">
-          <span class="chip">📥 {{ j.applications.count }} تقديمات</span>
+          <span class="chip"> {{ j.applications.count }} تقديمات</span>
         </div>
         <div class="list-card-actions">
           <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}">مراجعة التقديمات</a>
@@ -33,26 +33,52 @@
   </div>
 {% else %}
   <div class="empty">
-    <div class="empty-icon">📢</div>
+    <div class="empty-icon"></div>
     <p><strong>لم تنشر أي وظيفة بعد</strong></p>
     <p>انشر أول طلب وسيصلك الحرفيون مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
 
-<p class="mt-1"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}"> تصفح دليل العمال</a></p>
+<h3 class="mt-15"> كفاءات وعمال لنشاطك ({% if shop_activity %}{{ shop_activity.name }}{% else %}نشاطك{% endif %}) ({{ matching_workers_total|default:0 }})</h3>
+{% if matching_workers %}
+  <div class="list">
+    {% for w in matching_workers %}
+      <article class="list-card">
+        <div class="list-card-top">
+          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' w.user.username %}"> {{ w.user.display_name }}</a></h3>
+          <span class="chip green"> {{ w.all_professions|join:"• "|default:w.specialization }}</span>
+        </div>
+        <div class="list-card-meta">
+          {% if w.experience_years %}<span class="chip"> خبرة {{ w.experience_years }} سنوات</span>{% endif %}
+          {% if w.user.city %}<span class="chip"> {{ w.user.city }}</span>{% endif %}
+        </div>
+        <div class="list-card-actions">
+          <a class="btn btn-primary btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف والتواصل</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  <p><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">عرض كل عمال نشاطك ({{ matching_workers_total }}) ←</a></p>
+{% else %}
+  <div class="empty">
+    <div class="empty-icon"></div>
+    <p>لا يوجد حالياً عمال مسجلين بالأدوار الفرعية لنشاطك ({% if shop_activity %}{{ shop_activity.name }}{% endif %}).</p>
+    <p><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">تصفح دليل عمال نشاطك</a></p>
+  </div>
+{% endif %}
 
-<h3 class="mt-15">📥 طلبات الباحثين عن نشاطك ({{ seek_inbox_total|default:0 }})</h3>
+<h3 class="mt-15"> طلبات الباحثين عن نشاطك ({{ seek_inbox_total|default:0 }})</h3>
 {% if seek_inbox %}
   <div class="list">
     {% for item in seek_inbox %}
       <article class="list-card">
         <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' item.request.user.username %}">👤 {{ item.request.user.display_name }}</a></h3>
-          <span class="chip green">🎯 {{ item.reasons|join:" • " }}</span>
+          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' item.request.user.username %}"> {{ item.request.user.display_name }}</a></h3>
+          <span class="chip green"> {{ item.reasons|join:"• " }}</span>
         </div>
         <div class="list-card-meta">
           <span class="chip">{{ item.request.activity.icon }} {{ item.request.activity_role.name|default:item.request.activity.name }}</span>
-          {% if item.request.city %}<span class="chip">📍 {{ item.request.city }}</span>{% endif %}
+          {% if item.request.city %}<span class="chip"> {{ item.request.city }}</span>{% endif %}
         </div>
         <div class="list-card-actions">
           <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_inbox' %}">مراجعة الطلب</a>
@@ -62,6 +88,6 @@
   </div>
   <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_inbox' %}">عرض كل الطلبات ({{ seek_inbox_total }})</a></p>
 {% else %}
-  <div class="empty"><div class="empty-icon">📭</div><p>لا توجد طلبات موجهة لنشاطك حالياً.</p></div>
+  <div class="empty"><div class="empty-icon"></div><p>لا توجد طلبات موجهة لنشاطك حالياً.</p></div>
 {% endif %}
 {% endblock %}

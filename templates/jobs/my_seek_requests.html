@@ -4,47 +4,74 @@
 {% block content %}
 <section class="seek-page">
   <div class="seek-header">
-    <h2 class="seek-title">📋 طلباتي الوظيفية المباشرة</h2>
-    <p class="seek-subtitle">تابع حالة طلباتك التي أرسلتها لأصحاب المحلات والشركات</p>
+    <h2 class="seek-title"> طلباتي الوظيفية المباشرة</h2>
+    <p class="seek-subtitle">تابع حالة طلباتك وتعرف على المحلات والأنشطة التي يصلها طلبك</p>
 
     <div class="seek-badge {{ badge.class }}">
       <span>{{ badge.text }}</span>
     </div>
   </div>
 
-  <div class="seek-actions" style="margin-bottom:1rem;">
-    <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">➕ طلب وظيفة جديدة</a>
-    <a href="{% url 'jobs:subscription_plans' %}" class="btn btn-outline btn-sm">💎 باقات الاشتراك</a>
+  <div class="seek-actions" style="margin-bottom:1.2rem;">
+    <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm"> نشر طلب وظيفة جديد</a>
+    <a href="{% url 'jobs:job_list' %}" class="btn btn-outline btn-sm"> تصفح الوظائف المطروحة</a>
   </div>
 
   {% if reqs %}
     <div class="list">
       {% for r in reqs %}
-        <article class="list-card">
+        <article class="list-card seek-request-card">
           <div class="list-card-top">
             <h3 class="list-card-title">
-              {{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}
+              {{ r.activity.icon }} نشاط: <strong>{{ r.activity.name }}</strong>
+              {% if r.activity_role %}
+                <span class="role-tag">← {{ r.activity_role.name }}</span>
+              {% endif %}
             </h3>
             <span class="chip {% if r.status == 'hired' %}green{% elif r.status == 'contacted' %}blue{% elif r.status == 'pending' %}amber{% else %}gray{% endif %}">
               {{ r.get_status_display }}
             </span>
           </div>
+
           <div class="list-card-meta">
-            {% if r.city %}<span class="chip">📍 {{ r.city }}</span>{% endif %}
-            {% if r.qualification_or_skills %}<span class="chip">🎓 {{ r.qualification_or_skills }}</span>{% endif %}
-            <span class="chip">📅 {{ r.created_at|date:"Y/m/d" }}</span>
+            {% if r.city %}<span class="chip"> {{ r.city }}</span>{% endif %}
+            {% if r.qualification_or_skills %}<span class="chip"> {{ r.qualification_or_skills }}</span>{% endif %}
+            <span class="chip"> {{ r.created_at|date:"Y/m/d" }}</span>
           </div>
+
           {% if r.notes %}
-            <p class="list-card-notes">{{ r.notes|truncatewords:20 }}</p>
+            <p class="list-card-notes"> {{ r.notes }}</p>
           {% endif %}
+
+          {# المحلات التي تم التقديم إليها وتستقبل الطلب #}
+          <div class="seek-recipient-shops">
+            <div class="recipient-shops-title">
+              <span> المحلات المسجلة في هذا النشاط {% if r.city %}بـ {{ r.city }}{% endif %} ({{ r.matching_shops|length }} محل):</span>
+            </div>
+            {% if r.matching_shops %}
+              <div class="recipient-shops-pills">
+                {% for shop in r.matching_shops %}
+                  <span class="shop-pill">
+                     <strong>{{ shop.shop_name }}</strong>
+                    {% if shop.user.city %}<small class="pill-city"> {{ shop.user.city }}</small>{% endif %}
+                    {% if shop.address %}<small class="pill-addr">({{ shop.address }})</small>{% endif %}
+                  </span>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="recipient-shops-empty">
+                يصل طلبك تلقائياً لأي محل جديد يسجل في هذا النشاط بالمدينة فور اعتماده.
+              </p>
+            {% endif %}
+          </div>
         </article>
       {% endfor %}
     </div>
   {% else %}
     <div class="empty">
-      <div class="empty-icon">📝</div>
+      <div class="empty-icon"></div>
       <p><strong>لم تقدم أي طلب وظيفي مباشر بعد</strong></p>
-      <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary">ابدأ بطلب وظيفة الآن 🚀</a>
+      <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary">ابدأ بنشر طلب وظيفة الآن </a>
     </div>
   {% endif %}
 </section>

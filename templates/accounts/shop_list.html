@@ -6,7 +6,7 @@
 
 {% if shops %}
   <details class="collapse-card" open>
-    <summary>🏪 المحلات والورش ({{ shops|length }}) — اضغط للطي / الفتح</summary>
+    <summary> المحلات والورش ({{ shops|length }}) — اضغط للطي / الفتح</summary>
     <div class="list">
       {% for s in shops %}
         <article class="list-card">
@@ -15,7 +15,7 @@
           </div>
           <div class="list-card-meta">
             <span class="chip">{{ s.activity_name }}</span>
-            <span class="chip">📍 {{ s.user.city|default:"—" }}</span>
+            <span class="chip"> {{ s.user.city|default:"—" }}</span>
           </div>
           <div class="list-card-actions">
             <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' s.user.username %}">عرض الملف</a>
@@ -28,7 +28,7 @@
 
 {% if institutions %}
   <details class="collapse-card" open>
-    <summary>🏫 المؤسسات التعليمية ({{ institutions|length }}) — اضغط للطي / الفتح</summary>
+    <summary> المؤسسات التعليمية ({{ institutions|length }}) — اضغط للطي / الفتح</summary>
     <div class="list">
       {% for inst in institutions %}
         <article class="list-card">
@@ -39,11 +39,11 @@
             {% endif %}
           </div>
           <div class="list-card-meta">
-            <span class="chip">📍 {{ inst.user.city|default:"—" }}</span>
+            <span class="chip"> {{ inst.user.city|default:"—" }}</span>
             {% if inst.institution_phone %}
-              <span class="chip">📞 {{ inst.institution_phone }}</span>
+              <span class="chip"> {{ inst.institution_phone }}</span>
             {% elif inst.user.phone %}
-              <span class="chip">📞 {{ inst.user.phone }}</span>
+              <span class="chip"> {{ inst.user.phone }}</span>
             {% endif %}
           </div>
           <div class="list-card-actions">
@@ -56,7 +56,7 @@
 {% endif %}
 
 {% if not shops and not institutions %}
-  <div class="empty"><div class="empty-icon">🏪</div><p><strong>لا توجد محلات أو مؤسسات مسجلة بعد</strong></p></div>
+  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد محلات أو مؤسسات مسجلة بعد</strong></p></div>
 {% endif %}
 {% endblock %}
 

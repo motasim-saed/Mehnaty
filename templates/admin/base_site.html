@@ -1,6 +1,22 @@
 {% extends "admin/base.html" %}
 {% load static %}
+
+{% block title %}مِهنَتي | إدارة المنصة{% endblock %}
+
+{% block branding %}
+<h1 id="site-name" style="font-weight:800;">
+    <a href="{% url 'admin:index' %}"> مِهنَتي — إدارة المنصة</a>
+</h1>
+{% endblock %}
+
 {% block extrastyle %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'css/admin_badges.css' %}">
+<style>
+  /* تمييز خفيف للإدارة — بدون أي صفحات أو ملفات مخصصة، كل الفورمات جانغو الأصلية */
+  html[dir="rtl"] #header, #header { background: #0f766e; color: #fff; }
+  #header a:link, #header a:visited { color: #fff; }
+  #branding h1 a { color: #fff !important; }
+  div.breadcrumbs { background: #115e59; }
+  .button.default, input[type=submit].default, .submit-row input.default { background: #0f766e; }
+</style>
 {% endblock %}

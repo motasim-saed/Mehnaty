@@ -7,7 +7,7 @@
 <div class="auth-wrap auth-wrap-wide">
 
   <div class="page-header page-header-centered">
-    <h2 class="page-title-lg">🏫 تسجيل مؤسسة تعليمية</h2>
+    <h2 class="page-title-lg"> تسجيل مؤسسة تعليمية</h2>
     
   </div>
 
@@ -60,7 +60,7 @@
           {% if form.institution_type.errors %}<div class="field-error">{{ form.institution_type.errors }}</div>{% endif %}
           {% if not form.institution_type.field.queryset.exists %}
             <small class="helptext warn-text">
-              ⚠️ لا توجد أنواع جهات تعليمية بعد — سيضيفها الإدارة قريباً.
+               لا توجد أنواع جهات تعليمية بعد — سيضيفها الإدارة قريباً.
             </small>
           {% endif %}
         </div>
@@ -89,11 +89,11 @@
 
     {# ===== 3) موقع المؤسسة والعنوان ===== #}
     <section class="form-section">
-      <div class="section-title-wrap"><h3>📍 موقع المؤسسة وعنوانها</h3></div>
+      <div class="section-title-wrap"><h3> موقع المؤسسة وعنوانها</h3></div>
 
       <div class="maps-center-block">
         <button type="button" id="btnOpenAndPinMaps" class="btn-main-maps">
-          <span id="mapsBtnIcon">🗺️</span>
+          <span id="mapsBtnIcon"></span>
           <span id="mapsBtnText">تحديد موقع المؤسسة على خرائط جوجل</span>
         </button>
         <div id="mapsStatusMsg" class="maps-status is-hidden"></div>
@@ -104,7 +104,7 @@
         <div class="input-action-group">
           {{ form.maps_link }}
           <button type="button" id="btnPasteAction" class="btn-inline-paste is-paste" title="لصق الرابط من الحافظة">
-            <span class="paste-ico">📋</span>
+            <span class="paste-ico"></span>
             <span class="paste-txt">لصق</span>
           </button>
         </div>
@@ -137,7 +137,7 @@
     {# ===== 4) الصور والتوثيق ===== #}
     <section class="form-section">
       <div class="section-title-wrap">
-        <h3>📷 الصور والتوثيق</h3>
+        <h3> الصور والتوثيق</h3>
         <!-- <p class="sec-hint">صورة البطاقة الشخصية للمدير + صورة / شعار المؤسسة — تُضغط تلقائياً إلى WebP (بحد أقصى 5MB لكل صورة).</p> -->
       </div>
       <div class="form-grid-2">
@@ -160,7 +160,7 @@
 
     <div class="form-submit-wrap form-submit-gap">
       <button class="btn btn-secondary btn-lg submit-register-btn" type="submit">
-        <span>إنشاء حساب   🏫</span>
+        <span>إنشاء حساب </span>
         <span class="btn-arr">←</span>
       </button>
       <p class="muted form-note-centered">

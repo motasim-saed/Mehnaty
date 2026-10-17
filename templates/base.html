@@ -38,48 +38,81 @@
   {% include 'partials/footer.html' %}
 
   {# الشريط السفلي للجوال — التنقل الأساسي (لا توجد قائمة جانبية) #}
+  {# الشريط السفلي للجوال — التنقل الأساسي #}
   <nav class="bottom-nav" aria-label="التنقل السريع">
-    <div class="bottom-nav-inner cols-6">
+    <div class="bottom-nav-inner">
       {% if user.is_authenticated %}
-        <a href="{% url 'accounts:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
-          <span class="ico">📊</span><span>لوحتي</span>
-        </a>
         {% if user.role == 'worker' %}
-          <a href="{% url 'jobs:job_list' %}" class="{% if request.resolver_match.url_name == 'job_list' %}active{% endif %}"><span class="ico">💼</span><span>الوظائف</span></a>
-          <a href="{% url 'jobs:my_applications' %}" class="{% if request.resolver_match.url_name == 'my_applications' %}active{% endif %}"><span class="ico">📝</span><span>تقديماتي</span></a>
-        {% elif user.role == 'institution' %}
-          <a href="{% url 'accounts:worker_list' %}" class="{% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"><span class="ico">👷</span><span>العمال</span></a>
-          <a href="{% url 'jobs:seek_inbox' %}" class="{% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}"><span class="ico">📥</span><span>المتقدمون</span></a>
-          <a href="{% url 'jobs:job_list' %}" class="{% if request.resolver_match.url_name == 'job_list' %}active{% endif %}"><span class="ico">📢</span><span>طلباتي</span></a>
+          <a href="{% url 'accounts:dashboard' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" title="لوحتي">
+            <span class="ico"></span><span>لوحتي</span>
+          </a>
+          <a href="{% url 'jobs:seek_step1' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'seek_step1' or request.resolver_match.url_name == 'seek_step2' or request.resolver_match.url_name == 'seek_step3' %}active{% endif %}" title="طلب وظيفة">
+            <span class="ico"></span><span>طلب وظيفة</span>
+          </a>
+          <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_detail' or request.resolver_match.url_name == 'job_apply' %}active{% endif %}" title="الوظائف">
+            <span class="ico"></span><span>الوظائف</span>
+          </a>
+          <a href="{% url 'jobs:my_seek_requests' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'my_seek_requests' or request.resolver_match.url_name == 'my_applications' %}active{% endif %}" title="طلباتي">
+            <span class="ico"></span><span>طلباتي</span>
+          </a>
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}" title="ملفي">
+            <span class="ico"></span><span>ملفي</span>
+          </a>
+        {% elif user.role == 'institution' or user.role == 'shop_owner' %}
+          <a href="{% url 'accounts:dashboard' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" title="لوحتي">
+            <span class="ico"></span><span>لوحتي</span>
+          </a>
+          <a href="{% url 'accounts:worker_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}" title="العمال">
+            <span class="ico"></span><span>العمال</span>
+          </a>
+          <a href="{% url 'jobs:seek_inbox' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}" title="المتقدمون">
+            <span class="ico"></span><span>المتقدمون</span>
+          </a>
+          <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}" title="وظائفي">
+            <span class="ico"></span><span>وظائفي</span>
+          </a>
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}" title="ملفي">
+            <span class="ico"></span><span>ملفي</span>
+          </a>
         {% else %}
-          <a href="{% url 'accounts:worker_list' %}" class="{% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"><span class="ico">👷</span><span>العمال</span></a>
-          <a href="{% url 'jobs:seek_inbox' %}" class="{% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}"><span class="ico">📥</span><span>المتقدمون</span></a>
-          <a href="{% url 'jobs:job_list' %}" class="{% if request.resolver_match.url_name == 'job_list' %}active{% endif %}"><span class="ico">📢</span><span>طلباتي</span></a>
+          <a href="{% url 'accounts:dashboard' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+            <span class="ico"></span><span>لوحتي</span>
+          </a>
+          <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}">
+            <span class="ico"></span><span>الوظائف</span>
+          </a>
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' %}active{% endif %}">
+            <span class="ico"></span><span>ملفي</span>
+          </a>
         {% endif %}
-        <a href="{% url 'accounts:profile_detail' user.username %}" class="{% if request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}"><span class="ico">👤</span><span>ملفي</span></a>
-        <form method="post" action="{% url 'accounts:logout' %}" class="bottom-nav-form">
-          {% csrf_token %}
-          <button type="submit" class="bottom-nav-btn" aria-label="تسجيل الخروج"><span class="ico">🚪</span><span>خروج</span></button>
-        </form>
       {% else %}
         <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}" data-nav-section="lp-hero">
-          <span class="ico">🏠</span><span>الرئيسية</span>
+          <span class="ico"></span><span>الرئيسية</span>
         </a>
         <a href="{% url 'home' %}#about-platform" data-nav-section="about-platform">
-          <span class="ico">💡</span><span>نبذة</span>
+          <span class="ico"></span><span>نبذة</span>
         </a>
         <a href="{% url 'home' %}#how-it-works" data-nav-section="how-it-works">
-          <span class="ico">🚀</span><span>كيف تبدأ</span>
+          <span class="ico"></span><span>كيف تبدأ</span>
         </a>
         <a href="{% url 'home' %}#about-us" data-nav-section="about-us">
-          <span class="ico">👥</span><span>من نحن</span>
+          <span class="ico"></span><span>من نحن</span>
         </a>
         <a href="{% url 'home' %}#contact-us" data-nav-section="contact-us">
-          <span class="ico">📞</span><span>اتصل بنا</span>
+          <span class="ico"></span><span>اتصل بنا</span>
         </a>
       {% endif %}
     </div>
   </nav>
+
+  {# زر واتساب العائم للمساعدة والتواصل الدائم لجميع الحسابات #}
+  <a href="https://wa.me/{{ platform_settings.clean_whatsapp_number|default:'967770000000' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن مشكلة في حسابي ({{ user.display_name|default:'مستخدم' }}){% endfilter %}"
+     class="floating-whatsapp-btn" target="_blank" rel="noopener" title="تواصل مباشرة عبر واتساب" aria-label="واتساب الدعم والمساعدة">
+    <svg class="wa-svg-icon" viewBox="0 0 24 24" width="26" height="26" fill="#ffffff">
+      <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2zm5.8 14.19c-.24.67-1.39 1.29-1.92 1.37-.49.07-1.12.1-3.26-.78-2.58-1.07-4.22-3.7-4.35-3.87-.13-.18-1.05-1.4-1.05-2.67 0-1.27.66-1.89.89-2.14.24-.25.52-.31.69-.31.18 0 .35 0 .5.01.16.01.38-.06.59.45.22.53.75 1.83.82 1.96.07.14.11.3.02.48-.09.18-.14.29-.27.45-.14.16-.29.35-.41.48-.14.14-.29.29-.12.57.16.29.73 1.21 1.57 1.95 1.08.96 1.99 1.26 2.27 1.4.29.14.45.12.62-.07.17-.2.74-.86.94-1.15.2-.29.4-.24.67-.14.27.1.72.81 2.01 1.45.29.15.48.22.55.34.07.12.07.7-.17 1.37z"/>
+    </svg>
+    <span class="floating-wa-label">مساعدة</span>
+  </a>
 
   {# زر عائم وحيد للنشر — مخفي في لوحة التحكم وطلباتي لأن زر النشر موجود فيهما #}
   {% if user.is_authenticated and user.is_employer and user.is_verified and request.resolver_match.url_name != 'dashboard' and request.resolver_match.url_name != 'job_list' %}

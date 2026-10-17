@@ -4,13 +4,13 @@
 {% block content %}
 <section class="seek-page">
   <div class="seek-header">
-    <h2 class="seek-title">🏪 اختر الجهات التي تريد التقديم لها</h2>
+    <h2 class="seek-title"> اختر الجهات التي تريد التقديم لها</h2>
     <p class="seek-subtitle">
       {{ activity.icon }} {{ activity.name }} ← <strong>{{ activity_role.name }}</strong>
     </p>
     {% if max_selections > 0 %}
       <p class="seek-subtitle seek-limit-note">
-        ⚠️ يمكنك اختيار <strong>{{ max_selections }}</strong> جهة/محل كحد أقصى
+         يمكنك اختيار <strong>{{ max_selections }}</strong> جهة/محل كحد أقصى
       </p>
     {% endif %}
     {% if worker_terms %}
@@ -25,12 +25,12 @@
   {# شريط الخطوات #}
   <div class="seek-steps-bar">
     <div class="seek-step done">
-      <span class="seek-step-num">✓</span>
+      <span class="seek-step-num"></span>
       <span class="seek-step-label">{{ activity.name }}</span>
     </div>
     <div class="seek-step-line done"></div>
     <div class="seek-step done">
-      <span class="seek-step-num">✓</span>
+      <span class="seek-step-num"></span>
       <span class="seek-step-label">{{ activity_role.name }}</span>
     </div>
     <div class="seek-step-line done"></div>
@@ -53,7 +53,7 @@
 
       {# عداد الاختيارات #}
       <div class="seek-selection-counter" id="selectionCounter">
-        <span class="counter-icon">✅</span>
+        <span class="counter-icon"></span>
         <span class="counter-text">
           اختيارك: <strong id="selectedCount">0</strong>
           {% if max_selections > 0 %}
@@ -65,19 +65,19 @@
 
       {# قائمة المحلات #}
       {% if shops %}
-        <h3 class="seek-section-title">🏪 المحلات المتاحة ({{ shops|length }})</h3>
+        <h3 class="seek-section-title"> المحلات المتاحة ({{ shops|length }})</h3>
         <div class="seek-shops-grid">
           {% for shop in shops %}
             <label class="seek-shop-card" for="shop_{{ shop.pk }}" data-shop-id="{{ shop.pk }}">
               <input type="checkbox" name="shop_ids" value="{{ shop.pk }}" id="shop_{{ shop.pk }}"
                      class="shop-checkbox" onchange="updateCounter()">
               <div class="seek-shop-check">
-                <span class="check-icon">✓</span>
+                <span class="check-icon"></span>
               </div>
               <div class="seek-shop-info">
-                <span class="seek-shop-name">🏪 {{ shop.shop_name }}</span>
+                <span class="seek-shop-name"> {{ shop.shop_name }}</span>
                 {% if shop.user.city %}
-                  <span class="seek-shop-city">📍 {{ shop.user.city }}</span>
+                  <span class="seek-shop-city"> {{ shop.user.city }}</span>
                 {% endif %}
                 {% if shop.address %}
                   <span class="seek-shop-address">{{ shop.address }}</span>
@@ -90,19 +90,19 @@
 
       {# قائمة المؤسسات (لو الدور أكاديمي) #}
       {% if institutions %}
-        <h3 class="seek-section-title">🎓 المؤسسات التعليمية المتاحة ({{ institutions|length }})</h3>
+        <h3 class="seek-section-title"> المؤسسات التعليمية المتاحة ({{ institutions|length }})</h3>
         <div class="seek-shops-grid">
           {% for inst in institutions %}
             <label class="seek-shop-card seek-shop-card-academic" for="inst_{{ inst.pk }}" data-inst-id="{{ inst.pk }}">
               <input type="checkbox" name="institution_ids" value="{{ inst.pk }}" id="inst_{{ inst.pk }}"
                      class="shop-checkbox" onchange="updateCounter()">
               <div class="seek-shop-check">
-                <span class="check-icon">✓</span>
+                <span class="check-icon"></span>
               </div>
               <div class="seek-shop-info">
-                <span class="seek-shop-name">🎓 {{ inst.institution_name }}</span>
+                <span class="seek-shop-name"> {{ inst.institution_name }}</span>
                 {% if inst.user.city %}
-                  <span class="seek-shop-city">📍 {{ inst.user.city }}</span>
+                  <span class="seek-shop-city"> {{ inst.user.city }}</span>
                 {% endif %}
                 {% if inst.address %}
                   <span class="seek-shop-address">{{ inst.address }}</span>
@@ -119,17 +119,17 @@
       {# حقول إضافية (مدينة + مؤهل + ملاحظات) #}
       <div class="seek-extra-fields">
         <div class="seek-field-group">
-          <label for="seek_city">📍 المدينة المستهدفة</label>
+          <label for="seek_city"> المدينة المستهدفة</label>
           <input type="text" name="city" id="seek_city" value="{{ user.city }}" placeholder="مثال: صنعاء" class="form-control">
         </div>
 
         <div class="seek-field-group">
-          <label for="seek_qual">🎓 المؤهل / الخبرة (اختياري)</label>
+          <label for="seek_qual"> المؤهل / الخبرة (اختياري)</label>
           <input type="text" name="qualification" id="seek_qual" placeholder="مثال: بكالوريوس محاسبة / 5 سنوات خبرة" class="form-control">
         </div>
 
         <div class="seek-field-group">
-          <label for="seek_notes">📝 ملاحظات أو رسالة (اختياري)</label>
+          <label for="seek_notes"> ملاحظات أو رسالة (اختياري)</label>
           <textarea name="notes" id="seek_notes" rows="2" placeholder="أي معلومة تريد إيصالها لصاحب العمل..." class="form-control"></textarea>
         </div>
       </div>
@@ -137,13 +137,13 @@
       <div class="seek-actions">
         <a href="{% url 'jobs:seek_step2' activity.pk %}" class="btn btn-outline">→ رجوع</a>
         <button type="submit" class="btn btn-primary btn-lg seek-submit-btn" id="submitBtn" disabled>
-          <span>إرسال الطلب ✉️</span>
+          <span>إرسال الطلب </span>
         </button>
       </div>
     </form>
   {% else %}
     <div class="empty">
-      <div class="empty-icon">🏪</div>
+      <div class="empty-icon"></div>
       <p><strong>لا توجد محلات أو جهات مسجلة لهذا النشاط حالياً</strong></p>
       <p>سيتم إضافتها عند تسجيل أصحاب المحلات.</p>
       <a href="{% url 'jobs:seek_step2' activity.pk %}" class="btn btn-outline">→ رجوع</a>
@@ -152,7 +152,7 @@
 
   {% if settings.subscription_terms_note %}
     <div class="seek-terms-note">
-      <span class="seek-terms-ico">ℹ️</span>
+      <span class="seek-terms-ico">ℹ</span>
       <span>{{ settings.subscription_terms_note }}</span>
     </div>
   {% endif %}

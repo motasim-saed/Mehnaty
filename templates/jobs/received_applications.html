@@ -1,23 +1,23 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="page-header">
-  <div><h2>📥 التقديمات على: {{ job.title }}</h2><p>الأنسب لتخصص الوظيفة أولاً 🎯 — اقبل أو ارفض بضغطة واحدة</p></div>
+  <div><h2> التقديمات على: {{ job.title }}</h2><p>الأنسب لتخصص الوظيفة أولاً — اقبل أو ارفض بضغطة واحدة</p></div>
 </div>
 {% if scored %}
   <div class="list">
     {% for s in scored %}
       <article class="list-card">
         <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' s.app.worker.username %}">👤 {{ s.app.worker.username }}</a></h3>
+          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' s.app.worker.username %}"> {{ s.app.worker.username }}</a></h3>
           <span class="chip {% if s.app.status == 'accepted' %}green{% elif 'pending' %}amber{% else %}blue{% endif %}">{{ s.app.get_status_display }}</span>
         </div>
         {% if s.is_match %}
-          <div class="list-card-meta"><span class="chip green">🎯 {{ s.reasons|join:" • " }}</span></div>
+          <div class="list-card-meta"><span class="chip green"> {{ s.reasons|join:"• " }}</span></div>
         {% endif %}
         {% if s.app.message %}<p class="quote-muted">“{{ s.app.message }}”</p>{% endif %}
         {% if s.app.status == 'pending' %}
           <div class="list-card-actions">
-            <a class="btn btn-green btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'accept' %}">✓ قبول ومنح</a>
+            <a class="btn btn-green btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'accept' %}"> قبول ومنح</a>
             <a class="btn btn-outline btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'reject' %}">رفض</a>
           </div>
         {% endif %}
@@ -25,7 +25,7 @@
     {% endfor %}
   </div>
 {% else %}
-  <div class="empty"><div class="empty-icon">📭</div><p><strong>لا توجد تقديمات بعد</strong> — شارك الوظيفة أو تصفح دليل العمال.</p><p><a class="btn btn-outline" href="{% url 'accounts:worker_list' %}">تصفح العمال</a></p></div>
+  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong> — شارك الوظيفة أو تصفح {% if job.is_teaching_job %}دليل المعلمين والكفاءات{% else %}دليل العمال{% endif %}.</p><p><a class="btn btn-outline" href="{% url 'accounts:worker_list' %}">{% if job.is_teaching_job %}تصفح المعلمين{% else %}تصفح العمال{% endif %}</a></p></div>
 {% endif %}
 <p><a href="{% url 'jobs:job_detail' job.pk %}" class="link-bold">→ العودة للوظيفة</a></p>
 {% endblock %}

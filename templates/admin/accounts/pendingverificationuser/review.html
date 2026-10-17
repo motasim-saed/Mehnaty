@@ -1,0 +1,66 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div style="max-width:900px;margin:0 auto;">
+  <p><a href="{% url 'admin:accounts_pendingverificationuser_changelist' %}">→ العودة لمركز التوثيق</a></p>
+
+  <div class="module">
+    <h2> مراجعة حساب: {{ target.username }}</h2>
+    <table style="width:100%;">
+      {% for label, value in profile_data %}
+      <tr><th style="width:220px;text-align:right;">{{ label }}</th><td>{{ value }}</td></tr>
+      {% empty %}
+      <tr><td>لا توجد بيانات إضافية.</td></tr>
+      {% endfor %}
+      <tr>
+        <th style="text-align:right;">حالة التوثيق</th>
+        <td>{{ target.get_verification_status_display }}</td>
+      </tr>
+    </table>
+  </div>
+
+  {% if images %}
+  <div class="module">
+    <h2> الصور المرفوعة</h2>
+    {% for caption, url in images %}
+    <div style="display:inline-block;margin:8px;text-align:center;">
+      <a href="{{ url }}" target="_blank">
+        <img src="{{ url }}" alt="{{ caption }}" style="max-height:160px;max-width:220px;border:1px solid #ccc;border-radius:6px;" />
+      </a>
+      <div>{{ caption }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="post" class="module">
+    {% csrf_token %}
+    <h2> إرجاع لتصحيح البيانات (اختياري)</h2>
+    <div class="form-row">
+      <label for="id_issue_field">موضع الخلل:</label>
+      <select name="issue_field" id="id_issue_field">
+        {% for val, label in target.IssueField.choices %}
+        <option value="{{ val }}" {% if target.verification_issue_field == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="id_rejection_reason">رسالة التوجيه للمستخدم:</label>
+      <textarea name="rejection_reason" id="id_rejection_reason" rows="3" style="width:100%;">{{ target.verification_rejection_reason }}</textarea>
+    </div>
+    <div class="submit-row">
+      <button type="submit" name="decision" value="reject" class="default" style="background:#b91c1c;color:#fff;border:none;border-radius:4px;padding:10px 15px;cursor:pointer;"> إرسال طلب التصحيح</button>
+    </div>
+  </form>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="decision" value="approve" />
+    <div class="submit-row">
+      <input type="submit" value="اعتماد وتوثيق الحساب" class="default" style="background:#059669;" />
+      <a href="{% url 'admin:accounts_pendingverificationuser_changelist' %}" class="button cancel-link">إلغاء والعودة</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
