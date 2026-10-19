@@ -28,53 +28,12 @@ SHARED_STAFF = [
 
 
 def seed_roles(apps, schema_editor):
-    InstitutionType = apps.get_model("accounts", "InstitutionType")
-    ActivityRole = apps.get_model("accounts", "ActivityRole")
-    Profession = apps.get_model("accounts", "Profession")
-
-    # مهنة يقابلها دور التوظيف «حارس أمن» حتى تصل الوظيفة لمن سجلها
-    Profession.objects.get_or_create(
-        code="guard", defaults={"name": "حارس أمن", "icon": "🛡️", "is_active": True}
-    )
-
-    for inst_type in InstitutionType.objects.filter(is_active=True):
-        name = (inst_type.name or "").strip()
-        if "مدرسة" in name:
-            teaching = SCHOOL_TEACHING
-        else:
-            teaching = HIGHER_TEACHING
-        for icon, role_name, desc in teaching:
-            ActivityRole.objects.get_or_create(
-                institution_type=inst_type,
-                name=role_name,
-                defaults={
-                    "icon": icon,
-                    "description": desc,
-                    "is_academic": True,
-                    "is_teaching": True,
-                    "is_active": True,
-                },
-            )
-        for icon, role_name, desc in SHARED_STAFF:
-            ActivityRole.objects.get_or_create(
-                institution_type=inst_type,
-                name=role_name,
-                defaults={
-                    "icon": icon,
-                    "description": desc,
-                    "is_academic": role_name == "محاسب",
-                    "is_teaching": False,
-                    "is_active": True,
-                },
-            )
+    # لا بذور ثابتة — تُدخل من لوحة الإدارة
+    return
 
 
 def unseed_roles(apps, schema_editor):
-    ActivityRole = apps.get_model("accounts", "ActivityRole")
-    names = [r[1] for r in SCHOOL_TEACHING + HIGHER_TEACHING + SHARED_STAFF]
-    ActivityRole.objects.filter(
-        institution_type__isnull=False, name__in=names
-    ).delete()
+    return
 
 
 class Migration(migrations.Migration):

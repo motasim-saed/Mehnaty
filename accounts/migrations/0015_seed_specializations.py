@@ -26,14 +26,12 @@ SPECIALIZATIONS = [
 
 
 def seed_specs(apps, schema_editor):
-    Specialization = apps.get_model("accounts", "Specialization")
-    for code, name, icon in SPECIALIZATIONS:
-        Specialization.objects.get_or_create(code=code, defaults={"name": name, "icon": icon})
+    # لا بذور ثابتة — تُدخل من لوحة الإدارة
+    return
 
 
 def unseed_specs(apps, schema_editor):
-    Specialization = apps.get_model("accounts", "Specialization")
-    Specialization.objects.filter(code__in=[c for c, _, _ in SPECIALIZATIONS]).delete()
+    return
 
 
 class Migration(migrations.Migration):

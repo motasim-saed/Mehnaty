@@ -34,9 +34,9 @@
             <span class="badge-status-pill badge-role">
               {% if profile_user.role == 'worker' %}
                 {% if profile_user.worker_profile.worker_type == 'academic' %}
-                   باحث أكاديمي
+                     أكاديمي
                 {% else %}
-                   حرفي مهني
+                   مهني
                 {% endif %}
               {% elif profile_user.role == 'shop_owner' %}
                  صاحب محل
@@ -82,7 +82,7 @@
   {# جسم الملف الشخصي والمعلومات التفصيلية #}
   <div class="profile-details-card">
     
-    {# ===== 1) تفاصيل العامل المهني / الأكاديمي ===== #}
+    {# ===== 1) تفاصيل المهني المهني / الأكاديمي ===== #}
     {% if profile_user.role == 'worker' %}
       {% with wp=profile_user.worker_profile %}
         {% if wp.worker_type == 'academic' %}
@@ -120,9 +120,9 @@
           </div>
 
         {% else %}
-          {# بيانات الحرفي المهني #}
+          {# بيانات المهني المهني #}
           <div class="info-section">
-            <h3 class="section-title"> المهن والخبرات الحرفية</h3>
+            <h3 class="section-title"> المهن والخبرات المهنية</h3>
             
             <div class="profs-badges-container badges-row">
               {% if wp.profession %}

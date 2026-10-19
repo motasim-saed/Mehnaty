@@ -5,11 +5,12 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -144,6 +145,14 @@ def _register_worker(request, worker_type_fixed):
                             graduation_year=cd.get("graduation_year"),
                             cv_file=cd.get("cv_file"),
                         )
+                        # المهن (اختيارية) — حتى 3
+                        ordered_p = cd.get("profession_objs", [])
+                        if ordered_p:
+                            profile_kwargs.update(
+                                profession=ordered_p[0] if len(ordered_p) > 0 else None,
+                                profession_2=ordered_p[1] if len(ordered_p) > 1 else None,
+                                profession_3=ordered_p[2] if len(ordered_p) > 2 else None,
+                            )
                     WorkerProfile.objects.create(**profile_kwargs)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
@@ -595,6 +604,7 @@ def dashboard(request):
                 "my_apps": my_apps,
                 "apps_total": request.user.job_applications.count(),
                 "has_quota": request.user.has_job_quota(),
+                "subscription_info": request.user.get_subscription_details(),
             },
         )
     elif request.user.role == User.Roles.INSTITUTION:
@@ -662,36 +672,53 @@ def shop_list(request):
 @login_required
 @role_required(["shop_owner", "institution"])
 def worker_list(request):
-    """دليل العمال: فقط المنتمون لنشاط صاحب المحل (أدواره الفرعية).
-
-    - مشترك / وضع مجاني: ملفات كاملة قابلة للفتح.
-    - غير مشترك: الاسم الأول + المهنة/التخصص فقط، بلا روابط ولا تفاصيل.
+    """دليل الكوادر:
+    - للمؤسسات التعليمية: يعرض الأكاديميين افتراضياً باسم «الأكاديميين».
+    - لأصحاب المحلات: يعرض المهنيين افتراضياً باسم «المهنيين».
+    - تصفية وبحث متقدم وسلس مع دعم التبديل بين التبويبات.
     """
     from jobs.services import institution_role_names, worker_belongs_to_activity, worker_belongs_to_roles
+    from django.db.models import Q
+    from accounts.models import Profession
 
-    workers = WorkerProfile.objects.select_related(
-        "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
-    ).filter(user__role=User.Roles.WORKER)
-    worker_type = (request.GET.get("worker_type") or "").strip()
-    if worker_type in (WorkerProfile.WorkerType.PROFESSIONAL, WorkerProfile.WorkerType.ACADEMIC):
-        workers = workers.filter(worker_type=worker_type)
+    is_institution_viewer = (request.user.role == User.Roles.INSTITUTION)
+    default_type = WorkerProfile.WorkerType.ACADEMIC if is_institution_viewer else WorkerProfile.WorkerType.PROFESSIONAL
+
+    # نوع الكادر المختار (أكاديمي / مهني / الكل)
+    worker_type_param = request.GET.get("worker_type")
+    if worker_type_param is None:
+        selected_type = default_type
+    else:
+        selected_type = worker_type_param.strip()
+
     q_text = (request.GET.get("profession", "") or request.GET.get("q", "")).strip()
     city = request.GET.get("city", "").strip()
+
+    workers_qs = WorkerProfile.objects.select_related(
+        "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
+    ).filter(user__role=User.Roles.WORKER)
+
     if q_text:
-        from django.db.models import Q
-        # بحث موحد: للمهني بالمهنة، وللأكاديمي بالتخصص/الجامعة
-        codes = [c for c, label in WorkerProfile.Professions.choices if q_text in label]
-        query = Q(specialization__icontains=q_text) | Q(university__icontains=q_text)
-        if codes:
-            query |= Q(profession__in=codes) | Q(profession_2__in=codes) | Q(profession_3__in=codes)
+        prof_qs = Profession.objects.filter(name__icontains=q_text)
+        query = (
+            Q(specialization__icontains=q_text)
+            | Q(university__icontains=q_text)
+            | Q(spec_main__name__icontains=q_text)
+            | Q(spec_second__name__icontains=q_text)
+            | Q(user__full_name__icontains=q_text)
+            | Q(user__username__icontains=q_text)
+        )
+        if prof_qs.exists():
+            query |= Q(profession__in=prof_qs) | Q(profession_2__in=prof_qs) | Q(profession_3__in=prof_qs)
         else:
-            query |= Q(profession__icontains=q_text)
-        workers = workers.filter(query)
+            query |= Q(profession__name__icontains=q_text)
+        workers_qs = workers_qs.filter(query)
+
     if city:
-        workers = workers.filter(user__city__icontains=city)
+        workers_qs = workers_qs.filter(user__city__icontains=city)
 
     # النطاق الصارم: صاحب المحل يرى فقط المنتمين لأدوار نشاطه،
-    # والمؤسسة ترى فقط المنتمين لأدوار نوع مؤسستها — لا يظهر غيرهم أبداً.
+    # والمؤسسة ترى فقط المنتمين لأدوار نوع مؤسستها
     activity = None
     employer_scope_name = ""
     employer_role_names = []
@@ -699,6 +726,7 @@ def worker_list(request):
         shop = request.user.shop_profile
     except Exception:
         shop = None
+
     if shop is not None and getattr(shop, "activity_id", None):
         from accounts.models import ShopActivity
 
@@ -706,7 +734,7 @@ def worker_list(request):
         if activity is not None:
             employer_scope_name = activity.name
             employer_role_names = [r.name for r in activity.roles.filter(is_active=True)]
-        workers = [w for w in workers if worker_belongs_to_activity(w, activity)]
+        scoped_workers = [w for w in workers_qs if worker_belongs_to_activity(w, activity)]
     else:
         try:
             institution = request.user.institution_profile
@@ -717,24 +745,37 @@ def worker_list(request):
             employer_scope_name = inst_type.name
             employer_role_names = institution_role_names(inst_type)
         if employer_role_names:
-            # مؤسسة بنوع معرّف الأدوار: فلترة صارمة — فقط المنتمون لأدوارها
-            workers = [w for w in workers if worker_belongs_to_roles(w, employer_role_names)]
-        # مؤسسة بلا نوع/أدوار: ترى الجميع (لا تقييد ممكن)
+            scoped_workers = [w for w in workers_qs if worker_belongs_to_roles(w, employer_role_names)]
+        else:
+            scoped_workers = list(workers_qs)
 
     counts = {
-        "all": len(workers),
-        "professional": sum(1 for w in workers if w.worker_type == WorkerProfile.WorkerType.PROFESSIONAL),
-        "academic": sum(1 for w in workers if w.worker_type == WorkerProfile.WorkerType.ACADEMIC),
+        "all": len(scoped_workers),
+        "professional": sum(1 for w in scoped_workers if w.worker_type == WorkerProfile.WorkerType.PROFESSIONAL),
+        "academic": sum(1 for w in scoped_workers if w.worker_type == WorkerProfile.WorkerType.ACADEMIC),
     }
-    is_institution_viewer = request.user.role == User.Roles.INSTITUTION
+
+    # تصفية حسب نوع الكادر المختار
+    if selected_type in (WorkerProfile.WorkerType.PROFESSIONAL, WorkerProfile.WorkerType.ACADEMIC):
+        display_workers = [w for w in scoped_workers if w.worker_type == selected_type]
+    else:
+        display_workers = scoped_workers
+
+    page_title = "الأكاديميين" if is_institution_viewer else "المهنيين"
+
     return render(
         request, "accounts/worker_list.html",
         {
-            "workers": workers, "worker_type": worker_type, "counts": counts,
+            "workers": display_workers,
+            "worker_type": selected_type,
+            "counts": counts,
             "full_access": request.user.has_full_directory_access(),
             "employer_activity": activity,
             "employer_scope_name": employer_scope_name,
             "is_institution_viewer": is_institution_viewer,
+            "q": q_text,
+            "city": city,
+            "page_title": page_title,
         },
     )
 
@@ -897,4 +938,46 @@ def fix_verification(request):
             "rejection_reason": user.verification_rejection_reason,
         },
     )
+
+
+@staff_member_required
+def admin_dashboard(request):
+    from .models import Profession, Specialization, InstitutionType, ShopActivity, ActivityRole, User, WorkerProfile, ShopProfile, InstitutionProfile
+    from jobs.models import Job, Application, DirectJobSeekRequest
+
+    total_users = User.objects.count()
+    total_workers = User.objects.filter(role=User.Roles.WORKER).count()
+    total_professional = WorkerProfile.objects.filter(worker_type=WorkerProfile.WorkerType.PROFESSIONAL).count()
+    total_academic = WorkerProfile.objects.filter(worker_type=WorkerProfile.WorkerType.ACADEMIC).count()
+    total_shops = User.objects.filter(role=User.Roles.SHOP_OWNER).count()
+    total_institutions = User.objects.filter(role=User.Roles.INSTITUTION).count()
+    total_jobs = Job.objects.count()
+    total_open_jobs = Job.objects.filter(status=Job.Status.OPEN).count()
+    total_applications = Application.objects.count()
+    total_seek = DirectJobSeekRequest.objects.count()
+
+    professions = list(Profession.objects.annotate(c=Count("primary_workers")).order_by("-c", "name"))
+    specializations = list(Specialization.objects.annotate(c=Count("primary_academics")).order_by("-c", "name"))
+    institution_types = list(InstitutionType.objects.annotate(c=Count("institutions")).order_by("-c", "name"))
+    activities = list(ShopActivity.objects.annotate(c=Count("shops")).order_by("-c", "name"))
+    sub_jobs_total = ActivityRole.objects.count()
+
+    context = {
+        "total_users": total_users,
+        "total_workers": total_workers,
+        "total_professional": total_professional,
+        "total_academic": total_academic,
+        "total_shops": total_shops,
+        "total_institutions": total_institutions,
+        "total_jobs": total_jobs,
+        "total_open_jobs": total_open_jobs,
+        "total_applications": total_applications,
+        "total_seek": total_seek,
+        "professions": professions,
+        "specializations": specializations,
+        "institution_types": institution_types,
+        "activities": activities,
+        "sub_jobs_total": sub_jobs_total,
+    }
+    return render(request, "admin/dashboard.html", context)
 

@@ -25,7 +25,7 @@
     {% endfor %}
   </div>
 {% else %}
-  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong> — شارك الوظيفة أو تصفح {% if job.is_teaching_job %}دليل المعلمين والكفاءات{% else %}دليل العمال{% endif %}.</p><p><a class="btn btn-outline" href="{% url 'accounts:worker_list' %}">{% if job.is_teaching_job %}تصفح المعلمين{% else %}تصفح العمال{% endif %}</a></p></div>
+  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong> — شارك الوظيفة أو تصفح {% if job.is_teaching_job %}دليل المعلمين والكفاءات{% else %}دليل المهنيين{% endif %}.</p><p><a class="btn btn-outline" href="{% url 'accounts:worker_list' %}">{% if job.is_teaching_job %}تصفح المعلمين{% else %}تصفح المهنيين{% endif %}</a></p></div>
 {% endif %}
 <p><a href="{% url 'jobs:job_detail' job.pk %}" class="link-bold">→ العودة للوظيفة</a></p>
 {% endblock %}

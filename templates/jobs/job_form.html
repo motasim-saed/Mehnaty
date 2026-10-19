@@ -13,7 +13,7 @@
       </div>
     </div>
     {% else %}
-    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً لمن سجل نفس المهنة أو التخصص (مهنيين وأكاديميين). </p>
+    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً لمن للاشخاص  المناسبين . </p>
     {% endif %}
     <form method="post" class="auth-form-rtl" novalidate>
       {% csrf_token %}
@@ -35,7 +35,7 @@
         {% if form.activity_role.errors %}<div class="field-error">{{ form.activity_role.errors }}</div>{% endif %}
       </div>
 
-      {% if form.sessions_per_week %}
+       {% if is_institution_owner and form.sessions_per_week %}
       <div id="teachingBlock" class="form-group form-group-gap">
         <span class="form-label-bold"> بيانات التدريس</span>
         <div class="form-grid-2">
@@ -72,7 +72,7 @@
         </div>
         <label class="checkline" for="{{ form.is_two_shifts.id_for_label }}">{{ form.is_two_shifts }} {{ form.is_two_shifts.label }}</label>
         <div id="secondShiftBlock" class="is-hidden">
-          <span class="form-label-bold">⏰ الفترة الثانية (باستراحة بينهما)</span>
+          <span class="form-label-bold"> الفترة الثانية (باستراحة بينهما)</span>
           <div class="form-grid-2">
             <div class="form-group">
               <label for="{{ form.shift_two_from.id_for_label }}">{{ form.shift_two_from.label }}</label>

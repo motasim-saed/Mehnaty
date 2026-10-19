@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1d4ed8">
-  <meta name="description" content="مِهنَتي — منصة عربية تربط الحرفيين والعمال الموثوقين بأصحاب المحلات والأعمال.">
+  <meta name="description" content="مِهنَتي — منصة عربية تربط المهنيين والمهنيين الموثوقين بأصحاب المحلات والأعمال.">
   <title>{% block title %}مِهنَتي - منصة الربط بين أصحاب المهن وأصحاب المحلات{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,8 +62,8 @@
           <a href="{% url 'accounts:dashboard' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" title="لوحتي">
             <span class="ico"></span><span>لوحتي</span>
           </a>
-          <a href="{% url 'accounts:worker_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}" title="العمال">
-            <span class="ico"></span><span>العمال</span>
+          <a href="{% url 'accounts:worker_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}" title="{% if user.role == 'institution' %}الأكاديميين{% else %}المهنيين{% endif %}">
+            <span class="ico"></span><span>{% if user.role == 'institution' %}الأكاديميين{% else %}المهنيين{% endif %}</span>
           </a>
           <a href="{% url 'jobs:seek_inbox' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}" title="المتقدمون">
             <span class="ico"></span><span>المتقدمون</span>

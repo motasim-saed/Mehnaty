@@ -65,8 +65,9 @@ class SubscriptionPlan(models.Model):
 
     class TargetRole(models.TextChoices):
         ALL = "all", "لجميع الفئات"
-        WORKER = "worker", "للعمال والباحثين عن عمل"
-        EMPLOYER = "employer", "لأصحاب المحلات والشركات والمؤسسات"
+        
+        WORKER = "worker", "  (مهنيين وأكاديميين)"
+        EMPLOYER = "employer", "  (محلات ومؤسسات)"
 
     name = models.CharField(max_length=150, verbose_name="اسم الباقة")
     badge = models.CharField(max_length=50, blank=True, default="", verbose_name="شارة الباقة (مثلاً: الأكثر طلباً)")
@@ -159,12 +160,24 @@ class UserSubscription(models.Model):
             return 0
         return max(0, (self.end_date - timezone.now()).days + 1)
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # مزامنة اشتراك المستخدم فورياً
+        u = self.user
+        if self.is_valid():
+            u.is_subscribed = True
+            u.subscription_expires_at = self.end_date
+            u.save(update_fields=["is_subscribed", "subscription_expires_at"])
+        elif not u.subscriptions.filter(status=self.Status.ACTIVE, end_date__gte=timezone.now()).exists():
+            u.is_subscribed = False
+            u.save(update_fields=["is_subscribed"])
+
 
 class User(AbstractUser):
     """مستخدم مخصص: عامل / صاحب محل / مؤسسة تعليمية"""
 
     class Roles(models.TextChoices):
-        WORKER = "worker", "عامل"
+        WORKER = "worker", "صاحب مهنة"
         SHOP_OWNER = "shop_owner", "صاحب محل"
         INSTITUTION = "institution", "مؤسسة تعليمية"
 
@@ -362,6 +375,88 @@ class User(AbstractUser):
             return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح)", "class": "badge-trial", "is_active": True}
         return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
 
+    def get_subscription_details(self):
+        """تفاصيل شاملة ومفصلة للاشتراك لعرضها في أعلى الشاشة وصفحة الباقات."""
+        settings = PlatformSettings.get_settings()
+        sub = self.get_active_subscription()
+
+        is_free_mode = settings.free_mode_enabled
+        is_active = False
+        account_type = "حساب مجاني"
+        plan_name = "لا يوجد اشتراك نشط"
+        status_badge = "badge-expired"
+        expires_at = None
+        remaining_days = 0
+
+        if is_free_mode:
+            is_active = True
+            account_type = "وضع مجاني شامل"
+            plan_name = "وضع مجاني شامل"
+            status_badge = "badge-free-mode"
+        elif sub:
+            is_active = True
+            plan_name = sub.plan.name if sub.plan else "باقة مميزة"
+            account_type = plan_name
+            status_badge = "badge-pro"
+            expires_at = sub.end_date
+            remaining_days = sub.remaining_days()
+        elif self.is_subscribed and self.subscription_expires_at and self.subscription_expires_at >= timezone.now():
+            is_active = True
+            account_type = "باقة نشطة"
+            plan_name = "باقة نشطة"
+            status_badge = "badge-pro"
+            expires_at = self.subscription_expires_at
+            remaining_days = max(0, (self.subscription_expires_at - timezone.now()).days + 1)
+        elif self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
+            is_active = True
+            account_type = "باقة تجريبية"
+            plan_name = "باقة تجريبية"
+            status_badge = "badge-trial"
+            expires_at = self.free_trial_expires_at
+            remaining_days = max(0, (self.free_trial_expires_at - timezone.now()).days + 1)
+        elif self.free_jobs_quota > 0 or self.free_posts_quota > 0:
+            is_active = True
+            account_type = "باقة تجريبية"
+            plan_name = "باقة تجريبية"
+            status_badge = "badge-trial"
+        else:
+            is_active = False
+            account_type = "حساب مجاني"
+            plan_name = "حساب مجاني"
+            status_badge = "badge-expired"
+
+        has_quota = (
+            is_free_mode
+            or (sub is not None)
+            or (self.free_jobs_quota > 0)
+            or (self.free_posts_quota > 0)
+        )
+
+        return {
+            "is_active": is_active,
+            "has_quota": has_quota,
+            "is_free_mode": is_free_mode,
+            "account_type": account_type,
+            "plan_name": plan_name,
+            "status_badge": status_badge,
+            "expires_at": expires_at,
+            "remaining_days": remaining_days,
+            "sub": sub,
+            "free_jobs_quota": self.free_jobs_quota,
+            "free_posts_quota": self.free_posts_quota,
+        }
+
+    def get_role_display(self):
+        if self.role == self.Roles.WORKER:
+            try:
+                wt = self.worker_profile.worker_type
+                if wt == WorkerProfile.WorkerType.ACADEMIC:
+                    return "أكاديمي"
+            except Exception:
+                pass
+            return "صاحب مهنة"
+        return dict(self.Roles.choices).get(self.role, self.role or "")
+
     @property
     def display_name(self):
         """الاسم المخصص للمستخدم: اسم المحل للمحل، اسم المؤسسة للمؤسسة، والاسم الكامل للشخص."""
@@ -474,6 +569,74 @@ class PendingVerificationUser(User):
         proxy = True
         verbose_name = "طلب توثيق حساب"
         verbose_name_plural = "مركز توثيق الحسابات (مراجعة واعتماد)"
+
+
+# ================= بروكسيات اشتراكات المستخدمين المنفصلة في الإدارة =================
+
+class CraftWorkerSubscriptionManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            user__role=User.Roles.WORKER,
+            user__worker_profile__worker_type="professional",
+        )
+
+
+class AcademicWorkerSubscriptionManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            user__role=User.Roles.WORKER,
+            user__worker_profile__worker_type="academic",
+        )
+
+
+class ShopSubscriptionManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(user__role=User.Roles.SHOP_OWNER)
+
+
+class InstitutionSubscriptionManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(user__role=User.Roles.INSTITUTION)
+
+
+class CraftWorkerSubscription(UserSubscription):
+    """بروكسي لاشتراكات المهنيين والحرفيين — شاشة مستقلة في الإدارة."""
+    objects = CraftWorkerSubscriptionManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "اشتراك مهني / حرفي"
+        verbose_name_plural = "اشتراكات المهنيين والحرفيين"
+
+
+class AcademicWorkerSubscription(UserSubscription):
+    """بروكسي لاشتراكات الأكاديميين والمعلمين — شاشة مستقلة في الإدارة."""
+    objects = AcademicWorkerSubscriptionManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "اشتراك أكاديمي"
+        verbose_name_plural = "اشتراكات الأكاديميين"
+
+
+class ShopSubscription(UserSubscription):
+    """بروكسي لاشتراكات أصحاب المحلات — شاشة مستقلة في الإدارة."""
+    objects = ShopSubscriptionManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "اشتراك صاحب محل"
+        verbose_name_plural = "اشتراكات أصحاب المحلات"
+
+
+class InstitutionSubscription(UserSubscription):
+    """بروكسي لاشتراكات المؤسسات التعليمية — شاشة مستقلة في الإدارة."""
+    objects = InstitutionSubscriptionManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "اشتراك مؤسسة تعليمية"
+        verbose_name_plural = "اشتراكات المؤسسات التعليمية"
 
 
 class Profession(models.Model):
@@ -631,24 +794,6 @@ class InstitutionType(models.Model):
 class WorkerProfile(models.Model):
     """بروفايل العامل - يظهر لأصحاب المحلات والمؤسسات"""
 
-    class Professions(models.TextChoices):
-        PLUMBER = "plumber", "سباك"
-        ELECTRICIAN = "electrician", "كهربائي"
-        CARPENTER = "carpenter", "نجار"
-        BLACKSMITH = "blacksmith", "حداد / لحّام"
-        BUILDER = "builder", "بنّاء / مبلّط"
-        PAINTER = "painter", "دهّان"
-        MECHANIC = "mechanic", "ميكانيكي"
-        AC_TECH = "ac_tech", "فني تبريد وتكييف"
-        PHONE_TECH = "phone_tech", "فني جوالات"
-        DRIVER = "driver", "سائق"
-        TAILOR = "tailor", "خياط"
-        BARBER = "barber", "حلاق"
-        COOK = "cook", "طباخ"
-        CLEANER = "cleaner", "عامل نظافة"
-        LOADER = "loader", "عامل تحميل وتنزيل"
-        OTHER = "other", "مهنة أخرى"
-
     class HeardSource(models.TextChoices):
         FRIEND = "friend", "صديق / قريب"
         SOCIAL = "social", "وسائل التواصل"
@@ -658,8 +803,8 @@ class WorkerProfile(models.Model):
         OTHER = "other", "طريقة أخرى"
 
     class WorkerType(models.TextChoices):
-        PROFESSIONAL = "professional", "عامل"
-        ACADEMIC = "academic", "متعلم"
+        PROFESSIONAL = "professional", "صاحب مهنة"
+        ACADEMIC = "academic", "أكاديمي"
 
     class Gender(models.TextChoices):
         MALE = "male", "ذكر"

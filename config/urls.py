@@ -4,11 +4,11 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
-from accounts.views import home
+from accounts.views import home, admin_dashboard
 
 urlpatterns = [
-    # صامت للطلبات الداخلية لأدوات مطور Chrome DevTools
     path(".well-known/appspecific/com.chrome.devtools.json", lambda r: JsonResponse({})),
+    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),
     path("admin/", admin.site.urls),
     path("", home, name="home"),
     path("accounts/", include("accounts.urls")),

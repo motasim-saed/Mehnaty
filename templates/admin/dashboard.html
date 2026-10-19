@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}لوحة الإدارة  — مِهنَتي{% endblock %}
+{% block content %}
+<style>
+  .adm-wrap { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+  .adm-hero { background: linear-gradient(135deg,#0f172a,#1e3a8a,#0f766e); color:#fff; border-radius:18px; padding:2rem; margin-bottom:1.5rem; box-shadow:0 20px 40px rgba(0,0,0,.25); }
+  .adm-hero h1 { font-size:2rem; margin:0 0 .5rem; }
+  .adm-hero p { opacity:.85; margin:0; }
+  .adm-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+  .adm-card { background:#fff; border-radius:14px; padding:1.2rem; box-shadow:0 8px 20px rgba(0,0,0,.08); border:1px solid #e2e8f0; }
+  .adm-card .lbl { font-size:.85rem; color:#64748b; margin-bottom:.3rem; }
+  .adm-card .num { font-size:1.9rem; font-weight:800; color:#0f172a; }
+  .adm-section { background:#fff; border-radius:14px; padding:1.2rem; box-shadow:0 8px 20px rgba(0,0,0,.08); border:1px solid #e2e8f0; margin-bottom:1.5rem; }
+  .adm-section h2 { font-size:1.2rem; margin:0 0 1rem; color:#0f172a; border-bottom:2px solid #0f766e; padding-bottom:.5rem; }
+  .adm-table { width:100%; border-collapse:collapse; }
+  .adm-table th, .adm-table td { padding:.6rem .8rem; border-bottom:1px solid #e2e8f0; text-align:right; }
+  .adm-table th { background:#f1f5f9; font-weight:700; color:#334155; }
+  .adm-badge { display:inline-block; padding:2px 10px; border-radius:9999px; background:#0f766e; color:#fff; font-weight:700; font-size:.8rem; }
+  .adm-back { display:inline-block; margin-bottom:1rem; }
+</style>
+
+<div class="adm-wrap">
+  <a class="adm-back btn btn-outline btn-sm" href="/admin/">← العودة للإدارة</a>
+  <div class="adm-hero">
+    <h1> لوحة إدارة مِهنَتي  </h1>
+    <p>إحصائيات وعدادات فرز لجميع البيانات (مهن، تخصصات، مؤسسات، أنشطة، وظائف فرعية)</p>
+  </div>
+
+  <div class="adm-grid">
+    <div class="adm-card"><div class="lbl">إجمالي المستخدمين</div><div class="num">{{ total_users }}</div></div>
+    <div class="adm-card"><div class="lbl">المهنيون</div><div class="num">{{ total_professional }}</div></div>
+    <div class="adm-card"><div class="lbl">الأكاديميون</div><div class="num">{{ total_academic }}</div></div>
+    <div class="adm-card"><div class="lbl">أصحاب المحلات</div><div class="num">{{ total_shops }}</div></div>
+    <div class="adm-card"><div class="lbl">المؤسسات</div><div class="num">{{ total_institutions }}</div></div>
+    <div class="adm-card"><div class="lbl">الوظائف المنشورة</div><div class="num">{{ total_jobs }}</div></div>
+    <div class="adm-card"><div class="lbl">الوظائف المفتوحة</div><div class="num">{{ total_open_jobs }}</div></div>
+    <div class="adm-card"><div class="lbl">التقديمات</div><div class="num">{{ total_applications }}</div></div>
+    <div class="adm-card"><div class="lbl">طلبات التوظيف المباشر</div><div class="num">{{ total_seek }}</div></div>
+    <div class="adm-card"><div class="lbl">الوظائف الفرعية</div><div class="num">{{ sub_jobs_total }}</div></div>
+  </div>
+
+  <div class="adm-section">
+    <h2> المهن ({{ professions|length }}) — عدد المهنيين في كل مهنة</h2>
+    <table class="adm-table">
+      <tr><th>المهنة</th><th>العدد</th></tr>
+      {% for p in professions %}
+        <tr><td>{{ p.icon }} {{ p.name }}</td><td><span class="adm-badge">{{ p.c }}</span></td></tr>
+      {% empty %}<tr><td colspan="2">لا توجد مهن بعد</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="adm-section">
+    <h2> التخصصات ({{ specializations|length }}) — عدد الأكاديميين في كل تخصص</h2>
+    <table class="adm-table">
+      <tr><th>التخصص</th><th>العدد</th></tr>
+      {% for s in specializations %}
+        <tr><td>{{ s.icon }} {{ s.name }}</td><td><span class="adm-badge">{{ s.c }}</span></td></tr>
+      {% empty %}<tr><td colspan="2">لا توجد تخصصات بعد</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="adm-section">
+    <h2> أنواع المؤسسات ({{ institution_types|length }}) — عدد المؤسسات في كل نوع</h2>
+    <table class="adm-table">
+      <tr><th>النوع</th><th>العدد</th></tr>
+      {% for t in institution_types %}
+        <tr><td>{{ t.icon }} {{ t.name }}</td><td><span class="adm-badge">{{ t.c }}</span></td></tr>
+      {% empty %}<tr><td colspan="2">لا توجد أنواع بعد</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="adm-section">
+    <h2> الأنشطة التجارية ({{ activities|length }}) — عدد المحلات في كل نشاط</h2>
+    <table class="adm-table">
+      <tr><th>النشاط</th><th>العدد</th></tr>
+      {% for a in activities %}
+        <tr><td>{{ a.icon }} {{ a.name }}</td><td><span class="adm-badge">{{ a.c }}</span></td></tr>
+      {% empty %}<tr><td colspan="2">لا توجد أنشطة بعد</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}

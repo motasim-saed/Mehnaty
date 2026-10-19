@@ -32,32 +32,37 @@ def seek_job_step1(request):
         messages.warning(request, "حسابك قيد التوثيق — يجب اعتماد حسابك أولاً قبل طلب الوظائف.")
         return redirect("accounts:dashboard")
 
-    # بوابة الطلب: مشترك أو رصيد مجاني — وإلا رسالة توجيه للاشتراك
-    if not request.user.has_job_quota():
-        messages.warning(request, "رصيد طلباتك انتهى — اشترك في إحدى الباقات لمواصلة التقديم على الوظائف.")
-        return redirect("jobs:subscription_plans")
+    has_quota = request.user.has_job_quota()
+    subscription_info = request.user.get_subscription_details()
 
-    from .services import get_activities_for_worker
+    from .services import get_activities_for_worker, get_institution_types_for_worker
 
     annotated = get_activities_for_worker(request.user)
-    # العامل يرى حصراً وشفافية الأنشطة المطابقة لمهنته أو تخصصه فقط — لا تظهر أي أنشطة أخرى خارج تخصصه
     matched = [a for a in annotated if a["is_matched"]]
+    others = [a for a in annotated if not a["is_matched"]]
+    inst_annotated = get_institution_types_for_worker(request.user)
+    matched_inst = [a for a in inst_annotated if a["is_matched"]]
+    others_inst = [a for a in inst_annotated if not a["is_matched"]]
     settings = PlatformSettings.get_settings()
     badge = request.user.get_subscription_badge()
     max_selections = settings.max_shop_selections
 
-    # مصطلحات العامل لعرضها كتلميح (مهنه / تخصصاته)
     worker_profile = getattr(request.user, "worker_profile", None)
     from .services import worker_academic_terms, worker_profession_names
     worker_terms = worker_profession_names(worker_profile) + worker_academic_terms(worker_profile)
 
     return render(request, "jobs/seek_step1.html", {
         "matched": matched,
+        "others": others,
         "activities": [a["activity"] for a in matched],
+        "matched_inst": matched_inst,
+        "others_inst": others_inst,
         "settings": settings,
         "max_selections": max_selections,
         "badge": badge,
         "worker_terms": worker_terms,
+        "has_quota": has_quota,
+        "subscription_info": subscription_info,
     })
 
 
@@ -95,6 +100,9 @@ def seek_job_submit(request):
     if not selected_activity_ids and request.POST.get("activity_id"):
         selected_activity_ids = [request.POST.get("activity_id")]
 
+    # أنواع المؤسسات المختارة
+    selected_inst_type_ids = request.POST.getlist("institution_type_ids")
+
     # فحص الرصيد / الاشتراك
     if not request.user.has_job_quota():
         messages.warning(
@@ -106,24 +114,28 @@ def seek_job_submit(request):
     # فحص الحد الأقصى للاختيارات
     settings = PlatformSettings.get_settings()
     max_selections = settings.max_shop_selections
-    total_selections = len(selected_activity_ids)
+    total_selections = len(selected_activity_ids) + len(selected_inst_type_ids)
 
     if max_selections > 0 and total_selections > max_selections:
         messages.error(
             request,
-            f"يمكنك اختيار {max_selections} أنشطة تجارية كحد أقصى — لقد اخترت {total_selections}."
+            f"يمكنك اختيار {max_selections} جهات كحد أقصى — لقد اخترت {total_selections}."
         )
         return redirect("jobs:seek_step1")
 
-    # قصر الاختيارات على الأنشطة التي تطابق مهنة العامل حصراً
-    from .services import get_activities_for_worker, get_matched_role_ids
+    # قصر الاختيارات على الأنشطة/الأنواع التي تطابق مهنة العامل حصراً
+    from .services import get_activities_for_worker, get_institution_types_for_worker, get_matched_role_ids
     annotated = get_activities_for_worker(request.user)
     matched_ids = {str(a["activity"].pk) for a in annotated if a["is_matched"]}
     selected_activity_ids = [aid for aid in selected_activity_ids if str(aid) in matched_ids]
 
-    total_selections = len(selected_activity_ids)
+    inst_annotated = get_institution_types_for_worker(request.user)
+    matched_inst_ids = {str(a["institution_type"].pk) for a in inst_annotated if a["is_matched"]}
+    selected_inst_type_ids = [aid for aid in selected_inst_type_ids if str(aid) in matched_inst_ids]
+
+    total_selections = len(selected_activity_ids) + len(selected_inst_type_ids)
     if total_selections == 0:
-        messages.error(request, "يرجى تحديد نشاط تجاري يطابق مهنتك أو تخصصك.")
+        messages.error(request, "يرجى تحديد نشاط تجاري أو مؤسسة تعليمية يطابق مهنتك أو تخصصك.")
         return redirect("jobs:seek_step1")
 
     worker_profile = getattr(request.user, "worker_profile", None)
@@ -133,7 +145,6 @@ def seek_job_submit(request):
     for act_id in selected_activity_ids:
         try:
             activity = ShopActivity.objects.get(pk=act_id, is_active=True)
-            # تحديد الوظيفة الفرعية
             role_id = request.POST.get(f"role_id_{act_id}")
             activity_role = None
             if role_id:
@@ -159,6 +170,31 @@ def seek_job_submit(request):
         except Exception:
             continue
 
+    for it_id in selected_inst_type_ids:
+        try:
+            from accounts.models import InstitutionType
+            inst_type = InstitutionType.objects.get(pk=it_id, is_active=True)
+            role_id = request.POST.get(f"role_id_inst_{it_id}")
+            activity_role = None
+            if role_id:
+                activity_role = ActivityRole.objects.filter(pk=role_id, institution_type=inst_type, is_active=True).first()
+            if not activity_role:
+                activity_role = inst_type.roles.filter(is_active=True).first()
+
+            DirectJobSeekRequest.objects.create(
+                user=request.user,
+                institution_type=inst_type,
+                activity_role=activity_role,
+                city=city or request.user.city or "",
+                qualification_or_skills=qualification,
+                notes=notes,
+                is_free_quota_used=not request.user.is_subscribed,
+            )
+            created_count += 1
+            activity_names.append(inst_type.name)
+        except Exception:
+            continue
+
     # خصم من الرصيد مرة واحدة للعملية كاملة
     if created_count > 0:
         request.user.use_job_quota()
@@ -174,26 +210,63 @@ def seek_job_submit(request):
 @login_required
 @role_required("worker")
 def my_seek_requests(request):
-    """عرض طلبات الوظيفة المباشرة الخاصة بالعامل مع معرفة المحلات المستهدفة في كل نشاط."""
+    """عرض طلبات الوظيفة المباشرة الخاصة بالعامل + التقديمات على الوظائف المعلنة."""
     reqs = list(
-        request.user.direct_job_requests.select_related("activity", "activity_role", "target_shop")
-        .all()
+        request.user.direct_job_requests.select_related(
+            "activity", "activity_role", "target_shop", "target_institution", "target_institution_type"
+        ).all()
     )
+    apps = list(
+        request.user.job_applications.select_related(
+            "job",
+            "job__activity",
+            "job__activity_role",
+            "job__shop_owner",
+            "job__shop_owner__shop_profile",
+            "job__shop_owner__institution_profile",
+        ).order_by("-created_at")
+    )
+
     user_city = request.user.city or ""
     for r in reqs:
         target_city = r.city or user_city
-        shop_qs = ShopProfile.objects.filter(
-            activity=r.activity,
-            user__verification_status="verified",
-        ).select_related("user")
-        if target_city:
-            city_shops = shop_qs.filter(user__city=target_city)
-            r.matching_shops = list(city_shops) if city_shops.exists() else list(shop_qs)
+        if r.activity_id:
+            shop_qs = ShopProfile.objects.filter(
+                activity=r.activity,
+                user__verification_status="verified",
+            ).select_related("user")
+            if target_city:
+                city_shops = shop_qs.filter(user__city=target_city)
+                r.matching_shops = list(city_shops) if city_shops.exists() else list(shop_qs)
+            else:
+                r.matching_shops = list(shop_qs)
         else:
-            r.matching_shops = list(shop_qs)
+            r.matching_shops = []
+        if getattr(r, "target_institution_type_id", None):
+            from accounts.models import InstitutionProfile
+            inst_qs = InstitutionProfile.objects.filter(
+                institution_type=r.target_institution_type,
+                user__verification_status="verified",
+            ).select_related("user")
+            if target_city:
+                city_insts = inst_qs.filter(user__city=target_city)
+                r.matching_institutions = list(city_insts) if city_insts.exists() else list(inst_qs)
+            else:
+                r.matching_institutions = list(inst_qs)
+        else:
+            r.matching_institutions = []
 
     badge = request.user.get_subscription_badge()
-    return render(request, "jobs/my_seek_requests.html", {"reqs": reqs, "badge": badge})
+    subscription_info = request.user.get_subscription_details()
+
+    return render(
+        request, "jobs/my_seek_requests.html", {
+            "reqs": reqs,
+            "apps": apps,
+            "badge": badge,
+            "subscription_info": subscription_info,
+        }
+    )
 
 
 @login_required
@@ -216,11 +289,25 @@ def seek_decision(request, pk, decision):
     if req.pk not in inbox_ids:
         messages.error(request, "هذا الطلب غير موجه لنشاطك.")
         return redirect("jobs:seek_inbox")
+
+    fields_to_update = ["status"]
     if decision == "contact":
         req.status = DirectJobSeekRequest.Status.CONTACTED
+        if getattr(request.user, "shop_profile", None):
+            req.target_shop = request.user.shop_profile
+            fields_to_update.append("target_shop")
+        elif getattr(request.user, "institution_profile", None):
+            req.target_institution = request.user.institution_profile
+            fields_to_update.append("target_institution")
         messages.success(request, f"تم فتح التواصل مع {req.user.display_name} — تواصل معه عبر بيانات ملفه.")
     elif decision == "hire":
         req.status = DirectJobSeekRequest.Status.HIRED
+        if getattr(request.user, "shop_profile", None):
+            req.target_shop = request.user.shop_profile
+            fields_to_update.append("target_shop")
+        elif getattr(request.user, "institution_profile", None):
+            req.target_institution = request.user.institution_profile
+            fields_to_update.append("target_institution")
         messages.success(request, f"تم توظيف {req.user.display_name} بنجاح!")
     elif decision == "close":
         req.status = DirectJobSeekRequest.Status.CLOSED
@@ -228,28 +315,50 @@ def seek_decision(request, pk, decision):
     else:
         messages.error(request, "قرار غير معروف.")
         return redirect("jobs:seek_inbox")
-    req.save(update_fields=["status"])
+
+    req.save(update_fields=fields_to_update)
     return redirect("jobs:seek_inbox")
 
 
 def subscription_plans(request):
-    """عرض باقات الاشتراك المتاحة — مفتوح للجميع."""
+    """عرض باقات الاشتراك المتاحة — مفصولة تماماً بين الكوادر وأصحاب العمل مع تفاصيل الحساب."""
     settings = PlatformSettings.get_settings()
     plans = SubscriptionPlan.objects.filter(is_active=True)
 
-    worker_plans = plans.filter(target_role__in=["all", "worker"])
-    employer_plans = plans.filter(target_role__in=["all", "employer"])
+    worker_plans = plans.filter(
+        target_role__in=["all", "worker", "professional", "academic"]
+    ).order_by("order", "price")
 
-    badge = None
+    employer_plans = plans.filter(
+        target_role__in=["all", "employer", "shop_owner", "institution"]
+    ).order_by("order", "price")
+
+    subscription_info = None
+    user_category = None
     if request.user.is_authenticated:
-        badge = request.user.get_subscription_badge()
+        subscription_info = request.user.get_subscription_details()
+        if request.user.is_worker():
+            user_category = "worker"
+        else:
+            user_category = "employer"
+        active_tab = user_category
+    else:
+        tab_param = request.GET.get("tab")
+        if tab_param in ("worker", "employer"):
+            active_tab = tab_param
+        else:
+            active_tab = "worker"
 
-    return render(request, "jobs/subscription_plans.html", {
-        "settings": settings,
-        "worker_plans": worker_plans,
-        "employer_plans": employer_plans,
-        "badge": badge,
-    })
+    return render(
+        request, "jobs/subscription_plans.html", {
+            "settings": settings,
+            "worker_plans": worker_plans,
+            "employer_plans": employer_plans,
+            "subscription_info": subscription_info,
+            "user_category": user_category,
+            "active_tab": active_tab,
+        }
+    )
 
 
 @login_required

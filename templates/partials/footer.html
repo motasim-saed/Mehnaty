@@ -9,7 +9,7 @@
           <span class="brand-title">مِهنَتي</span>
         </a>
         <p class="footer-desc">
-          المنصة العربية الموثوقة للربط المباشر بين الكفاءات والعمال وأصحاب المحلات والمؤسسات التعليمية والأعمال.
+          المنصة العربية الموثوقة للربط المباشر بين الكفاءات والمهنيين وأصحاب المحلات والمؤسسات التعليمية والأعمال.
         </p>
       </div>
 
@@ -24,11 +24,11 @@
               <li><a href="{% url 'jobs:seek_step1' %}"> طلب وظيفة مباشر</a></li>
               <li><a href="{% url 'jobs:my_seek_requests' %}"> طلباتي المباشرة</a></li>
             {% elif user.role == 'shop_owner' %}
-              <li><a href="{% url 'accounts:worker_list' %}"> الكفاءات والعمال</a></li>
+              <li><a href="{% url 'accounts:worker_list' %}"> الكفاءات والمهنيين</a></li>
               <li><a href="{% url 'jobs:seek_inbox' %}"> طلبات المتقدمين</a></li>
               <li><a href="{% url 'jobs:job_list' %}"> وظائفي المنشورة</a></li>
             {% elif user.role == 'institution' %}
-              <li><a href="{% url 'accounts:worker_list' %}"> الكوادر والمتقدمون</a></li>
+              <li><a href="{% url 'accounts:worker_list' %}"> الكوادر والأكاديميين</a></li>
               <li><a href="{% url 'jobs:seek_inbox' %}"> طلبات المتقدمين</a></li>
               <li><a href="{% url 'jobs:job_list' %}"> وظائفي المنشورة</a></li>
             {% endif %}

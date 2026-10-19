@@ -1,69 +1,251 @@
 {% extends 'base.html' %}
+{% block title %}{{ job.title }} — مِهنَتي{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <div>
-    <h2>{{ job.title }}</h2>
-    <p>{{ job.role_display }}{% if job.city %} • {{ job.city }}{% endif %}</p>
-  </div>
-  <span class="chip blue">{{ job.get_status_display }}</span>
+
+
+<div class="jd-wrapper">
+
+  {# زر العودة الأنيق #}
+  <a href="{% url 'jobs:job_list' %}" class="jd-back-link">
+    <span>←</span>
+    <span>العودة إلى قائمة الوظائف</span>
+  </a>
+
+  {# بانر الاشتراك الموحد إذا كان كادراً #}
+  {% if user.role == 'worker' %}
+    {% include 'partials/subscription_banner.html' %}
+  {% endif %}
+
+  {# بطاقة الترويسة الرئيسية #}
+  <header class="jd-hero-card">
+    <div class="jd-hero-top">
+      <div>
+        <h1 class="jd-hero-title">{{ job.title }}</h1>
+        <div class="jd-hero-meta">
+          {% if job.shop_owner.shop_profile %}
+            <span class="jd-hero-meta-item">
+              <span>🏪</span>
+              <span>{{ job.shop_owner.shop_profile.shop_name }}</span>
+            </span>
+          {% elif job.shop_owner.institution_profile %}
+            <span class="jd-hero-meta-item">
+              <span>🏫</span>
+              <span>{{ job.shop_owner.institution_profile.institution_name }}</span>
+            </span>
+          {% endif %}
+          
+          {% if job.city %}
+            <span class="jd-hero-meta-item">
+              <span>📍</span>
+              <span>{{ job.city }}{% if job.district %} — {{ job.district }}{% endif %}</span>
+            </span>
+          {% endif %}
+
+          <span class="jd-hero-meta-item">
+            <span>📅</span>
+            <span>نُشر في {{ job.created_at|date:"Y/m/d" }}</span>
+          </span>
+        </div>
+      </div>
+
+      <div>
+        {% if job.status == 'open' %}
+          <span class="jd-status-badge status-badge-open">
+            <span>🟢</span>
+            <span>مفتوح للتقديم</span>
+          </span>
+        {% else %}
+          <span class="jd-status-badge status-badge-closed">
+            <span>🔒</span>
+            <span>{{ job.get_status_display }}</span>
+          </span>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {# بانر التطابق التخصصي #}
+  {% if user.role == 'worker' and match and match.is_match %}
+    <div class="jd-match-banner">
+      <div class="jd-match-icon">🎯</div>
+      <div class="jd-match-content">
+        <h4>هذه الوظيفة تتطابق مع مهنتك وتخصصك</h4>
+        <p>{{ match.reasons|join:" • " }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {# تنبيه عدم توفر اشتراك / رصيد #}
+  {% if user.role == 'worker' and not full_access %}
+    <div class="jd-paywall-box">
+      <div class="jd-paywall-text">
+        🔒 يظهر الاسم والمسمى فقط — اشترك لفتح بيانات التواصل وميزات التقديم المباشر.
+      </div>
+      <a href="{% url 'jobs:subscription_plans' %}" class="btn-paywall-upgrade">
+        <span>🌟 ترقية الاشتراك ←</span>
+      </a>
+    </div>
+  {% endif %}
+
+  {# محتوى وتفاصيل الوظيفة الكاملة #}
+  {% if full_access %}
+    {# 1) بطاقة وصف العمل والمهام #}
+    <section class="jd-content-card">
+      <h2 class="jd-section-title">
+        <span>📝</span>
+        <span>وصف العمل والمهام المطلوبة</span>
+      </h2>
+      <p class="jd-description-text">{{ job.description }}</p>
+
+      {% if job.notes %}
+        <div class="jd-notes-box">
+          <span style="font-size: 1.2rem;">💬</span>
+          <div>
+            <strong style="color: #1e3a8a; font-size: 0.85rem; display: block; margin-bottom: 0.2rem;">ملاحظات جهة العمل:</strong>
+            <p>{{ job.notes }}</p>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+
+    {# 2) بطاقة مواصفات وشروط الوظيفة #}
+    <section class="jd-content-card">
+      <h2 class="jd-section-title">
+        <span>⚙️</span>
+        <span>مواصفات وتفاصيل الوظيفة</span>
+      </h2>
+
+      <div class="jd-specs-grid">
+        <div class="jd-spec-item">
+          <div class="jd-spec-icon">👔</div>
+          <div class="jd-spec-details">
+            <span class="jd-spec-label">الوظيفة الشاغرة</span>
+            <span class="jd-spec-val">{{ job.role_display }}</span>
+          </div>
+        </div>
+
+        {% if job.activity %}
+          <div class="jd-spec-item">
+            <div class="jd-spec-icon">{{ job.activity.icon|default:"🏢" }}</div>
+            <div class="jd-spec-details">
+              <span class="jd-spec-label">مجال النشاط</span>
+              <span class="jd-spec-val">{{ job.activity.name }}</span>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if job.is_teaching_job and job.teaching_display %}
+          <div class="jd-spec-item">
+            <div class="jd-spec-icon">📚</div>
+            <div class="jd-spec-details">
+              <span class="jd-spec-label">نظام التدريس</span>
+              <span class="jd-spec-val">{{ job.teaching_display }}</span>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="jd-spec-item">
+          <div class="jd-spec-icon">📍</div>
+          <div class="jd-spec-details">
+            <span class="jd-spec-label">المدينة والموقع</span>
+            <span class="jd-spec-val">{{ job.city|default:"غير محدد" }}</span>
+          </div>
+        </div>
+
+        {% if job.schedule_display %}
+          <div class="jd-spec-item">
+            <div class="jd-spec-icon">⏰</div>
+            <div class="jd-spec-details">
+              <span class="jd-spec-label">الدوام وفترات العمل</span>
+              <span class="jd-spec-val">{{ job.schedule_display }}</span>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="jd-spec-item">
+          <div class="jd-spec-icon">🏠</div>
+          <div class="jd-spec-details">
+            <span class="jd-spec-label">السكن والإقامة</span>
+            <span class="jd-spec-val">{% if job.housing %}مشمول من جهة العمل{% else %}غير مشمول{% endif %}</span>
+          </div>
+        </div>
+
+        <div class="jd-spec-item">
+          <div class="jd-spec-icon">🍽️</div>
+          <div class="jd-spec-details">
+            <span class="jd-spec-label">التغذية والوجبات</span>
+            <span class="jd-spec-val">{% if job.meals %}مشمولة من جهة العمل{% else %}غير مشمولة{% endif %}</span>
+          </div>
+        </div>
+
+        <div class="jd-spec-item">
+          <div class="jd-spec-icon">💰</div>
+          <div class="jd-spec-details">
+            <span class="jd-spec-label">الأجر اليومي / المقابل</span>
+            <span class="jd-spec-val">
+              {% if job.salary_offer %}
+                {{ job.salary_offer|floatformat:0 }} ريال
+              {% else %}
+                بالاتفاق بعد المقابلة
+              {% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  {# قسم التقديم للكادر #}
+  {% if user.role == 'worker' and full_access %}
+    {% if already_applied %}
+      <div class="jd-applied-card">
+        <div class="jd-applied-icon">✅</div>
+        <h3>لقد قمت بالتقديم على هذه الوظيفة مسبقاً</h3>
+        <p>طلبك وصل لصاحب العمل بنجاح. يمكنك متابعة التحديثات وحالة الطلب من صفحة طلباتي.</p>
+        <a href="{% url 'jobs:my_applications' %}" class="btn-view-my-apps">
+          <span>📋 عرض تقديماتي ←</span>
+        </a>
+      </div>
+    {% elif can_apply and job.status == 'open' %}
+      <section class="jd-apply-card">
+        <div class="jd-apply-head">
+          <h3>
+            <span>📨</span>
+            <span>قدّم على هذه الوظيفة الآن</span>
+          </h3>
+          <p>اكتب رسالة موجزة لصاحب العمل توضح خبراتك وجاهزيتك لبدء العمل</p>
+        </div>
+
+        <form method="post" action="{% url 'jobs:job_apply' job.pk %}">
+          {% csrf_token %}
+          <textarea name="message" class="jd-apply-textarea" 
+                    placeholder="مثال: مرحباً، لدي خبرة 4 سنوات في هذا المجال وجاهز للعمل فوراً ويسعدني إجراء المقابلة..." 
+                    required></textarea>
+
+          <button type="submit" class="btn-submit-apply">
+            <span>📨</span>
+            <span>إرسال طلب التقديم إلى صاحب العمل</span>
+            <span>←</span>
+          </button>
+        </form>
+      </section>
+    {% endif %}
+  {% endif %}
+
+  {# إجراءات صاحب العمل الخاصة بوظيفته #}
+  {% if user == job.shop_owner %}
+    <div class="jd-owner-action-card">
+      <div class="jd-owner-text">
+        <h4>👥 التقديمات المستلمة على هذه الوظيفة</h4>
+        <p>راجع طلبات  المتقدمين وبياناتهم الشخصية وتواصل معهم.</p>
+      </div>
+      <a href="{% url 'jobs:received_applications' job.pk %}" class="btn-owner-apps">
+        <span>عرض المتقدمين ({{ job.applications.count }})</span>
+        <span>←</span>
+      </a>
+    </div>
+  {% endif %}
+
 </div>
-
-{% if user.role == 'worker' and match %}
-  {% if match.is_match %}
-    <div class="alert alert-success">
-       هذه الوظيفة بتخصصك: {{ match.reasons|join:"• " }}
-    </div>
-  {% endif %}
-{% endif %}
-
-{% if user.role == 'worker' and not full_access %}
-  <div class="alert alert-warning">
-     يظهر الاسم والتخصص فقط — <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك لفتح التفاصيل والتقديم </a>
-  </div>
-{% endif %}
-
-{% if full_access %}
-<div class="card-box detail-card">
-  <p class="mt-0">{{ job.description }}</p>
-  <dl>
-    <div class="detail-row"><dt> الوظيفة الشاغرة</dt><dd>{{ job.role_display }}</dd></div>
-    {% if job.activity %}<div class="detail-row"><dt> النشاط</dt><dd>{{ job.activity.name }}</dd></div>{% endif %}
-    {% if job.is_teaching_job and job.teaching_display %}<div class="detail-row"><dt> التدريس</dt><dd>{{ job.teaching_display }}</dd></div>{% endif %}
-    <div class="detail-row"><dt> المدينة</dt><dd>{{ job.city|default:"—" }}</dd></div>
-    {% if job.schedule_display %}<div class="detail-row"><dt>⏰ الدوام</dt><dd>{{ job.schedule_display }}</dd></div>{% endif %}
-    <div class="detail-row"><dt> السكن</dt><dd>{% if job.housing %} مشمول{% else %}—{% endif %}</dd></div>
-    <div class="detail-row"><dt> التغذية</dt><dd>{% if job.meals %} مشمولة{% else %}—{% endif %}</dd></div>
-    <div class="detail-row"><dt> الأجر اليومي</dt><dd>{% if job.salary_offer %}{{ job.salary_offer }}{% else %}بالاتفاق بعد المقابلة {% endif %}</dd></div>
-    <div class="detail-row"><dt> الحالة</dt><dd>{{ job.get_status_display }}</dd></div>
-  </dl>
-  {% if job.notes %}
-    <div class="mt-1 info-box">
-      <span class="info-lbl"> ملاحظات صاحب العمل</span>
-      <p class="section-text">{{ job.notes }}</p>
-    </div>
-  {% endif %}
-</div>
-{% endif %}
-
-{% if user.role == 'worker' and full_access %}
-  {% if already_applied %}
-    <div class="empty"><div class="empty-icon"></div><p><strong>لقد قدمت على هذه الوظيفة</strong> — تابع حالتها من صفحة تقديماتي.</p>
-      <p><a class="btn btn-outline" href="{% url 'jobs:my_applications' %}">عرض تقديماتي</a></p>
-    </div>
-  {% elif can_apply %}
-    <div class="card-box">
-      <h3 class="mt-0">قدّم على هذه الوظيفة</h3>
-      <form method="post" action="{% url 'jobs:job_apply' job.pk %}">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">إرسال التقديم</button></form>
-    </div>
-  {% endif %}
-{% endif %}
-
-{% if user == job.shop_owner %}
-  <div class="sticky-cta">
-    <a class="btn btn-primary btn-lg" href="{% url 'jobs:received_applications' job.pk %}">عرض التقديمات ({{ job.applications.count }})</a>
-  </div>
-  <p class="only-desktop"><a class="btn btn-primary" href="{% url 'jobs:received_applications' job.pk %}">عرض التقديمات ({{ job.applications.count }})</a></p>
-{% endif %}
-
-<p><a href="{% url 'jobs:job_list' %}" class="link-bold">→ العودة للقائمة</a></p>
 {% endblock %}

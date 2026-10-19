@@ -1,155 +1,242 @@
 {% extends 'base.html' %}
-{% block title %}لوحة العامل - مِهنَتي{% endblock %}
+{% block title %}لوحة التحكم — مِهنَتي{% endblock %}
+
 {% block content %}
-<div class="page-header flex-between">
-  <div>
-    <h2> أهلاً بك، {{ user.display_name }}</h2>
-    <p>
-      {% if profile %}
-        {% if profile.is_academic %} متعلم
-          {% if profile.all_specializations %} • {{ profile.all_specializations|join:"، " }}{% endif %}
-        {% else %} عامل
-          {% if profile.all_professions %} • {{ profile.all_professions|join:"، " }}{% endif %}
+
+
+<div class="worker-dash-wrapper">
+
+  {# 1) ترويسة الترحيب وحالة الاشتراك #}
+  <header class="worker-dash-header">
+    <div class="worker-head-info">
+      <h1>أهلاً بك، {{ user.display_name }}</h1>
+      <div class="worker-head-meta">
+        {% if profile %}
+          {% if profile.is_academic %}
+            <span class="badge-role-pill badge-role-academic">🎓 كادر أكاديمي / تعليمي</span>
+            {% if profile.all_specializations %}
+              <span>• {{ profile.all_specializations|join:"، " }}</span>
+            {% endif %}
+          {% else %}
+            <span class="badge-role-pill badge-role-professional">🛠️ كادر مهني / حرفي</span>
+            {% if profile.all_professions %}
+              <span>• {{ profile.all_professions|join:"، " }}</span>
+            {% endif %}
+          {% endif %}
+          {% if user.city %}<span>• 📍 {{ user.city }}</span>{% endif %}
         {% endif %}
-        {% if user.city %} • {{ user.city }}{% endif %}
-      {% else %}
-        من هنا تطلب وظيفتك وتصل لأصحاب العمل المناسبين
-      {% endif %}
-    </p>
-    {% if badge %}
-      <div class="badges-row"><span class="seek-badge {{ badge.class }}">{{ badge.text }}</span></div>
-    {% endif %}
-  </div>
-  <div class="flex-gap">
-    <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}"> ملفي</a>
-    <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}"> طلب وظيفة</a>
-  </div>
-</div>
-
-{% include 'partials/verification_banner.html' %}
-
-
-{# بطاقة طلب الوظيفة الرئيسية #}
-<section class="request-hero">
-  <div class="request-hero-icon"></div>
-  <h3 class="request-hero-title">انشر طلب وظيفتك الآن</h3>
-  <p class="request-hero-sub">
-    حدد الجهة التي تتقدم إليها من جميع الأماكن — تخصصك يظهر أولاً 
-    وسنرسل طلبك لجميع أصحاب العمل في النشاط ليراجعوا ملفك ويتواصلوا معك.
-  </p>
-
-  <div class="request-steps">
-    <div class="request-step">
-      <span class="request-step-num">1</span>
-      <span class="request-step-txt">اختر النشاط التجاري</span>
+      </div>
     </div>
-    <div class="request-step">
-      <span class="request-step-num">2</span>
-      <span class="request-step-txt">حدد الوظيفة المطلوبة</span>
-    </div>
-    <div class="request-step">
-      <span class="request-step-num">3</span>
-      <span class="request-step-txt">انشر الطلب وانتظر التواصل</span>
-    </div>
-  </div>
 
-  <a class="btn btn-primary btn-lg request-hero-btn" href="{% url 'jobs:seek_step1' %}">
-    <span>نشر طلب وظيفة</span>
-    <span class="btn-arrow-gap">←</span>
-  </a>
-  <p class="request-hero-note"> تخصصك أولاً — ثم جميع الأماكن الأخرى بلا استثناء</p>
-</section>
-
-{# أنشطة تخصصك #}
-<h3 class="h3-section"> أنشطة تخصصك</h3>
-{% if matched_activities %}
-  <div class="seek-grid">
-    {% for item in matched_activities %}
-      <a href="{% url 'jobs:seek_step2' item.activity.pk %}" class="seek-card seek-card-matched">
-        <span class="seek-card-icon">{{ item.activity.icon }}</span>
-        <span class="seek-card-name">{{ item.activity.name }}</span>
-        <span class="seek-card-roles"> {{ item.matched_roles|join:"، " }}</span>
+    {# ملخص حالة الاشتراك السريع #}
+    <div class="worker-sub-summary-card">
+      <div class="worker-sub-summary-info">
+        <span class="worker-sub-title">حالة الاشتراك:</span>
+        <span class="worker-sub-val" style="display:inline-flex;align-items:center;gap:.4rem;">
+          <span>{% if subscription_info.has_quota %}⭐{% else %}⚠️{% endif %}</span>
+          <span>{{ subscription_info.plan_name }}</span>
+        </span>
+      </div>
+      <a href="{% url 'jobs:subscription_plans' %}" class="btn-sub-link">
+        <span>باقات الاشتراك ←</span>
       </a>
-    {% endfor %}
-  </div>
-  <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_step1' %}">عرض جميع الأماكن ({{ activities_total }}) ←</a></p>
-{% else %}
-  <div class="empty">
-    <div class="empty-icon"></div>
-    <p><strong>اختر من جميع الأماكن المتاحة</strong></p>
-    <p>لم نجد تطابقاً حرفياً لمهنتك بعد — تصفح كل الجهات واختر ما يناسب خبرتك.</p>
-    <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_step1' %}">تصفح جميع الأماكن</a></p>
-  </div>
-{% endif %}
+    </div>
+  </header>
 
-{# وظائف تخصصك #}
-<h3 class="h3-section"> الوظائف الشاغرة لمهنتك ({% if profile.all_professions %}{{ profile.all_professions|join:"، " }}{% elif profile.all_specializations %}{{ profile.all_specializations|join:"، " }}{% else %}تخصصك{% endif %})</h3>
-{% if matched_jobs %}
-  <div class="list">
-    {% for r in matched_jobs %}
-      <article class="list-card">
-        <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a></h3>
-          <span class="chip green"> {{ r.reasons|join:"• "|truncatechars:60 }}</span>
-        </div>
-        <div class="list-card-meta">
-          <span class="chip"> {{ r.job.role_display }}</span>
-          {% if r.job.city %}<span class="chip"> {{ r.job.city }}</span>{% endif %}
-        </div>
-        <div class="list-card-actions">
-          <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' r.job.pk %}">عرض التفاصيل</a>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-  <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:job_list' %}">عرض كل وظائف مهنتك ({{ matched_jobs_total }}) ←</a></p>
-{% else %}
-  <div class="empty">
-    <div class="empty-icon"></div>
-    <p><strong>لا توجد وظائف شاغرة لمهنتك ({% if profile.all_professions %}{{ profile.all_professions|join:"، " }}{% elif profile.all_specializations %}{{ profile.all_specializations|join:"، " }}{% else %}تخصصك{% endif %}) حالياً</strong></p>
-    <p>سيتم إشعارك وعرض الوظائف هنا فور قيام أي صاحب محل بنشر وظيفة تطلب مهنتك.</p>
-    <p><a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_step1' %}">تقديم طلب وظيفة مباشرة للمحلات </a></p>
-  </div>
-{% endif %}
+  {# تنبيه التوثيق إن وُجد #}
+  {% include 'partials/verification_banner.html' %}
 
-{# آخر طلباتي + تقديماتي #}
-<div class="worker-two-col">
-  <div>
-    <h3 class="h3-section"> آخر طلباتي المباشرة</h3>
-    {% if seek_reqs %}
-      <div class="list">
+  {# 2) بوابات سريعة ومميزة للوصول لفرص العمل #}
+  <section class="worker-quick-hubs">
+    <div class="hubs-grid">
+      <a href="{% url 'jobs:seek_step1' %}" class="hub-action-card hub-primary">
+        <div class="hub-card-top">
+          <div class="hub-icon">📤</div>
+          <span class="hub-badge">🎯 مباشر للمنشآت</span>
+        </div>
+        <h3 class="hub-title">طلب وظيفة مباشر</h3>
+        <p class="hub-desc">انشر طلبك للأنشطة والمؤسسات المعتمدة بمدينتك فوراً</p>
+        <span class="hub-action-btn">نشر طلب جديد ←</span>
+      </a>
+
+      <a href="{% url 'jobs:job_list' %}" class="hub-action-card hub-secondary">
+        <div class="hub-card-top">
+          <div class="hub-icon">💼</div>
+          <span class="hub-badge">🔥 فرص مطابقة</span>
+        </div>
+        <h3 class="hub-title">الوظائف المتاحة</h3>
+        <p class="hub-desc">استكشف وتصفح أحدث الشواغر المطابقة لتخصصك</p>
+        <span class="hub-action-btn">تصفح الوظائف ←</span>
+      </a>
+
+      <a href="{% url 'jobs:my_seek_requests' %}" class="hub-action-card hub-tertiary">
+        <div class="hub-card-top">
+          <div class="hub-icon">📋</div>
+          <span class="hub-badge">⚡ الردود والقبول</span>
+        </div>
+        <h3 class="hub-title">متابعة طلباتي</h3>
+        <p class="hub-desc">تابع حالة التقديمات وتواصل أصحاب العمل معك</p>
+        <span class="hub-action-btn">عرض طلباتي ←</span>
+      </a>
+    </div>
+  </section>
+
+  {# 3) الوظائف الشاغرة لمهنتك أو تخصصك #}
+  <section>
+    <div class="dash-section-head">
+      <h2 class="dash-section-title">
+        <span>💼 الوظائف الشاغرة المطابقة لتخصصك</span>
+        <span style="color: var(--primary); font-size: 0.95rem;">({{ matched_jobs_total }})</span>
+      </h2>
+      <a href="{% url 'jobs:job_list' %}" class="dash-section-link">تصفح جميع الوظائف ←</a>
+    </div>
+
+    {% if matched_jobs %}
+      <div class="dash-jobs-grid">
+        {% for r in matched_jobs %}
+          <article class="dash-job-card">
+            <div>
+              <div class="dash-job-top">
+                <h3 class="dash-job-title">
+                  <a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a>
+                </h3>
+              </div>
+
+              <div class="dash-job-tags">
+                <span class="dash-job-chip match-highlight">
+                  ✓ مطابقة لمهنتك
+                </span>
+                {% if r.job.shop_owner.shop_profile %}
+                  <span class="dash-job-chip">🏪 {{ r.job.shop_owner.shop_profile.shop_name }}</span>
+                {% elif r.job.shop_owner.institution_profile %}
+                  <span class="dash-job-chip">🏫 {{ r.job.shop_owner.institution_profile.institution_name }}</span>
+                {% endif %}
+                {% if r.job.city %}
+                  <span class="dash-job-chip">📍 {{ r.job.city }}</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <a href="{% url 'jobs:job_detail' r.job.pk %}" class="dash-job-btn">
+              <span>عرض التفاصيل والتقديم</span>
+              <span>←</span>
+            </a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="directory-empty-state" style="padding: 2rem 1.5rem;">
+        <div class="directory-empty-icon" style="width: 50px; height: 50px; font-size: 1.4rem;">💼</div>
+        <h4 style="margin: 0 0 0.4rem; color: var(--slate-800);">لا توجد وظائف شاغرة مطابقة لتخصصك حالياً</h4>
+        <p style="margin: 0 0 1rem; color: var(--slate-500); font-size: 0.88rem;">
+          لا تنتظر! انشر طلب وظيفة الآن ليصل مباشرة إلى جميع المحلات والمؤسسات المعتمدة في مجالك.
+        </p>
+        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة مباشر ←</a>
+      </div>
+    {% endif %}
+  </section>
+
+  {# 4) الأنشطة والمجالات المتوافقة مع تخصصك #}
+  {% if matched_activities %}
+    <section>
+      <div class="dash-section-head">
+        <h2 class="dash-section-title">
+          <span>🏪 أنشطة ومجالات تطلب كفاءتك</span>
+        </h2>
+        <a href="{% url 'jobs:seek_step1' %}" class="dash-section-link">عرض جميع المجالات ←</a>
+      </div>
+
+      <div class="matched-acts-grid">
+        {% for item in matched_activities %}
+          <a href="{% url 'jobs:seek_step1' %}" class="matched-act-card">
+            <span class="matched-act-ico">{{ item.activity.icon }}</span>
+            <div class="matched-act-info">
+              <h4>{{ item.activity.name }}</h4>
+              <span>الوظيفة: {{ item.matched_roles|join:"، " }}</span>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {# 5) نشاطي الأخير: طلباتي المباشرة + تقديماتي على الوظائف #}
+  <div class="worker-activity-row">
+    
+    {# صندوق آخر طلباتي المباشرة #}
+    <div class="worker-box-card">
+      <div class="worker-box-head">
+        <h3 class="worker-box-title">طلباتي المباشرة المنشورة</h3>
+        <a href="{% url 'jobs:my_seek_requests' %}" class="dash-section-link">عرض الكل ({{ seek_total }})</a>
+      </div>
+
+      {% if seek_reqs %}
         {% for r in seek_reqs %}
-          <article class="list-card">
-            <div class="list-card-top">
-              <h3 class="list-card-title">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</h3>
-              <span class="chip">{{ r.get_status_display }}</span>
+          <div class="req-item-card">
+            <div>
+              <h4 class="req-item-title">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</h4>
+              <p class="req-item-sub">📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"Y/m/d" }}</p>
             </div>
-            <div class="list-card-meta"><span class="chip"> {{ r.created_at|date:"Y/m/d" }}</span></div>
-          </article>
+            <div>
+              <span class="badge-role-pill {% if r.status == 'hired' %}badge-role-professional{% else %}badge-role-academic{% endif %}">
+                {{ r.get_status_display }}
+              </span>
+            </div>
+          </div>
         {% endfor %}
+      {% else %}
+        <p style="color: var(--slate-500); font-size: 0.88rem; text-align: center; margin: 1.5rem 0;">
+          لم تنشر أي طلب وظيفة مباشر بعد.
+        </p>
+        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;">
+          + نشر أول طلب وظيفة
+        </a>
+      {% endif %}
+    </div>
+
+    {# صندوق آخر تقديماتي على الوظائف #}
+    <div class="worker-box-card">
+      <div class="worker-box-head">
+        <h3 class="worker-box-title">تقديماتي على الوظائف</h3>
+        <a href="{% url 'jobs:my_seek_requests' %}" class="dash-section-link">عرض الكل ({{ apps_total }})</a>
       </div>
-      <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:my_seek_requests' %}">كل طلباتي ({{ seek_total }}) ←</a></p>
-    {% else %}
-      <div class="empty"><div class="empty-icon"></div><p>لم ترسل أي طلب بعد — <a class="link-bold" href="{% url 'jobs:seek_step1' %}">ابدأ الآن </a></p></div>
-    {% endif %}
-  </div>
-  <div>
-    <h3 class="h3-section"> آخر تقديماتي</h3>
-    {% if my_apps %}
-      <div class="list">
+
+      {% if my_apps %}
         {% for a in my_apps %}
-          <article class="list-card">
-            <div class="list-card-top">
-              <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' a.job.pk %}">{{ a.job.title }}</a></h3>
-              <span class="chip">{{ a.get_status_display }}</span>
+          <div class="req-item-card">
+            <div>
+              <h4 class="req-item-title">
+                <a href="{% url 'jobs:job_detail' a.job.pk %}" style="color:inherit; text-decoration:none;">
+                  {{ a.job.title }}
+                </a>
+              </h4>
+              <p class="req-item-sub">
+                {% if a.job.shop_owner.shop_profile %}
+                  🏪 {{ a.job.shop_owner.shop_profile.shop_name }}
+                {% elif a.job.shop_owner.institution_profile %}
+                  🏫 {{ a.job.shop_owner.institution_profile.institution_name }}
+                {% endif %}
+                • {{ a.created_at|date:"Y/m/d" }}
+              </p>
             </div>
-          </article>
+            <div>
+              <span class="badge-role-pill {% if a.status == 'accepted' %}badge-role-professional{% else %}badge-role-academic{% endif %}">
+                {{ a.get_status_display }}
+              </span>
+            </div>
+          </div>
         {% endfor %}
-      </div>
-      <p><a class="btn btn-outline btn-sm" href="{% url 'jobs:my_applications' %}">كل تقديماتي ({{ apps_total }}) ←</a></p>
-    {% else %}
-      <div class="empty"><div class="empty-icon"></div><p>لم تقدم على أي وظيفة بعد — <a class="link-bold" href="{% url 'jobs:job_list' %}">تصفح الوظائف</a></p></div>
-    {% endif %}
+      {% else %}
+        <p style="color: var(--slate-500); font-size: 0.88rem; text-align: center; margin: 1.5rem 0;">
+          لم تقدم على أي وظيفة معلنة بعد.
+        </p>
+        <a href="{% url 'jobs:job_list' %}" class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;">
+          تصفح الوظائف الشاغرة
+        </a>
+      {% endif %}
+    </div>
+
   </div>
+
 </div>
 {% endblock %}

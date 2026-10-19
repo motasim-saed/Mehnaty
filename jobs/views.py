@@ -13,10 +13,9 @@ from .services import get_jobs_for_worker, job_match_for_worker
 def job_list(request):
     """العامل: وظائف تخصصه ومهنته فقط — صاحب العمل: وظائفه فقط."""
     if request.user.is_worker():
-        annotated = get_jobs_for_worker(request.user)
-        # العامل يرى حصراً الوظائف المطابقة لمهنته أو تخصصه
-        annotated = [r for r in annotated if r["is_match"]]
+        annotated = [r for r in get_jobs_for_worker(request.user) if r["is_match"]]
         matched_count = len(annotated)
+        subscription_info = request.user.get_subscription_details()
         return render(
             request,
             "jobs/job_list.html",
@@ -26,6 +25,7 @@ def job_list(request):
                 "matched_count": matched_count,
                 "total_count": matched_count,
                 "full_access": request.user.has_job_quota(),
+                "subscription_info": subscription_info,
             },
         )
     jobs = request.user.posted_jobs.all()
@@ -103,6 +103,9 @@ def job_detail(request, pk):
         score, is_match, reasons = job_match_for_worker(job, profile, getattr(request.user, "city", "") or "")
         match = {"score": score, "is_match": is_match, "reasons": reasons}
         full_access = request.user.has_job_quota()
+
+    subscription_info = request.user.get_subscription_details() if request.user.is_authenticated else None
+
     return render(
         request,
         "jobs/job_detail.html",
@@ -113,6 +116,7 @@ def job_detail(request, pk):
             "form": form,
             "match": match,
             "full_access": full_access,
+            "subscription_info": subscription_info,
         },
     )
 

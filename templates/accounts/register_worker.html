@@ -1,16 +1,16 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}{% if worker_type == 'professional' %}تسجيل عامل مهني{% else %}تسجيل باحث أكاديمي{% endif %} - مِهنَتي{% endblock %}
+{% block title %}{% if worker_type == 'professional' %}تسجيل مهني{% else %}تسجيل  أكاديمي{% endif %} - مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="auth-wrap auth-wrap-wide">
 
   <div class="page-header page-header-centered">
     {% if worker_type == 'professional' %}
-      <h2 class="page-title-lg"> تسجيل عامل مهني</h2>
+      <h2 class="page-title-lg"> تسجيل مهني</h2>
       <p class="page-sub-muted">سجّل مهنتك وسنوات خبرتك — ستظهر لأصحاب العمل</p>
     {% else %}
-      <h2 class="page-title-lg"> تسجيل باحث أكاديمي</h2>
+      <h2 class="page-title-lg"> تسجيل  أكاديمي</h2>
       <p class="page-sub-muted">أنشئ ملفك الأكاديمي — التخصص والجامعة والسيرة الذاتية</p>
     {% endif %}
   </div>
@@ -122,7 +122,7 @@
       {% if form.professions.errors %}<div class="field-error">{{ form.professions.errors }}</div>{% endif %}
 
       <div id="otherProfessionHint" class="alert alert-info is-hidden">
-         اخترت «مهنة أخرى» — اكتب اسم مهنتك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك لأصحاب العمل المناسبين.
+         اخترت «مهنة أخرى» — اكتب اسم مهنتك في حقل الملاحظات الإضافية بالأسفل ليتم اضافتها الى قائمة المهن    .
       </div>
 
       <div class="form-grid-2 mt-1">
@@ -166,8 +166,24 @@
       {% if form.specializations.errors %}<div class="field-error">{{ form.specializations.errors }}</div>{% endif %}
 
       <div id="otherSpecHint" class="alert alert-info is-hidden">
-         اخترت «تخصص آخر» — اكتب اسم تخصصك في حقل الملاحظات الإضافية بالأسفل ليصل طلبك للجهات المناسبة.
+     اخترت «تخصص آخر» — اكتب اسم تخصصك في حقل الملاحظات الإضافية بالأسفل ليتم اضافته الى التخصصات .
       </div>
+      {% if form.professions %}
+      <details class="collapse-card" style="margin-top:1rem;">
+        <summary> مهنتك (اختياري) — اضغط للطي / الفتح</summary>
+        <div class="professions-checkbox-grid" id="professionsGridAcademic">
+          {% for choice in form.professions %}
+            <label class="profession-chip" data-value="{{ choice.data.value }}">
+              {{ choice.tag }}
+              <span class="chip-content">
+                <span class="chip-label">{{ choice.choice_label }}</span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </details>
+      {% if form.professions.errors %}<div class="field-error">{{ form.professions.errors }}</div>{% endif %}
+      {% endif %}
       <div class="form-grid-2">
         <div class="form-group">
           <label for="{{ form.university.id_for_label }}">{{ form.university.label }}</label>
@@ -197,7 +213,7 @@
     <section class="form-section">
       <div class="section-title-wrap">
         <h3> البطاقة الشخصية والتوثيق <span class="req danger-text">*</span></h3>
-        <p class="sec-hint">تُستخدم للتوثيق فقط — تُضغط تلقائياً إلى WebP.</p>
+        <!-- <p class="sec-hint">تُستخدم للتوثيق فقط — تُضغط تلقائياً إلى WebP.</p> -->
       </div>
       <label class="upload-id-box" for="id_id_image">
         <span class="upload-preview" id="idPreview">

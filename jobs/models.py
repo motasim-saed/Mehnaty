@@ -13,8 +13,8 @@ class Job(models.Model):
 
     class TargetWorker(models.TextChoices):
         ALL = "all", "الجميع (مهنيين وأكاديميين)"
-        PROFESSIONAL = "professional", "أصحاب المهن والحرف"
-        ACADEMIC = "academic", "المتعلمون وحملة المؤهلات"
+        PROFESSIONAL = "professional", "المهنيون"
+        ACADEMIC = "academic", "الأكاديميون"
 
     shop_owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posted_jobs", verbose_name="صاحب العمل"
@@ -182,7 +182,9 @@ class DirectJobSeekRequest(models.Model):
     )
     activity = models.ForeignKey(
         "accounts.ShopActivity",
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="direct_requests",
         verbose_name="نوع النشاط / الجهة المطلوبة",
     )
@@ -211,6 +213,15 @@ class DirectJobSeekRequest(models.Model):
         related_name="direct_requests",
         verbose_name="مؤسسة تعليمية محددة (اختياري)",
     )
+    target_institution_type = models.ForeignKey(
+        "accounts.InstitutionType",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_requests",
+        verbose_name="نوع مؤسسة تعليمية مستهدف (اختياري)",
+        help_text="إذا حُدد، يصل الطلب لجميع المؤسسات من هذا النوع.",
+    )
     city = models.CharField(max_length=100, blank=True, verbose_name="المدينة المستهدفة للعمل")
     qualification_or_skills = models.CharField(max_length=255, blank=True, verbose_name="المؤهل أو سنوات الخبرة")
     notes = models.TextField(blank=True, verbose_name="ملاحظات ورسالة للجهة")
@@ -224,6 +235,13 @@ class DirectJobSeekRequest(models.Model):
         verbose_name_plural = "طلبات التوظيف المباشرة (الشاشة الرئيسية)"
 
     def __str__(self):
-        role_name = self.activity_role.name if self.activity_role else self.activity.name
+        if self.activity_role:
+            role_name = self.activity_role.name
+        elif self.activity_id:
+            role_name = self.activity.name
+        elif self.target_institution_type_id:
+            role_name = self.target_institution_type.name
+        else:
+            role_name = "طلب عام"
         return f"طلب {role_name} — {self.user.display_name}"
 

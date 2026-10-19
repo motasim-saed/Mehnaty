@@ -37,19 +37,12 @@ ACTIVITIES = [
 
 
 def seed_data(apps, schema_editor):
-    Profession = apps.get_model("accounts", "Profession")
-    ShopActivity = apps.get_model("accounts", "ShopActivity")
-    for code, name, icon in PROFESSIONS:
-        Profession.objects.get_or_create(code=code, defaults={"name": name, "icon": icon})
-    for name in ACTIVITIES:
-        ShopActivity.objects.get_or_create(name=name)
+    # لا بذور ثابتة — تُدخل من لوحة الإدارة
+    return
 
 
 def unseed_data(apps, schema_editor):
-    Profession = apps.get_model("accounts", "Profession")
-    ShopActivity = apps.get_model("accounts", "ShopActivity")
-    Profession.objects.filter(code__in=[c for c, _, _ in PROFESSIONS]).delete()
-    ShopActivity.objects.filter(name__in=ACTIVITIES).delete()
+    return
 
 
 class Migration(migrations.Migration):

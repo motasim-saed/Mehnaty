@@ -8,10 +8,13 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from .models import (
+    AcademicWorkerSubscription,
     AcademicWorkerUser,
     ActivityRole,
+    CraftWorkerSubscription,
     CraftWorkerUser,
     InstitutionProfile,
+    InstitutionSubscription,
     InstitutionType,
     InstitutionUser,
     PendingVerificationUser,
@@ -19,6 +22,7 @@ from .models import (
     Profession,
     ShopActivity,
     ShopProfile,
+    ShopSubscription,
     ShopUser,
     Specialization,
     SubscriptionPlan,
@@ -27,7 +31,19 @@ from .models import (
     WorkerProfile,
 )
 
-# ---------- هوية الإدارة (تمييز أصلي من جانغو) ----------
+class ProfessionCountFilter(admin.SimpleListFilter):
+    title = "المهنة (مع العدد)"
+    parameter_name = "profession_count"
+
+    def lookups(self, request, model_admin):
+        from django.db.models import Count
+        qs = Profession.objects.annotate(c=Count("primary_workers"))
+        return [(str(p.pk), f"{p.name} ({p.c})") for p in qs]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(profession_id=self.value())
+        return queryset
 admin.site.site_header = "مِهنَتي — إدارة المنصة"
 admin.site.site_title = "مِهنَتي | الإدارة"
 admin.site.index_title = "لوحة إدارة مِهنَتي"
@@ -105,15 +121,119 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
     ordering = ("order", "price")
 
 
-# ================= اشتراكات المستخدمين =================
-@admin.register(UserSubscription)
-class UserSubscriptionAdmin(admin.ModelAdmin):
-    list_display = ("user", "plan", "status", "start_date", "end_date", "is_paid")
-    list_filter = ("status", "is_paid", "plan", "start_date")
+# ================= أكشنات الاشتراكات =================
+@admin.action(description=" تمديد 30 يوماً للاشتراكات المحددة وتفعيلها")
+def extend_subscriptions_30_days(modeladmin, request, queryset):
+    from datetime import timedelta
+    count = 0
+    now = timezone.now()
+    for sub in queryset:
+        base_date = sub.end_date if sub.end_date and sub.end_date > now else now
+        sub.end_date = base_date + timedelta(days=30)
+        sub.status = UserSubscription.Status.ACTIVE
+        sub.save()
+        count += 1
+    modeladmin.message_user(request, f"تم تمديد وتفعيل {count} اشتراك بنجاح لمدة 30 يوماً إضافية.")
+
+
+@admin.action(description=" تفعيل كاشتراك نشط")
+def mark_subscriptions_as_active(modeladmin, request, queryset):
+    from datetime import timedelta
+    count = 0
+    now = timezone.now()
+    for sub in queryset:
+        sub.status = UserSubscription.Status.ACTIVE
+        if not sub.end_date or sub.end_date <= now:
+            sub.end_date = now + timedelta(days=30)
+        sub.save()
+        count += 1
+    modeladmin.message_user(request, f"تم تفعيل {count} اشتراك بنجاح.")
+
+
+@admin.action(description="⌛ تحويل إلى منتهي الصلاحية")
+def mark_subscriptions_as_expired(modeladmin, request, queryset):
+    count = 0
+    for sub in queryset:
+        sub.status = UserSubscription.Status.EXPIRED
+        sub.save()
+        count += 1
+    modeladmin.message_user(request, f"تم تحويل {count} اشتراك إلى منتهي الصلاحية.")
+
+
+# ================= إدارات الاشتراكات المنفصلة =================
+class BaseSubscriptionAdmin(admin.ModelAdmin):
+    list_display = (
+        "user_display",
+        "user_role_display",
+        "plan",
+        "status",
+        "start_date",
+        "end_date",
+        "remaining_days_display",
+        "is_paid",
+    )
+    list_filter = ("status", "plan", "is_paid", "start_date", "end_date")
     search_fields = ("user__username", "user__full_name", "user__phone", "notes")
     raw_id_fields = ("user",)
+    list_editable = ("plan", "status", "is_paid")
+    actions = [extend_subscriptions_30_days, mark_subscriptions_as_active, mark_subscriptions_as_expired]
     date_hierarchy = "start_date"
     list_per_page = 25
+
+    @admin.display(description="المستخدم")
+    def user_display(self, obj):
+        name = obj.user.full_name or obj.user.username
+        phone = f" ({obj.user.phone})" if obj.user.phone else ""
+        return f"{name}{phone}"
+
+    @admin.display(description="الفئة")
+    def user_role_display(self, obj):
+        return obj.user.get_role_display()
+
+    @admin.display(description="حالة الاشتراك")
+    def status_badge(self, obj):
+        if obj.is_valid():
+            return badge("نشط وفعال", bg="#059669")
+        if obj.status == UserSubscription.Status.EXPIRED or (obj.end_date and obj.end_date < timezone.now()):
+            return badge("منتهي الصلاحية", bg="#dc2626")
+        return badge(obj.get_status_display(), bg="#d97706")
+
+    @admin.display(description="المتبقي")
+    def remaining_days_display(self, obj):
+        rem = obj.remaining_days()
+        if rem == 0:
+            return format_html('<span style="color:#dc2626; font-weight:700;">منتهي</span>')
+        return f"{rem} يوم"
+
+
+@admin.register(CraftWorkerSubscription)
+class CraftWorkerSubscriptionAdmin(BaseSubscriptionAdmin):
+    """اشتراكات المهنيين والحرفيين — شاشة منفصلة للأدمن."""
+    pass
+
+
+@admin.register(AcademicWorkerSubscription)
+class AcademicWorkerSubscriptionAdmin(BaseSubscriptionAdmin):
+    """اشتراكات الأكاديميين والمعلمين — شاشة منفصلة للأدمن."""
+    pass
+
+
+@admin.register(ShopSubscription)
+class ShopSubscriptionAdmin(BaseSubscriptionAdmin):
+    """اشتراكات أصحاب المحلات والأنشطة — شاشة منفصلة للأدمن."""
+    pass
+
+
+@admin.register(InstitutionSubscription)
+class InstitutionSubscriptionAdmin(BaseSubscriptionAdmin):
+    """اشتراكات المؤسسات التعليمية — شاشة منفصلة للأدمن."""
+    pass
+
+
+@admin.register(UserSubscription)
+class UserSubscriptionAdmin(BaseSubscriptionAdmin):
+    """جميع الاشتراكات العامة في المنصة."""
+    pass
 
 
 # ================= أكشنات التوثيق (فورمات جانغو الأصلية — بدون صفحات مخصصة) =================
@@ -164,6 +284,15 @@ class InstitutionProfileInline(admin.StackedInline):
     fields = ("institution_name", "institution_type", "institution_phone", "id_image", "institution_image")
 
 
+class UserSubscriptionInline(admin.TabularInline):
+    model = UserSubscription
+    extra = 0
+    fields = ("plan", "status", "start_date", "end_date", "is_paid", "notes")
+    show_change_link = True
+    verbose_name = "اشتراك للمستخدم"
+    verbose_name_plural = "سجل اشتراكات المستخدم (يمكن تغيير أو تفعيل باقة من هنا)"
+
+
 # ================= المستخدمون =================
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
@@ -176,7 +305,7 @@ class UserAdmin(BaseUserAdmin):
     actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
     date_hierarchy = "date_joined"
     list_per_page = 30
-    inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline]
+    inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
 
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
@@ -218,8 +347,8 @@ def _worker_kind_display(obj):
     except Exception:
         return "-"
     if profile.worker_type == WorkerProfile.WorkerType.ACADEMIC:
-        return " متعلّم"
-    return " حرفي"
+        return "أكاديمي"
+    return "مهني"
 
 
 # قاعدة مشتركة لإدارات الفرز (نفس فورم المستخدم الأصلية)
@@ -227,7 +356,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
     actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
     date_hierarchy = "date_joined"
     list_per_page = 30
-    inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline]
+    inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
         ("الرصيد والاشتراكات", {
@@ -466,7 +595,7 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
 @admin.register(WorkerProfile)
 class WorkerProfileAdmin(admin.ModelAdmin):
     list_display = ("user", "worker_type", "gender", "profession", "national_id", "id_image_preview")
-    list_filter = ("worker_type", "gender", "profession", "graduation_year")
+    list_filter = ("worker_type", "gender", ProfessionCountFilter, "graduation_year")
     search_fields = ("user__username", "user__full_name", "national_id", "user__phone")
     raw_id_fields = ("user", "profession", "spec_main")
     list_per_page = 30
@@ -554,8 +683,8 @@ class ActivityRoleAdmin(admin.ModelAdmin):
     @admin.display(description="الفئة المستهدفة")
     def is_academic_badge(self, obj):
         if obj.is_academic:
-            return badge("أكاديمي / متعلم", bg="#1d4ed8")
-        return badge("مهني / حرفي", bg="#b45309")
+            return badge("أكاديمي", bg="#1d4ed8")
+        return badge("مهني", bg="#b45309")
 
 
 @admin.register(InstitutionType)

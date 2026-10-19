@@ -1,111 +1,266 @@
 {% extends 'base.html' %}
-{% block title %}{% if is_institution_viewer %}دليل المعلمين والكفاءات{% else %}دليل العمال{% endif %} — مِهنَتي{% endblock %}
+{% block title %}{% if is_institution_viewer %}الأكاديميين — مِهنَتي{% else %}المهنيين — مِهنَتي{% endif %}{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <div>
-    <h2>{% if is_institution_viewer %} دليل المعلمين والكفاءات{% else %} دليل العمال{% endif %}</h2>
-    <p>
-      {% if employer_scope_name %}
-        يعرض المنتمين {% if is_institution_viewer %}لنوع مؤسستك{% else %}لنشاطك{% endif %} فقط: <strong>{{ employer_scope_name }}</strong> 
-      {% else %}
-        ابحث بالمهنة أو التخصص أو المدينة وتواصل مباشرة
-      {% endif %}
-    </p>
-  </div>
-  <div class="flex-gap">
-    <span class="chip blue">{{ workers|length }} {% if is_institution_viewer %}معلم/{% else %}عامل{% endif %}</span>
-  </div>
-</div>
+<div class="worker-directory-wrapper">
 
-{% if not full_access %}
-  <div class="alert alert-warning">
-     وضع المعاينة 
-    <a href="{% url 'jobs:subscription_plans' %}" class="link-bold">اشترك الآن لفتح ملفات الاشخاص والتواصل معهم </a>
-  </div>
-{% endif %}
-
-<div class="card-box">
-  <form method="get" class="search-bar">
-    <input name="profession" placeholder="ابحث بالمهنة أو التخصص " value="{{ request.GET.profession }}" inputmode="search">
-    <input name="city" placeholder="المدينة" value="{{ request.GET.city }}">
-    <button class="btn btn-primary" type="submit">بحث</button>
-  </form>
-</div>
-
-{% if workers %}
-  {# كروت الجوال #}
-  <div class="list only-mobile">
-    {% for w in workers %}
-      <article class="list-card">
-        <div class="list-card-top">
-          {% if full_access %}
-            <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' w.user.username %}">{{ w.user.full_name|default:w.user.username }}</a></h3>
-          {% else %}
-            {% with name=w.user.full_name|default:w.user.username %}
-              <h3 class="list-card-title">{{ name|truncatewords:1|cut:"…" }}</h3>
-            {% endwith %}
-          {% endif %}
-          <span class="chip {% if w.worker_type == 'academic' %}blue{% else %}green{% endif %}">
-            {% if w.worker_type == 'academic' %} أكاديمي{% else %} مهني{% endif %}
-          </span>
-        </div>
-        <div class="list-card-meta">
-          {% if w.worker_type == 'academic' %}
-            {% if w.specialization %}<span class="chip"> {{ w.specialization }}</span>{% endif %}
-            {% if w.university %}<span class="chip"> {{ w.university }}{% if w.graduation_year %} — {{ w.graduation_year }}{% endif %}</span>{% endif %}
-          {% else %}
-            {% if w.profession %}<span class="chip"> {{ w.profession.name }}</span>{% endif %}
-            {% if w.profession_2 %}<span class="chip">+ {{ w.profession_2.name }}</span>{% endif %}
-            {% if w.experience_years %}<span class="chip"> {{ w.experience_years }} سنوات خبرة</span>{% endif %}
-          {% endif %}
-          {% if w.user.city %}<span class="chip"> {{ w.user.city }}</span>{% endif %}
-        </div>
-        {% if full_access %}
-          <div class="list-card-actions">
-            <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
-            {% if w.cv_file %}<a class="btn btn-outline btn-sm" href="{{ w.cv_file.url }}" target="_blank"> السيرة الذاتية</a>{% endif %}
-          </div>
+  {# الترويسة الرئيسية #}
+  <header class="directory-header">
+    <div>
+      <h1 class="directory-header-title">
+        {% if is_institution_viewer %}
+          دليل الأكاديميين
         {% else %}
-          <div class="list-card-meta"><span class="chip"> الملف الكامل للمشتركين</span></div>
+          دليل المهنيين
         {% endif %}
-      </article>
-    {% endfor %}
-  </div>
+      </h1>
+      <p class="directory-header-desc">
+        {% if employer_scope_name %}
+          يعرض الكوادر المتوافقة مع {% if is_institution_viewer %}نوع مؤسستك{% else %}نشاط محلك{% endif %}:
+          <strong>{{ employer_scope_name }}</strong>
+        {% else %}
+          تصفح وابحث وتواصل مع نخبة الكفاءات والكوادر المعتمدة مباشرة
+        {% endif %}
+      </p>
+    </div>
 
-  {# جدول اللابتوب #}
-  <div class="table-responsive only-desktop">
-    <table>
-      <tr><th>الاسم</th><th>النوع</th><th>المهنة / التخصص</th><th>المدينة</th><th>إجراء</th></tr>
+    <div>
+      <span class="directory-header-badge">
+        <span>{{ workers|length }}</span>
+        {% if is_institution_viewer %}
+          <span>كادر أكاديمي متاح</span>
+        {% else %}
+          <span>مهني متاح</span>
+        {% endif %}
+      </span>
+    </div>
+  </header>
+
+  {# تنبيه وضع المعاينة إن وجد #}
+  {% if not full_access %}
+    <div class="alert alert-warning" style="margin-bottom: 1.5rem;">
+      <span> وضع المعاينة: لعرض كامل بيانات التواصل والملفات الشخصية التفصيلية</span>
+      <a href="{% url 'jobs:subscription_plans' %}" class="link-bold" style="text-decoration: underline; margin-right: auto;">
+        اشترك الآن في الباقات ←
+      </a>
+    </div>
+  {% endif %}
+
+  {# بطاقة البحث والتبويبات المتقدمة #}
+  <section class="filter-section-card">
+    
+    {# شريط التبويبات حسب نوع الكادر #}
+    <div class="filter-tabs-nav">
+      {% if is_institution_viewer %}
+        {# المؤسسة يظهر لها الأكاديميين أولاً #}
+        <a href="?worker_type=academic{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
+           class="tab-pill-btn {% if worker_type == 'academic' %}active{% endif %}">
+          🎓 الأكاديميين
+          <span class="tab-pill-count">{{ counts.academic }}</span>
+        </a>
+        <a href="?worker_type=professional{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
+           class="tab-pill-btn {% if worker_type == 'professional' %}active{% endif %}">
+          🛠️ المهنيين
+          <span class="tab-pill-count">{{ counts.professional }}</span>
+        </a>
+        <a href="?worker_type=all{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
+           class="tab-pill-btn {% if worker_type == 'all' %}active{% endif %}">
+          🌐 الكل
+          <span class="tab-pill-count">{{ counts.all }}</span>
+        </a>
+      {% else %}
+        {# المحل يظهر له المهنيين أولاً #}
+        <a href="?worker_type=professional{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
+           class="tab-pill-btn {% if worker_type == 'professional' %}active{% endif %}">
+          🛠️ المهنيين
+          <span class="tab-pill-count">{{ counts.professional }}</span>
+        </a>
+        <a href="?worker_type=academic{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
+           class="tab-pill-btn {% if worker_type == 'academic' %}active{% endif %}">
+          🎓 الأكاديميين
+          <span class="tab-pill-count">{{ counts.academic }}</span>
+        </a>
+        <a href="?worker_type=all{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
+           class="tab-pill-btn {% if worker_type == 'all' %}active{% endif %}">
+          🌐 الكل
+          <span class="tab-pill-count">{{ counts.all }}</span>
+        </a>
+      {% endif %}
+    </div>
+
+    {# نموذج البحث وحقول الإدخال المصممة بعناية #}
+    <form method="get" action="{% url 'accounts:worker_list' %}">
+      <input type="hidden" name="worker_type" value="{{ worker_type }}">
+      <div class="search-fields-grid">
+        
+        {# حقل البحث بالاسم أو التخصص/المهنة #}
+        <div class="input-icon-group">
+          <span class="field-ico">🔍</span>
+          <input 
+            type="search" 
+            name="q" 
+            class="custom-search-input" 
+            placeholder="{% if is_institution_viewer %}ابحث بالتخصص، الجامعة، المؤهل، أو الاسم...{% else %}ابحث بالمهنة، التخصص، أو الاسم...{% endif %}" 
+            value="{{ q }}" 
+            autocomplete="off">
+        </div>
+
+        {# حقل المدينة #}
+        <div class="input-icon-group">
+          <span class="field-ico">📍</span>
+          <input 
+            type="text" 
+            name="city" 
+            class="custom-search-input" 
+            placeholder="المدينة / المحافظة" 
+            value="{{ city }}" 
+            autocomplete="off">
+        </div>
+
+        {# زر البحث #}
+        <button type="submit" class="btn-search-submit">
+          <span>بحث</span>
+        </button>
+
+        {# زر إلغاء التصفية عند وجود بحث #}
+        {% if q or city %}
+          <a href="?worker_type={{ worker_type }}" class="btn-search-clear" title="مسح التصفية">
+            <span>مسح التصفية</span>
+          </a>
+        {% endif %}
+
+      </div>
+    </form>
+  </section>
+
+  {# قائمة الكوادر والبطاقات #}
+  {% if workers %}
+    <div class="workers-cards-grid">
       {% for w in workers %}
-        <tr>
-          <td>
+        <article class="worker-card-item {% if w.worker_type == 'academic' %}type-academic{% else %}type-professional{% endif %}">
+          
+          <div>
+            {# رأس البطاقة: الصورة/الحرف الأول + الاسم + نوع الحساب #}
+            <div class="worker-card-head">
+              <div class="worker-avatar-box {% if w.worker_type == 'academic' %}avatar-academic{% else %}avatar-professional{% endif %}">
+                {% if w.worker_type == 'academic' %}🎓{% else %}🛠️{% endif %}
+              </div>
+              <div class="worker-name-role">
+                <h3>
+                  {% if full_access %}
+                    <a href="{% url 'accounts:profile_detail' w.user.username %}">
+                      {{ w.user.full_name|default:w.user.username }}
+                    </a>
+                  {% else %}
+                    {% with name=w.user.full_name|default:w.user.username %}
+                      <span>{{ name|truncatewords:1|cut:"…" }}</span>
+                    {% endwith %}
+                  {% endif %}
+                </h3>
+                <span class="badge-role-pill {% if w.worker_type == 'academic' %}badge-role-academic{% else %}badge-role-professional{% endif %}">
+                  {% if w.worker_type == 'academic' %}أكاديمي / تدريس{% else %}مهني / حرفي{% endif %}
+                </span>
+              </div>
+            </div>
+
+            {# تفاصيل الكادر / المهنة والتخصص والمدينة #}
+            <div class="worker-card-details">
+              {% if w.worker_type == 'academic' %}
+                {% if w.spec_main or w.specialization %}
+                  <div class="worker-detail-row">
+                    <span class="ico">📚</span>
+                    <span class="worker-tag-bubble">
+                      {{ w.spec_main.name|default:w.specialization }}
+                      {% if w.spec_second %} / {{ w.spec_second.name }}{% endif %}
+                    </span>
+                  </div>
+                {% endif %}
+
+                {% if w.university %}
+                  <div class="worker-detail-row">
+                    <span class="ico">🏛️</span>
+                    <span style="color: var(--slate-600); font-size: 0.84rem;">
+                      {{ w.university }}{% if w.graduation_year %} ({{ w.graduation_year }}){% endif %}
+                    </span>
+                  </div>
+                {% endif %}
+              {% else %}
+                {% if w.profession %}
+                  <div class="worker-detail-row">
+                    <span class="ico">💼</span>
+                    <span class="worker-tag-bubble">
+                      {{ w.profession.name }}
+                      {% if w.profession_2 %} + {{ w.profession_2.name }}{% endif %}
+                      {% if w.profession_3 %} + {{ w.profession_3.name }}{% endif %}
+                    </span>
+                  </div>
+                {% endif %}
+
+                {% if w.experience_years %}
+                  <div class="worker-detail-row">
+                    <span class="ico">⭐</span>
+                    <span style="color: var(--slate-600); font-size: 0.84rem;">
+                      {{ w.experience_years }} سنوات خبرة
+                    </span>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              {% if w.user.city %}
+                <div class="worker-detail-row">
+                  <span class="ico">📍</span>
+                  <span style="color: var(--slate-600); font-size: 0.84rem;">
+                    {{ w.user.city }}
+                  </span>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          {# تذييل البطاقة: أزرار التفاعل والإجراء #}
+          <div class="worker-card-actions">
             {% if full_access %}
-              <a href="{% url 'accounts:profile_detail' w.user.username %}">{{ w.user.full_name|default:w.user.username }}</a>
+              <a href="{% url 'accounts:profile_detail' w.user.username %}" class="btn-action-primary">
+                <span>عرض الملف الشخصي</span>
+                <span>←</span>
+              </a>
+              {% if w.cv_file %}
+                <a href="{{ w.cv_file.url }}" target="_blank" class="btn-action-cv" title="تحميل السيرة الذاتية">
+                  <span>📄 السيرة الذاتية</span>
+                </a>
+              {% endif %}
             {% else %}
-              {% with name=w.user.full_name|default:w.user.username %}{{ name|truncatewords:1|cut:"…" }}{% endwith %}
+              <div class="locked-preview-banner">
+                <span>🔒 الملف الكامل للمشتركين</span>
+                <a href="{% url 'jobs:subscription_plans' %}">ترقية الحساب</a>
+              </div>
             {% endif %}
-          </td>
-          <td>{% if w.worker_type == 'academic' %} أكاديمي{% else %} مهني{% endif %}</td>
-          <td>
-            {% if w.worker_type == 'academic' %}{{ w.specialization|default:"—" }}{% else %}{{ w.profession.name|default:"—" }}{% endif %}
-          </td>
-          <td>{{ w.user.city|default:"—" }}</td>
-          <td>
-            {% if full_access %}
-              <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف</a>
-            {% else %}
-              <span></span>
-            {% endif %}
-          </td>
-        </tr>
+          </div>
+
+        </article>
       {% endfor %}
-    </table>
-  </div>
-{% else %}
-  <div class="empty">
-    <div class="empty-icon">{% if is_institution_viewer %}{% else %}{% endif %}</div>
-    <p><strong>لا يوجد {% if is_institution_viewer %}معلمون أو كفاءات منتمون لنوع مؤسستك حالياً{% else %}عمال منتمون لنشاطك حالياً{% endif %}</strong></p>
-    <p>عند تسجيل {% if is_institution_viewer %}معلمين بنفس وظائف نوع مؤسستك{% else %}عمال بنفس وظائف نشاطك{% endif %} سيظهرون هنا فوراً.</p>
-  </div>
-{% endif %}
+    </div>
+  {% else %}
+    {# حالة عدم وجود نتائج #}
+    <div class="directory-empty-state">
+      <div class="directory-empty-icon">🔍</div>
+      <h3 class="directory-empty-title">
+        لا توجد نتائج مطابقة
+      </h3>
+      <p class="directory-empty-desc">
+        {% if q or city %}
+          لم يتم العثور على كوادر تطابق بحثك الحالي "{{ q|default:city }}". جرّب البحث بكلمات عامة أو تصفية مدينة أخرى.
+        {% else %}
+          لا يوجد {% if is_institution_viewer %}أكاديميون أو معلمين{% else %}مهنيون{% endif %} مسجلون ضمن هذا القسم حالياً.
+        {% endif %}
+      </p>
+      {% if q or city %}
+        <a href="?worker_type={{ worker_type }}" class="btn btn-primary" style="padding: 0.6rem 1.4rem;">
+          مسح التصفية وعرض الكل
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+</div>
 {% endblock %}

@@ -316,6 +316,12 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         label="اختر تخصصك (واحد أو اثنان كحد أقصى) *",
         widget=forms.CheckboxSelectMultiple, required=True,
     )
+    professions = forms.MultipleChoiceField(
+        choices=[],
+        label="مهنتك (اختياري — إن كانت لديك مهنة)",
+        widget=forms.CheckboxSelectMultiple, required=False,
+        help_text="إن كنت تمارس مهنة (سباكة، كهرباء، …) فحدّدها هنا — 선택ي.",
+    )
     university = forms.CharField(
         max_length=150, label="الجامعة التي تخرجت منها *",
         widget=forms.TextInput(attrs={"placeholder": "مثال: جامعة صنعاء"}),
@@ -332,6 +338,9 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         # التخصصات تُجلب من قاعدة البيانات (تدخلها الإدارة)
         self.fields["specializations"].choices = [
             (str(s.pk), str(s)) for s in Specialization.objects.filter(is_active=True)
+        ]
+        self.fields["professions"].choices = [
+            (str(p.pk), str(p)) for p in Profession.objects.filter(is_active=True)
         ]
         # نص حقل الملاحظات مناسب للتخصص لا المهنة
         self.fields["notes"].help_text = "إن لم تجد تخصصك في القائمة: اختر «تخصص آخر» واكتب اسم تخصصك هنا."
@@ -390,6 +399,24 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
                     self.add_error("specializations", "أحد التخصصات المختارة غير صالح.")
                 else:
                     cleaned["spec_objs"] = ordered
+        # معالجة المهن (اختيارية — حتى 3)
+        if hasattr(self.data, "getlist"):
+            selected_p = self.data.getlist("professions")
+        else:
+            v = self.data.get("professions", [])
+            selected_p = v if isinstance(v, list) else ([v] if v else [])
+        selected_p = selected_p or cleaned.get("professions") or []
+        if selected_p:
+            if len(selected_p) > 3:
+                self.add_error("professions", "يمكنك اختيار 3 مهن كحد أقصى.")
+            else:
+                objs_p = list(Profession.objects.filter(pk__in=selected_p, is_active=True))
+                by_id_p = {str(o.pk): o for o in objs_p}
+                ordered_p = [by_id_p[s] for s in selected_p if s in by_id_p]
+                if len(ordered_p) != len(selected_p):
+                    self.add_error("professions", "إحدى المهن المختارة غير صالحة.")
+                else:
+                    cleaned["profession_objs"] = ordered_p
         return cleaned
 
 

@@ -2,201 +2,173 @@
 {% block title %}طلب وظيفة مباشر — مِهنَتي{% endblock %}
 
 {% block content %}
-<section class="seek-page">
-  <div class="seek-header">
-    <h2 class="seek-title"> نشر طلب وظيفة مباشر</h2>
-    <p class="seek-subtitle">
-      حدد أنواع الأنشطة التجارية التي ترغب بالتقديم إليها — الأنشطة التي تطلب مهنتك تظهر أولاً 
-    </p>
-    {% if max_selections > 0 %}
-      <div class="seek-limit-note">
-        <span> يمكنك اختيار حتى <strong>{{ max_selections }}</strong> أنواع تجارية كحد أقصى</span>
-      </div>
-    {% endif %}
-    {% if worker_terms %}
-      <p class="seek-subtitle">مهنتك / تخصصك المسجل: <strong>{{ worker_terms|join:"، " }}</strong></p>
-    {% endif %}
 
-    <div class="seek-badge {{ badge.class }}">
-      <span>{{ badge.text }}</span>
-    </div>
-  </div>
+<div class="seek-page-wrapper">
 
-  <form method="post" action="{% url 'jobs:seek_submit' %}" id="seekTypeForm" data-max-selections="{{ max_selections|default:0 }}">
-    {% csrf_token %}
+  {# بانر الاشتراك الموحد #}
+  {% include 'partials/subscription_banner.html' %}
 
-    {# عداد الاختيارات المباشر #}
-    <div class="seek-selection-counter" id="typeSelectionCounter">
-      <span class="counter-icon"></span>
-      <span class="counter-text">
-        تم تحديد: <strong id="selectedTypeCount">0</strong>
-        {% if max_selections > 0 %}
-          / <strong>{{ max_selections }}</strong>
-        {% endif %}
-        أنواع تجارية
-      </span>
-    </div>
-
-    {% if matched %}
-      <div class="seek-section-header">
-        <h3 class="seek-section-title"> أنشطة تجارية تطلب مهنتك وتخصصك ({{ matched|length }})</h3>
-        <span class="seek-section-sub">تتضمن وظائف فرعية تطابق تخصصك المسجل مباشرة</span>
-      </div>
-
-      <div class="seek-type-grid">
-        {% for item in matched %}
-          <label class="seek-type-card matched" for="act_{{ item.activity.pk }}">
-            <input type="checkbox" name="activity_ids" value="{{ item.activity.pk }}"
-                   id="act_{{ item.activity.pk }}" class="type-checkbox" onchange="updateTypeCounter()">
-            <div class="seek-type-check">
-              <span class="check-icon"></span>
-            </div>
-            <div class="seek-type-content">
-              <div class="seek-type-top">
-                <span class="seek-type-icon">{{ item.activity.icon }}</span>
-                <span class="seek-type-name">{{ item.activity.name }}</span>
-              </div>
-              <div class="seek-type-role-badge">
-                <span> الوظيفة الفرعية: {{ item.matched_roles|join:"، " }}</span>
-              </div>
-            </div>
-          </label>
-        {% endfor %}
-      </div>
-    {% endif %}
-
-    {% if others %}
-      <div class="seek-section-header" style="margin-top: 1.8rem;">
-        <h3 class="seek-section-title"> بقية الأنشطة والتصنيفات التجارية ({{ others|length }})</h3>
-        <span class="seek-section-sub">يمكنك أيضاً تحديد أي نشاط آخر إذا كانت لديك خبرة فيه</span>
-      </div>
-
-      <div class="seek-type-grid">
-        {% for item in others %}
-          <label class="seek-type-card" for="act_{{ item.activity.pk }}">
-            <input type="checkbox" name="activity_ids" value="{{ item.activity.pk }}"
-                   id="act_{{ item.activity.pk }}" class="type-checkbox" onchange="updateTypeCounter()">
-            <div class="seek-type-check">
-              <span class="check-icon"></span>
-            </div>
-            <div class="seek-type-content">
-              <div class="seek-type-top">
-                <span class="seek-type-icon">{{ item.activity.icon }}</span>
-                <span class="seek-type-name">{{ item.activity.name }}</span>
-              </div>
-              {% if item.total_roles %}
-                <div class="seek-type-roles-count">
-                  <span>{{ item.total_roles }} وظيفة فرعية متاحة</span>
-                </div>
-              {% endif %}
-            </div>
-          </label>
-        {% endfor %}
-      </div>
-    {% endif %}
-
-    {% if not matched and not others %}
-      <div class="empty">
-        <div class="empty-icon"></div>
-        <p><strong>لا توجد أنشطة تجارية مفعّلة حالياً</strong></p>
-      </div>
-    {% endif %}
-
-    {# حقول بيانات الطلب #}
-    <div class="seek-extra-fields" style="margin-top: 2rem;">
-      <h3 class="seek-section-title"> تفاصيل نشر الطلب</h3>
-      <div class="seek-field-group">
-        <label for="seek_city"> المدينة المستهدفة للعمل</label>
-        <input type="text" name="city" id="seek_city" value="{{ user.city|default:'' }}"
-               placeholder="مثال: صنعاء / عدن / تعز" class="form-control" required>
-        <small class="field-hint">سيصل طلبك لأصحاب المحلات المعتمدة في الأنشطة المختارة بهذه المدينة.</small>
-      </div>
-
-      <div class="seek-field-group">
-        <label for="seek_qual"> المؤهل أو سنوات الخبرة (اختياري)</label>
-        <input type="text" name="qualification" id="seek_qual"
-               placeholder="مثال: خبرة 4 سنوات في الطبخ الشرقي والغربي / دبلوم مهني" class="form-control">
-      </div>
-
-      <div class="seek-field-group">
-        <label for="seek_notes"> رسالة وملاحظات لأصحاب العمل (اختياري)</label>
-        <textarea name="notes" id="seek_notes" rows="3"
-                  placeholder="اكتب نبذة عن رغبتك بالعمل وساعات الدوام المفضلة أو أي ميزة لديك..." class="form-control"></textarea>
-      </div>
-    </div>
-
-    <div class="seek-actions" style="margin-top: 1.5rem;">
-      <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline">← إلغاء والعودة</a>
-      <button type="submit" class="btn btn-primary btn-lg seek-submit-btn" id="publishBtn" disabled>
-        <span> نشر طلب الوظيفة للمحلات</span>
-      </button>
-    </div>
-  </form>
-
-  {% if settings.subscription_terms_note %}
-    <div class="seek-terms-note">
-      <span class="seek-terms-ico">ℹ</span>
-      <span>{{ settings.subscription_terms_note }}</span>
+  {% if not has_quota %}
+    <div class="alert alert-warning" style="margin-bottom:1.2rem;padding:.8rem 1.1rem;">
+      <span>🔒</span>
+      <span style="font-size:.88rem;font-weight:700;">رصيدك انتهى — <a href="{% url 'jobs:subscription_plans' %}?tab=worker" style="font-weight:800;text-decoration:underline;">اشترك الآن ←</a></span>
     </div>
   {% endif %}
-</section>
-{% endblock %}
 
-{% block extra_js %}
+  {# ترويسة الصفحة #}
+  <header class="seek-header-box">
+    <h1 class="seek-header-title">📤 أنشطة مستهدفة</h1>
+    <p class="seek-header-sub">اختر الأنشطة والمؤسسات التي تريد إيصال طلبك إليها</p>
+    {% if worker_terms %}
+      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">🎯 {{ worker_terms|join:"، " }}</span>
+    {% endif %}
+  </header>
+
+  <form method="post" action="{% url 'jobs:seek_submit' %}" id="seekMainForm">
+    {% csrf_token %}
+
+    {# شريط عداد الاختيارات المعلق #}
+    <div class="seek-selection-bar" id="selectionStickyBar">
+      <div class="seek-selection-text">
+        تم تحديد: <strong id="selectedTotalCount">0</strong> جهات مستهدفة
+      </div>
+      <small style="color: var(--slate-500); font-size: 0.82rem;">
+        يصل طلبك تلقائياً لجميع المحلات والمنشآت المعتمدة في هذه الأنشطة
+      </small>
+    </div>
+
+    {# أنشطة مطابقة #}
+    {% if matched %}
+      <h3 class="seek-section-heading">
+        <span>🏪 أنشطة مستهدفة</span>
+        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ matched|length }}</span>
+      </h3>
+      <div class="seek-cards-grid">
+        {% for item in matched %}
+          <label class="seek-choice-card matched" for="act_{{ item.activity.pk }}">
+            <input type="checkbox" name="activity_ids" value="{{ item.activity.pk }}" 
+                   id="act_{{ item.activity.pk }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+            <div class="choice-custom-checkbox">✓</div>
+            <div class="choice-icon">{{ item.activity.icon }}</div>
+            <div class="choice-content">
+              <h4 class="choice-name">{{ item.activity.name }}</h4>
+              <span class="choice-subrole-badge">الوظيفة الفرعية: {{ item.matched_roles|join:"، " }}</span>
+            </div>
+          </label>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {# مؤسسات مطابقة #}
+    {% if matched_inst %}
+      <h3 class="seek-section-heading">
+        <span>🏫 مؤسسات مستهدفة</span>
+        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ matched_inst|length }}</span>
+      </h3>
+      <div class="seek-cards-grid">
+        {% for item in matched_inst %}
+          <label class="seek-choice-card matched" for="inst_{{ item.institution_type.pk }}">
+            <input type="checkbox" name="institution_type_ids" value="{{ item.institution_type.pk }}" 
+                   id="inst_{{ item.institution_type.pk }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+            <div class="choice-custom-checkbox">✓</div>
+            <div class="choice-icon">{{ item.institution_type.icon }}</div>
+            <div class="choice-content">
+              <h4 class="choice-name">{{ item.institution_type.name }}</h4>
+              <span class="choice-subrole-badge">الوظيفة الفرعية: {{ item.matched_roles|join:"، " }}</span>
+            </div>
+          </label>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {# تم حذف قسم الأنشطة الإضافية — يظهر فقط ما يطابق تخصص العامل #}
+
+    {# فورم تفاصيل الطلب #}
+    <section class="seek-form-container">
+      <h3 style="margin:0 0 1rem;font-size:1.05rem;font-weight:800;color:var(--slate-900);display:flex;align-items:center;gap:.5rem;padding-bottom:.8rem;border-bottom:1px solid var(--slate-100);">
+         نشر طلب وظيفة 
+      </h3>
+
+      <div class="seek-form-grid">
+        <div class="seek-field-item">
+          <label for="id_city">📍 المدينة *</label>
+          <input type="text" name="city" id="id_city" class="seek-input" 
+                 value="{{ user.city|default:'' }}" placeholder="صنعاء / عدن / تعز" required>
+        </div>
+
+        <div class="seek-field-item">
+          <label for="id_qual">🎓 الخبرة أو المؤهل</label>
+          <input type="text" name="qualification" id="id_qual" class="seek-input" 
+                 placeholder="خبرة 4 سنوات / بكالوريوس">
+        </div>
+
+        <div class="seek-field-item full-width">
+          <label for="id_notes">💬 رسالة لأصحاب العمل (اختياري)</label>
+          <textarea name="notes" id="id_notes" class="seek-input" 
+                    placeholder="نبذة عن مهاراتك وساعات العمل المناسبة..."></textarea>
+        </div>
+      </div>
+
+      {% if has_quota %}
+        <button type="submit" class="btn-submit-seek" id="submitSeekBtn" disabled>
+          <span>📤</span>
+          <span>نشر الطلب للجهات المحددة</span>
+          <span>←</span>
+        </button>
+        <p style="text-align:center;font-size:.76rem;color:var(--slate-400);margin:.5rem 0 0;">لم تحدد جهة بعد — اختر نشاطاً أعلاه</p>
+      {% else %}
+        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-submit-seek" style="text-decoration:none;">
+          <span>🚀 اشترك لتفعيل النشر ←</span>
+        </a>
+      {% endif %}
+    </section>
+
+  </form>
+
+</div>
+
 <script>
-  const formEl = document.getElementById('seekTypeForm');
-  const MAX_SELECTIONS = parseInt(formEl ? formEl.dataset.maxSelections : '0', 10) || 0;
-  const counterEl = document.getElementById('selectedTypeCount');
-  const publishBtn = document.getElementById('publishBtn');
-  const checkboxes = document.querySelectorAll('.type-checkbox');
-  const counterBox = document.getElementById('typeSelectionCounter');
-
-  function updateTypeCounter() {
-    const checked = document.querySelectorAll('.type-checkbox:checked').length;
-    if (counterEl) counterEl.textContent = checked;
-
-    // تفعيل/تعطيل زر النشر
-    if (publishBtn) publishBtn.disabled = checked === 0;
-
-    if (checked > 0) {
-      counterBox?.classList.add('has-selection');
+  function handleSelectionChange(checkbox) {
+    const card = checkbox.closest('.seek-choice-card');
+    if (checkbox.checked) {
+      card?.classList.add('is-selected');
     } else {
-      counterBox?.classList.remove('has-selection');
+      card?.classList.remove('is-selected');
     }
+    updateCount();
+  }
 
-    // تطبيق الحد الأقصى إن وُجد
-    if (MAX_SELECTIONS > 0) {
-      checkboxes.forEach(cb => {
-        if (!cb.checked) {
-          cb.disabled = checked >= MAX_SELECTIONS;
-          cb.closest('.seek-type-card')?.classList.toggle('seek-type-disabled', checked >= MAX_SELECTIONS);
-        }
-      });
+  function updateCount() {
+    const checked = document.querySelectorAll('.seek-checkbox:checked').length;
+    const counterEl = document.getElementById('selectedTotalCount');
+    const bar = document.getElementById('selectionStickyBar');
+    const btn = document.getElementById('submitSeekBtn');
 
-      if (checked >= MAX_SELECTIONS) {
-        counterBox?.classList.add('at-limit');
-      } else {
-        counterBox?.classList.remove('at-limit');
-      }
+    if (counterEl) counterEl.textContent = checked;
+    if (checked > 0) {
+      bar?.classList.add('has-items');
+      if (btn) btn.disabled = false;
+    } else {
+      bar?.classList.remove('has-items');
+      if (btn) btn.disabled = true;
     }
   }
 
-  // تحقق عند الضغط على إرسال
-  document.getElementById('seekTypeForm')?.addEventListener('submit', function(e) {
-    const checked = document.querySelectorAll('.type-checkbox:checked').length;
+  document.getElementById('seekMainForm')?.addEventListener('submit', function(e) {
+    const checked = document.querySelectorAll('.seek-checkbox:checked').length;
     if (checked === 0) {
       e.preventDefault();
-      alert('يرجى تحديد نوع نشاط تجاري واحد على الأقل قبل النشر.');
-      return;
-    }
-    if (MAX_SELECTIONS > 0 && checked > MAX_SELECTIONS) {
-      e.preventDefault();
-      alert(`يمكنك اختيار ${MAX_SELECTIONS} أنشطة تجارية كحد أقصى.`);
+      alert('يرجى تحديد جهة أو نشاط واحد على الأقل قبل النشر.');
       return;
     }
   });
 
-  // تهيئة
-  updateTypeCounter();
+  // تهيئة عند التحميل
+  document.querySelectorAll('.seek-checkbox').forEach(cb => {
+    if (cb.checked) {
+      cb.closest('.seek-choice-card')?.classList.add('is-selected');
+    }
+  });
+  updateCount();
 </script>
 {% endblock %}

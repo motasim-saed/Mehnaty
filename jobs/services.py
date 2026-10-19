@@ -298,6 +298,25 @@ def seek_match_for_employer(seek_request, employer_user):
     req_role = getattr(seek_request, "activity_role", None)
     req_target_shop_id = getattr(seek_request, "target_shop_id", None)
     req_target_inst_id = getattr(seek_request, "target_institution_id", None)
+    req_target_inst_type_id = getattr(seek_request, "target_institution_type_id", None)
+
+    # إذا كان الطلب موجهاً لنوع مؤسسة تعليمية محددة: يصل لجميع مؤسسات هذا النوع (إن تطابقت مهنة الباحث)
+    if req_target_inst_type_id:
+        if institution is not None and getattr(institution, "institution_type_id", None) == req_target_inst_type_id:
+            seeker_profile = getattr(getattr(seek_request, "user", None), "worker_profile", None)
+            if req_role and getattr(req_role, "name", ""):
+                seeker_terms = worker_profession_names(seeker_profile) + worker_academic_terms(seeker_profile)
+                if not any(_strict_term_match(t, req_role.name) for t in seeker_terms):
+                    return 0, False, ["مهنة الباحث/تخصصه ليست من أدوار مؤسستك"]
+            score = 180
+            reasons = ["موجه لنوع مؤسستك"]
+            req_city = (getattr(seek_request, "city", "") or "").strip()
+            inst_city = (getattr(employer_user, "city", "") or "").strip()
+            if req_city and inst_city and normalize_ar(req_city) == normalize_ar(inst_city):
+                score += 20
+                reasons.append("نفس مدينتك")
+            return score, True, reasons
+        return 0, False, []
 
     # إذا كان الطلب موجهاً لمحل أو مؤسسة محددة: يستقبله فقط صاحب تلك الجهة المحددة
     if req_target_shop_id:
@@ -441,7 +460,7 @@ def get_activities_for_worker(user):
       total_roles} — المتطابق أولاً ثم البقية أبجدياً، فلا يرى العامل
       شاشة فارغة أبداً حتى لو لم تُعرَّف وظيفة فرعية لمهنته بعد.
     """
-    from accounts.models import ShopActivity
+    from accounts.models import ShopActivity, InstitutionType
 
     profile = getattr(user, "worker_profile", None)
     terms = worker_profession_names(profile) + worker_academic_terms(profile)
@@ -471,6 +490,41 @@ def get_activities_for_worker(user):
             "total_roles": total,
         })
     result.sort(key=lambda d: (0 if d["is_matched"] else 1, d["activity"].name))
+    return result
+
+
+def get_institution_types_for_worker(user):
+    """جميع أنواع المؤسسات التعليمية المفعّلة مرتبة: تخصص العامل أولاً ثم البقية."""
+    from accounts.models import InstitutionType
+
+    profile = getattr(user, "worker_profile", None)
+    terms = worker_profession_names(profile) + worker_academic_terms(profile)
+    result = []
+    types = InstitutionType.objects.filter(is_active=True).prefetch_related("roles")
+    for it in types:
+        matched = []
+        matched_roles_objs = []
+        total = 0
+        for r in it.roles.all():
+            if not r.is_active:
+                continue
+            total += 1
+            if terms and any(
+                _strict_term_match(t, r.name)
+                for t in terms
+            ):
+                matched.append(r.name)
+                matched_roles_objs.append(r)
+        primary_role = matched_roles_objs[0] if matched_roles_objs else it.roles.filter(is_active=True).first()
+        result.append({
+            "institution_type": it,
+            "matched_roles": matched,
+            "matched_roles_objs": matched_roles_objs,
+            "primary_role": primary_role,
+            "is_matched": bool(matched),
+            "total_roles": total,
+        })
+    result.sort(key=lambda d: (0 if d["is_matched"] else 1, d["institution_type"].name))
     return result
 
 

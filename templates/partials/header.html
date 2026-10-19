@@ -41,11 +41,11 @@
             <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}"> فرص العمل</a></li>
             <li><a href="{% url 'jobs:my_applications' %}" class="nav-link {% if request.resolver_match.url_name == 'my_applications' %}active{% endif %}"> تقديماتي</a></li>
           {% elif user.role == 'shop_owner' %}
-            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"> العمال</a></li>
+            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"> المهنيين</a></li>
             <li><a href="{% url 'jobs:seek_inbox' %}" class="nav-link {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}"> المتقدمون</a></li>
             <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}"> طلباتي</a></li>
           {% elif user.role == 'institution' %}
-            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"> العمال</a></li>
+            <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"> الأكاديميين</a></li>
             <li><a href="{% url 'jobs:seek_inbox' %}" class="nav-link {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}"> المتقدمون</a></li>
             <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}"> طلباتي</a></li>
           {% endif %}
