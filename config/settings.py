@@ -14,7 +14,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-z1stw$jam#hnvf_m43ljncd%riwe&-pz1+v33swcf52*g(dmf&")
 DEBUG = os.getenv("DEBUG", "True") == "True"
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "*").split(",")
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+
+_csrf_origins = os.getenv(
+    "CSRF_TRUSTED_ORIGINS",
+    "https://*.onrender.com,https://mehnaty-1.onrender.com,http://localhost:8000,http://127.0.0.1:8000",
+)
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(",") if o.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -73,6 +79,8 @@ if DATABASE_URL and not USE_SQLITE:
     DATABASES = {
         "default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True)
     }
+    # ضروري عند استخدام Supabase Pooler (منفذ 6543) لمنع أخطاء prepared statement
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 else:
     DATABASES = {
         "default": {
@@ -107,10 +115,59 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# ---------- Storage: Local / Supabase S3 Storage ----------
+SUPABASE_STORAGE_ACCESS_KEY = os.getenv("SUPABASE_STORAGE_ACCESS_KEY")
+SUPABASE_STORAGE_SECRET_KEY = os.getenv("SUPABASE_STORAGE_SECRET_KEY")
+SUPABASE_STORAGE_BUCKET_NAME = os.getenv("SUPABASE_STORAGE_BUCKET_NAME", "mehnaty-media")
+SUPABASE_STORAGE_ENDPOINT = os.getenv(
+    "SUPABASE_STORAGE_ENDPOINT",
+    "https://bqkxfpctcgxpzegslvjv.storage.supabase.co/storage/v1/s3",
+)
+SUPABASE_STORAGE_REGION = os.getenv("SUPABASE_STORAGE_REGION", "ap-southeast-1")
+SUPABASE_PROJECT_REF = os.getenv("SUPABASE_PROJECT_REF", "bqkxfpctcgxpzegslvjv")
+
+if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
+    try:
+        import storages  # noqa
+        if "storages" not in INSTALLED_APPS:
+            INSTALLED_APPS.append("storages")
+    except ImportError:
+        pass
+
+    supabase_custom_domain = f"{SUPABASE_PROJECT_REF}.supabase.co/storage/v1/object/public/{SUPABASE_STORAGE_BUCKET_NAME}"
+
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "access_key": SUPABASE_STORAGE_ACCESS_KEY,
+                "secret_key": SUPABASE_STORAGE_SECRET_KEY,
+                "bucket_name": SUPABASE_STORAGE_BUCKET_NAME,
+                "endpoint_url": SUPABASE_STORAGE_ENDPOINT,
+                "region_name": SUPABASE_STORAGE_REGION,
+                "file_overwrite": False,
+                "querystring_auth": False,
+                "default_acl": None,
+                "custom_domain": supabase_custom_domain,
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
+    }
+    MEDIA_URL = f"https://{supabase_custom_domain}/"
+else:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
+    }
+    MEDIA_URL = "/media/"
+    MEDIA_ROOT = BASE_DIR / "media"
 
 # الحماية الأساسية للإطلاق
 if not DEBUG:

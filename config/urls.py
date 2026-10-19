@@ -15,5 +15,5 @@ urlpatterns = [
     path("jobs/", include("jobs.urls")),
 ]
 
-if settings.DEBUG:
+if settings.DEBUG and not settings.MEDIA_URL.startswith("http"):
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
