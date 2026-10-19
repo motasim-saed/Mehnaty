@@ -13,7 +13,7 @@
       </div>
     </div>
     {% else %}
-    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً لمن للاشخاص  المناسبين . </p>
+    <p class="muted">اختر الوظيفة الشاغرة من نشاطك وحدد الدوام — ستصل تلقائياً  للاشخاص  المناسبين . </p>
     {% endif %}
     <form method="post" class="auth-form-rtl" novalidate>
       {% csrf_token %}
@@ -57,7 +57,7 @@
       {{ teaching_map_json|json_script:"teaching-map" }}
 
       <div class="form-group form-group-gap">
-        <span class="form-label-bold"> فترة الدوام {% if is_institution_owner %}(اختياري){% else %}(واحدة افتراضياً){% endif %}</span>
+        <span class="form-label-bold"> فترة الدوام {% if is_institution_owner %}{% else %}(واحدة افتراضياً){% endif %}</span>
         <div class="form-grid-2">
           <div class="form-group">
             <label for="{{ form.shift_one_from.id_for_label }}">{{ form.shift_one_from.label }}</label>

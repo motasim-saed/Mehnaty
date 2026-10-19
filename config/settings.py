@@ -139,7 +139,7 @@ if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
 
     STORAGES = {
         "default": {
-            "BACKEND": "storages.backends.s3.S3Storage",
+            "BACKEND": "config.storage_backends.SupabaseMediaStorage",
             "OPTIONS": {
                 "access_key": SUPABASE_STORAGE_ACCESS_KEY,
                 "secret_key": SUPABASE_STORAGE_SECRET_KEY,
@@ -150,6 +150,8 @@ if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
                 "querystring_auth": False,
                 "default_acl": None,
                 "custom_domain": supabase_custom_domain,
+                "addressing_style": "path",
+                "signature_version": "s3v4",
             },
         },
         "staticfiles": {

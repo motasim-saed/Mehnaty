@@ -28,7 +28,7 @@
       <span class="directory-header-badge">
         <span>{{ workers|length }}</span>
         {% if is_institution_viewer %}
-          <span>كادر أكاديمي متاح</span>
+          <span> أكاديمي متاح</span>
         {% else %}
           <span>مهني متاح</span>
         {% endif %}
@@ -39,7 +39,7 @@
   {# تنبيه وضع المعاينة إن وجد #}
   {% if not full_access %}
     <div class="alert alert-warning" style="margin-bottom: 1.5rem;">
-      <span> وضع المعاينة: لعرض كامل بيانات التواصل والملفات الشخصية التفصيلية</span>
+      <span> وضع المعاينة: لعرض كامل بيانات التواصل   التفصيلية</span>
       <a href="{% url 'jobs:subscription_plans' %}" class="link-bold" style="text-decoration: underline; margin-right: auto;">
         اشترك الآن في الباقات ←
       </a>
@@ -55,34 +55,34 @@
         {# المؤسسة يظهر لها الأكاديميين أولاً #}
         <a href="?worker_type=academic{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
            class="tab-pill-btn {% if worker_type == 'academic' %}active{% endif %}">
-          🎓 الأكاديميين
+           الأكاديميين
           <span class="tab-pill-count">{{ counts.academic }}</span>
         </a>
         <a href="?worker_type=professional{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
            class="tab-pill-btn {% if worker_type == 'professional' %}active{% endif %}">
-          🛠️ المهنيين
+           المهنيين
           <span class="tab-pill-count">{{ counts.professional }}</span>
         </a>
         <a href="?worker_type=all{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
            class="tab-pill-btn {% if worker_type == 'all' %}active{% endif %}">
-          🌐 الكل
+           الكل
           <span class="tab-pill-count">{{ counts.all }}</span>
         </a>
       {% else %}
         {# المحل يظهر له المهنيين أولاً #}
         <a href="?worker_type=professional{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
            class="tab-pill-btn {% if worker_type == 'professional' %}active{% endif %}">
-          🛠️ المهنيين
+           المهنيين
           <span class="tab-pill-count">{{ counts.professional }}</span>
         </a>
         <a href="?worker_type=academic{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
            class="tab-pill-btn {% if worker_type == 'academic' %}active{% endif %}">
-          🎓 الأكاديميين
+           الأكاديميين
           <span class="tab-pill-count">{{ counts.academic }}</span>
         </a>
         <a href="?worker_type=all{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
            class="tab-pill-btn {% if worker_type == 'all' %}active{% endif %}">
-          🌐 الكل
+           الكل
           <span class="tab-pill-count">{{ counts.all }}</span>
         </a>
       {% endif %}
@@ -158,7 +158,7 @@
                   {% endif %}
                 </h3>
                 <span class="badge-role-pill {% if w.worker_type == 'academic' %}badge-role-academic{% else %}badge-role-professional{% endif %}">
-                  {% if w.worker_type == 'academic' %}أكاديمي / تدريس{% else %}مهني / حرفي{% endif %}
+                  {% if w.worker_type == 'academic' %}أكاديمي  {% else %}مهني  {% endif %}
                 </span>
               </div>
             </div>

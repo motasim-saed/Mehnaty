@@ -122,7 +122,7 @@
         {% else %}
           {# بيانات المهني المهني #}
           <div class="info-section">
-            <h3 class="section-title"> المهن والخبرات المهنية</h3>
+            <h3 class="section-title"> المهن والخبرات </h3>
             
             <div class="profs-badges-container badges-row">
               {% if wp.profession %}
@@ -142,10 +142,7 @@
                 <span class="info-val">{{ wp.experience_years }} سنوات</span>
               </div>
               {% if wp.daily_rate %}
-                <div class="info-box">
-                  <span class="info-lbl">الأجر اليومي المتوقع</span>
-                  <span class="info-val">{{ wp.daily_rate }} ريال</span>
-                </div>
+                {# <div class="info-box"><span class="info-lbl">الأجر اليومي المتوقع</span><span class="info-val">{{ wp.daily_rate }} ريال</span></div> #}
               {% endif %}
               {% if wp.age %}
                 <div class="info-box">

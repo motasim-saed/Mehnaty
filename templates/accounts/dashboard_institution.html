@@ -43,13 +43,13 @@
   <div class="empty">
     <div class="empty-icon"></div>
     <p><strong>لم تنشر أي وظيفة بعد</strong></p>
-    <p>انشر أول طلب كادر أكاديمي أو مهني وسيصلك المتقدمون مباشرة — استخدم زر النشر بالأعلى.</p>
+    <p>انشر أول طلب  أكاديمي أو مهني وسيصلك المتقدمون مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
 
 <p class="mt-1"><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}"> تصفح المعلمين والكفاءات</a></p>
 
-<h3 class="mt-15"> طلبات الباحثين الموجهة لك ({{ seek_inbox_total|default:0 }})</h3>
+<h3 class="mt-15"> الطلبات الموجهة لك ({{ seek_inbox_total|default:0 }})</h3>
 {% if seek_inbox %}
   <div class="list">
     {% for item in seek_inbox %}

@@ -13,12 +13,12 @@
       <div class="worker-head-meta">
         {% if profile %}
           {% if profile.is_academic %}
-            <span class="badge-role-pill badge-role-academic">🎓 كادر أكاديمي / تعليمي</span>
+            <span class="badge-role-pill badge-role-academic">  أكاديمي  </span>
             {% if profile.all_specializations %}
               <span>• {{ profile.all_specializations|join:"، " }}</span>
             {% endif %}
           {% else %}
-            <span class="badge-role-pill badge-role-professional">🛠️ كادر مهني / حرفي</span>
+            <span class="badge-role-pill badge-role-professional">  مهني  </span>
             {% if profile.all_professions %}
               <span>• {{ profile.all_professions|join:"، " }}</span>
             {% endif %}
@@ -55,7 +55,7 @@
           <span class="hub-badge">🎯 مباشر للمنشآت</span>
         </div>
         <h3 class="hub-title">طلب وظيفة مباشر</h3>
-        <p class="hub-desc">انشر طلبك للأنشطة والمؤسسات المعتمدة بمدينتك فوراً</p>
+        <p class="hub-desc">انشر طلبك للأنشطة والمؤسسات المعتمدة  فوراً</p>
         <span class="hub-action-btn">نشر طلب جديد ←</span>
       </a>
 
@@ -141,7 +141,7 @@
     <section>
       <div class="dash-section-head">
         <h2 class="dash-section-title">
-          <span>🏪 أنشطة ومجالات تطلب كفاءتك</span>
+          <span> أنشطة ومجالات تطلب كفاءتك</span>
         </h2>
         <a href="{% url 'jobs:seek_step1' %}" class="dash-section-link">عرض جميع المجالات ←</a>
       </div>
@@ -166,7 +166,7 @@
     {# صندوق آخر طلباتي المباشرة #}
     <div class="worker-box-card">
       <div class="worker-box-head">
-        <h3 class="worker-box-title">طلباتي المباشرة المنشورة</h3>
+        <h3 class="worker-box-title">طلباتي  المنشورة</h3>
         <a href="{% url 'jobs:my_seek_requests' %}" class="dash-section-link">عرض الكل ({{ seek_total }})</a>
       </div>
 
@@ -186,7 +186,7 @@
         {% endfor %}
       {% else %}
         <p style="color: var(--slate-500); font-size: 0.88rem; text-align: center; margin: 1.5rem 0;">
-          لم تنشر أي طلب وظيفة مباشر بعد.
+          لم تنشر أي طلب وظيفة  بعد.
         </p>
         <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;">
           + نشر أول طلب وظيفة
