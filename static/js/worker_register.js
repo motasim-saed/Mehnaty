@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
   bindPreview('id_id_image', 'idPreview');
+  bindPreview('id_profile_picture', 'profilePreview');
 
   var cv = document.getElementById('id_cv_file');
   if (cv) {

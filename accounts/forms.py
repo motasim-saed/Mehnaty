@@ -203,6 +203,11 @@ class BaseWorkerRegisterForm(forms.ModelForm):
         widget=forms.TextInput(attrs={"placeholder": "رقم البطاقة الوطنية", "inputmode": "numeric", "dir": "ltr"}),
         help_text="يُستخدم للتوثيق وزيادة الثقة — لا يظهر علناً.",
     )
+    profile_picture = forms.ImageField(
+        required=False,
+        label="الصورة الشخصية (مستحسن)",
+        help_text="صورة شخصية واضحة — تزيد من موثوقية ملفك وفرص قبولك وتُضغط تلقائياً إلى WebP (بحد أقصى 5MB).",
+    )
     id_image = forms.ImageField(
         label="صورة البطاقة الشخصية *",
         help_text="صورة واضحة — تُضغط تلقائياً إلى WebP (بحد أقصى 5MB قبل الضغط).",
@@ -241,19 +246,24 @@ class BaseWorkerRegisterForm(forms.ModelForm):
             raise forms.ValidationError("رقم البطاقة هذا مسجل مسبقاً.")
         return v
 
-    def _clean_image(self, field_name, max_mb=5):
+    def _clean_image(self, field_name, max_mb=5, required=True):
         f = self.cleaned_data.get(field_name)
         if not f:
-            raise forms.ValidationError("هذا الحقل مطلوب.")
+            if required:
+                raise forms.ValidationError("هذا الحقل مطلوب.")
+            return None
         if f.size and f.size > max_mb * 1024 * 1024:
             raise forms.ValidationError(f"حجم الصورة كبير — الحد الأقصى {max_mb}MB.")
         ctype = getattr(f, "content_type", "")
         if ctype and not ctype.startswith("image/"):
-            raise forms.ValidationError("الملف يجب أن يكون صورة (JPG/PNG).")
+            raise forms.ValidationError("الملف يجب أن يكون صورة (JPG/PNG/WEBP).")
         return compress_image_to_webp(f)
 
     def clean_id_image(self):
-        return self._clean_image("id_image", max_mb=5)
+        return self._clean_image("id_image", max_mb=5, required=True)
+
+    def clean_profile_picture(self):
+        return self._clean_image("profile_picture", max_mb=5, required=False)
 
     def clean(self):
         cleaned = super().clean()
@@ -721,6 +731,11 @@ class WorkerCorrectionForm(forms.Form):
         widget=forms.RadioSelect, required=False,
     )
     national_id = forms.CharField(label="رقم البطاقة الشخصية", max_length=20, required=False)
+    profile_picture = forms.ImageField(
+        label="تحديث الصورة الشخصية",
+        required=False,
+        help_text="ارفع صورة شخصية جديدة واضحة (JPG/PNG/WebP).",
+    )
     id_image = forms.ImageField(
         label="تحديث صورة البطاقة الشخصية",
         required=False,
@@ -733,6 +748,17 @@ class WorkerCorrectionForm(forms.Form):
         required=False,
         help_text="إن لم تجد مهنتك في القائمة اكتب اسم مهنتك هنا.",
     )
+
+    def clean_profile_picture(self):
+        f = self.cleaned_data.get("profile_picture")
+        if f:
+            if f.size and f.size > 5 * 1024 * 1024:
+                raise forms.ValidationError("حجم الصورة كبير — الحد الأقصى 5MB.")
+            ctype = getattr(f, "content_type", "")
+            if ctype and not ctype.startswith("image/"):
+                raise forms.ValidationError("الملف يجب أن يكون صورة.")
+            return compress_image_to_webp(f)
+        return f
 
     def clean_id_image(self):
         f = self.cleaned_data.get("id_image")
@@ -822,3 +848,14 @@ class InstitutionCorrectionForm(forms.Form):
         return self._clean_img(self.cleaned_data.get("institution_image"))
 
 
+
+
+class RatingForm(forms.ModelForm):
+    class Meta:
+        from .models import Rating
+        model = Rating
+        fields = ["score", "reason", "comment"]
+        widgets = {
+            "score": forms.NumberInput(attrs={"min": 1, "max": 5}),
+            "comment": forms.TextInput(attrs={"placeholder": "تعليق (اختياري)"}),
+        }

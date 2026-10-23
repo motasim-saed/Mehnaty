@@ -14,6 +14,8 @@ def role_required(allowed_roles):
         def _wrapped(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect("accounts:login")
+            if request.user.is_superuser or request.user.is_staff:
+                return view_func(request, *args, **kwargs)
             if request.user.role not in allowed_roles:
                 messages.error(request, "ليس لديك صلاحية للوصول إلى هذه الصفحة.")
                 return redirect("accounts:dashboard")

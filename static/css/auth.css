@@ -513,6 +513,49 @@ textarea:focus {
   color: #64748b;
 }
 
+.photos-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.upload-field-item {
+  display: flex;
+  flex-direction: column;
+}
+.upload-item-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #334155;
+}
+.badge-optional {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #059669;
+  background: #ecfdf5;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid #a7f3d0;
+  margin-right: 0.35rem;
+}
+.upload-avatar-box {
+  background: #fdfdfd;
+  border: 2px dashed #cbd5e1;
+}
+.upload-avatar-box:hover {
+  border-color: #10b981;
+  background: #f0fdf4;
+}
+.js-preview-img-lg {
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
 /* ===== Single Submit Button ===== */
 .form-submit-wrap {
   text-align: center;

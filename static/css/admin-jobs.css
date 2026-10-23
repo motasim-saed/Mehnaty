@@ -1,0 +1,369 @@
+/* static/css/admin-jobs.css - أنماط شاشة إدارة واستعراض الوظائف لمدير النظام */
+
+.admin-jobs-wrapper {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.admin-jobs-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0369a1 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 2rem 2.2rem;
+  margin-bottom: 2rem;
+  box-shadow: 0 15px 35px rgba(15, 23, 42, 0.2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+}
+
+.admin-jobs-title {
+  font-size: 2rem;
+  font-weight: 800;
+  margin: 0 0 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.admin-jobs-desc {
+  opacity: 0.9;
+  font-size: 1rem;
+  margin: 0;
+  max-width: 650px;
+  line-height: 1.5;
+}
+
+.admin-jobs-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.btn-admin-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.btn-admin-action.white {
+  background: #ffffff;
+  color: #0f172a !important;
+}
+
+.btn-admin-action.white:hover {
+  background: #f8fafc;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.2);
+}
+
+.btn-admin-action.primary {
+  background: #2563eb;
+  color: #ffffff !important;
+}
+
+.btn-admin-action.primary:hover {
+  background: #1d4ed8;
+  transform: translateY(-2px);
+}
+
+/* بطاقة التصفية والبحث */
+.admin-jobs-filters {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  border: 1px solid #e2e8f0;
+  margin-bottom: 2rem;
+}
+
+.admin-search-form {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.2rem;
+}
+
+.admin-search-input {
+  flex: 1;
+  padding: 0.75rem 1.1rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  transition: border-color 0.2s;
+}
+
+.admin-search-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.admin-search-btn {
+  padding: 0.75rem 1.5rem;
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background 0.2s;
+}
+
+.admin-search-btn:hover {
+  background: #1e293b;
+}
+
+/* تبويبات الحالات */
+.admin-jobs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 1rem;
+}
+
+.admin-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #475569;
+  background: #f1f5f9;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.admin-tab-pill:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.admin-tab-pill.active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.admin-tab-count {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.25);
+  color: inherit;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.admin-tab-pill:not(.active) .admin-tab-count {
+  background: #cbd5e1;
+  color: #334155;
+}
+
+/* شبكة بطاقات الوظائف */
+.admin-jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 1.5rem;
+}
+
+.admin-job-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.4rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.admin-job-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.09);
+}
+
+.admin-job-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+}
+
+.admin-job-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.admin-job-title a {
+  color: #0f172a;
+  text-decoration: none;
+}
+
+.admin-job-title a:hover {
+  color: #2563eb;
+}
+
+/* شارات الحالة */
+.status-pill {
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-pill.open { background: #dcfce7; color: #166534; }
+.status-pill.in_progress { background: #dbeafe; color: #1e40af; }
+.status-pill.done { background: #fef3c7; color: #92400e; }
+.status-pill.closed { background: #fee2e2; color: #991b1b; }
+
+.admin-job-employer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #f8fafc;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  margin-bottom: 0.8rem;
+}
+
+.admin-job-employer-icon {
+  font-size: 1.25rem;
+}
+
+.admin-job-employer-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #1e293b;
+}
+
+.admin-job-employer-sub {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.admin-job-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.2rem;
+  flex: 1;
+}
+
+.admin-job-tag {
+  background: #f1f5f9;
+  color: #475569;
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.admin-job-tag.apps-badge {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  font-weight: 700;
+}
+
+.admin-job-tag.apps-badge.has-apps {
+  background: #fdf2f8;
+  color: #be185d;
+  border-color: #fbcfe8;
+}
+
+.admin-job-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.admin-job-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.btn-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+
+.btn-card-action.view {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.btn-card-action.view:hover {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.btn-card-action.apps {
+  background: #fdf2f8;
+  color: #be185d;
+  border: 1px solid #fbcfe8;
+}
+
+.btn-card-action.apps:hover {
+  background: #db2777;
+  color: #ffffff;
+}
+
+.btn-card-action.edit {
+  background: #f8fafc;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-card-action.edit:hover {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.admin-job-date {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.admin-jobs-empty {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  border: 1px solid #e2e8f0;
+}
+
+.admin-jobs-empty-icon {
+  font-size: 3rem;
+  margin-bottom: 0.75rem;
+}

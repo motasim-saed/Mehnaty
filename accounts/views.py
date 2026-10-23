@@ -1,3 +1,4 @@
+from .models import Rating as _Rating
 import random
 import re
 from datetime import timedelta
@@ -18,6 +19,7 @@ from jobs.models import Application, Job
 
 from .decorators import role_required
 from .forms import (
+    RatingForm,
     AcademicWorkerRegisterForm,
     ForgotPasswordForm,
     InstitutionCorrectionForm,
@@ -120,6 +122,7 @@ def _register_worker(request, worker_type_fixed):
                         bio=cd.get("bio", ""),
                         national_id=cd["national_id"],
                         id_image=cd["id_image"],
+                        profile_picture=cd.get("profile_picture"),
                         how_heard=cd["how_heard"],
                         district=cd.get("district", ""),
                         age=cd.get("age") or None,
@@ -575,6 +578,9 @@ CustomLoginView = login_view
 # ---------- لوحة التحكم ----------
 @login_required
 def dashboard(request):
+    if request.user.is_staff or request.user.is_superuser:
+        return redirect("admin_dashboard")
+
     if request.user.is_worker():
         # لوحة العامل: بطاقة طلب وظيفة + إحصائيات + تخصصي + طلباتي الأخيرة
         from jobs.services import get_activities_for_worker, get_jobs_for_worker
@@ -681,8 +687,14 @@ def worker_list(request):
     from django.db.models import Q
     from accounts.models import Profession
 
+    is_admin = request.user.is_superuser or request.user.is_staff
     is_institution_viewer = (request.user.role == User.Roles.INSTITUTION)
-    default_type = WorkerProfile.WorkerType.ACADEMIC if is_institution_viewer else WorkerProfile.WorkerType.PROFESSIONAL
+    if is_admin:
+        default_type = "all"
+    elif is_institution_viewer:
+        default_type = WorkerProfile.WorkerType.ACADEMIC
+    else:
+        default_type = WorkerProfile.WorkerType.PROFESSIONAL
 
     # نوع الكادر المختار (أكاديمي / مهني / الكل)
     worker_type_param = request.GET.get("worker_type")
@@ -722,32 +734,35 @@ def worker_list(request):
     activity = None
     employer_scope_name = ""
     employer_role_names = []
-    try:
-        shop = request.user.shop_profile
-    except Exception:
-        shop = None
-
-    if shop is not None and getattr(shop, "activity_id", None):
-        from accounts.models import ShopActivity
-
-        activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
-        if activity is not None:
-            employer_scope_name = activity.name
-            employer_role_names = [r.name for r in activity.roles.filter(is_active=True)]
-        scoped_workers = [w for w in workers_qs if worker_belongs_to_activity(w, activity)]
+    if is_admin:
+        scoped_workers = list(workers_qs)
     else:
         try:
-            institution = request.user.institution_profile
+            shop = request.user.shop_profile
         except Exception:
-            institution = None
-        inst_type = institution.institution_type if institution else None
-        if inst_type is not None:
-            employer_scope_name = inst_type.name
-            employer_role_names = institution_role_names(inst_type)
-        if employer_role_names:
-            scoped_workers = [w for w in workers_qs if worker_belongs_to_roles(w, employer_role_names)]
+            shop = None
+
+        if shop is not None and getattr(shop, "activity_id", None):
+            from accounts.models import ShopActivity
+
+            activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
+            if activity is not None:
+                employer_scope_name = activity.name
+                employer_role_names = [r.name for r in activity.roles.filter(is_active=True)]
+            scoped_workers = [w for w in workers_qs if worker_belongs_to_activity(w, activity)]
         else:
-            scoped_workers = list(workers_qs)
+            try:
+                institution = request.user.institution_profile
+            except Exception:
+                institution = None
+            inst_type = institution.institution_type if institution else None
+            if inst_type is not None:
+                employer_scope_name = inst_type.name
+                employer_role_names = institution_role_names(inst_type)
+            if employer_role_names:
+                scoped_workers = [w for w in workers_qs if worker_belongs_to_roles(w, employer_role_names)]
+            else:
+                scoped_workers = list(workers_qs)
 
     counts = {
         "all": len(scoped_workers),
@@ -761,7 +776,12 @@ def worker_list(request):
     else:
         display_workers = scoped_workers
 
-    page_title = "الأكاديميين" if is_institution_viewer else "المهنيين"
+    if is_admin:
+        page_title = "دليل الكوادر (المهنيين والأكاديميين)"
+    elif is_institution_viewer:
+        page_title = "الأكاديميين"
+    else:
+        page_title = "المهنيين"
 
     return render(
         request, "accounts/worker_list.html",
@@ -796,7 +816,7 @@ def profile_detail(request, username):
     ):
         messages.error(request, "ملفات العمال بتفاصيلها للمشتركين — اشترك لفتح الملفات والتواصل.")
         return redirect("jobs:subscription_plans")
-    return render(request, "accounts/profile_detail.html", {"profile_user": profile_user})
+    return render(request, "accounts/profile_detail.html", {"profile_user": profile_user, "ratings": _Rating.objects.filter(to_user=profile_user).select_related("from_user")})
 
 
 @login_required
@@ -942,42 +962,142 @@ def fix_verification(request):
 
 @staff_member_required
 def admin_dashboard(request):
+    import uuid
     from .models import Profession, Specialization, InstitutionType, ShopActivity, ActivityRole, User, WorkerProfile, ShopProfile, InstitutionProfile
     from jobs.models import Job, Application, DirectJobSeekRequest
 
-    total_users = User.objects.count()
-    total_workers = User.objects.filter(role=User.Roles.WORKER).count()
-    total_professional = WorkerProfile.objects.filter(worker_type=WorkerProfile.WorkerType.PROFESSIONAL).count()
-    total_academic = WorkerProfile.objects.filter(worker_type=WorkerProfile.WorkerType.ACADEMIC).count()
-    total_shops = User.objects.filter(role=User.Roles.SHOP_OWNER).count()
-    total_institutions = User.objects.filter(role=User.Roles.INSTITUTION).count()
-    total_jobs = Job.objects.count()
-    total_open_jobs = Job.objects.filter(status=Job.Status.OPEN).count()
-    total_applications = Application.objects.count()
-    total_seek = DirectJobSeekRequest.objects.count()
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add_profession":
+            name = (request.POST.get("name") or "").strip()
+            icon = (request.POST.get("icon") or "").strip()
+            is_any_job = request.POST.get("is_any_job") in ("on", "true", "1")
+            related_ids = request.POST.getlist("related_professions")
 
-    professions = list(Profession.objects.annotate(c=Count("primary_workers")).order_by("-c", "name"))
-    specializations = list(Specialization.objects.annotate(c=Count("primary_academics")).order_by("-c", "name"))
-    institution_types = list(InstitutionType.objects.annotate(c=Count("institutions")).order_by("-c", "name"))
-    activities = list(ShopActivity.objects.annotate(c=Count("shops")).order_by("-c", "name"))
-    sub_jobs_total = ActivityRole.objects.count()
+            if not name:
+                messages.error(request, "يرجى كتابة اسم المهنة.")
+            elif Profession.objects.filter(name__iexact=name).exists():
+                messages.error(request, f"المهنة «{name}» موجودة بالفعل مسبقاً!")
+            else:
+                code = f"prof_{uuid.uuid4().hex[:12]}"
+                prof = Profession.objects.create(
+                    name=name,
+                    icon=icon,
+                    code=code,
+                    is_any_job=is_any_job,
+                    is_active=True,
+                )
+                if related_ids:
+                    prof.related_professions.set(related_ids)
+                cache.delete("admin_dashboard_metrics")
+                cache.delete("admin_profession_count_lookups")
+                messages.success(request, f"تمت إضافة المهنة «{prof.name}» بنجاح!")
+            return redirect("admin_dashboard")
 
-    context = {
-        "total_users": total_users,
-        "total_workers": total_workers,
-        "total_professional": total_professional,
-        "total_academic": total_academic,
-        "total_shops": total_shops,
-        "total_institutions": total_institutions,
-        "total_jobs": total_jobs,
-        "total_open_jobs": total_open_jobs,
-        "total_applications": total_applications,
-        "total_seek": total_seek,
-        "professions": professions,
-        "specializations": specializations,
-        "institution_types": institution_types,
-        "activities": activities,
-        "sub_jobs_total": sub_jobs_total,
-    }
+        elif action == "add_specialization":
+            name = (request.POST.get("name") or "").strip()
+            icon = (request.POST.get("icon") or "").strip()
+            description = (request.POST.get("description") or "").strip()
+
+            if not name:
+                messages.error(request, "يرجى كتابة اسم التخصص الأكاديمي.")
+            elif Specialization.objects.filter(name__iexact=name).exists():
+                messages.error(request, f"التخصص «{name}» موجود مسبقاً!")
+            else:
+                code = f"spec_{uuid.uuid4().hex[:12]}"
+                spec = Specialization.objects.create(
+                    name=name,
+                    icon=icon,
+                    code=code,
+                    description=description,
+                    is_active=True,
+                )
+                cache.delete("admin_dashboard_metrics")
+                messages.success(request, f"تمت إضافة التخصص الأكاديمي «{spec.name}» بنجاح!")
+            return redirect("admin_dashboard")
+
+    cache_key = "admin_dashboard_metrics"
+    context = cache.get(cache_key)
+    if context is None:
+        from django.db.models import Q
+
+        user_aggs = User.objects.aggregate(
+            total_users=Count("id"),
+            total_workers=Count("id", filter=Q(role=User.Roles.WORKER)),
+            total_shops=Count("id", filter=Q(role=User.Roles.SHOP_OWNER)),
+            total_institutions=Count("id", filter=Q(role=User.Roles.INSTITUTION)),
+            pending_verifications=Count("id", filter=Q(verification_status=User.VerificationStatus.PENDING)),
+        )
+        worker_aggs = WorkerProfile.objects.aggregate(
+            total_professional=Count("id", filter=Q(worker_type=WorkerProfile.WorkerType.PROFESSIONAL)),
+            total_academic=Count("id", filter=Q(worker_type=WorkerProfile.WorkerType.ACADEMIC)),
+        )
+        job_aggs = Job.objects.aggregate(
+            total_jobs=Count("id"),
+            total_open_jobs=Count("id", filter=Q(status=Job.Status.OPEN)),
+        )
+
+        total_applications = Application.objects.count()
+        total_seek = DirectJobSeekRequest.objects.count()
+
+        professions = list(
+            Profession.objects.prefetch_related("related_professions")
+            .annotate(c=Count("primary_workers"))
+            .order_by("-is_any_job", "-c", "name")
+        )
+        any_job_professions_count = sum(1 for p in professions if p.is_any_job)
+        all_active_professions = sorted([p for p in professions if p.is_active], key=lambda x: x.name)
+
+        specializations = list(Specialization.objects.annotate(c=Count("primary_academics")).order_by("-c", "name"))
+        institution_types = list(InstitutionType.objects.annotate(c=Count("institutions")).order_by("-c", "name"))
+        activities = list(ShopActivity.objects.annotate(c=Count("shops")).order_by("-c", "name"))
+        sub_jobs_total = ActivityRole.objects.count()
+
+        context = {
+            "total_users": user_aggs["total_users"] or 0,
+            "total_workers": user_aggs["total_workers"] or 0,
+            "total_professional": worker_aggs["total_professional"] or 0,
+            "total_academic": worker_aggs["total_academic"] or 0,
+            "total_shops": user_aggs["total_shops"] or 0,
+            "total_institutions": user_aggs["total_institutions"] or 0,
+            "total_jobs": job_aggs["total_jobs"] or 0,
+            "total_open_jobs": job_aggs["total_open_jobs"] or 0,
+            "total_applications": total_applications,
+            "total_seek": total_seek,
+            "pending_verifications": user_aggs["pending_verifications"] or 0,
+            "any_job_professions_count": any_job_professions_count,
+            "professions": professions,
+            "all_active_professions": all_active_professions,
+            "specializations": specializations,
+            "institution_types": institution_types,
+            "activities": activities,
+            "sub_jobs_total": sub_jobs_total,
+        }
+        cache.set(cache_key, context, 60)
+
     return render(request, "admin/dashboard.html", context)
 
+
+
+@login_required
+def rate_user(request, username):
+    from django.shortcuts import get_object_or_404, redirect
+    from django.contrib import messages
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    target = get_object_or_404(User, username=username)
+    if target == request.user:
+        messages.error(request, "لا يمكنك تقييم نفسك")
+        return redirect("accounts:profile_detail", username=username)
+    if request.method == "POST":
+        form = RatingForm(request.POST)
+        if form.is_valid():
+            r = form.save(commit=False)
+            r.from_user = request.user
+            r.to_user = target
+            r.save()
+            messages.success(request, "تم حفظ التقييم")
+            return redirect("accounts:profile_detail", username=username)
+    else:
+        form = RatingForm()
+    return render(request, "accounts/rate_user.html", {"form": form, "target": target})

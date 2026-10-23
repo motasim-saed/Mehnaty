@@ -4,12 +4,12 @@
     
     <div class="footer-grid-simple">
       <div class="footer-brand-info">
-        <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'home' %}{% endif %}" class="brand-logo-simple">
-          <span class="brand-icon"></span>
-          <span class="brand-title">مِهنَتي</span>
+        <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'home' %}{% endif %}" class="brand-logo-simple" aria-label="مهنتي">
+          <span class="brand-icon"><img src="/static/images/mehnaty.jpg" alt="مهنتي"></span>
+          <span class="brand-title">مهنتي</span>
         </a>
         <p class="footer-desc">
-          المنصة العربية الموثوقة للربط المباشر بين الكفاءات والمهنيين وأصحاب المحلات والمؤسسات التعليمية والأعمال.
+          المنصة اليمنية الموثوقة للربط المباشر بين الكفاءات والمهنيين وأصحاب المحلات والمؤسسات التعليمية والأعمال.
         </p>
       </div>
 

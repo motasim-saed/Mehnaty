@@ -1,9 +1,9 @@
 {% if user.is_authenticated and subscription_info %}
-<div class="user-sub-unified-banner" style="padding:.75rem 1.2rem; background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%); border:1.5px solid #bfdbfe; border-radius:14px; margin-bottom:1.4rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.6rem; box-shadow:0 2px 8px rgba(37,99,235,.06);">
-  <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;">
-    <span style="font-size:1.25rem;">{% if subscription_info.has_quota %}⭐{% else %}⚠️{% endif %}</span>
-    <span style="font-size:.92rem;font-weight:800;color:#1e3a8a;">{{ subscription_info.plan_name }}</span>
-    <span style="font-size:.78rem;font-weight:700;padding:.22rem .65rem;border-radius:99px; {% if subscription_info.has_quota %}background:#dcfce7;color:#15803d;border:1px solid #86efac;{% else %}background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;{% endif %}">
+<div class="user-sub-unified-banner">
+  <div>
+    <span>{% if subscription_info.has_quota %}⭐{% else %}⚠️{% endif %}</span>
+    <span>{{ subscription_info.plan_name }}</span>
+    <span>
       {% if subscription_info.is_active and subscription_info.remaining_days %}
         {{ subscription_info.remaining_days }} يوم متبقي
       {% elif subscription_info.has_quota %}
@@ -19,7 +19,7 @@
       {% endif %}
     </span>
   </div>
-  <a href="{% url 'jobs:subscription_plans' %}" style="display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .95rem;font-size:.82rem;font-weight:800;background:var(--primary);color:#fff!important;border-radius:10px;text-decoration:none;transition:all .2s;box-shadow:0 2px 8px rgba(37,99,235,.25);white-space:nowrap;">
+  <a href="{% url 'jobs:subscription_plans' %}">
     باقات الاشتراك ←
   </a>
 </div>

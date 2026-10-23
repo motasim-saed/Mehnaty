@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
-{% block title %}طلبات الباحثين — مِهنَتي{% endblock %}
+{% block title %}الطلبات   — مِهنَتي {% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h2> طلبات الباحثين عن عمل</h2>
+    <h2> طلبات  عن عمل</h2>
     <p>كل من طلب نشاطك التجاري يصلك هنا — راجع ملفه ثم تواصل أو وظّف أو أغلق</p>
   </div>
   <div class="flex-gap">
@@ -38,7 +38,7 @@
           {% if r.status == 'pending' %}
             <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_decision' r.pk 'contact' %}"> تواصل</a>
           {% endif %}
-          <a class="btn btn-green btn-sm" href="{% url 'jobs:seek_decision' r.pk 'hire' %}"> توظيف</a>
+          <a class="btn btn-green btn-sm" href="{% url 'jobs:seek_decision' r.pk 'hire' %}"> قبول</a>
           <a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_decision' r.pk 'close' %}">إغلاق</a>
         </div>
       </article>

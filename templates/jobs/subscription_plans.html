@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}باقات الاشتراك والأسعار — مِهنَتي{% endblock %}
+{% block title %}باقات الاشتراك  — مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="plans-wrapper">
@@ -115,7 +115,7 @@
 
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
-            <span class="plan-target-label">مخصصة للمهنيين والحرفيين والأكاديميين</span>
+            <span class="plan-target-label">مخصصة للمهنيين  والأكاديميين</span>
           </div>
 
           <div class="plan-pricing-box">
@@ -154,7 +154,7 @@
           </ul>
 
           {% if user.is_authenticated %}
-            <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967770000000' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}" 
+            <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}" 
                target="_blank" 
                rel="noopener" 
                class="btn-plan-subscribe btn-plan-primary">

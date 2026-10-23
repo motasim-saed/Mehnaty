@@ -1,8 +1,147 @@
 {% extends 'base.html' %}
-{% block title %}الوظائف المتاحة — مِهنَتي{% endblock %}
+{% load static %}
+{% block title %}{% if is_admin_viewer or user.is_staff or user.is_superuser %}إدارة الوظائف — مِهنَتي{% else %}الوظائف المتاحة — مِهنَتي{% endif %}{% endblock %}
+
+{% block extra_head %}
+{% if is_admin_viewer or user.is_staff or user.is_superuser %}
+<link rel="stylesheet" href="{% static 'css/admin-jobs.css' %}?v=1.1">
+{% endif %}
+{% endblock %}
+
 {% block content %}
 
-{% if user.role == 'worker' %}
+{% if is_admin_viewer or user.is_staff or user.is_superuser %}
+<!-- واجهة مدير النظام: استعراض جميع الوظائف المنشورة مع تصنيف الحالات -->
+<div class="admin-jobs-wrapper">
+  <div class="admin-jobs-header">
+    <div>
+      <h1 class="admin-jobs-title">
+        <span>💼</span>
+        <span>جميع الوظائف المنشورة في المنصة</span>
+      </h1>
+      <p class="admin-jobs-desc">
+        استعراض وإدارة جميع الوظائف المنشورة في المشروع وتتبع الحالات: الوظائف الجديدة، التي تم التقديم عليها، والمغلقة.
+      </p>
+    </div>
+    <div class="admin-jobs-actions">
+      <a href="{% url 'admin:jobs_job_changelist' %}" class="btn-admin-action white" title="إدارة الوظائف في لوحة دجانجو">
+        <i class="fa-solid fa-sliders"></i> لوحة تحكم دجانجو
+      </a>
+     
+    </div>
+  </div>
+
+  <!-- التصفية والبحث -->
+  <div class="admin-jobs-filters">
+    <form method="get" class="admin-search-form">
+      {% if tab %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
+      <input type="text" name="q" value="{{ q|default:'' }}" class="admin-search-input" placeholder="ابحث بالعنوان، الوصف، المدينة، النشاط، أو اسم صاحب العمل...">
+      <button type="submit" class="admin-search-btn">
+        <i class="fa-solid fa-magnifying-glass"></i> بحث
+      </button>
+      {% if q %}
+        <a href="?{% if tab %}tab={{ tab }}{% endif %}" class="btn-admin-action" style="background:#f1f5f9; color:#475569;">إلغاء البحث</a>
+      {% endif %}
+    </form>
+
+    <!-- تبويبات الحالات -->
+    <div class="admin-jobs-tabs">
+      <a href="?tab=all{% if q %}&q={{ q }}{% endif %}" class="admin-tab-pill {% if not tab or tab == 'all' %}active{% endif %}">
+        <span>📋 جميع الوظائف</span>
+        <span class="admin-tab-count">{{ counts.all }}</span>
+      </a>
+      <a href="?tab=new{% if q %}&q={{ q }}{% endif %}" class="admin-tab-pill {% if tab == 'new' %}active{% endif %}">
+        <span>🆕 الوظائف الجديدة</span>
+        <span class="admin-tab-count">{{ counts.new }}</span>
+      </a>
+      <a href="?tab=applied{% if q %}&q={{ q }}{% endif %}" class="admin-tab-pill {% if tab == 'applied' %}active{% endif %}">
+        <span>📥 تم التقديم لها</span>
+        <span class="admin-tab-count">{{ counts.applied }}</span>
+      </a>
+      <a href="?tab=closed{% if q %}&q={{ q }}{% endif %}" class="admin-tab-pill {% if tab == 'closed' %}active{% endif %}">
+        <span>🔒 الوظائف المغلقة</span>
+        <span class="admin-tab-count">{{ counts.closed }}</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- عرض الوظائف -->
+  {% if jobs %}
+    <div class="admin-jobs-grid">
+      {% for job in jobs %}
+        <article class="admin-job-card">
+          <div class="admin-job-card-top">
+            <h2 class="admin-job-title">
+              <a href="{% url 'jobs:job_detail' job.pk %}">{{ job.title }}</a>
+            </h2>
+            <span class="status-pill {{ job.status }}">{{ job.get_status_display }}</span>
+          </div>
+
+          <div class="admin-job-employer">
+            <span class="admin-job-employer-icon">
+              {% if job.shop_owner.shop_profile %}🏪{% elif job.shop_owner.institution_profile %}🏫{% else %}🏢{% endif %}
+            </span>
+            <div>
+              <div class="admin-job-employer-name">
+                {% if job.shop_owner.shop_profile %}
+                  {{ job.shop_owner.shop_profile.shop_name }}
+                {% elif job.shop_owner.institution_profile %}
+                  {{ job.shop_owner.institution_profile.institution_name }}
+                {% else %}
+                  {{ job.shop_owner.display_name }}
+                {% endif %}
+              </div>
+              <div class="admin-job-employer-sub">
+                {{ job.shop_owner.get_role_display }} • {{ job.city|default:"غير محدد" }}{% if job.district %} - {{ job.district }}{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-job-tags">
+            {% if job.activity %}
+              <span class="admin-job-tag">{{ job.activity.icon|default:"🏢" }} {{ job.activity.name }}</span>
+            {% endif %}
+            {% if job.activity_role %}
+              <span class="admin-job-tag">👷 {{ job.activity_role.name }}</span>
+            {% endif %}
+            {% if job.profession_required %}
+              <span class="admin-job-tag">🛠️ {{ job.profession_required.name }}</span>
+            {% endif %}
+            <span class="admin-job-tag apps-badge {% if job.apps_count > 0 %}has-apps{% endif %}">
+              👥 {{ job.apps_count }} متقدم
+            </span>
+          </div>
+
+          <div class="admin-job-card-foot">
+            <span class="admin-job-date">📅 {{ job.created_at|date:"Y/m/d H:i" }}</span>
+            <div class="admin-job-actions">
+              <a href="{% url 'jobs:job_detail' job.pk %}" class="btn-card-action view" title="عرض تفاصيل الوظيفة">
+                <i class="fa-solid fa-eye"></i> التفاصيل
+              </a>
+              {% if job.apps_count > 0 %}
+                <a href="{% url 'jobs:received_applications' job.pk %}" class="btn-card-action apps" title="عرض المتقدمين">
+                  <i class="fa-solid fa-users"></i> المتقدمين ({{ job.apps_count }})
+                </a>
+              {% endif %}
+              <a href="{% url 'admin:jobs_job_change' job.pk %}" class="btn-card-action edit" title="تعديل باللوحة">
+                <i class="fa-solid fa-pen"></i> تعديل
+              </a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="admin-jobs-empty">
+      <div class="admin-jobs-empty-icon">💼</div>
+      <h3>لا توجد وظائف مطابقة لهذا التصنيف</h3>
+      <p style="color:#64748b; font-size:0.95rem;">لم يتم العثور على أي إعلان وظيفي في هذا القسم أو باستخدام عبارة البحث الحالية.</p>
+      <a href="?tab=all" class="btn btn-outline btn-sm">عرض جميع الوظائف</a>
+    </div>
+  {% endif %}
+</div>
+
+{% elif user.role == 'worker' %}
 
 <div class="jl-wrap">
   {# بانر الاشتراك الموحد #}

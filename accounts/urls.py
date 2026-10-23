@@ -30,5 +30,6 @@ urlpatterns = [
     path("shops/", views.shop_list, name="shop_list"),  # للعمال فقط
     path("workers/", views.worker_list, name="worker_list"),  # لأصحاب المحلات والمؤسسات
     path("u/<str:username>/", views.profile_detail, name="profile_detail"),
+    path("u/<str:username>/rate/", views.rate_user, name="rate_user"),
     path("api/", include(router.urls)),
 ]

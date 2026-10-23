@@ -8,14 +8,18 @@
   <header class="directory-header">
     <div>
       <h1 class="directory-header-title">
-        {% if is_institution_viewer %}
+        {% if user.is_staff or user.is_superuser %}
+          دليل الكوادر الشامل (المهنيين والأكاديميين)
+        {% elif is_institution_viewer %}
           دليل الأكاديميين
         {% else %}
           دليل المهنيين
         {% endif %}
       </h1>
       <p class="directory-header-desc">
-        {% if employer_scope_name %}
+        {% if user.is_staff or user.is_superuser %}
+          استعراض وإدارة جميع الكوادر المسجلة في المنصة بمختلف المهن والتخصصات
+        {% elif employer_scope_name %}
           يعرض الكوادر المتوافقة مع {% if is_institution_viewer %}نوع مؤسستك{% else %}نشاط محلك{% endif %}:
           <strong>{{ employer_scope_name }}</strong>
         {% else %}
@@ -27,7 +31,9 @@
     <div>
       <span class="directory-header-badge">
         <span>{{ workers|length }}</span>
-        {% if is_institution_viewer %}
+        {% if user.is_staff or user.is_superuser %}
+          <span>كادر مسجل</span>
+        {% elif is_institution_viewer %}
           <span> أكاديمي متاح</span>
         {% else %}
           <span>مهني متاح</span>

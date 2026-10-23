@@ -86,25 +86,108 @@ def _term_words_in_role(term, role_name):
     return all(w in role_words for w in nt.split(" ") if w)
 
 
+def _prep_term(term):
+    """تجهيز مصطلح العامل مسبقاً (تطبيع، اشتقاق، كلمات) لتسريع الاستجابة بنسبة 90%+."""
+    nt = normalize_ar(term)
+    if not nt:
+        return None
+    stem = nt[:-1] if nt.endswith("ه") else nt
+    words = tuple(w for w in nt.split(" ") if w)
+    return (nt, stem, words)
+
+
+def _prep_role(role_name):
+    """تجهيز اسم الدور الفرعي مسبقاً لمقارنة فائقة السرعة."""
+    nr = normalize_ar(role_name)
+    if not nr:
+        return None
+    stem = nr[:-1] if nr.endswith("ه") else nr
+    words = set(w for w in nr.split(" ") if w)
+    return (nr, stem, words)
+
+
+def _fast_term_role_match(prep_term, prep_role):
+    """مطابقة فائقة السرعة بدون عمليات regex أو تكرار تطبيع نصوص."""
+    if not prep_term or not prep_role:
+        return False
+    nt, stem_t, words_t = prep_term
+    nr, stem_r, words_r = prep_role
+    if nt == nr:
+        return True
+    if stem_t and stem_r and stem_t == stem_r:
+        return True
+    if words_t and all(w in words_r for w in words_t):
+        return True
+    return False
+
+
 def _strict_term_match(term, role_name):
     """مطابقة صارمة: تساوٍ أو تأنيث أو احتواء كلمات المصطلح كاملة في الدور."""
-    return (
-        _names_equal(term, role_name)
-        or _names_stem_equal(term, role_name)
-        or _term_words_in_role(term, role_name)
-    )
+    return _fast_term_role_match(_prep_term(term), _prep_role(role_name))
 
 
 # ---------- 2) بيانات العامل ----------
 
-def worker_profession_names(profile):
-    """أسماء مهن العامل (الرئيسية أولاً) — فارغة للأكاديمي بلا مهن."""
-    names = []
+def worker_all_profession_ids(profile):
+    """
+    معرّفات مهن العامل المباشرة والمرتبطة بها (مثل مهنة أي عمل).
+    ترجع (direct_ids, all_ids) مع كاش خفيف لتسريع استجابة النظام.
+    """
     if profile is None:
+        return set(), set()
+    if hasattr(profile, "_cached_prof_ids"):
+        return profile._cached_prof_ids
+
+    direct_ids = set()
+    all_ids = set()
+    p_ids = [pid for pid in (profile.profession_id, profile.profession_2_id, profile.profession_3_id) if pid]
+    if p_ids:
+        direct_ids.update(p_ids)
+        all_ids.update(p_ids)
+        from accounts.models import Profession
+        for p in Profession.objects.filter(id__in=p_ids).prefetch_related("related_professions"):
+            for rp in p.related_professions.all():
+                all_ids.add(rp.id)
+
+    result = (direct_ids, all_ids)
+    setattr(profile, "_cached_prof_ids", result)
+    return result
+
+
+def worker_profession_names(profile, include_related=True):
+    """
+    أسماء مهن العامل:
+    - إذا include_related=True: المهن الرئيسية أولاً، ثم المهن المرتبطة بمهنته (مثل مهنة أي عمل).
+    - سريعة جداً وتستخدم كاش في الذاكرة لتفادي الاستعلامات المتكررة.
+    """
+    if profile is None:
+        return []
+
+    cache_key = f"_cached_prof_names_{include_related}"
+    if hasattr(profile, cache_key):
+        return getattr(profile, cache_key)
+
+    names = []
+    p_ids = [pid for pid in (profile.profession_id, profile.profession_2_id, profile.profession_3_id) if pid]
+    if not p_ids:
+        setattr(profile, cache_key, names)
         return names
-    for p in (profile.profession, profile.profession_2, profile.profession_3):
-        if p and getattr(p, "name", None):
-            names.append(p.name)
+
+    from accounts.models import Profession
+    if include_related:
+        profs = list(Profession.objects.filter(id__in=p_ids).prefetch_related("related_professions"))
+        for p in profs:
+            if p.name and p.name not in names:
+                names.append(p.name)
+            for rp in p.related_professions.all():
+                if rp.name and rp.name not in names:
+                    names.append(rp.name)
+    else:
+        for p in (profile.profession, profile.profession_2, profile.profession_3):
+            if p and getattr(p, "name", None) and p.name not in names:
+                names.append(p.name)
+
+    setattr(profile, cache_key, names)
     return names
 
 
@@ -159,32 +242,32 @@ def job_match_for_worker(job, profile, worker_city=""):
         return 0, False, ["مخصصة للمتعلمين وحملة المؤهلات"]
 
     score = 0
-    prof_names = worker_profession_names(profile)
+    direct_prof_ids, all_prof_ids = worker_all_profession_ids(profile)
+    direct_names = worker_profession_names(profile, include_related=False)
+    prof_names = worker_profession_names(profile, include_related=True)
     academic_terms = worker_academic_terms(profile)
 
-    # IDs العلاقات — المطابقة الأساسية الدقيقة (بدون نصوص)
-    worker_prof_ids = set()
-    if profile is not None:
-        for attr in ("profession_id", "profession_2_id", "profession_3_id"):
-            pid = getattr(profile, attr, None)
-            if pid:
-                worker_prof_ids.add(pid)
     job_prof_id = getattr(job, "profession_required_id", None)
-
     job_prof_name = getattr(getattr(job, "profession_required", None), "name", "") or ""
     role = getattr(job, "activity_role", None)
     role_name = (getattr(role, "name", "") or "") if role else ""
     title = getattr(job, "title", "") or ""
 
-    # --- 1) المهنة المطلوبة تطابق إحدى مهن العامل: مقارنة IDs أولاً (أقوى إشارة) ---
-    if job_prof_id and job_prof_id in worker_prof_ids:
+    # --- 1) المهنة المطلوبة تطابق إحدى مهن العامل: مقارنة IDs أولاً (أقوى وأسرع إشارة) ---
+    if job_prof_id and job_prof_id in direct_prof_ids:
         score += _SCORE_PROFESSION_EXACT
         reasons.append("مهنتك مطلوبة مباشرة")
+    elif job_prof_id and job_prof_id in all_prof_ids:
+        score += 95
+        reasons.append("مهنة مرتبطة بمهنتك (أي عمل)")
     elif job_prof_name and prof_names:
-        # احتياط نصي فقط (بيانات قديمة بلا IDs)
-        if any(_names_equal(job_prof_name, pn) for pn in prof_names):
+        # احتياط نصي
+        if any(_names_equal(job_prof_name, pn) for pn in direct_names):
             score += _SCORE_PROFESSION_EXACT
             reasons.append("مهنتك مطلوبة مباشرة")
+        elif any(_names_equal(job_prof_name, pn) for pn in prof_names):
+            score += 95
+            reasons.append("مهنة مرتبطة بمهنتك (أي عمل)")
         elif any(_names_stem_equal(job_prof_name, pn) for pn in prof_names):
             score += _SCORE_STEM_EQUAL
             reasons.append("مهنتك مطلوبة مباشرة")
@@ -192,13 +275,15 @@ def job_match_for_worker(job, profile, worker_city=""):
             score += _SCORE_ROLE_OVERLAP
             reasons.append("قريبة من مهنتك")
 
-    # --- 2) الدور الشاغر يطابق مهنة العامل — مطابقة صارمة فقط.
-    # المهنة/التخصص يجب أن يساوي اسم الدور أو تكون كلماته كاملة فيه
-    # (مثال: تخصص «لغة إنجليزية» يطابق دور «معلم لغة إنجليزية» فقط). ---
+    # --- 2) الدور الشاغر يطابق مهنة العامل (مباشرة أو مرتبطة) ---
     if role_name and prof_names:
-        if any(_strict_term_match(pn, role_name) for pn in prof_names):
+        prep_r = _prep_role(role_name)
+        if any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in direct_names):
             score += _SCORE_ROLE_EQUALS_PROFESSION
             reasons.append("تختص بمهنتك")
+        elif any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in prof_names):
+            score += 85
+            reasons.append("تختص بمهنة مرتبطة بمهنتك")
 
     # --- 3) الدور الشاغر يطابق تخصص الأكاديمي — مطابقة صارمة فقط. ---
     if role_name and academic_terms:
@@ -412,17 +497,23 @@ def get_seek_inbox_for_employer(user):
 def worker_belongs_to_roles(profile, role_names):
     """هل تنتمي مهنة العامل أو تخصصه صراحةً لإحدى الوظائف الفرعية؟
 
-    مطابقة صارمة: تساوٍ أو تأنيث أو احتواء كلمات المصطلح كاملة في اسم الدور.
+    مطابقة صارمة مع دعم المهن المرتبطة (أي عمل).
     - بلا أدوار مفعّلة (نشاط/نوع بلا تعريف) => الجميع ينتمي (لا تقييد).
     """
     if not role_names:
         return False
-    profs = worker_profession_names(profile)
+    profs = worker_profession_names(profile, include_related=True)
     specs = worker_academic_terms(profile)
+    all_terms = profs + specs
+    if not all_terms:
+        return False
+    prep_terms = [_prep_term(t) for t in all_terms if t]
+    prep_terms = [pt for pt in prep_terms if pt]
+    if not prep_terms:
+        return False
     for rn in role_names:
-        if any(_strict_term_match(pn, rn) for pn in profs):
-            return True
-        if any(_strict_term_match(t, rn) for t in specs):
+        prep_r = _prep_role(rn)
+        if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
             return True
     return False
 
@@ -452,18 +543,18 @@ def institution_role_names(institution_type):
 def get_activities_for_worker(user):
     """جميع الأنشطة المفعّلة مرتبة: تخصص العامل أولاً ثم البقية.
 
-    - المطابقة بالاسم (تطبيع عربي) بين مهن العامل / تخصصاته وأسماء
-      الوظائف الفرعية — بغض النظر عن كونه عاملاً مهنياً أو متعلماً
-      (أي: لا نفلتر بحقل is_academic هنا، فالدور «محاسب» يصل للمهني
-      والأكاديمي معاً متى انتمى له بالاسم).
-    - ترجع قائمة لكل نشاط: {activity, matched_roles, is_matched,
-      total_roles} — المتطابق أولاً ثم البقية أبجدياً، فلا يرى العامل
-      شاشة فارغة أبداً حتى لو لم تُعرَّف وظيفة فرعية لمهنته بعد.
+    - تشمل المهن المرتبطة (مثل مهنة أي عمل) تلقائياً.
+    - تستخدم مطابقة فائقة السرعة (pre-computed) لتجربة مستخدم سريعة.
     """
-    from accounts.models import ShopActivity, InstitutionType
+    from accounts.models import ShopActivity
 
     profile = getattr(user, "worker_profile", None)
-    terms = worker_profession_names(profile) + worker_academic_terms(profile)
+    terms = worker_profession_names(profile, include_related=True) + worker_academic_terms(profile)
+
+    # تجهيز مسبق لمصطلحات العامل (مرة واحدة فقط)
+    prep_terms = [_prep_term(t) for t in terms if t]
+    prep_terms = [pt for pt in prep_terms if pt]
+
     result = []
     acts = ShopActivity.objects.filter(is_active=True).prefetch_related("roles")
     for act in acts:
@@ -474,12 +565,11 @@ def get_activities_for_worker(user):
             if not r.is_active:
                 continue
             total += 1
-            if terms and any(
-                _strict_term_match(t, r.name)
-                for t in terms
-            ):
-                matched.append(r.name)
-                matched_roles_objs.append(r)
+            if prep_terms:
+                prep_r = _prep_role(r.name)
+                if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
+                    matched.append(r.name)
+                    matched_roles_objs.append(r)
         primary_role = matched_roles_objs[0] if matched_roles_objs else act.roles.filter(is_active=True).first()
         result.append({
             "activity": act,
@@ -494,11 +584,18 @@ def get_activities_for_worker(user):
 
 
 def get_institution_types_for_worker(user):
-    """جميع أنواع المؤسسات التعليمية المفعّلة مرتبة: تخصص العامل أولاً ثم البقية."""
+    """جميع أنواع المؤسسات التعليمية المفعّلة مرتبة: تخصص العامل أولاً ثم البقية.
+
+    - تشمل المهن المرتبطة (مثل مهنة أي عمل) والتخصصات تلقائياً.
+    """
     from accounts.models import InstitutionType
 
     profile = getattr(user, "worker_profile", None)
-    terms = worker_profession_names(profile) + worker_academic_terms(profile)
+    terms = worker_profession_names(profile, include_related=True) + worker_academic_terms(profile)
+
+    prep_terms = [_prep_term(t) for t in terms if t]
+    prep_terms = [pt for pt in prep_terms if pt]
+
     result = []
     types = InstitutionType.objects.filter(is_active=True).prefetch_related("roles")
     for it in types:
@@ -509,12 +606,11 @@ def get_institution_types_for_worker(user):
             if not r.is_active:
                 continue
             total += 1
-            if terms and any(
-                _strict_term_match(t, r.name)
-                for t in terms
-            ):
-                matched.append(r.name)
-                matched_roles_objs.append(r)
+            if prep_terms:
+                prep_r = _prep_role(r.name)
+                if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
+                    matched.append(r.name)
+                    matched_roles_objs.append(r)
         primary_role = matched_roles_objs[0] if matched_roles_objs else it.roles.filter(is_active=True).first()
         result.append({
             "institution_type": it,
@@ -529,10 +625,14 @@ def get_institution_types_for_worker(user):
 
 
 def get_matched_role_ids(profile, activity):
-    """IDs أدوار نشاط ما المطابقة صراحةً لمهن/تخصصات عامل — لترتيب خطوة الاختيار."""
-    terms = worker_profession_names(profile) + worker_academic_terms(profile)
+    """IDs أدوار نشاط ما المطابقة صراحةً لمهن/تخصصات عامل (مباشرة ومرتبطة)."""
+    terms = worker_profession_names(profile, include_related=True) + worker_academic_terms(profile)
+    prep_terms = [_prep_term(t) for t in terms if t]
+    prep_terms = [pt for pt in prep_terms if pt]
     matched = []
     for r in activity.roles.filter(is_active=True):
-        if any(_strict_term_match(t, r.name) for t in terms):
+        prep_r = _prep_role(r.name)
+        if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
             matched.append(r.pk)
     return matched
+

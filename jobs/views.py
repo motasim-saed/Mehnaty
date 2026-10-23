@@ -11,7 +11,68 @@ from .services import get_jobs_for_worker, job_match_for_worker
 
 @login_required
 def job_list(request):
-    """العامل: وظائف تخصصه ومهنته فقط — صاحب العمل: وظائفه فقط."""
+    """
+    - الأدمن: جميع الوظائف المنشورة في المشروع كامل مع تصنيف (الجديدة، تم التقديم لها، المغلقة، الكل).
+    - العامل: وظائف تخصصه ومهنته فقط.
+    - صاحب العمل: وظائفه فقط.
+    """
+    if request.user.is_staff or request.user.is_superuser:
+        from django.db.models import Count, Q
+
+        status_tab = request.GET.get("tab", "all").strip()
+        q_search = request.GET.get("q", "").strip()
+
+        base_jobs = Job.objects.select_related(
+            "shop_owner",
+            "shop_owner__shop_profile",
+            "shop_owner__institution_profile",
+            "activity",
+            "activity_role",
+            "profession_required",
+        ).annotate(
+            apps_count=Count("applications")
+        ).order_by("-created_at")
+
+        if q_search:
+            base_jobs = base_jobs.filter(
+                Q(title__icontains=q_search)
+                | Q(description__icontains=q_search)
+                | Q(city__icontains=q_search)
+                | Q(district__icontains=q_search)
+                | Q(activity_role__name__icontains=q_search)
+                | Q(profession_required__name__icontains=q_search)
+                | Q(shop_owner__full_name__icontains=q_search)
+                | Q(shop_owner__username__icontains=q_search)
+            )
+
+        counts = base_jobs.aggregate(
+            all=Count("id"),
+            new=Count("id", filter=Q(status=Job.Status.OPEN, apps_count=0)),
+            applied=Count("id", filter=Q(apps_count__gt=0) | Q(status=Job.Status.IN_PROGRESS)),
+            closed=Count("id", filter=Q(status__in=[Job.Status.DONE, Job.Status.CLOSED])),
+        )
+
+        if status_tab == "new":
+            filtered_jobs = base_jobs.filter(status=Job.Status.OPEN, apps_count=0)
+        elif status_tab == "applied":
+            filtered_jobs = base_jobs.filter(Q(apps_count__gt=0) | Q(status=Job.Status.IN_PROGRESS))
+        elif status_tab == "closed":
+            filtered_jobs = base_jobs.filter(status__in=[Job.Status.DONE, Job.Status.CLOSED])
+        else:
+            filtered_jobs = base_jobs
+
+        return render(
+            request,
+            "jobs/job_list.html",
+            {
+                "is_admin_viewer": True,
+                "jobs": filtered_jobs,
+                "tab": status_tab,
+                "counts": counts,
+                "q": q_search,
+            },
+        )
+
     if request.user.is_worker():
         annotated = [r for r in get_jobs_for_worker(request.user) if r["is_match"]]
         matched_count = len(annotated)

@@ -2,14 +2,16 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.http import JsonResponse
+from django.shortcuts import redirect
 from django.urls import include, path
 
 from accounts.views import home, admin_dashboard
 
 urlpatterns = [
     path(".well-known/appspecific/com.chrome.devtools.json", lambda r: JsonResponse({})),
-    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),
-    path("admin/", admin.site.urls),
+    path("supermehnaty/dashboard/", admin_dashboard, name="admin_dashboard"),
+    path("supermehnaty/", admin.site.urls),
+    path("admin/", lambda r: redirect("admin:index")),
     path("", home, name="home"),
     path("accounts/", include("accounts.urls")),
     path("jobs/", include("jobs.urls")),

@@ -209,21 +209,44 @@
     </section>
     {% endif %}
 
-    {# ===== البطاقة والتوثيق (مشترك) ===== #}
+    {# ===== الصورة الشخصية والبطاقة والتوثيق (مشترك) ===== #}
     <section class="form-section">
       <div class="section-title-wrap">
-        <h3> البطاقة الشخصية والتوثيق <span class="req danger-text">*</span></h3>
-        <!-- <p class="sec-hint">تُستخدم للتوثيق فقط — تُضغط تلقائياً إلى WebP.</p> -->
+        <h3> الصورة الشخصية والبطاقة والتوثيق <span class="req danger-text">*</span></h3>
+        <p class="sec-hint">تُضغط الصور تلقائياً لصيغة WebP لتسريع التحميل وحفظ الحجم.</p>
       </div>
-      <label class="upload-id-box" for="id_id_image">
-        <span class="upload-preview" id="idPreview">
-          <span class="upload-icon-circle"></span>
-          <span class="upload-main-text" > JPG / PNGاضغط هنا لرفع صورة البطاقة</span>
-          <!-- <span class="upload-sub-text"> — يُضغط تلقائياً إلى WebP</span> -->
-        </span>
-        {{ form.id_image }}
-      </label>
-      {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
+
+      <div class="photos-upload-grid">
+        <!-- الصورة الشخصية -->
+        <div class="upload-field-item">
+          <label class="upload-item-label">الصورة الشخصية <span class="badge-optional">(اختياري / مستحسن)</span></label>
+          <label class="upload-id-box upload-avatar-box" for="id_profile_picture">
+            <span class="upload-preview" id="profilePreview">
+              <span class="upload-icon-circle"><i class="fa-solid fa-camera"></i></span>
+              <span class="upload-main-text">اضغط لرفع صورتك الشخصية</span>
+              <span class="upload-sub-text">JPG / PNG / WEBP — تُضغط تلقائياً</span>
+            </span>
+            {{ form.profile_picture }}
+          </label>
+          {% if form.profile_picture.help_text %}<small class="helptext">{{ form.profile_picture.help_text }}</small>{% endif %}
+          {% if form.profile_picture.errors %}<div class="field-error">{{ form.profile_picture.errors }}</div>{% endif %}
+        </div>
+
+        <!-- صورة البطاقة الشخصية -->
+        <div class="upload-field-item">
+          <label class="upload-item-label">صورة البطاقة الشخصية <span class="req danger-text">*</span></label>
+          <label class="upload-id-box" for="id_id_image">
+            <span class="upload-preview" id="idPreview">
+              <span class="upload-icon-circle"><i class="fa-solid fa-id-card"></i></span>
+              <span class="upload-main-text">اضغط هنا لرفع صورة البطاقة</span>
+              <span class="upload-sub-text">JPG / PNG / WEBP — للتوثيق فقط</span>
+            </span>
+            {{ form.id_image }}
+          </label>
+          {% if form.id_image.help_text %}<small class="helptext">{{ form.id_image.help_text }}</small>{% endif %}
+          {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
+        </div>
+      </div>
       <div class="form-group mt-1">
         <label for="{{ form.national_id.id_for_label }}">{{ form.national_id.label }}</label>
         {{ form.national_id }}

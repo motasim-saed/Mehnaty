@@ -23,7 +23,7 @@
               <span>• {{ profile.all_professions|join:"، " }}</span>
             {% endif %}
           {% endif %}
-          {% if user.city %}<span>• 📍 {{ user.city }}</span>{% endif %}
+          {% if user.city %}<span>•  {{ user.city }}</span>{% endif %}
         {% endif %}
       </div>
     </div>
@@ -85,10 +85,10 @@
   <section>
     <div class="dash-section-head">
       <h2 class="dash-section-title">
-        <span>💼 الوظائف الشاغرة المطابقة لتخصصك</span>
+        <span>💼 الوظائف الشاغرة  لتخصصك</span>
         <span style="color: var(--primary); font-size: 0.95rem;">({{ matched_jobs_total }})</span>
       </h2>
-      <a href="{% url 'jobs:job_list' %}" class="dash-section-link">تصفح جميع الوظائف ←</a>
+      <a href="{% url 'jobs:job_list' %}" class="dash-section-link">تصفح  الوظائف ←</a>
     </div>
 
     {% if matched_jobs %}

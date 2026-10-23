@@ -447,6 +447,8 @@ class User(AbstractUser):
         }
 
     def get_role_display(self):
+        if self.is_superuser or self.is_staff:
+            return "مدير النظام"
         if self.role == self.Roles.WORKER:
             try:
                 wt = self.worker_profile.worker_type
@@ -465,6 +467,17 @@ class User(AbstractUser):
         if self.role == self.Roles.INSTITUTION and hasattr(self, "institution_profile") and self.institution_profile.institution_name:
             return self.institution_profile.institution_name
         return self.full_name or self.username
+
+    @property
+    def avatar_url(self):
+        """رابط الصورة الشخصية أو صورة المحل/المؤسسة إن وجدت."""
+        if hasattr(self, "worker_profile") and self.worker_profile and self.worker_profile.profile_picture:
+            return self.worker_profile.profile_picture.url
+        if hasattr(self, "shop_profile") and self.shop_profile and self.shop_profile.shop_image:
+            return self.shop_profile.shop_image.url
+        if hasattr(self, "institution_profile") and self.institution_profile and self.institution_profile.institution_image:
+            return self.institution_profile.institution_image.url
+        return ""
 
     class Meta:
         constraints = [
@@ -646,6 +659,8 @@ class Profession(models.Model):
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهنة")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
+    is_any_job = models.BooleanField(default=False, verbose_name="أي عمل (يربط بعدة مهن)")
+    related_professions = models.ManyToManyField("self", blank=True, symmetrical=False, verbose_name="المهن المرتبطة")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -655,6 +670,12 @@ class Profession(models.Model):
 
     def __str__(self):
         return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            import uuid
+            self.code = f"prof_{uuid.uuid4().hex[:12]}"
+        super().save(*args, **kwargs)
 
 
 class Specialization(models.Model):
@@ -673,6 +694,12 @@ class Specialization(models.Model):
 
     def __str__(self):
         return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            import uuid
+            self.code = f"spec_{uuid.uuid4().hex[:12]}"
+        super().save(*args, **kwargs)
 
 
 class ShopActivity(models.Model):
@@ -770,6 +797,34 @@ class ActivityRole(models.Model):
             return self.institution_type.name
         return "—"
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self.sync_profession_or_specialization()
+
+    def sync_profession_or_specialization(self):
+        """مزامنة تلقائية: يضمن وجود مهنة أو تخصص لكل وظيفة فرعية تُضاف، حتى لا يذهب أي إعلان سدى."""
+        role_name = (self.name or "").strip()
+        if not role_name:
+            return
+
+        import uuid
+        if self.is_academic:
+            if not Specialization.objects.filter(name__iexact=role_name).exists():
+                Specialization.objects.create(
+                    name=role_name,
+                    icon=self.icon or "",
+                    is_active=True,
+                    code=f"spec_{uuid.uuid4().hex[:12]}",
+                )
+        else:
+            if not Profession.objects.filter(name__iexact=role_name).exists():
+                Profession.objects.create(
+                    name=role_name,
+                    icon=self.icon or "",
+                    is_active=True,
+                    code=f"prof_{uuid.uuid4().hex[:12]}",
+                )
+
 
 class InstitutionType(models.Model):
     """أنواع المؤسسات والجهات التعليمية (جامعة، مدرسة، معهد، أكاديمية...) — يديرها الأدمن في قاعدة البيانات."""
@@ -858,6 +913,7 @@ class WorkerProfile(models.Model):
     # الهوية والتوثيق (الافتراضات للصفوف القديمة فقط — الفورم الجديد يلزم بها)
     national_id = models.CharField(max_length=20, default="", blank=True, verbose_name="رقم البطاقة الشخصية", db_index=True)
     id_image = models.ImageField(upload_to="worker_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
+    profile_picture = models.ImageField(upload_to="worker_photos/", blank=True, verbose_name="الصورة الشخصية")
     how_heard = models.CharField(max_length=20, choices=HeardSource.choices, default=HeardSource.OTHER, verbose_name="كيف تعرفت على المنصة؟")
 
     # بيانات إضافية مهمة
@@ -916,7 +972,7 @@ class WorkerProfile(models.Model):
         """ضغط صورة البطاقة إلى WebP قبل الحفظ لتقليل الحجم."""
         from .utils import compress_image_to_webp
 
-        for field_name in ("id_image",):
+        for field_name in ("id_image", "profile_picture"):
             f = getattr(self, field_name, None)
             if f and getattr(f, "name", None):
                 try:
@@ -1054,3 +1110,27 @@ class InstitutionProfile(models.Model):
                     continue
         super().save(*args, **kwargs)
 
+
+
+class Rating(models.Model):
+    """تقييم بين مستخدمين (محل/مؤسسة ↔ مهني/أكاديمي) بعد تفاعل."""
+    REASON_CHOICES = [
+        ("excellent", "ممتاز"),
+        ("good", "جيد"),
+        ("average", "متوسط"),
+        ("poor", "ضعيف"),
+        ("unprofessional", "غير احترافي"),
+    ]
+    from_user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="ratings_given")
+    to_user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="ratings_received")
+    score = models.PositiveSmallIntegerField(default=5)
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES, default="good")
+    comment = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        unique_together = ("from_user", "to_user")
+
+    def __str__(self):
+        return f"{self.from_user} -> {self.to_user}: {self.score}"

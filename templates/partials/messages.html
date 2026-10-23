@@ -2,20 +2,20 @@
 {% if messages %}
   <div class="toast-container" id="toastContainer" role="alert" aria-live="polite">
     {% for message in messages %}
-      <div class="toast-item toast-{{ message.tags|default:'info' }}">
+      <div class="toast-item {% if 'success' in message.tags %}toast-success{% elif 'error' in message.tags or 'danger' in message.tags %}toast-error{% elif 'warning' in message.tags %}toast-warning{% else %}toast-info{% endif %}">
         <span class="toast-icon">
-          {% if message.tags == 'success' %}
+          {% if 'success' in message.tags %}
             <i class="fa-solid fa-circle-check"></i>
-          {% elif message.tags == 'error' %}
+          {% elif 'error' in message.tags or 'danger' in message.tags %}
             <i class="fa-solid fa-circle-xmark"></i>
-          {% elif message.tags == 'warning' %}
+          {% elif 'warning' in message.tags %}
             <i class="fa-solid fa-triangle-exclamation"></i>
           {% else %}
             <i class="fa-solid fa-circle-info"></i>
           {% endif %}
         </span>
         <span class="toast-msg">{{ message }}</span>
-        <button class="toast-close" type="button" aria-label="إغلاق">×</button>
+        <button class="toast-close" type="button" aria-label="إغلاق">&times;</button>
       </div>
     {% endfor %}
   </div>

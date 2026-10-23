@@ -36,9 +36,15 @@ class ProfessionCountFilter(admin.SimpleListFilter):
     parameter_name = "profession_count"
 
     def lookups(self, request, model_admin):
+        from django.core.cache import cache
+        cached = cache.get("admin_profession_count_lookups")
+        if cached is not None:
+            return cached
         from django.db.models import Count
         qs = Profession.objects.annotate(c=Count("primary_workers"))
-        return [(str(p.pk), f"{p.name} ({p.c})") for p in qs]
+        res = [(str(p.pk), f"{p.name} ({p.c})") for p in qs]
+        cache.set("admin_profession_count_lookups", res, 300)
+        return res
 
     def queryset(self, request, queryset):
         if self.value():
@@ -626,10 +632,28 @@ class ShopProfileAdmin(admin.ModelAdmin):
 # ================= المهن والتخصصات والأنشطة =================
 @admin.register(Profession)
 class ProfessionAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "icon", "is_active")
-    list_filter = ("is_active",)
+    list_display = ("name", "icon", "is_any_job", "related_count", "is_active", "code")
+    list_filter = ("is_any_job", "is_active")
     search_fields = ("name", "code")
-    list_editable = ("is_active",)
+    list_editable = ("is_active", "is_any_job")
+    filter_horizontal = ("related_professions",)
+    fieldsets = (
+        ("البيانات الأساسية", {
+            "fields": ("name", "icon", "code", "is_active"),
+        }),
+        ("ربط المهن (أي عمل / بدون خبرة)", {
+            "fields": ("is_any_job", "related_professions"),
+            "description": "عند تفعيل 'أي عمل' وربط هذه المهنة بمهن أخرى، ستصل للمستخدمين المسجلين بها جميع الوظائف المعلنة لتلك المهن، وستظهر لهم جميع الأنشطة التجارية والوظائف الفرعية المرتبطة بها.",
+        }),
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("related_professions")
+
+    @admin.display(description="المهن المرتبطة")
+    def related_count(self, obj):
+        count = obj.related_professions.count()
+        return f"🔗 {count} مهنة مرتبطة" if count else "—"
 
 
 @admin.register(Specialization)
