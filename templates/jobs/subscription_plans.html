@@ -253,16 +253,6 @@
   {% endif %}
 
   {# 4) قسم الدعم والتواصل #}
-  <section class="plans-footer-support">
-    <h4>هل تحتاج مساعدة في اختيار الباقة الأنسب أو باقة مخصصة؟</h4>
-    <p>فريق دعم مِهنَتي جاهز لمساعدتك والإجابة عن جميع استفساراتك وتفعيل اشتراكك فوراً عبر الواتساب.</p>
-    <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967770000000' }}?text={% filter urlencode %}مرحباً، أود الاستفسار عن باقات واشتراكات منصة مِهنَتي{% endfilter %}" 
-       target="_blank" 
-       rel="noopener" 
-       class="btn-wa-support">
-      <span>تواصل مع الدعم عبر الواتساب</span>
-    </a>
-  </section>
-
+  
 </div>
 {% endblock %}

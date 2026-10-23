@@ -59,6 +59,24 @@ class PlatformSettings(models.Model):
         obj, _ = cls.objects.get_or_create(id=1)
         return obj
 
+    @property
+    def clean_whatsapp_number(self):
+        num = (self.support_whatsapp or self.support_phone or "").strip()
+        digits = "".join(c for c in num if c.isdigit())
+        if not digits:
+            return "967770000000"
+        if not digits.startswith("967"):
+            digits = "967" + digits.lstrip("0")
+        return digits
+
+    @property
+    def whatsapp_url(self):
+        return f"https://wa.me/{self.clean_whatsapp_number}"
+
+    @property
+    def support_phone_display(self):
+        return self.support_phone or self.support_whatsapp or ""
+
 
 class SubscriptionPlan(models.Model):
     """باقات الاشتراكات — يحدد الأدمن السعر وعدد الأيام والحدود والمزايا."""

@@ -263,6 +263,12 @@
   border-color: #1e3a8a;
 }
 
+@media (max-width: 640px) {
+  .adm-grid { grid-template-columns: 1fr; }
+  .adm-hero-actions { flex-direction: column; }
+  .adm-hero-actions .btn-adm { width: 100%; }
+}
+
 /* Modals */
 .adm-modal-backdrop {
   position: fixed;
