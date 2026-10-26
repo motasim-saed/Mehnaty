@@ -1,31 +1,158 @@
 {% extends 'base.html' %}
+{% block title %}المتقدمين على الوظيفة — {{ job.title }}{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <div><h2> التقديمات على: {{ job.title }}</h2><p>الأنسب لتخصص الوظيفة أولاً — اقبل أو ارفض بضغطة واحدة</p></div>
-</div>
-{% if scored %}
-  <div class="list">
-    {% for s in scored %}
-      <article class="list-card">
-        <div class="list-card-top">
-          <h3 class="list-card-title"><a href="{% url 'accounts:profile_detail' s.app.worker.username %}"> {{ s.app.worker.username }}</a></h3>
-          <span class="chip {% if s.app.status == 'accepted' %}green{% elif 'pending' %}amber{% else %}blue{% endif %}">{{ s.app.get_status_display }}</span>
-        </div>
-        {% if s.is_match %}
-          <div class="list-card-meta"><span class="chip green"> {{ s.reasons|join:"• " }}</span></div>
+<div class="dash-wrap" style="max-width: 900px; margin: 1.5rem auto; padding: 0 1rem;">
+
+  {# بانر الاشتراك الموحد #}
+  {% include 'partials/subscription_banner.html' %}
+
+  <!-- ترويسة الصفحة ومعلومات الوظيفة والحد الأقصى للطلبات -->
+  <div style="background: white; border: 1px solid var(--slate-200); border-radius: 14px; padding: 1.4rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+      <div>
+        <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--slate-900); margin: 0 0 .4rem;">
+          👥 المتقدمين على: {{ job.title }}
+        </h1>
+        <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">
+          مرتبين تلقائياً حسب الأنسب لمتطلبات وتخصص الوظيفة
+        </p>
+      </div>
+
+      <!-- عداد الطلبات والحد الأقصى -->
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:.3rem;">
+        <span style="font-size:.85rem; font-weight:700; color:var(--slate-600);">
+          استيعاب الطلبات:
+          <strong style="color:var(--primary); font-size:1.05rem;">{{ job.applications_count }}</strong>
+          من
+          <strong>{{ job.max_applicants }}</strong>
+        </span>
+        {% if job.is_applications_full or job.status == 'suspended' %}
+          <span style="background:#fee2e2; color:#991b1b; padding:.25rem .65rem; border-radius:20px; font-size:.8rem; font-weight:800;">
+            🔒 اكتمل العدد (متوقفة تلقائياً)
+          </span>
+        {% else %}
+          <span style="background:#ecfdf5; color:#065f46; padding:.25rem .65rem; border-radius:20px; font-size:.8rem; font-weight:700;">
+            🟢 متبقي {{ job.remaining_applications_slots }} مقاعد للتقديم
+          </span>
         {% endif %}
-        {% if s.app.message %}<p class="quote-muted">“{{ s.app.message }}”</p>{% endif %}
-        {% if s.app.status == 'pending' %}
-          <div class="list-card-actions">
-            <a class="btn btn-green btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'accept' %}"> قبول ومنح</a>
-            <a class="btn btn-outline btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'reject' %}">رفض</a>
-          </div>
-        {% endif %}
-      </article>
-    {% endfor %}
+      </div>
+    </div>
   </div>
-{% else %}
-  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong> — شارك الوظيفة أو تصفح {% if job.is_teaching_job %}دليل المعلمين والكفاءات{% else %}دليل المهنيين{% endif %}.</p><p><a class="btn btn-outline" href="{% url 'accounts:worker_list' %}">{% if job.is_teaching_job %}تصفح المعلمين{% else %}تصفح المهنيين{% endif %}</a></p></div>
-{% endif %}
-<p><a href="{% url 'jobs:job_detail' job.pk %}" class="link-bold">→ العودة للوظيفة</a></p>
+
+  {% if not full_access and scored %}
+    <div style="background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:.75rem;">
+        <span style="font-size: 1.4rem;">🔒</span>
+        <div>
+          <strong style="color: #92400e; font-size: 0.95rem; display:block;">بيانات المتقدمين وأرقام التواصل مقفلة</strong>
+          <span style="color: #b45309; font-size: 0.84rem;">يظهر لك تخصص وخبرة الكادر فقط لتتأكد من ملاءمتهم قبل الاشتراك لكشف أسمائهم والاتصال بهم.</span>
+        </div>
+      </div>
+      <a href="{% url 'jobs:subscription_plans' %}" class="btn btn-warning btn-sm" style="font-weight:700; white-space:nowrap;">
+        🌟 ترقية الاشتراك لفتح البيانات ←
+      </a>
+    </div>
+  {% endif %}
+
+  {% if scored %}
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      {% for s in scored %}
+        <article style="background: white; border: 1px solid var(--slate-200); border-radius: 12px; padding: 1.2rem; display:flex; justify-content:space-between; align-items:center; gap: 1rem; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 250px;">
+            <div style="display:flex; align-items:center; gap:.6rem; margin-bottom:.5rem;">
+              <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700;">
+                {% if full_access %}
+                  <a href="{% url 'accounts:profile_detail' s.app.worker.username %}" style="color: var(--primary); text-decoration: none;">
+                    👤 {{ s.app.worker.display_name }}
+                  </a>
+                {% else %}
+                  <span style="color: var(--slate-700);">
+                    👤 {% if s.app.worker.worker_profile and s.app.worker.worker_profile.is_academic %}كادر أكاديمي معتمد{% else %}كادر مهني موثق{% endif %} #{{ s.app.worker.id }}
+                  </span>
+                {% endif %}
+              </h3>
+
+              <span class="chip {% if s.app.status == 'accepted' %}green{% elif s.app.status == 'pending' %}amber{% else %}blue{% endif %}">
+                {{ s.app.get_status_display }}
+              </span>
+            </div>
+
+            <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.5rem;">
+              {% if s.app.worker.worker_profile %}
+                {% if s.app.worker.worker_profile.all_specializations %}
+                  <span style="background:#f1f5f9; color:#475569; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                    🎓 {{ s.app.worker.worker_profile.all_specializations|join:"، " }}
+                  </span>
+                {% elif s.app.worker.worker_profile.all_professions %}
+                  <span style="background:#f1f5f9; color:#475569; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                    🛠️ {{ s.app.worker.worker_profile.all_professions|join:"، " }}
+                  </span>
+                {% endif %}
+              {% endif %}
+
+              {% if s.app.worker.city %}
+                <span style="background:#eff6ff; color:#1e40af; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                  📍 {{ s.app.worker.city }}
+                </span>
+              {% endif %}
+
+              {% if s.is_match %}
+                <span style="background:#dcfce7; color:#15803d; padding:.2rem .6rem; border-radius:6px; font-size:.82rem; font-weight:700;">
+                  ✓ متطابق مع الوظيفة
+                </span>
+              {% endif %}
+            </div>
+
+            {% if s.app.message %}
+              <p style="margin: 0; font-size: .88rem; color: var(--slate-600); background: var(--slate-50); padding: .5rem .8rem; border-radius: 6px; border-right: 3px solid var(--primary);">
+                “{{ s.app.message }}”
+              </p>
+            {% endif %}
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:.5rem; align-items:flex-end;">
+            {% if full_access %}
+              {% if s.app.status == 'pending' %}
+                <div style="display:flex; gap:.5rem;">
+                  <a class="btn btn-green btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'accept' %}">
+                    ✓ قبول وتوظيف
+                  </a>
+                  <a class="btn btn-outline btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'reject' %}">
+                    رفض
+                  </a>
+                </div>
+              {% endif %}
+              <a href="{% url 'accounts:profile_detail' s.app.worker.username %}" class="btn btn-outline btn-sm">
+                عرض الملف والتواصل ←
+              </a>
+            {% else %}
+              <a href="{% url 'jobs:subscription_plans' %}" class="btn btn-warning btn-sm" style="font-weight:700;">
+                🔒 اشترك لعرض التواصل والقبول
+              </a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div style="background:white; border:1px solid var(--slate-200); border-radius:12px; padding:3rem 1.5rem; text-align:center;">
+      <div style="font-size:2.5rem; margin-bottom:.8rem;">📋</div>
+      <h3 style="margin:0 0 .4rem; color:var(--slate-800);">لا توجد تقديمات على هذه الوظيفة حتى الآن</h3>
+      <p style="color:var(--slate-500); font-size:.9rem; max-width:480px; margin:0 auto 1.2rem;">
+        يمكنك أيضاً تصفح دليل الكوادر والتواصل المباشر مع أصحاب المهن والتخصصات المطلوبة.
+      </p>
+      <a class="btn btn-outline" href="{% url 'accounts:worker_list' %}">
+        {% if job.is_teaching_job %}تصفح دليل المعلمين والكفاءات ←{% else %}تصفح دليل المهنيين ←{% endif %}
+      </a>
+    </div>
+  {% endif %}
+
+  <div style="margin-top: 1.5rem;">
+    <a href="{% url 'jobs:job_detail' job.pk %}" style="font-weight:700; color:var(--primary); text-decoration:none;">
+      → العودة إلى تفاصيل الوظيفة
+    </a>
+  </div>
+
+</div>
 {% endblock %}

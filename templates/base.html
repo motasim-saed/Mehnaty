@@ -13,7 +13,7 @@
   <!-- Font Awesome 6 (Social Media & UI Icons) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   {# ملفات CSS المحلية متوازية (بدل @import المتسلسل داخل style.css) — نفس الترتيب للحفاظ على الأولوية #}
-  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=7.2">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=7.5">
   <link rel="stylesheet" href="{% static 'css/home.css' %}?v=7.2">
   <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=7.2">
   <link rel="stylesheet" href="{% static 'css/jobs.css' %}?v=7.2">
@@ -21,9 +21,11 @@
   <link rel="stylesheet" href="{% static 'css/auth-inline.css' %}?v=7.3">
   <link rel="stylesheet" href="{% static 'css/maps.css' %}?v=7.3">
   <link rel="stylesheet" href="{% static 'css/fix_verification.css' %}?v=7.3">
+  <script src="{% static 'js/htmx.min.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body hx-boost="true" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div class="htmx-indicator-bar" id="htmx-indicator"></div>
 
   {# الهيدر العلوي #}
   {% include 'partials/header.html' %}
@@ -46,7 +48,7 @@
           <a href="{% url 'admin_dashboard' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'admin_dashboard' or request.resolver_match.url_name == 'dashboard' %}active{% endif %}" title="الإحصائيات">
             <span class="ico"><i class="fa-solid fa-chart-pie"></i></span><span>الإحصائيات</span>
           </a>
-          <a href="{% url 'admin:index' %}" class="bottom-nav-item" title="لوحة الإدارة">
+          <a href="{% url 'admin:index' %}" class="bottom-nav-item" title="لوحة الإدارة" hx-boost="false">
             <span class="ico"><i class="fa-solid fa-shield-halved"></i></span><span>الإدارة</span>
           </a>
           <a href="{% url 'accounts:worker_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}" title="المستخدمين">
@@ -135,8 +137,26 @@
     <a href="{% url 'jobs:job_create' %}" class="fab" aria-label="نشر وظيفة جديدة">+</a>
   {% endif %}
 
-  <script src="{% static 'js/base.js' %}?v=7.3" defer></script>
-  <script src="{% static 'js/toast.js' %}?v=7.3" defer></script>
+  {# نافذة وشارة الانتظار الشاملة (Full-Screen Blocking Loading Overlay) #}
+  <div id="global-loading-overlay" class="global-loading-overlay" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="global-loading-card">
+      <div class="global-loading-spinner-wrapper">
+        <div class="global-loading-pulse-ring"></div>
+        <div class="global-loading-spinner"></div>
+        <div class="global-loading-icon">
+          <i class="fa-solid fa-bolt-lightning"></i>
+        </div>
+      </div>
+      <h4 id="global-loading-title" class="global-loading-title">جاري المعالجة...</h4>
+      <p id="global-loading-desc" class="global-loading-desc">يرجى الانتظار، لا تغلق الصفحة حتى تكتمل العملية</p>
+      <div class="global-loading-progress-bar">
+        <div class="global-loading-progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'js/base.js' %}?v=7.5" defer></script>
+  <script src="{% static 'js/toast.js' %}?v=7.5" defer></script>
   {% block extra_js %}{% endblock %}
 
 </body>

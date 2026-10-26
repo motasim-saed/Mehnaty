@@ -528,6 +528,7 @@
 .chip.green { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
 .chip.blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 .chip.amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.chip.red { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
 .chip.gray { background: var(--slate-100); color: var(--slate-500); }
 .empty {
   background: #fff; border: 1px dashed var(--slate-300); border-radius: 16px;

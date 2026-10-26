@@ -7,6 +7,7 @@ class Job(models.Model):
 
     class Status(models.TextChoices):
         OPEN = "open", "مفتوح"
+        SUSPENDED = "suspended", "معلق (اكتملت الطلبات)"
         IN_PROGRESS = "in_progress", "قيد التنفيذ"
         DONE = "done", "مكتمل / تم منح الوظيفة"
         CLOSED = "closed", "مغلق"
@@ -81,6 +82,11 @@ class Job(models.Model):
         help_text="مثال: 45 دقيقة للحصة المدرسية.",
     )
     notes = models.TextField(blank=True, verbose_name="ملاحظات إضافية")
+    max_applicants = models.PositiveIntegerField(
+        default=5,
+        verbose_name="الحد الأقصى لطلبات التقديم",
+        help_text="أقصى عدد للطلبات قبل إيقاف التقديم تلقائياً (0 = غير محدود)",
+    )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, verbose_name="حالة الوظيفة")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -135,6 +141,37 @@ class Job(models.Model):
             rest = f"{self._fmt_time(self.shift_one_to)} - {self._fmt_time(self.shift_two_from)}"
             return f"فترتان: {first}، {second} (استراحة {rest})"
         return first
+
+    @property
+    def applications_count(self):
+        """عدد الطلبات المستلمة حالياً."""
+        return self.applications.count()
+
+    @property
+    def is_applications_full(self):
+        """هل تم استقبال الحد الأقصى من الطلبات المسموح بها؟"""
+        if self.max_applicants and self.max_applicants > 0:
+            return self.applications.count() >= self.max_applicants
+        return False
+
+    @property
+    def remaining_applications_slots(self):
+        """كم مقعد تقديم متبقٍ قبل الإغلاق؟"""
+        if self.max_applicants and self.max_applicants > 0:
+            return max(0, self.max_applicants - self.applications.count())
+        return None
+
+    @property
+    def can_receive_applications(self):
+        """هل تقبل الوظيفة تقديمات جديدة حالياً؟"""
+        return self.status == self.Status.OPEN and not self.is_applications_full
+
+    @property
+    def effective_status_display(self):
+        """حالة العرض الذكية: تظهر معلقة عند اكتمال الطلبات."""
+        if self.status == self.Status.OPEN and self.is_applications_full:
+            return "معلقة (اكتملت الطلبات)"
+        return self.get_status_display()
 
 
 class Application(models.Model):

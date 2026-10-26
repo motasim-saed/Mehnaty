@@ -40,6 +40,11 @@ class PlatformSettings(models.Model):
         verbose_name="أقصى عدد محلات/جهات يختارها العامل عند التقديم",
         help_text="كم محل أو مؤسسة يمكن للعامل اختيارها في طلب الوظيفة الواحد (0 = بدون تحديد — يختار الكل).",
     )
+    default_max_job_applicants = models.PositiveIntegerField(
+        default=5,
+        verbose_name="الحد الأقصى الافتراضي لطلبات التقديم على الوظيفة",
+        help_text="العدد الافتراضي للمتقدمين قبل إغلاق/تعليق التقديم على الوظيفة تلقائياً.",
+    )
     subscription_terms_note = models.TextField(
         blank=True,
         default="الطلب الأول مجاني دائماً لكافة المستخدمين. للاستفادة من طلبات إضافية يرجى تفعيل إحدى باقات الاشتراك.",

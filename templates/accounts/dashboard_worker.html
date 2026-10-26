@@ -1,241 +1,346 @@
 {% extends 'base.html' %}
 {% block title %}لوحة التحكم — مِهنَتي{% endblock %}
 
+{% block extra_head %}
+<style>
+.wdash { max-width: 1100px; margin: 0 auto; padding-bottom: 5rem; display: flex; flex-direction: column; gap: 1.6rem; }
+
+/* Hero */
+.wdash-hero { background: linear-gradient(135deg, #1e40af 0%, #2563eb 45%, #4f46e5 100%); border-radius: 24px; padding: 2rem 2.2rem; display: flex; align-items: center; justify-content: space-between; gap: 1.4rem; flex-wrap: wrap; position: relative; overflow: hidden; box-shadow: 0 12px 40px rgba(37,99,235,0.3); }
+.wdash-hero-deco1 { position: absolute; top: -60px; left: -60px; width: 220px; height: 220px; background: rgba(255,255,255,0.06); border-radius: 50%; pointer-events: none; }
+.wdash-hero-deco2 { position: absolute; bottom: -80px; right: -30px; width: 280px; height: 280px; background: rgba(255,255,255,0.04); border-radius: 50%; pointer-events: none; }
+.wdash-hero-left { position: relative; z-index: 1; }
+.wdash-hero-greeting { font-size: 0.88rem; font-weight: 600; color: rgba(255,255,255,0.75); margin: 0 0 0.3rem; }
+.wdash-hero-name { font-size: 1.7rem; font-weight: 900; color: #fff; margin: 0 0 0.6rem; line-height: 1.2; }
+.wdash-hero-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wdash-hero-pill { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); color: #fff; font-size: 0.8rem; font-weight: 700; padding: 0.28rem 0.75rem; border-radius: 9999px; }
+.wdash-hero-right { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 0.8rem; }
+.wdash-sub-card { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 0.9rem 1.2rem; min-width: 180px; }
+.wdash-sub-label { font-size: 0.75rem; font-weight: 600; color: rgba(255,255,255,0.7); margin-bottom: 0.3rem; display: block; }
+.wdash-sub-value { font-size: 1rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 0.4rem; }
+.wdash-sub-btn { background: #fff; color: #1d4ed8; font-size: 0.82rem; font-weight: 800; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.wdash-sub-btn:hover { background: #eff6ff; color: #1d4ed8; transform: translateY(-1px); }
+
+/* Quick Actions */
+.wdash-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.wdash-action { background: #fff; border: 1.5px solid var(--slate-200); border-radius: 18px; padding: 1.4rem 1.2rem; text-decoration: none; display: flex; flex-direction: column; gap: 0.6rem; transition: all 0.25s cubic-bezier(.4,0,.2,1); box-shadow: 0 2px 8px rgba(15,23,42,0.04); position: relative; overflow: hidden; }
+.wdash-action-bar { position: absolute; top: 0; right: 0; width: 100%; height: 3px; border-radius: 3px 3px 0 0; }
+.wdash-action-blue .wdash-action-bar { background: linear-gradient(90deg, #2563eb, #4f46e5); }
+.wdash-action-green .wdash-action-bar { background: linear-gradient(90deg, #16a34a, #059669); }
+.wdash-action-purple .wdash-action-bar { background: linear-gradient(90deg, #9333ea, #7c3aed); }
+.wdash-action:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(15,23,42,0.09); }
+.wdash-action-blue:hover { border-color: #93c5fd; }
+.wdash-action-green:hover { border-color: #86efac; }
+.wdash-action-purple:hover { border-color: #d8b4fe; }
+.wdash-action-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 0.2rem; }
+.wdash-action-blue .wdash-action-icon { background: #eff6ff; }
+.wdash-action-green .wdash-action-icon { background: #f0fdf4; }
+.wdash-action-purple .wdash-action-icon { background: #faf5ff; }
+.wdash-action-title { font-size: 1rem; font-weight: 800; color: var(--slate-900); margin: 0; }
+.wdash-action-desc { font-size: 0.82rem; color: var(--slate-500); line-height: 1.45; margin: 0; flex: 1; }
+.wdash-action-cta { font-size: 0.82rem; font-weight: 800; margin-top: 0.2rem; }
+.wdash-action-blue .wdash-action-cta { color: #2563eb; }
+.wdash-action-green .wdash-action-cta { color: #16a34a; }
+.wdash-action-purple .wdash-action-cta { color: #9333ea; }
+
+/* Section Header */
+.wdash-sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.wdash-sec-title { font-size: 1.15rem; font-weight: 800; color: var(--slate-900); margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.wdash-sec-title-badge { font-size: 0.78rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 9999px; border: 1px solid #bfdbfe; }
+.wdash-sec-link { font-size: 0.84rem; font-weight: 700; color: var(--primary); text-decoration: none; }
+.wdash-sec-link:hover { text-decoration: underline; color: var(--primary); }
+
+/* Jobs */
+.wdash-jobs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.wdash-job-card { background: #fff; border: 1px solid var(--slate-200); border-radius: 16px; padding: 1.2rem; display: flex; flex-direction: column; gap: 0.8rem; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(15,23,42,0.03); }
+.wdash-job-card:hover { border-color: #93c5fd; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37,99,235,0.08); }
+.wdash-job-card-top { display: flex; align-items: flex-start; gap: 0.7rem; }
+.wdash-job-dot { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; margin-top: 5px; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(22,163,74,0.15); }
+.wdash-job-dot.suspended { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.15); }
+.wdash-job-title { font-size: 0.97rem; font-weight: 800; color: var(--slate-900); margin: 0; flex: 1; }
+.wdash-job-title a { color: inherit; text-decoration: none; }
+.wdash-job-title a:hover { color: var(--primary); }
+.wdash-job-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.wdash-chip { font-size: 0.75rem; font-weight: 600; padding: 0.22rem 0.6rem; border-radius: 7px; background: var(--slate-100); color: var(--slate-600); }
+.wdash-chip-match { background: #dcfce7; color: #15803d; font-weight: 700; }
+.wdash-chip-locked { background: #fee2e2; color: #991b1b; }
+.wdash-chip-city { background: #eff6ff; color: #1e40af; }
+.wdash-chip-hidden { background: #f8fafc; color: #94a3b8; }
+.wdash-job-btn { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 10px; font-size: 0.84rem; font-weight: 800; text-decoration: none; border: 1.5px solid var(--primary); color: var(--primary); background: #fff; transition: all 0.2s; }
+.wdash-job-btn:hover { background: var(--primary); color: #fff !important; }
+.wdash-job-btn-gold { border-color: #f59e0b; color: #92400e; background: #fffbeb; }
+.wdash-job-btn-gold:hover { background: #f59e0b; color: #fff !important; }
+.wdash-job-btn-gray { border-color: #cbd5e1; color: #64748b; }
+.wdash-job-btn-gray:hover { background: #f1f5f9; color: #475569 !important; }
+
+/* Upgrade Banner */
+.wdash-upgrade-banner { background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; border-right: 4px solid #f59e0b; border-radius: 14px; padding: 0.9rem 1.2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.wdash-upgrade-text strong { display: block; color: #92400e; font-size: 0.9rem; margin-bottom: 0.2rem; }
+.wdash-upgrade-text span { color: #b45309; font-size: 0.8rem; }
+.wdash-upgrade-btn { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; font-size: 0.82rem; font-weight: 800; padding: 0.5rem 1.1rem; border-radius: 10px; text-decoration: none; white-space: nowrap; transition: all 0.2s; box-shadow: 0 4px 12px rgba(245,158,11,0.3); }
+.wdash-upgrade-btn:hover { transform: translateY(-1px); color: #fff; }
+
+/* Activities */
+.wdash-acts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.85rem; }
+.wdash-act-card { background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 1rem; display: flex; align-items: center; gap: 0.85rem; text-decoration: none; transition: all 0.2s ease; }
+.wdash-act-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(37,99,235,0.08); }
+.wdash-act-ico { font-size: 1.6rem; width: 44px; height: 44px; border-radius: 12px; background: #eff6ff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wdash-act-name { font-size: 0.9rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.2rem; }
+.wdash-act-role { font-size: 0.75rem; color: #2563eb; font-weight: 600; }
+
+/* Two Column Panels */
+.wdash-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.wdash-panel { background: #fff; border: 1px solid var(--slate-200); border-radius: 18px; padding: 1.3rem; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
+.wdash-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--slate-100); }
+.wdash-panel-title { font-size: 1rem; font-weight: 800; color: var(--slate-900); margin: 0; }
+.wdash-row-item { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.75rem 0.9rem; border-radius: 10px; background: #f8fafc; border: 1px solid var(--slate-100); margin-bottom: 0.6rem; transition: background 0.15s; }
+.wdash-row-item:last-child { margin-bottom: 0; }
+.wdash-row-item:hover { background: #f1f5f9; }
+.wdash-row-item-main { flex: 1; min-width: 0; }
+.wdash-row-item-title { font-size: 0.88rem; font-weight: 800; color: var(--slate-800); margin: 0 0 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wdash-row-item-title a { color: inherit; text-decoration: none; }
+.wdash-row-item-sub { font-size: 0.75rem; color: var(--slate-500); margin: 0; }
+.wdash-status-pill { font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.6rem; border-radius: 9999px; white-space: nowrap; }
+.status-hired,.status-accepted { background: #dcfce7; color: #15803d; }
+.status-pending { background: #fef3c7; color: #92400e; }
+.status-rejected { background: #fee2e2; color: #991b1b; }
+.status-other { background: var(--slate-100); color: var(--slate-600); }
+.wdash-empty-msg { text-align: center; padding: 1.5rem 1rem; color: var(--slate-400); font-size: 0.88rem; }
+.wdash-empty-msg a { color: var(--primary); font-weight: 700; display: block; margin-top: 0.6rem; }
+.wdash-empty-state { text-align: center; padding: 2.5rem 1.5rem; background: #fff; border: 1.5px dashed var(--slate-200); border-radius: 18px; color: var(--slate-500); }
+.wdash-empty-icon { font-size: 2.4rem; margin-bottom: 0.6rem; }
+.wdash-empty-state h4 { font-size: 1rem; font-weight: 800; color: var(--slate-700); margin: 0 0 0.4rem; }
+.wdash-empty-state p { font-size: 0.86rem; margin: 0 0 1rem; }
+
+@media (max-width: 860px) {
+  .wdash-actions { grid-template-columns: 1fr; }
+  .wdash-hero { flex-direction: column; align-items: flex-start; padding: 1.5rem; }
+  .wdash-hero-right { align-items: flex-start; width: 100%; }
+  .wdash-sub-card { width: 100%; }
+  .wdash-two-col { grid-template-columns: 1fr; }
+  .wdash-hero-name { font-size: 1.35rem; }
+}
+@media (min-width: 600px) and (max-width: 860px) {
+  .wdash-actions { grid-template-columns: 1fr 1fr; }
+}
+</style>
+{% endblock %}
+
 {% block content %}
+<div class="wdash">
 
-
-<div class="worker-dash-wrapper">
-
-  {# 1) ترويسة الترحيب وحالة الاشتراك #}
-  <header class="worker-dash-header">
-    <div class="worker-head-info">
-      <h1>أهلاً بك، {{ user.display_name }}</h1>
-      <div class="worker-head-meta">
+  {# 1) Hero Banner #}
+  <div class="wdash-hero">
+    <div class="wdash-hero-deco1"></div>
+    <div class="wdash-hero-deco2"></div>
+    <div class="wdash-hero-left">
+      <p class="wdash-hero-greeting">👋 مرحباً بعودتك</p>
+      <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
+      <div class="wdash-hero-meta">
         {% if profile %}
           {% if profile.is_academic %}
-            <span class="badge-role-pill badge-role-academic">  أكاديمي  </span>
+            <span class="wdash-hero-pill">🎓 أكاديمي</span>
             {% if profile.all_specializations %}
-              <span>• {{ profile.all_specializations|join:"، " }}</span>
+              <span class="wdash-hero-pill">{{ profile.all_specializations|first }}</span>
             {% endif %}
           {% else %}
-            <span class="badge-role-pill badge-role-professional">  مهني  </span>
+            <span class="wdash-hero-pill">🔧 مهني</span>
             {% if profile.all_professions %}
-              <span>• {{ profile.all_professions|join:"، " }}</span>
+              <span class="wdash-hero-pill">{{ profile.all_professions|first }}</span>
             {% endif %}
           {% endif %}
-          {% if user.city %}<span>•  {{ user.city }}</span>{% endif %}
         {% endif %}
+        {% if user.city %}<span class="wdash-hero-pill">📍 {{ user.city }}</span>{% endif %}
+        {% if has_quota %}<span class="wdash-hero-pill">⭐ {{ subscription_info.plan_name }}</span>{% endif %}
       </div>
     </div>
-
-    {# ملخص حالة الاشتراك السريع #}
-    <div class="worker-sub-summary-card">
-      <div class="worker-sub-summary-info">
-        <span class="worker-sub-title">حالة الاشتراك:</span>
-        <span class="worker-sub-val" style="display:inline-flex;align-items:center;gap:.4rem;">
-          <span>{% if subscription_info.has_quota %}⭐{% else %}⚠️{% endif %}</span>
-          <span>{{ subscription_info.plan_name }}</span>
+    <div class="wdash-hero-right">
+      <div class="wdash-sub-card">
+        <span class="wdash-sub-label">حالة الاشتراك</span>
+        <span class="wdash-sub-value">
+          {% if has_quota %}✅{% else %}⚠️{% endif %}
+          {{ subscription_info.plan_name }}
         </span>
       </div>
-      <a href="{% url 'jobs:subscription_plans' %}" class="btn-sub-link">
-        <span>باقات الاشتراك ←</span>
-      </a>
+      <a href="{% url 'jobs:subscription_plans' %}" class="wdash-sub-btn">🌟 باقات الاشتراك ←</a>
     </div>
-  </header>
+  </div>
 
-  {# تنبيه التوثيق إن وُجد #}
+  {# تنبيه التوثيق #}
   {% include 'partials/verification_banner.html' %}
 
-  {# 2) بوابات سريعة ومميزة للوصول لفرص العمل #}
-  <section class="worker-quick-hubs">
-    <div class="hubs-grid">
-      <a href="{% url 'jobs:seek_step1' %}" class="hub-action-card hub-primary">
-        <div class="hub-card-top">
-          <div class="hub-icon">📤</div>
-          <span class="hub-badge">🎯 مباشر للمنشآت</span>
-        </div>
-        <h3 class="hub-title">طلب وظيفة مباشر</h3>
-        <p class="hub-desc">انشر طلبك للأنشطة والمؤسسات المعتمدة  فوراً</p>
-        <span class="hub-action-btn">نشر طلب جديد ←</span>
-      </a>
+  {# 2) Quick Actions #}
+  <div class="wdash-actions">
+    <a href="{% url 'jobs:seek_step1' %}" class="wdash-action wdash-action-blue" id="action-seek">
+      <span class="wdash-action-bar"></span>
+      <div class="wdash-action-icon">📤</div>
+      <h3 class="wdash-action-title">طلب وظيفة مباشر</h3>
+      <p class="wdash-action-desc">انشر طلبك للأنشطة والمؤسسات المعتمدة فوراً</p>
+      <span class="wdash-action-cta">نشر طلب جديد ←</span>
+    </a>
+    <a href="{% url 'jobs:job_list' %}" class="wdash-action wdash-action-green" id="action-jobs">
+      <span class="wdash-action-bar"></span>
+      <div class="wdash-action-icon">💼</div>
+      <h3 class="wdash-action-title">الوظائف المتاحة</h3>
+      <p class="wdash-action-desc">استكشف أحدث الشواغر المطابقة لتخصصك</p>
+      <span class="wdash-action-cta">تصفح الوظائف ←</span>
+    </a>
+    <a href="{% url 'jobs:my_seek_requests' %}" class="wdash-action wdash-action-purple" id="action-my-reqs">
+      <span class="wdash-action-bar"></span>
+      <div class="wdash-action-icon">📋</div>
+      <h3 class="wdash-action-title">متابعة طلباتي</h3>
+      <p class="wdash-action-desc">تابع حالة التقديمات وردود أصحاب العمل</p>
+      <span class="wdash-action-cta">عرض طلباتي ←</span>
+    </a>
+  </div>
 
-      <a href="{% url 'jobs:job_list' %}" class="hub-action-card hub-secondary">
-        <div class="hub-card-top">
-          <div class="hub-icon">💼</div>
-          <span class="hub-badge">🔥 فرص مطابقة</span>
-        </div>
-        <h3 class="hub-title">الوظائف المتاحة</h3>
-        <p class="hub-desc">استكشف وتصفح أحدث الشواغر المطابقة لتخصصك</p>
-        <span class="hub-action-btn">تصفح الوظائف ←</span>
-      </a>
-
-      <a href="{% url 'jobs:my_seek_requests' %}" class="hub-action-card hub-tertiary">
-        <div class="hub-card-top">
-          <div class="hub-icon">📋</div>
-          <span class="hub-badge">⚡ الردود والقبول</span>
-        </div>
-        <h3 class="hub-title">متابعة طلباتي</h3>
-        <p class="hub-desc">تابع حالة التقديمات وتواصل أصحاب العمل معك</p>
-        <span class="hub-action-btn">عرض طلباتي ←</span>
-      </a>
-    </div>
-  </section>
-
-  {# 3) الوظائف الشاغرة لمهنتك أو تخصصك #}
-  <section>
-    <div class="dash-section-head">
-      <h2 class="dash-section-title">
-        <span>💼 الوظائف الشاغرة  لتخصصك</span>
-        <span style="color: var(--primary); font-size: 0.95rem;">({{ matched_jobs_total }})</span>
+  {# 3) Matched Jobs #}
+  <div>
+    <div class="wdash-sec-head">
+      <h2 class="wdash-sec-title">
+        💼 وظائف مطابقة لتخصصك
+        <span class="wdash-sec-title-badge">{{ matched_jobs_total }}</span>
       </h2>
-      <a href="{% url 'jobs:job_list' %}" class="dash-section-link">تصفح  الوظائف ←</a>
+      <a href="{% url 'jobs:job_list' %}" class="wdash-sec-link">تصفح الكل ←</a>
     </div>
+
+    {% if not has_quota and matched_jobs_total > 0 %}
+      <div class="wdash-upgrade-banner">
+        <div class="wdash-upgrade-text">
+          <strong>🔒 التفاصيل الكاملة متاحة للمشتركين فقط</strong>
+          <span>يظهر لك نوع الوظيفة والمحافظة فقط — اشترك لكشف جهة العمل والراتب والتقديم</span>
+        </div>
+        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="wdash-upgrade-btn">🌟 اشترك الآن ←</a>
+      </div>
+    {% endif %}
 
     {% if matched_jobs %}
-      <div class="dash-jobs-grid">
+      <div class="wdash-jobs-grid">
         {% for r in matched_jobs %}
-          <article class="dash-job-card">
-            <div>
-              <div class="dash-job-top">
-                <h3 class="dash-job-title">
-                  <a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a>
-                </h3>
-              </div>
-
-              <div class="dash-job-tags">
-                <span class="dash-job-chip match-highlight">
-                  ✓ مطابقة لمهنتك
-                </span>
-                {% if r.job.shop_owner.shop_profile %}
-                  <span class="dash-job-chip">🏪 {{ r.job.shop_owner.shop_profile.shop_name }}</span>
-                {% elif r.job.shop_owner.institution_profile %}
-                  <span class="dash-job-chip">🏫 {{ r.job.shop_owner.institution_profile.institution_name }}</span>
-                {% endif %}
-                {% if r.job.city %}
-                  <span class="dash-job-chip">📍 {{ r.job.city }}</span>
-                {% endif %}
-              </div>
+          <div class="wdash-job-card">
+            <div class="wdash-job-card-top">
+              <span class="wdash-job-dot {% if r.job.is_applications_full or r.job.status == 'suspended' %}suspended{% endif %}"></span>
+              <h3 class="wdash-job-title">
+                <a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.role_display|default:r.job.title }}</a>
+              </h3>
             </div>
-
-            <a href="{% url 'jobs:job_detail' r.job.pk %}" class="dash-job-btn">
-              <span>عرض التفاصيل والتقديم</span>
-              <span>←</span>
-            </a>
-          </article>
+            <div class="wdash-job-chips">
+              <span class="wdash-chip wdash-chip-match">✓ مطابق</span>
+              {% if has_quota %}
+                {% if r.job.shop_owner.shop_profile %}
+                  <span class="wdash-chip">🏪 {{ r.job.shop_owner.shop_profile.shop_name }}</span>
+                {% elif r.job.shop_owner.institution_profile %}
+                  <span class="wdash-chip">🏫 {{ r.job.shop_owner.institution_profile.institution_name }}</span>
+                {% endif %}
+              {% else %}
+                <span class="wdash-chip wdash-chip-hidden">🏪 [محجوب للمشتركين]</span>
+              {% endif %}
+              {% if r.job.city %}<span class="wdash-chip wdash-chip-city">📍 {{ r.job.city }}</span>{% endif %}
+              {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                <span class="wdash-chip wdash-chip-locked">🔒 اكتمل العدد</span>
+              {% else %}
+                <span class="wdash-chip">📥 {{ r.job.applications_count }}/{{ r.job.max_applicants }}</span>
+              {% endif %}
+            </div>
+            {% if not has_quota %}
+              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn wdash-job-btn-gold">معاينة واشترك للتقديم ←</a>
+            {% elif r.job.is_applications_full or r.job.status == 'suspended' %}
+              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn wdash-job-btn-gray">عرض التفاصيل (معلقة) ←</a>
+            {% else %}
+              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn">عرض التفاصيل والتقديم ←</a>
+            {% endif %}
+          </div>
         {% endfor %}
       </div>
     {% else %}
-      <div class="directory-empty-state" style="padding: 2rem 1.5rem;">
-        <div class="directory-empty-icon" style="width: 50px; height: 50px; font-size: 1.4rem;">💼</div>
-        <h4 style="margin: 0 0 0.4rem; color: var(--slate-800);">لا توجد وظائف شاغرة مطابقة لتخصصك حالياً</h4>
-        <p style="margin: 0 0 1rem; color: var(--slate-500); font-size: 0.88rem;">
-          لا تنتظر! انشر طلب وظيفة الآن ليصل مباشرة إلى جميع المحلات والمؤسسات المعتمدة في مجالك.
-        </p>
+      <div class="wdash-empty-state">
+        <div class="wdash-empty-icon">💼</div>
+        <h4>لا توجد وظائف مطابقة لتخصصك حالياً</h4>
+        <p>لا تنتظر! انشر طلبك مباشرةً ليصل لجميع المحلات والمؤسسات في مجالك</p>
         <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة مباشر ←</a>
       </div>
     {% endif %}
-  </section>
+  </div>
 
-  {# 4) الأنشطة والمجالات المتوافقة مع تخصصك #}
+  {# 4) Matched Activities #}
   {% if matched_activities %}
-    <section>
-      <div class="dash-section-head">
-        <h2 class="dash-section-title">
-          <span> أنشطة ومجالات تطلب كفاءتك</span>
-        </h2>
-        <a href="{% url 'jobs:seek_step1' %}" class="dash-section-link">عرض جميع المجالات ←</a>
-      </div>
-
-      <div class="matched-acts-grid">
-        {% for item in matched_activities %}
-          <a href="{% url 'jobs:seek_step1' %}" class="matched-act-card">
-            <span class="matched-act-ico">{{ item.activity.icon }}</span>
-            <div class="matched-act-info">
-              <h4>{{ item.activity.name }}</h4>
-              <span>الوظيفة: {{ item.matched_roles|join:"، " }}</span>
-            </div>
-          </a>
-        {% endfor %}
-      </div>
-    </section>
+  <div>
+    <div class="wdash-sec-head">
+      <h2 class="wdash-sec-title">🏪 أنشطة تطلب كفاءتك</h2>
+      <a href="{% url 'jobs:seek_step1' %}" class="wdash-sec-link">عرض الكل ←</a>
+    </div>
+    <div class="wdash-acts-grid">
+      {% for item in matched_activities %}
+        <a href="{% url 'jobs:seek_step1' %}" class="wdash-act-card">
+          <span class="wdash-act-ico">{{ item.activity.icon }}</span>
+          <div>
+            <p class="wdash-act-name">{{ item.activity.name }}</p>
+            <span class="wdash-act-role">{{ item.matched_roles|join:"، " }}</span>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
   {% endif %}
 
-  {# 5) نشاطي الأخير: طلباتي المباشرة + تقديماتي على الوظائف #}
-  <div class="worker-activity-row">
-    
-    {# صندوق آخر طلباتي المباشرة #}
-    <div class="worker-box-card">
-      <div class="worker-box-head">
-        <h3 class="worker-box-title">طلباتي  المنشورة</h3>
-        <a href="{% url 'jobs:my_seek_requests' %}" class="dash-section-link">عرض الكل ({{ seek_total }})</a>
+  {# 5) Activity Panels #}
+  <div class="wdash-two-col">
+    <div class="wdash-panel">
+      <div class="wdash-panel-head">
+        <h3 class="wdash-panel-title">📤 طلباتي المنشورة</h3>
+        <a href="{% url 'jobs:my_seek_requests' %}" class="wdash-sec-link">الكل ({{ seek_total }}) ←</a>
       </div>
-
       {% if seek_reqs %}
         {% for r in seek_reqs %}
-          <div class="req-item-card">
-            <div>
-              <h4 class="req-item-title">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</h4>
-              <p class="req-item-sub">📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"Y/m/d" }}</p>
+          <div class="wdash-row-item">
+            <div class="wdash-row-item-main">
+              <h4 class="wdash-row-item-title">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</h4>
+              <p class="wdash-row-item-sub">📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"d/m/Y" }}</p>
             </div>
-            <div>
-              <span class="badge-role-pill {% if r.status == 'hired' %}badge-role-professional{% else %}badge-role-academic{% endif %}">
-                {{ r.get_status_display }}
-              </span>
-            </div>
+            <span class="wdash-status-pill {% if r.status == 'hired' %}status-hired{% elif r.status == 'pending' %}status-pending{% elif r.status == 'rejected' %}status-rejected{% else %}status-other{% endif %}">
+              {{ r.get_status_display }}
+            </span>
           </div>
         {% endfor %}
       {% else %}
-        <p style="color: var(--slate-500); font-size: 0.88rem; text-align: center; margin: 1.5rem 0;">
-          لم تنشر أي طلب وظيفة  بعد.
-        </p>
-        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;">
-          + نشر أول طلب وظيفة
-        </a>
+        <div class="wdash-empty-msg">
+          لم تنشر أي طلب بعد
+          <a href="{% url 'jobs:seek_step1' %}">+ نشر أول طلب وظيفة</a>
+        </div>
       {% endif %}
     </div>
 
-    {# صندوق آخر تقديماتي على الوظائف #}
-    <div class="worker-box-card">
-      <div class="worker-box-head">
-        <h3 class="worker-box-title">تقديماتي على الوظائف</h3>
-        <a href="{% url 'jobs:my_seek_requests' %}" class="dash-section-link">عرض الكل ({{ apps_total }})</a>
+    <div class="wdash-panel">
+      <div class="wdash-panel-head">
+        <h3 class="wdash-panel-title">📑 تقديماتي على الوظائف</h3>
+        <a href="{% url 'jobs:my_seek_requests' %}" class="wdash-sec-link">الكل ({{ apps_total }}) ←</a>
       </div>
-
       {% if my_apps %}
         {% for a in my_apps %}
-          <div class="req-item-card">
-            <div>
-              <h4 class="req-item-title">
-                <a href="{% url 'jobs:job_detail' a.job.pk %}" style="color:inherit; text-decoration:none;">
-                  {{ a.job.title }}
-                </a>
+          <div class="wdash-row-item">
+            <div class="wdash-row-item-main">
+              <h4 class="wdash-row-item-title">
+                <a href="{% url 'jobs:job_detail' a.job.pk %}">{{ a.job.title }}</a>
               </h4>
-              <p class="req-item-sub">
-                {% if a.job.shop_owner.shop_profile %}
-                  🏪 {{ a.job.shop_owner.shop_profile.shop_name }}
-                {% elif a.job.shop_owner.institution_profile %}
-                  🏫 {{ a.job.shop_owner.institution_profile.institution_name }}
+              <p class="wdash-row-item-sub">
+                {% if a.job.shop_owner.shop_profile %}🏪 {{ a.job.shop_owner.shop_profile.shop_name }}
+                {% elif a.job.shop_owner.institution_profile %}🏫 {{ a.job.shop_owner.institution_profile.institution_name }}
                 {% endif %}
-                • {{ a.created_at|date:"Y/m/d" }}
+                • {{ a.created_at|date:"d/m/Y" }}
               </p>
             </div>
-            <div>
-              <span class="badge-role-pill {% if a.status == 'accepted' %}badge-role-professional{% else %}badge-role-academic{% endif %}">
-                {{ a.get_status_display }}
-              </span>
-            </div>
+            <span class="wdash-status-pill {% if a.status == 'accepted' %}status-accepted{% elif a.status == 'pending' %}status-pending{% elif a.status == 'rejected' %}status-rejected{% else %}status-other{% endif %}">
+              {{ a.get_status_display }}
+            </span>
           </div>
         {% endfor %}
       {% else %}
-        <p style="color: var(--slate-500); font-size: 0.88rem; text-align: center; margin: 1.5rem 0;">
-          لم تقدم على أي وظيفة معلنة بعد.
-        </p>
-        <a href="{% url 'jobs:job_list' %}" class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;">
-          تصفح الوظائف الشاغرة
-        </a>
+        <div class="wdash-empty-msg">
+          لم تقدم على أي وظيفة بعد
+          <a href="{% url 'jobs:job_list' %}">تصفح الوظائف الشاغرة</a>
+        </div>
       {% endif %}
     </div>
-
   </div>
 
 </div>

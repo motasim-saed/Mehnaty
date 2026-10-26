@@ -619,10 +619,18 @@ def dashboard(request):
 
         my_jobs = request.user.posted_jobs.all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
+        full_access = request.user.has_full_directory_access()
+        subscription_info = request.user.get_subscription_details()
         return render(
             request,
             "accounts/dashboard_institution.html",
-            {"my_jobs": my_jobs, "seek_inbox": full_inbox[:5], "seek_inbox_total": len(full_inbox)},
+            {
+                "my_jobs": my_jobs,
+                "seek_inbox": full_inbox[:5],
+                "seek_inbox_total": len(full_inbox),
+                "full_access": full_access,
+                "subscription_info": subscription_info,
+            },
         )
     else:
         # صاحب المحل: وظائفه + طلبات الباحثين عن نشاطه + العمال المنتمون لأدوار نشاطه
@@ -630,6 +638,8 @@ def dashboard(request):
 
         my_jobs = request.user.posted_jobs.all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
+        full_access = request.user.has_full_directory_access()
+        subscription_info = request.user.get_subscription_details()
 
         shop_activity = None
         try:
@@ -658,6 +668,8 @@ def dashboard(request):
                 "shop_activity": shop_activity,
                 "matching_workers": matching_workers,
                 "matching_workers_total": matching_total,
+                "full_access": full_access,
+                "subscription_info": subscription_info,
             },
         )
 
@@ -807,16 +819,21 @@ def profile_detail(request, username):
     if request.user.role == profile_user.role and request.user != profile_user:
         messages.error(request, "لا يمكنك عرض حسابات من نفس فئتك، فقط الفئة المعاكسة.")
         return redirect("accounts:dashboard")
-    # ملفات العمال بتفاصيلها للمشتركين فقط — غير المشترك يرى الاسم والمهنة في الدليل دون فتح
-    if (
-        profile_user.role == User.Roles.WORKER
-        and request.user != profile_user
-        and request.user.is_employer()
-        and not request.user.has_full_directory_access()
-    ):
-        messages.error(request, "ملفات العمال بتفاصيلها للمشتركين — اشترك لفتح الملفات والتواصل.")
-        return redirect("jobs:subscription_plans")
-    return render(request, "accounts/profile_detail.html", {"profile_user": profile_user, "ratings": _Rating.objects.filter(to_user=profile_user).select_related("from_user")})
+
+    # فحص الوصول الكامل: المشترك يرى كل شيء، غير المشترك يرى التخصص والمحافظة فقط (معاينة مقفلة ومصداقية)
+    full_access = True
+    if profile_user.role == User.Roles.WORKER and request.user != profile_user and request.user.is_employer():
+        full_access = request.user.has_full_directory_access()
+
+    return render(
+        request,
+        "accounts/profile_detail.html",
+        {
+            "profile_user": profile_user,
+            "ratings": _Rating.objects.filter(to_user=profile_user).select_related("from_user"),
+            "full_access": full_access,
+        },
+    )
 
 
 @login_required

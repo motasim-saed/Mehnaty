@@ -166,6 +166,14 @@
               {% if a.job.city %} • 📍 {{ a.job.city }}{% endif %}
             </div>
             <div class="app-card-date">📅 تقدمت بتاريخ {{ a.created_at|date:"Y/m/d" }}</div>
+            <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem;">
+              {% if a.job.is_applications_full or a.job.status == 'suspended' %}
+                <span class="msr-tag" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔒 اكتمل العدد ({{ a.job.applications_count }}/{{ a.job.max_applicants }})</span>
+              {% else %}
+                <span class="msr-tag" style="background:#eff6ff;color:#1e40af;">📥 متقدمين: {{ a.job.applications_count }} من {{ a.job.max_applicants }}</span>
+              {% endif %}
+              <span class="msr-tag" style="background:var(--slate-100);color:var(--slate-600);">الحالة: {{ a.job.effective_status_display }}</span>
+            </div>
             {% if a.message %}
               <p style="font-size:.82rem;color:var(--slate-500);margin:.5rem 0 0;">{{ a.message|truncatechars:100 }}</p>
             {% endif %}

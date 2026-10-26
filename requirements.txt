@@ -8,4 +8,5 @@ whitenoise
 psycopg2-binary
 django-storages
 boto3
-django-debug-toolbar==4.4.6
+# django-debug-toolbar==4.4.6
+django-htmx==1.29.0

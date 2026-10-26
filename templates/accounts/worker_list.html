@@ -158,13 +158,17 @@
                       {{ w.user.full_name|default:w.user.username }}
                     </a>
                   {% else %}
-                    {% with name=w.user.full_name|default:w.user.username %}
-                      <span>{{ name|truncatewords:1|cut:"…" }}</span>
-                    {% endwith %}
+                    <a href="{% url 'accounts:profile_detail' w.user.username %}" style="color:var(--slate-700);">
+                      {% if w.worker_type == 'academic' %}
+                        🎓 كادر أكاديمي معتمد #{{ w.user.pk }}
+                      {% else %}
+                        🛠️ كادر مهني موثق #{{ w.user.pk }}
+                      {% endif %}
+                    </a>
                   {% endif %}
                 </h3>
                 <span class="badge-role-pill {% if w.worker_type == 'academic' %}badge-role-academic{% else %}badge-role-professional{% endif %}">
-                  {% if w.worker_type == 'academic' %}أكاديمي  {% else %}مهني  {% endif %}
+                  {% if w.worker_type == 'academic' %}أكاديمي{% else %}مهني{% endif %}
                 </span>
               </div>
             </div>
@@ -172,17 +176,19 @@
             {# تفاصيل الكادر / المهنة والتخصص والمدينة #}
             <div class="worker-card-details">
               {% if w.worker_type == 'academic' %}
+                {# التخصص ظاهر للجميع لبناء الثقة والمصداقية #}
                 {% if w.spec_main or w.specialization %}
                   <div class="worker-detail-row">
                     <span class="ico">📚</span>
                     <span class="worker-tag-bubble">
                       {{ w.spec_main.name|default:w.specialization }}
-                      {% if w.spec_second %} / {{ w.spec_second.name }}{% endif %}
+                      {% if full_access and w.spec_second %} / {{ w.spec_second.name }}{% endif %}
                     </span>
                   </div>
                 {% endif %}
 
-                {% if w.university %}
+                {# الجامعة والبيانات الإضافية للمشتركين فقط #}
+                {% if full_access and w.university %}
                   <div class="worker-detail-row">
                     <span class="ico">🏛️</span>
                     <span style="color: var(--slate-600); font-size: 0.84rem;">
@@ -191,18 +197,19 @@
                   </div>
                 {% endif %}
               {% else %}
+                {# المهنة ظاهرة للجميع لبناء الثقة والمصداقية #}
                 {% if w.profession %}
                   <div class="worker-detail-row">
                     <span class="ico">💼</span>
                     <span class="worker-tag-bubble">
                       {{ w.profession.name }}
-                      {% if w.profession_2 %} + {{ w.profession_2.name }}{% endif %}
-                      {% if w.profession_3 %} + {{ w.profession_3.name }}{% endif %}
+                      {% if full_access and w.profession_2 %} + {{ w.profession_2.name }}{% endif %}
+                      {% if full_access and w.profession_3 %} + {{ w.profession_3.name }}{% endif %}
                     </span>
                   </div>
                 {% endif %}
 
-                {% if w.experience_years %}
+                {% if full_access and w.experience_years %}
                   <div class="worker-detail-row">
                     <span class="ico">⭐</span>
                     <span style="color: var(--slate-600); font-size: 0.84rem;">
@@ -212,11 +219,21 @@
                 {% endif %}
               {% endif %}
 
+              {# المحافظة والمكان ظاهر للجميع #}
               {% if w.user.city %}
                 <div class="worker-detail-row">
                   <span class="ico">📍</span>
-                  <span style="color: var(--slate-600); font-size: 0.84rem;">
-                    {{ w.user.city }}
+                  <span style="color: var(--primary); font-weight: 700; font-size: 0.86rem;">
+                    محافظة {{ w.user.city }}
+                  </span>
+                </div>
+              {% endif %}
+
+              {% if not full_access %}
+                <div class="worker-detail-row" style="margin-top:0.3rem;">
+                  <span class="ico">🔒</span>
+                  <span style="color: var(--slate-400); font-size: 0.78rem;">
+                    رقم الهاتف والتواصل والسيرة الذاتية متاحة بالاشتراك
                   </span>
                 </div>
               {% endif %}
@@ -236,10 +253,10 @@
                 </a>
               {% endif %}
             {% else %}
-              <div class="locked-preview-banner">
-                <span>🔒 الملف الكامل للمشتركين</span>
-                <a href="{% url 'jobs:subscription_plans' %}">ترقية الحساب</a>
-              </div>
+              <a href="{% url 'accounts:profile_detail' w.user.username %}" class="btn-action-primary" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:700;">
+                <span>🔒 معاينة الكادر وكشف التواصل</span>
+                <span>←</span>
+              </a>
             {% endif %}
           </div>
 

@@ -171,7 +171,9 @@
           <article class="jl-card {% if r.is_seek_matched %}is-seek-match{% endif %}">
             <div class="jl-card-top">
               <h2 class="jl-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a></h2>
-              <span class="jl-status-chip {% if r.job.status == 'open' %}chip-open{% elif r.job.status == 'done' %}chip-done{% else %}chip-closed{% endif %}">{{ r.job.get_status_display }}</span>
+              <span class="jl-status-chip {% if r.job.is_applications_full or r.job.status == 'suspended' %}chip-closed{% elif r.job.status == 'open' %}chip-open{% elif r.job.status == 'done' %}chip-done{% else %}chip-closed{% endif %}">
+                {% if r.job.is_applications_full or r.job.status == 'suspended' %}🔒 معلقة (اكتملت الطلبات){% else %}{{ r.job.get_status_display }}{% endif %}
+              </span>
             </div>
             <div class="jl-employer">
               <span class="jl-employer-icon">{% if r.job.shop_owner.shop_profile %}🏪{% else %}🏫{% endif %}</span>
@@ -189,43 +191,63 @@
               {% elif r.is_match %}<span class="jl-tag match">✓ مطابق لتخصصك</span>{% endif %}
               {% if r.job.activity %}<span class="jl-tag">{{ r.job.activity.icon|default:"🏢" }} {{ r.job.activity.name }}</span>{% endif %}
               {% if r.job.activity_role %}<span class="jl-tag">👷 {{ r.job.activity_role.name }}</span>{% endif %}
+              {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
+              {% else %}
+                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }} من {{ r.job.max_applicants }} طلبات</span>
+              {% endif %}
               {% if r.job.housing %}<span class="jl-tag">🏠 يشمل سكن</span>{% endif %}
               {% if r.job.meals %}<span class="jl-tag">🍽️ يشمل تغذية</span>{% endif %}
               {% if r.job.salary_offer %}<span class="jl-tag">💰 {{ r.job.salary_offer|floatformat:0 }} ﷼/يوم</span>{% endif %}
             </div>
             <div class="jl-card-btn">
               <a href="{% url 'jobs:job_detail' r.job.pk %}" class="btn-apply-card {% if r.is_seek_matched %}seek-match{% endif %}">
-                <span>عرض التفاصيل والتقديم</span><span>←</span>
+                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                  <span>عرض التفاصيل (معلقة)</span><span>←</span>
+                {% else %}
+                  <span>عرض التفاصيل والتقديم</span><span>←</span>
+                {% endif %}
               </a>
             </div>
           </article>
         {% else %}
-          <!-- بطاقة مقفولة -->
-          <article class="jl-card jl-card-locked" onclick="document.getElementById('subscribeModal').classList.add('open')">
-            <span class="lock-badge">🔒 مقفول</span>
+          <!-- بطاقة معاينة مقفولة (يظهر نوع الوظيفة والمحافظة فقط لحفظ المصداقية وتشجيع الاشتراك) -->
+          <article class="jl-card jl-card-locked">
             <div class="jl-card-top">
-              <h2 class="jl-card-title">{{ r.job.title }}</h2>
-              <span class="jl-status-chip chip-open">{{ r.job.get_status_display }}</span>
+              <h2 class="jl-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.role_display|default:r.job.title }}</a></h2>
+              <div class="jl-card-chips">
+                <span class="lock-badge-pill">🔒 معاينة متاحة</span>
+                <span class="jl-status-chip {% if r.job.is_applications_full or r.job.status == 'suspended' %}chip-closed{% else %}chip-open{% endif %}">
+                  {% if r.job.is_applications_full or r.job.status == 'suspended' %}🔒 معلقة (اكتملت الطلبات){% else %}🟢 متاحة{% endif %}
+                </span>
+              </div>
             </div>
             <div class="jl-employer">
               <span class="jl-employer-icon">🏢</span>
               <div>
-                <div class="jl-employer-name">
-                  {% if r.job.shop_owner.shop_profile %}{{ r.job.shop_owner.shop_profile.shop_name }}
-                  {% elif r.job.shop_owner.institution_profile %}{{ r.job.shop_owner.institution_profile.institution_name }}
-                  {% else %}صاحب عمل{% endif %}
+                <div class="jl-employer-name" style="color:var(--slate-500);font-weight:600;">
+                  منشأة معتمدة [محجوب للمشتركين]
                 </div>
-                {% if r.job.city %}<div class="jl-employer-city">📍 {{ r.job.city }}</div>{% endif %}
+                {% if r.job.city %}
+                  <div class="jl-employer-city" style="color:var(--primary);font-weight:700;">
+                    📍 محافظة {{ r.job.city }}
+                  </div>
+                {% endif %}
               </div>
             </div>
             <div class="jl-tags">
-              {% if r.is_match %}<span class="jl-tag match">✓ مطابق لتخصصك</span>{% endif %}
-              {% if r.job.activity %}<span class="jl-tag">{{ r.job.activity.icon|default:"🏢" }} {{ r.job.activity.name }}</span>{% endif %}
+              <span class="jl-tag match">✓ شاغرة في تخصصك</span>
+              {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
+              {% else %}
+                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }} من {{ r.job.max_applicants }} طلبات</span>
+              {% endif %}
+              <span class="jl-tag tag-locked">🔒 الراتب والدوام محجوبان</span>
             </div>
-            <div style="height:60px;"></div>
-            <div class="jl-locked-overlay">
-              <a href="{% url 'jobs:subscription_plans' %}?tab=worker" onclick="event.stopPropagation()">
-                🌟 اشترك لفتح التفاصيل والتقديم
+            <div class="jl-card-btn">
+              <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-apply-card btn-locked-cta" onclick="event.stopPropagation()">
+                <span>🌟 اشترك لكشف جهة العمل والتقديم</span>
+                <span>←</span>
               </a>
             </div>
           </article>

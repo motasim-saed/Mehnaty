@@ -329,7 +329,7 @@ def get_jobs_for_worker(user, limit=None):
         seek_activity_ids = set(user.direct_job_requests.values_list("activity_id", flat=True))
 
     jobs = (
-        Job.objects.filter(status=Job.Status.OPEN)
+        Job.objects.filter(status__in=[Job.Status.OPEN, Job.Status.SUSPENDED])
         .select_related("profession_required", "activity", "activity_role", "shop_owner")
         .order_by("-created_at")
     )

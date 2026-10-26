@@ -48,6 +48,16 @@ class JobForm(forms.ModelForm):
         label="إلى *", widget=forms.TimeInput(attrs={"type": "time"}), required=False,
     )
 
+    max_applicants = forms.IntegerField(
+        label="الحد الأقصى للمتقدمين *",
+        min_value=1,
+        max_value=100,
+        initial=5,
+        required=False,
+        help_text="يتوقف استقبال الطلبات تلقائياً وتتحول الوظيفة لمعلقة عند اكتمال هذا العدد (الافتراضي 5).",
+        widget=forms.NumberInput(attrs={"min": 1, "max": 100, "placeholder": "5"}),
+    )
+
     class Meta:
         model = Job
         fields = [
@@ -63,6 +73,7 @@ class JobForm(forms.ModelForm):
             "housing",
             "meals",
             "salary_offer",
+            "max_applicants",
             "description",
             "notes",
         ]
@@ -89,6 +100,13 @@ class JobForm(forms.ModelForm):
         self.shop_activity = None
         self.owner_institution_type = None
         self.teaching_map = {}
+        from accounts.models import PlatformSettings
+        try:
+            ps = PlatformSettings.get_settings()
+            if ps.default_max_job_applicants and "max_applicants" in self.fields and not self.instance.pk:
+                self.fields["max_applicants"].initial = ps.default_max_job_applicants
+        except Exception:
+            pass
         # الزر المختار في شاشة المؤسسة: موظفين (افتراضي) أو معلمين
         self.kind = kind if kind in self.KIND_CHOICES else self.KIND_STAFF
         if user is not None and getattr(user, "is_authenticated", False):

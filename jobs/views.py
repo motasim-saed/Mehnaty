@@ -154,17 +154,23 @@ def job_detail(request, pk):
         and request.user.is_worker()
         and job.applications.filter(worker=request.user).exists()
     )
-    can_apply = request.user.is_authenticated and request.user.is_worker() and request.user.is_verified()
-    form = ApplicationForm()
-    match = None
-    # العامل بلا رصيد/اشتراك: الاسم والتخصص فقط — بلا تفاصيل ولا تقديم
+    # العامل بلا رصيد/اشتراك: يرى نوع الوظيفة والمحافظة فقط — محجوب باقي التفاصيل والتقديم
     full_access = True
+    match = None
     if request.user.is_authenticated and request.user.is_worker():
         profile = getattr(request.user, "worker_profile", None)
         score, is_match, reasons = job_match_for_worker(job, profile, getattr(request.user, "city", "") or "")
         match = {"score": score, "is_match": is_match, "reasons": reasons}
         full_access = request.user.has_job_quota()
 
+    can_apply = (
+        request.user.is_authenticated
+        and request.user.is_worker()
+        and request.user.is_verified()
+        and full_access
+        and job.can_receive_applications
+    )
+    form = ApplicationForm()
     subscription_info = request.user.get_subscription_details() if request.user.is_authenticated else None
 
     return render(
@@ -173,11 +179,14 @@ def job_detail(request, pk):
         {
             "job": job,
             "already_applied": already_applied,
-            "can_apply": can_apply and full_access,
+            "can_apply": can_apply,
             "form": form,
             "match": match,
             "full_access": full_access,
             "subscription_info": subscription_info,
+            "is_full": job.is_applications_full,
+            "remaining_slots": job.remaining_applications_slots,
+            "can_receive": job.can_receive_applications,
         },
     )
 
@@ -189,10 +198,28 @@ def job_apply(request, pk):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
-    job = get_object_or_404(Job, pk=pk, status=Job.Status.OPEN)
+    job = get_object_or_404(Job, pk=pk)
+
+    # التحقق من أن الوظيفة تقبل التقديم ولم تكتمل الطلبات
+    if not job.can_receive_applications:
+        messages.warning(
+            request,
+            f"عذراً، تم إيقاف استقبال الطلبات لهذه الوظيفة لاكتمال الحد الأقصى من المتقدمين ({job.max_applicants} طلبات)."
+        )
+        return redirect("jobs:job_detail", pk=pk)
+
+    # التحقق من توفر رصيد أو اشتراك
+    if not request.user.has_job_quota():
+        messages.warning(
+            request,
+            "لقد استنفدت رصيدك المجاني — يرجى تفعيل اشتراكك في باقات مِهنَتي للتقديم على الوظائف."
+        )
+        return redirect("jobs:subscription_plans")
+
     if job.applications.filter(worker=request.user).exists():
         messages.warning(request, "لقد قدمت على هذه الوظيفة مسبقاً.")
         return redirect("jobs:job_detail", pk=pk)
+
     if request.method == "POST":
         form = ApplicationForm(request.POST)
         if form.is_valid():
@@ -200,7 +227,16 @@ def job_apply(request, pk):
             app.job = job
             app.worker = request.user
             app.save()
-            messages.success(request, "تم إرسال تقديمك بنجاح.")
+
+            # خصم طلب واحد من الرصيد أو تسجيله بالاشتراك
+            request.user.use_job_quota()
+
+            # إذا اكتملت الطلبات، تحويل حالة الوظيفة إلى معلقة تلقائياً
+            if job.is_applications_full and job.status == Job.Status.OPEN:
+                job.status = Job.Status.SUSPENDED
+                job.save(update_fields=["status"])
+
+            messages.success(request, "تم إرسال تقديمك بنجاح! سيصل طلبك مباشرة إلى صاحب العمل.")
             return redirect("jobs:my_applications")
     return redirect("jobs:job_detail", pk=pk)
 
@@ -216,7 +252,8 @@ def my_applications(request):
 @role_required(["shop_owner", "institution"])
 def received_applications(request, pk):
     job = get_object_or_404(Job, pk=pk, shop_owner=request.user)
-    apps = list(job.applications.select_related("worker").all())
+    apps = list(job.applications.select_related("worker", "worker__worker_profile").all())
+    full_access = request.user.has_full_directory_access()
     # الأنسب لمهنة الوظيفة أولاً — نفس محرك المطابقة
     scored = []
     for app in apps:
@@ -224,7 +261,16 @@ def received_applications(request, pk):
         score, is_match, reasons = job_match_for_worker(job, profile, getattr(app.worker, "city", "") or "")
         scored.append({"app": app, "score": score, "is_match": is_match, "reasons": reasons})
     scored.sort(key=lambda r: (-r["score"], -r["app"].created_at.timestamp()))
-    return render(request, "jobs/received_applications.html", {"job": job, "apps": [s["app"] for s in scored], "scored": scored})
+    return render(
+        request,
+        "jobs/received_applications.html",
+        {
+            "job": job,
+            "apps": [s["app"] for s in scored],
+            "scored": scored,
+            "full_access": full_access,
+        },
+    )
 
 
 @login_required
