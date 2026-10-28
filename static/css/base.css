@@ -331,6 +331,18 @@ img { max-width: 100%; height: auto; }
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  transform-origin: top;
+  animation: userMenuDropFade 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes userMenuDropFade {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 .user-menu-head {
   display: flex;

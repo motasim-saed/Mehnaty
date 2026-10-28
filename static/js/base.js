@@ -230,5 +230,39 @@
   document.addEventListener('htmx:responseError', function () {
     window.hideGlobalLoader();
   });
+
+  // ========================================================
+  // إغلاق القائمة المنسدلة للمستخدم تلقائياً عند النقر في أي مكان بالشاشة أو زر Escape
+  // ========================================================
+  function closeUserMenus(e) {
+    var openMenus = document.querySelectorAll('details.user-menu[open]');
+    if (!openMenus.length) return;
+
+    openMenus.forEach(function (menu) {
+      // إذا كان النقر على زر summary نفسه فلا نتدخل ليعمل الطي/الفتح التلقائي
+      var summary = menu.querySelector('summary');
+      if (summary && summary.contains(e.target)) {
+        return;
+      }
+      // إغلاق القائمة عند النقر خارجها أو عند الضغط على أي رابط/زر بداخلها
+      var clickedOutside = !menu.contains(e.target);
+      var clickedLink = e.target.closest('a, button');
+      if (clickedOutside || clickedLink) {
+        menu.removeAttribute('open');
+      }
+    });
+  }
+
+  document.addEventListener('click', closeUserMenus);
+  document.addEventListener('touchstart', closeUserMenus, { passive: true });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      var openMenus = document.querySelectorAll('details.user-menu[open]');
+      openMenus.forEach(function (menu) {
+        menu.removeAttribute('open');
+      });
+    }
+  });
 })();
 
