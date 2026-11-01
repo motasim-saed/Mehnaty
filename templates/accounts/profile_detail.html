@@ -61,8 +61,7 @@
 
         <p class="profile-subtitle">
           {% if profile_user.city %}📍 محافظة {{ profile_user.city }}{% endif %}
-          {% if full_access and profile_user.role == 'worker' and profile_user.worker_profile.district %} — {{
-          profile_user.worker_profile.district }}{% endif %}
+          {% if full_access and profile_user.role == 'worker' and profile_user.worker_profile.district %} — {{ profile_user.worker_profile.district }}{% endif %}
           {% if profile_user.role == 'shop_owner' and profile_user.shop_profile.activity %}
           — {{ profile_user.shop_profile.activity.name }}
           {% endif %}
@@ -117,8 +116,7 @@
       <h3 class="section-title">التخصص والمهنة المعتمدة للكادر</h3>
       <div class="info-grid-2">
         <div class="info-box">
-          <span class="info-lbl">{% if wp.worker_type == 'academic' %}التخصص الأكاديمي{% else %}المهنة الرئيسية{% endif
-            %}</span>
+          <span class="info-lbl">{% if wp.worker_type == 'academic' %}التخصص الأكاديمي{% else %}المهنة الرئيسية{% endif %}</span>
           <span class="info-val" style="color:var(--primary); font-weight:800; font-size:1.1rem;">
             {% if wp.worker_type == 'academic' %}
             {{ wp.spec_main.name|default:wp.specialization }}
@@ -145,8 +143,7 @@
       </h3>
       <p style="color:#475569; font-size:0.95rem; max-width:540px; margin:0 auto 1.5rem; line-height:1.7;">
         حرصاً على مصداقيتك، تأكد أن هذا الكادر متواجد في محافظة <strong>{{ profile_user.city }}</strong> ومتخصص في
-        <strong>{% if wp.worker_type == 'academic' %}{{ wp.specialization }}{% else %}{{ wp.profession.name }}{% endif
-          %}</strong>.<br>
+        <strong>{% if wp.worker_type == 'academic' %}{{ wp.specialization }}{% else %}{{ wp.profession.name }}{% endif %}</strong>.<br>
         للحصول على رقم هاتف هذا الكادر والتواصل الفوري وتحميل السيرة الذاتية، يرجى تفعيل اشتراكك في باقات أصحاب العمل.
       </p>
       <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-primary"
@@ -189,7 +186,6 @@
       </div>
       {% endif %}
     </div>
-
     {% else %}
     {# بيانات المهني #}
     <div class="info-section">
