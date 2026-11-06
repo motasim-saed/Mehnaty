@@ -1,260 +1,489 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}الملف الشخصي: {{ profile_user.display_name }} - مِهنَتي{% endblock %}
+{% block title %}السيرة الذاتية: {{ profile_user.display_name }} - مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="profile-page-wrapper profile-wrap">
 
-  {# رأس الملف الشخصي #}
-  <div class="profile-hero-card">
-    <div class="profile-hero-main">
-      <div class="profile-avatar-large">
-        {% if profile_user.role == 'institution' and profile_user.institution_profile.institution_image %}
-        <img src="{{ profile_user.institution_profile.institution_image.url }}" alt="{{ profile_user.display_name }}"
-          class="avatar-img" />
-        {% elif profile_user.role == 'shop_owner' and profile_user.shop_profile.shop_image %}
-        <img src="{{ profile_user.shop_profile.shop_image.url }}" alt="{{ profile_user.display_name }}"
-          class="avatar-img" />
-        {% else %}
-        <span class="avatar-char">{{ profile_user.display_name|first|upper }}</span>
-        {% endif %}
-      </div>
-
-      <div class="profile-hero-info">
-        <div class="profile-title-row">
-          <h1 class="profile-name">
-            {% if not full_access and profile_user.role == 'worker' %}
-            {% if profile_user.worker_profile.worker_type == 'academic' %}
-            🎓 كادر أكاديمي معتمد #{{ profile_user.pk }}
-            {% else %}
-            🛠️ كادر مهني موثق #{{ profile_user.pk }}
-            {% endif %}
-            {% else %}
-            {{ profile_user.display_name }}
-            {% endif %}
-          </h1>
-          <div class="profile-badges-row">
-            {% if profile_user.is_verified %}
-            <span class="badge-status-pill badge-verified">✅ موثّق رسمياً</span>
-            {% elif profile_user.is_pending_verification %}
-            <span class="badge-status-pill badge-pending">⏳ قيد التوثيق</span>
-            {% elif profile_user.is_rejected_verification %}
-            <span class="badge-status-pill badge-rejected">❌ يحتاج تصحيح</span>
-            {% endif %}
-
-            <span class="badge-status-pill badge-role">
-              {% if profile_user.role == 'worker' %}
-              {% if profile_user.worker_profile.worker_type == 'academic' %}
-              أكاديمي
-              {% else %}
-              مهني
-              {% endif %}
-              {% elif profile_user.role == 'shop_owner' %}
-              صاحب محل
-              {% elif profile_user.role == 'institution' %}
-              مؤسسة تعليمية
-              {% endif %}
-            </span>
-          </div>
-        </div>
-
-        <p class="profile-subtitle">
-          {% if profile_user.city %}📍 محافظة {{ profile_user.city }}{% endif %}
-          {% if full_access and profile_user.role == 'worker' and profile_user.worker_profile.district %} — {{ profile_user.worker_profile.district }}{% endif %}
-          {% if profile_user.role == 'shop_owner' and profile_user.shop_profile.activity %}
-          — {{ profile_user.shop_profile.activity.name }}
-          {% endif %}
-          {% if profile_user.role == 'institution' and profile_user.institution_profile.institution_type %}
-          — {{ profile_user.institution_profile.institution_type.name }}
-          {% endif %}
-        </p>
-      </div>
-    </div>
-
-    <div class="profile-hero-actions">
-      {% if request.user == profile_user %}
-      {% if profile_user.is_verified %}
-      <span class="locked-badge" title="حسابك موثق ومعتمد — لا يمكن تعديل البيانات الشخصية">🔒 البيانات موثقة — التعديل
-        مغلق</span>
-      {% else %}
-      <a href="{% url 'accounts:fix_verification' %}" class="btn btn-outline btn-sm">تعديل وتحديث بياناتي</a>
-      {% endif %}
-      {% else %}
-      {% if full_access %}
-      {% if profile_user.phone %}
-      <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال مباشر</a>
-      {% endif %}
-      {% if profile_user.whatsapp %}
-      <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:' ' }}" target="_blank"
-        class="btn btn-whatsapp btn-sm">💬 واتساب</a>
-      {% endif %}
-      {% else %}
-      <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-primary btn-sm"
-        style="font-weight:700;">
-        <span>🔒 اشترك لكشف أرقام التواصل</span>
-      </a>
-      {% endif %}
-      {% endif %}
-    </div>
-  </div>
-
-  {# بطاقة التنبيه للمستخدم صاحب الحساب #}
+  {# تنبيه التوثيق لصاحب الحساب إن وجد #}
   {% if request.user == profile_user %}
-  {% include 'partials/verification_banner.html' %}
+  <div class="no-print">
+    {% include 'partials/verification_banner.html' %}
+  </div>
   {% endif %}
 
-  {# جسم الملف الشخصي والمعلومات التفصيلية #}
-  <div class="profile-details-card">
+  {# ======================================================== #}
+  {# 1) حساب الكادر (أكاديمي أو مهني): تصميم السيرة الذاتية الاحترافية #}
+  {# ======================================================== #}
+  {% if profile_user.role == 'worker' %}
+  {% with wp=profile_user.worker_profile %}
 
-    {# ===== 1) تفاصيل المهني / الأكاديمي ===== #}
-    {% if profile_user.role == 'worker' %}
-    {% with wp=profile_user.worker_profile %}
-    {% if not full_access %}
-    {# المعاينة المقفولة لصاحب العمل غير المشترك #}
-    <div class="info-section">
-      <h3 class="section-title">التخصص والمهنة المعتمدة للكادر</h3>
-      <div class="info-grid-2">
-        <div class="info-box">
-          <span class="info-lbl">{% if wp.worker_type == 'academic' %}التخصص الأكاديمي{% else %}المهنة الرئيسية{% endif %}</span>
-          <span class="info-val" style="color:var(--primary); font-weight:800; font-size:1.1rem;">
+  {# ورقة السيرة الذاتية المتكاملة المصممة للجوال أولاً #}
+  <div class="cv-paper" id="cvDocument">
+
+    {# -------------------------------------------------------- #}
+    {# ترويسة السيرة الذاتية الرسمية                            #}
+    {# -------------------------------------------------------- #}
+    <header class="cv-header">
+      <div class="cv-header-content">
+        {# الصورة الشخصية #}
+        <div class="cv-avatar-wrapper">
+          {% if wp.profile_picture %}
+          <img src="{{ wp.profile_picture.url }}" alt="{{ profile_user.display_name }}" class="cv-avatar-img" />
+          {% else %}
+          <div class="cv-avatar-fallback">{{ profile_user.display_name|first|upper }}</div>
+          {% endif %}
+          {% if profile_user.is_verified %}
+          <span class="cv-verified-badge" title="حساب موثق رسمياً">✓</span>
+          {% endif %}
+        </div>
+
+        {# بيانات الهوية والمسمى الأكاديمي (خالٍ من المهن هنا) #}
+        <div class="cv-identity-box">
+          <div class="cv-name-row">
+            <h1 class="cv-candidate-name">
+              {% if not full_access and request.user != profile_user %}
+                {% if wp.worker_type == 'academic' %}
+                🎓 كادر أكاديمي معتمد #{{ profile_user.pk }}
+                {% else %}
+                🛠️ كادر مهني موثق #{{ profile_user.pk }}
+                {% endif %}
+              {% else %}
+                {{ profile_user.display_name }}
+              {% endif %}
+            </h1>
+
+            <div class="cv-status-badges">
+              {% if profile_user.is_verified %}
+              <span class="status-badge status-verified">✅ موثّق رسمياً</span>
+              {% elif profile_user.is_pending_verification %}
+              <span class="status-badge status-pending">⏳ قيد المراجعة</span>
+              {% elif profile_user.is_rejected_verification %}
+              <span class="status-badge status-rejected">⚠️ يحتاج تصحيح</span>
+              {% endif %}
+
+              <span class="status-badge status-role">
+                {% if wp.worker_type == 'academic' %}كادر أكاديمي جامعي{% else %}كادر مهني / فني{% endif %}
+              </span>
+            </div>
+          </div>
+
+          {# المسمى الأكاديمي الرئيسي فقط بدون سرد المهن #}
+          <div class="cv-academic-title">
             {% if wp.worker_type == 'academic' %}
-            {{ wp.spec_main.name|default:wp.specialization }}
+              <i class="fa-solid fa-graduation-cap title-ico"></i>
+              <span>{{ wp.get_degree_display|default:"مؤهل جامعي" }} في <strong>{{ wp.spec_main.name|default:"تخصص أكاديمي" }}</strong></span>
             {% else %}
-            {{ wp.profession.name }}
+              <i class="fa-solid fa-user-gear title-ico"></i>
+              <span>مهني معتمد وموثق</span>
             {% endif %}
-          </span>
-        </div>
-        <div class="info-box">
-          <span class="info-lbl">المحافظة / المدينة</span>
-          <span class="info-val" style="font-weight:700;">📍 محافظة {{ profile_user.city|default:"غير محدد" }}</span>
-        </div>
-      </div>
-    </div>
+          </div>
 
-    <div
-      style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:2.5rem 1.5rem; text-align:center; margin-top:1.5rem; box-shadow:0 10px 25px -5px rgba(0,0,0,0.06);">
-      <div
-        style="width:64px; height:64px; border-radius:50%; background:#fef3c7; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:1.8rem; margin:0 auto 1.2rem; box-shadow:0 4px 12px rgba(217, 119, 6, 0.15);">
-        🔐
-      </div>
-      <h3 style="font-size:1.35rem; font-weight:900; color:#0f172a; margin:0 0 0.5rem;">
-        بيانات التواصل المباشر والسيرة الذاتية متاحة للمشتركين
-      </h3>
-      <p style="color:#475569; font-size:0.95rem; max-width:540px; margin:0 auto 1.5rem; line-height:1.7;">
-        حرصاً على مصداقيتك، تأكد أن هذا الكادر متواجد في محافظة <strong>{{ profile_user.city }}</strong> ومتخصص في
-        <strong>{% if wp.worker_type == 'academic' %}{{ wp.specialization }}{% else %}{{ wp.profession.name }}{% endif %}</strong>.<br>
-        للحصول على رقم هاتف هذا الكادر والتواصل الفوري وتحميل السيرة الذاتية، يرجى تفعيل اشتراكك في باقات أصحاب العمل.
-      </p>
-      <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-primary"
-        style="padding:0.85rem 2.2rem; font-size:1rem; font-weight:800; border-radius:12px; display:inline-flex; align-items:center; gap:0.6rem;">
-        <span>🌟 تفعيل باقة الاشتراك الآن وكشف التواصل</span>
-        <span>←</span>
-      </a>
-    </div>
-    {% else %}
-    {% if wp.worker_type == 'academic' %}
-    {# بيانات الأكاديمي #}
-    <div class="info-section">
-      <h3 class="section-title">المؤهل والبيانات الأكاديمية</h3>
-      <div class="info-grid-2">
-        <div class="info-box">
-          <span class="info-lbl">التخصص الأكاديمي</span>
-          <span class="info-val">{{ wp.specialization|default:"—" }}</span>
-        </div>
-        <div class="info-box">
-          <span class="info-lbl">الجامعة / الكلية</span>
-          <span class="info-val">{{ wp.university|default:"—" }}</span>
-        </div>
-        {% if wp.graduation_year %}
-        <div class="info-box">
-          <span class="info-lbl">سنة التخرج</span>
-          <span class="info-val">{{ wp.graduation_year }}</span>
-        </div>
-        {% endif %}
-        <div class="info-box">
-          <span class="info-lbl">الجنس</span>
-          <span class="info-val">{{ wp.gender_display }}</span>
-        </div>
-      </div>
+          {# شريط معلومات الاتصال المباشر والموقع #}
+          <div class="cv-meta-strip">
+            {% if profile_user.city %}
+            <div class="cv-meta-item">
+              <i class="fa-solid fa-location-dot meta-ico"></i>
+              <span>{{ profile_user.city }}{% if full_access and wp.district %} - {{ wp.district }}{% endif %}</span>
+            </div>
+            {% endif %}
 
-      {% if wp.cv_file %}
-      <div class="mt-1">
-        <a href="{{ wp.cv_file.url }}" target="_blank" class="btn btn-primary btn-sm">
-          عرض وتحميل السيرة الذاتية (CV)
+            {% if full_access or request.user == profile_user %}
+              {% if profile_user.phone %}
+              <a href="tel:{{ profile_user.phone }}" class="cv-meta-item cv-meta-link" dir="ltr">
+                <i class="fa-solid fa-phone meta-ico"></i>
+                <span>{{ profile_user.phone }}</span>
+              </a>
+              {% endif %}
+              {% if profile_user.email %}
+              <div class="cv-meta-item">
+                <i class="fa-solid fa-envelope meta-ico"></i>
+                <span>{{ profile_user.email }}</span>
+              </div>
+              {% endif %}
+            {% else %}
+              <div class="cv-meta-item cv-meta-locked">
+                <i class="fa-solid fa-lock meta-ico"></i>
+                <span>بيانات الاتصال متاحة للمشتركين</span>
+              </div>
+            {% endif %}
+
+            <div class="cv-meta-item">
+              <i class="fa-solid fa-calendar-check meta-ico"></i>
+              <span>عضو منذ {{ profile_user.date_joined|date:"M Y" }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    {# تنبيه المعاينة المقفولة لصاحب العمل غير المشترك #}
+    {% if not full_access and request.user != profile_user %}
+    <div class="cv-locked-banner no-print">
+      <div class="locked-icon-col">🔐</div>
+      <div class="locked-info-col">
+        <h3>بيانات التواصل المباشر والسيرة الذاتية الكاملة متاحة لأصحاب العمل المشتركين</h3>
+        <p>
+          الكادر متواجد في محافظة <strong>{{ profile_user.city }}</strong> وتخصصه <strong>{{ wp.spec_main.name|default:"كادر مهنتي" }}</strong>.
+          للاتصال الهاتفي المباشر والمراسلة عبر واتساب يرجى تفعيل اشتراكك في باقات أصحاب العمل.
+        </p>
+        <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-unlock-sub">
+          ⭐ تفعيل باقة الاشتراك الآن
         </a>
       </div>
+    </div>
+    {% endif %}
+
+    {# -------------------------------------------------------- #}
+    {# جسم السيرة الذاتية المفصلة (Detailed CV Body)             #}
+    {# -------------------------------------------------------- #}
+    <main class="cv-body">
+
+      {# ====================================================== #}
+      {# 1) جدول البيانات الشخصية والمعلومات المفصلة            #}
+      {# ====================================================== #}
+      <section class="cv-section">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-id-card-clip sec-ico"></i>
+          <h2>البيانات والمعلومات الشخصية المفصلة</h2>
+        </div>
+        <div class="cv-sec-content">
+          <div class="cv-details-grid">
+            <div class="detail-cell">
+              <span class="detail-label">الاسم الكامل</span>
+              <span class="detail-value">{{ profile_user.display_name }}</span>
+            </div>
+
+            <div class="detail-cell">
+              <span class="detail-label">المؤهل الأكاديمي</span>
+              <span class="detail-value">{{ wp.get_degree_display|default:"غير محدد" }}</span>
+            </div>
+
+            <div class="detail-cell">
+              <span class="detail-label">التخصص الرئيسي</span>
+              <span class="detail-value text-primary-strong">{{ wp.spec_main.name|default:"غير محدد" }}</span>
+            </div>
+
+            {% if wp.spec_second %}
+            <div class="detail-cell">
+              <span class="detail-label">تخصص أكاديمي ثانٍ</span>
+              <span class="detail-value">{{ wp.spec_second.name }}</span>
+            </div>
+            {% endif %}
+
+            <div class="detail-cell">
+              <span class="detail-label">الجامعة / الكلية</span>
+              <span class="detail-value">{{ wp.university|default:"غير محدد" }}</span>
+            </div>
+
+            {% if wp.graduation_year %}
+            <div class="detail-cell">
+              <span class="detail-label">سنة التخرج</span>
+              <span class="detail-value">{{ wp.graduation_year }}</span>
+            </div>
+            {% endif %}
+
+            <div class="detail-cell">
+              <span class="detail-label">المحافظة / المدينة</span>
+              <span class="detail-value">{{ profile_user.city|default:"غير محدد" }}</span>
+            </div>
+
+            {% if wp.district %}
+            <div class="detail-cell">
+              <span class="detail-label">المديرية / المنطقة</span>
+              <span class="detail-value">{{ wp.district }}</span>
+            </div>
+            {% endif %}
+
+            <div class="detail-cell">
+              <span class="detail-label">سنوات الخبرة العملية</span>
+              <span class="detail-value">{{ wp.experience_years }} سنوات</span>
+            </div>
+
+            {% if wp.daily_rate %}
+            <div class="detail-cell">
+              <span class="detail-label">الأجر اليومي المتوقع</span>
+              <span class="detail-value">{{ wp.daily_rate }} ريال / يوم</span>
+            </div>
+            {% endif %}
+
+            {% if wp.age %}
+            <div class="detail-cell">
+              <span class="detail-label">العمر</span>
+              <span class="detail-value">{{ wp.age }} سنة</span>
+            </div>
+            {% endif %}
+
+            {% if wp.gender_display %}
+            <div class="detail-cell">
+              <span class="detail-label">الجنس</span>
+              <span class="detail-value">{{ wp.gender_display }}</span>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      {# ====================================================== #}
+      {# 2) الملخص المهني والنبذة التعريفية                     #}
+      {# ====================================================== #}
+      <section class="cv-section">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-file-lines sec-ico"></i>
+          <h2>النبذة والملخص المهني</h2>
+        </div>
+        <div class="cv-sec-content">
+          {% if wp.bio %}
+          <div class="cv-bio-paragraph">{{ wp.bio|linebreaks }}</div>
+          {% else %}
+          <div class="cv-bio-paragraph bio-generated">
+            {% if wp.worker_type == 'academic' %}
+            كادر أكاديمي متخصص في <strong>{{ wp.spec_main.name|default:"المجال التخصصي" }}</strong>
+            {% if wp.university %}خريج جامعة <strong>{{ wp.university }}</strong>{% endif %}
+            {% if wp.degree %}بمؤهل <strong>{{ wp.get_degree_display }}</strong>{% endif %}.
+            يتمتع بكفاءة عالية واستعداد تام للمساهمة في بيئات العمل الأكاديمية والمهنية وتلبية احتياجات المؤسسات وأصحاب العمل بكفاءة وانضباط.
+            {% else %}
+            مهني متخصص وموثق في المنصة بخبرة عملية تبلغ <strong>{{ wp.experience_years }} سنوات</strong> في تنفيذ الأعمال المهنية والفنية بدقة وموثوقية عالية.
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      {# ====================================================== #}
+      {# 3) المسيرة الأكاديمية والتعليم (Education)              #}
+      {# ====================================================== #}
+      {% if wp.worker_type == 'academic' or wp.university or wp.spec_main %}
+      <section class="cv-section">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-graduation-cap sec-ico"></i>
+          <h2>المسيرة التعليمية والمؤهلات الأكاديمية</h2>
+        </div>
+        <div class="cv-sec-content">
+          <div class="edu-card">
+            <div class="edu-card-top">
+              <div class="edu-title">
+                {{ wp.get_degree_display|default:"مؤهل جامعي" }} في {{ wp.spec_main.name|default:"تخصص معتمد" }}
+              </div>
+              {% if wp.graduation_year %}
+              <div class="edu-year">
+                <i class="fa-regular fa-calendar"></i> سنة التخرج: {{ wp.graduation_year }}
+              </div>
+              {% endif %}
+            </div>
+            {% if wp.university %}
+            <div class="edu-institute">
+              <i class="fa-solid fa-building-columns"></i> {{ wp.university }}
+            </div>
+            {% endif %}
+            {% if wp.spec_second %}
+            <div class="edu-second-spec">
+              <i class="fa-solid fa-book-open"></i> تخصص إضافي: <strong>{{ wp.spec_second.name }}</strong>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </section>
       {% endif %}
-    </div>
-    {% else %}
-    {# بيانات المهني #}
-    <div class="info-section">
-      <h3 class="section-title">المهن والخبرات</h3>
 
-      <div class="profs-badges-container badges-row">
-        {% if wp.profession %}
-        <span class="chip-prof main-prof">🛠️ {{ wp.profession.name }} (المهنة الرئيسية)</span>
-        {% endif %}
-        {% if wp.profession_2 %}
-        <span class="chip-prof">🛠️ {{ wp.profession_2.name }}</span>
-        {% endif %}
-        {% if wp.profession_3 %}
-        <span class="chip-prof">🛠️ {{ wp.profession_3.name }}</span>
+      {# ====================================================== #}
+      {# 4) المهن والوظائف المستهدفة (في الأسفل مع المهارات)       #}
+      {# ====================================================== #}
+      <section class="cv-section">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-briefcase sec-ico"></i>
+          <h2>المهن والوظائف المستهدفة للعمل</h2>
+        </div>
+        <div class="cv-sec-content">
+          {% if wp.profession or wp.profession_2 or wp.profession_3 %}
+          <div class="professions-cv-grid">
+            {% if wp.profession %}
+            <div class="prof-cv-box prof-box-main">
+              <div class="prof-tag">المهنة الأساسية ★</div>
+              <div class="prof-name">
+                <span class="prof-icon">{{ wp.profession.icon|default:"🛠️" }}</span>
+                <span>{{ wp.profession.name }}</span>
+              </div>
+              {% if wp.profession.category %}
+              <div class="prof-cat">{{ wp.profession.category.name }}</div>
+              {% endif %}
+            </div>
+            {% endif %}
+
+            {% if wp.profession_2 %}
+            <div class="prof-cv-box">
+              <div class="prof-tag">مهنة ثانوية</div>
+              <div class="prof-name">
+                <span class="prof-icon">{{ wp.profession_2.icon|default:"🛠️" }}</span>
+                <span>{{ wp.profession_2.name }}</span>
+              </div>
+              {% if wp.profession_2.category %}
+              <div class="prof-cat">{{ wp.profession_2.category.name }}</div>
+              {% endif %}
+            </div>
+            {% endif %}
+
+            {% if wp.profession_3 %}
+            <div class="prof-cv-box">
+              <div class="prof-tag">مهنة ثانوية</div>
+              <div class="prof-name">
+                <span class="prof-icon">{{ wp.profession_3.icon|default:"🛠️" }}</span>
+                <span>{{ wp.profession_3.name }}</span>
+              </div>
+              {% if wp.profession_3.category %}
+              <div class="prof-cat">{{ wp.profession_3.category.name }}</div>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="cv-empty-box">
+            <p>لم يتم تحديد المهن المستهدفة بعد.</p>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      {# ====================================================== #}
+      {# 5) المهارات والقدرات العملية (مع المهن في الأسفل)       #}
+      {# ====================================================== #}
+      <section class="cv-section">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-bolt sec-ico sec-ico-gold"></i>
+          <h2>المهارات والقدرات العملية (Skills)</h2>
+        </div>
+        <div class="cv-sec-content">
+          {% if wp.skills.all %}
+          <div class="skills-cv-cloud">
+            {% for sk in wp.skills.all %}
+            <div class="skill-cv-chip">
+              <span class="sk-icon">{{ sk.icon|default:"⚡" }}</span>
+              <span class="sk-name">{{ sk.name }}</span>
+              {% if sk.specialization %}
+              <span class="sk-cat">{{ sk.specialization.name }}</span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="cv-empty-box">
+            <p>لم يقم الكادر بإضافة مهارات بعد.</p>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      {# ====================================================== #}
+      {# 6) التقييمات والآراء (ومن ثم التقييمات)                  #}
+      {# ====================================================== #}
+      {% if ratings %}
+      <section class="cv-section no-print">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-star sec-ico sec-ico-gold"></i>
+          <h2>التقييمات وآراء العملاء ({{ ratings.count }})</h2>
+        </div>
+        <div class="cv-sec-content">
+          <div class="ratings-cv-list">
+            {% for r in ratings %}
+            <div class="rating-cv-card">
+              <div class="rating-head">
+                <div class="rater-profile">
+                  <i class="fa-solid fa-circle-user rater-avatar"></i>
+                  <div>
+                    <div class="rater-name">{{ r.from_user.display_name }}</div>
+                    <div class="rating-time">{{ r.created_at|date:"Y-m-d" }}</div>
+                  </div>
+                </div>
+                <div class="rating-score">
+                  <span class="stars-val">{{ r.score }}</span>
+                  <i class="fa-solid fa-star"></i>
+                </div>
+              </div>
+              {% if r.comment %}
+              <p class="rating-text">"{{ r.comment }}"</p>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      {# 7) ملاحظات إضافية إن وجدت #}
+      {% if wp.notes %}
+      <section class="cv-section">
+        <div class="cv-sec-heading">
+          <i class="fa-solid fa-circle-info sec-ico"></i>
+          <h2>ملاحظات وتفاصيل إضافية</h2>
+        </div>
+        <div class="cv-sec-content">
+          <p class="notes-cv-text">{{ wp.notes|linebreaks }}</p>
+        </div>
+      </section>
+      {% endif %}
+
+    </main>
+
+    {# -------------------------------------------------------- #}
+    {# تذييل السيرة الذاتية (ختم المنصة والاعتماد)              #}
+    {# -------------------------------------------------------- #}
+    <footer class="cv-official-footer">
+      <div class="footer-seal">
+        <i class="fa-solid fa-shield-halved seal-ico"></i>
+        <span>سيرة ذاتية رسمية موثقة ومعتمدة لدى منصة <strong>مِهنَتي</strong></span>
+      </div>
+      <div class="footer-verify" dir="ltr">
+        mehnaty.com/u/{{ profile_user.username }}/
+      </div>
+    </footer>
+
+  </div>
+  {% endwith %}
+
+  {# ======================================================== #}
+  {# 2) في حال كان الحساب صاحب محل تجاري                        #}
+  {# ======================================================== #}
+  {% elif profile_user.role == 'shop_owner' %}
+  {% with sp=profile_user.shop_profile %}
+  <div class="business-profile-card">
+    <div class="biz-header">
+      <div class="biz-avatar">
+        {% if sp.shop_image %}
+        <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="biz-img" />
+        {% else %}
+        <span class="biz-char">🏪</span>
         {% endif %}
       </div>
-
-      <div class="info-grid-3">
-        <div class="info-box">
-          <span class="info-lbl">سنوات الخبرة</span>
-          <span class="info-val">{{ wp.experience_years }} سنوات</span>
+      <div class="biz-info">
+        <div class="biz-title-row">
+          <h1>{{ sp.shop_name }}</h1>
+          <span class="badge-status-pill badge-role">صاحب محل تجاري</span>
         </div>
-        {% if wp.age %}
-        <div class="info-box">
-          <span class="info-lbl">العمر</span>
-          <span class="info-val">{{ wp.age }} سنة</span>
-        </div>
+        <p class="biz-sub">
+          نشاط المحل: <strong>{{ sp.activity_name }}</strong>
+          {% if profile_user.city %} — 📍 محافظة {{ profile_user.city }}{% endif %}
+        </p>
+      </div>
+      <div class="biz-actions">
+        {% if profile_user.phone %}
+        <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمحل</a>
         {% endif %}
-        <div class="info-box">
-          <span class="info-lbl">الجنس</span>
-          <span class="info-val">{{ wp.gender_display }}</span>
-        </div>
+        {% if profile_user.whatsapp %}
+        <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+        {% endif %}
       </div>
     </div>
-    {% endif %}
 
-    {% if wp.bio %}
-    <div class="info-section mt-15">
-      <h3 class="section-title">نبذة تعريفية</h3>
-      <p class="section-text">{{ wp.bio }}</p>
-    </div>
-    {% endif %}
-
-    {% if wp.notes %}
-    <div class="info-section mt-15">
-      <h3 class="section-title">ملاحظات إضافية</h3>
-      <p class="section-text">{{ wp.notes }}</p>
-    </div>
-    {% endif %}
-    {% endif %}
-    {% endwith %}
-
-    {# ===== 2) تفاصيل المحل التجاري ===== #}
-    {% elif profile_user.role == 'shop_owner' %}
-    {% with sp=profile_user.shop_profile %}
-    <div class="info-section">
-      <h3 class="section-title">معلومات المحل والنشاط</h3>
+    <div class="biz-body">
       <div class="info-grid-2">
-        <div class="info-box">
-          <span class="info-lbl">اسم المحل</span>
-          <span class="info-val">{{ sp.shop_name }}</span>
-        </div>
         <div class="info-box">
           <span class="info-lbl">النشاط التجاري</span>
           <span class="info-val">{{ sp.activity_name }}</span>
         </div>
         <div class="info-box">
-          <span class="info-lbl">المدينة والموقع</span>
-          <span class="info-val">{{ profile_user.city|default:"—" }}</span>
+          <span class="info-lbl">المحافظة / المدينة</span>
+          <span class="info-val">{{ profile_user.city|default:"غير محدد" }}</span>
         </div>
         {% if sp.commercial_reg_no %}
         <div class="info-box">
@@ -262,49 +491,68 @@
           <span class="info-val">{{ sp.commercial_reg_no }}</span>
         </div>
         {% endif %}
+        {% if sp.address %}
+        <div class="info-box">
+          <span class="info-lbl">العنوان التفصيلي</span>
+          <span class="info-val">{{ sp.address }}</span>
+        </div>
+        {% endif %}
       </div>
 
-      {% if sp.address %}
-      <div class="mt-1 info-box">
-        <span class="info-lbl">العنوان التفصيلي</span>
-        <span class="info-val">{{ sp.address }}</span>
+      {% if sp.description %}
+      <div class="info-section mt-15">
+        <h3 class="section-title">نبذة عن المحل</h3>
+        <p class="section-text">{{ sp.description }}</p>
       </div>
       {% endif %}
 
       {% if sp.maps_url %}
       <div class="mt-1">
         <a href="{{ sp.maps_url }}" target="_blank" class="btn btn-outline btn-sm">
-          فتح موقع المحل على خرائط Google
+          📍 فتح موقع المحل على خرائط Google
         </a>
       </div>
       {% endif %}
     </div>
+  </div>
+  {% endwith %}
 
-    {% if sp.description %}
-    <div class="info-section mt-15">
-      <h3 class="section-title">نبذة عن المحل</h3>
-      <p class="section-text">{{ sp.description }}</p>
-    </div>
-    {% endif %}
-
-    {% if sp.notes %}
-    <div class="info-section mt-15">
-      <h3 class="section-title">ملاحظات إضافية</h3>
-      <p class="section-text">{{ sp.notes }}</p>
-    </div>
-    {% endif %}
-    {% endwith %}
-
-    {# ===== 3) تفاصيل المؤسسة التعليمية ===== #}
-    {% elif profile_user.role == 'institution' %}
-    {% with ip=profile_user.institution_profile %}
-    <div class="info-section">
-      <h3 class="section-title">بيانات المؤسسة التعليمية</h3>
-      <div class="info-grid-2">
-        <div class="info-box">
-          <span class="info-lbl">اسم المؤسسة</span>
-          <span class="info-val">{{ ip.institution_name }}</span>
+  {# ======================================================== #}
+  {# 3) في حال كان الحساب مؤسسة تعليمية                        #}
+  {# ======================================================== #}
+  {% elif profile_user.role == 'institution' %}
+  {% with ip=profile_user.institution_profile %}
+  <div class="business-profile-card">
+    <div class="biz-header">
+      <div class="biz-avatar">
+        {% if ip.institution_image %}
+        <img src="{{ ip.institution_image.url }}" alt="{{ ip.institution_name }}" class="biz-img" />
+        {% else %}
+        <span class="biz-char">🏛️</span>
+        {% endif %}
+      </div>
+      <div class="biz-info">
+        <div class="biz-title-row">
+          <h1>{{ ip.institution_name }}</h1>
+          <span class="badge-status-pill badge-role">مؤسسة تعليمية</span>
         </div>
+        <p class="biz-sub">
+          نوع الجهة: <strong>{{ ip.type_name }}</strong>
+          {% if profile_user.city %} — 📍 محافظة {{ profile_user.city }}{% endif %}
+        </p>
+      </div>
+      <div class="biz-actions">
+        {% if profile_user.phone %}
+        <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمؤسسة</a>
+        {% endif %}
+        {% if profile_user.whatsapp %}
+        <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="biz-body">
+      <div class="info-grid-2">
         <div class="info-box">
           <span class="info-lbl">نوع الجهة التعليمية</span>
           <span class="info-val">{{ ip.type_name }}</span>
@@ -315,42 +563,775 @@
         </div>
         <div class="info-box">
           <span class="info-lbl">المدينة</span>
-          <span class="info-val">{{ profile_user.city|default:"—" }}</span>
+          <span class="info-val">{{ profile_user.city|default:"غير محدد" }}</span>
         </div>
+        {% if ip.address %}
+        <div class="info-box">
+          <span class="info-lbl">العنوان التفصيلي</span>
+          <span class="info-val">{{ ip.address }}</span>
+        </div>
+        {% endif %}
       </div>
 
-      {% if ip.address %}
-      <div class="mt-1 info-box">
-        <span class="info-lbl">العنوان التفصيلي</span>
-        <span class="info-val">{{ ip.address }}</span>
+      {% if ip.description %}
+      <div class="info-section mt-15">
+        <h3 class="section-title">نبذة عن المؤسسة</h3>
+        <p class="section-text">{{ ip.description }}</p>
       </div>
       {% endif %}
 
       {% if ip.maps_url %}
       <div class="mt-1">
         <a href="{{ ip.maps_url }}" target="_blank" class="btn btn-outline btn-sm">
-          فتح موقع المؤسسة على خرائط Google
+          📍 فتح موقع المؤسسة على خرائط Google
         </a>
       </div>
       {% endif %}
     </div>
-
-    {% if ip.description %}
-    <div class="info-section mt-15">
-      <h3 class="section-title">نبذة عن المؤسسة</h3>
-      <p class="section-text">{{ ip.description }}</p>
-    </div>
-    {% endif %}
-
-    {% if ip.notes %}
-    <div class="info-section mt-15">
-      <h3 class="section-title">ملاحظات إضافية</h3>
-      <p class="section-text">{{ ip.notes }}</p>
-    </div>
-    {% endif %}
-    {% endwith %}
-    {% endif %}
-
   </div>
+  {% endwith %}
+  {% endif %}
+
 </div>
+
+{# ======================================================== #}
+{# تنسيقات CSS الاحترافية للسيرة الذاتية (Mobile-First CV)    #}
+{# ======================================================== #}
+<style>
+/* المتغيرات الأساسية */
+:root {
+  --cv-bg: #f8fafc;
+  --cv-paper-bg: #ffffff;
+  --cv-navy: #0f172a;
+  --cv-navy-soft: #1e293b;
+  --cv-primary: #2563eb;
+  --cv-primary-dark: #1d4ed8;
+  --cv-border: #e2e8f0;
+  --cv-muted: #64748b;
+  --cv-gold: #f59e0b;
+}
+
+.profile-page-wrapper {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 1rem 0.75rem 5rem;
+  font-family: inherit;
+  direction: rtl;
+}
+
+/* ورقة السيرة الذاتية (CV Paper Document) */
+.cv-paper {
+  background: var(--cv-paper-bg);
+  border: 1px solid var(--cv-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+/* -------------------------------------------------------- */
+/* ترويسة السيرة الذاتية (CV Header)                         */
+/* -------------------------------------------------------- */
+.cv-header {
+  background: linear-gradient(180deg, #f1f5f9 0%, #ffffff 100%);
+  border-bottom: 2px solid var(--cv-border);
+  padding: 1.5rem 1.25rem 1.25rem;
+}
+
+.cv-header-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .cv-header-content {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: right;
+    gap: 1.5rem;
+  }
+}
+
+.cv-avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cv-avatar-img,
+.cv-avatar-fallback {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+.cv-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1e293b 0%, #3b82f6 100%);
+  color: #ffffff;
+  font-size: 2.2rem;
+  font-weight: 800;
+}
+
+.cv-verified-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  background: #10b981;
+  color: #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 900;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.cv-identity-box {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.cv-name-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+@media (min-width: 640px) {
+  .cv-name-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+.cv-candidate-name {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--cv-navy);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.cv-status-badges {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.status-verified {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.status-role {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+/* المسمى الأكاديمي الرئيسي */
+.cv-academic-title {
+  font-size: 0.95rem;
+  color: var(--cv-navy-soft);
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+@media (min-width: 640px) {
+  .cv-academic-title {
+    justify-content: flex-start;
+  }
+}
+
+.title-ico {
+  color: var(--cv-primary);
+  font-size: 1rem;
+}
+
+/* شريط معلومات التواصل السريع والموقع */
+.cv-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+  justify-content: center;
+  font-size: 0.82rem;
+  color: var(--cv-muted);
+}
+
+@media (min-width: 640px) {
+  .cv-meta-strip {
+    justify-content: flex-start;
+  }
+}
+
+.cv-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #ffffff;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+}
+
+.cv-meta-link {
+  color: var(--cv-primary);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.cv-meta-locked {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.meta-ico {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+/* تنبيه المشتركين للقفل */
+.cv-locked-banner {
+  display: flex;
+  gap: 1rem;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 1rem;
+  margin: 1rem;
+}
+
+.locked-icon-col {
+  font-size: 2rem;
+}
+
+.locked-info-col h3 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #92400e;
+  margin: 0 0 0.35rem;
+}
+
+.locked-info-col p {
+  font-size: 0.82rem;
+  color: #78350f;
+  margin: 0 0 0.6rem;
+  line-height: 1.5;
+}
+
+.btn-unlock-sub {
+  display: inline-block;
+  background: #d97706;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.4rem 0.9rem;
+  border-radius: 8px;
+}
+
+/* -------------------------------------------------------- */
+/* جسم السيرة الذاتية (CV Body Sections)                      */
+/* -------------------------------------------------------- */
+.cv-body {
+  padding: 1.25rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .cv-body {
+    padding: 1.75rem 1.5rem;
+  }
+}
+
+.cv-section {
+  margin-bottom: 1.75rem;
+}
+
+.cv-section:last-child {
+  margin-bottom: 0;
+}
+
+.cv-sec-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #f1f5f9;
+  margin-bottom: 0.9rem;
+}
+
+.cv-sec-heading h2 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--cv-navy);
+  margin: 0;
+}
+
+.sec-ico {
+  color: var(--cv-primary);
+  font-size: 1.05rem;
+}
+
+.sec-ico-gold {
+  color: var(--cv-gold);
+}
+
+/* 1) شبكة البيانات الشخصية المفصلة */
+.cv-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+  .cv-details-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+}
+
+.detail-cell {
+  background: #f8fafc;
+  border: 1px solid var(--cv-border);
+  border-radius: 10px;
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-label {
+  font-size: 0.72rem;
+  color: var(--cv-muted);
+  margin-bottom: 0.2rem;
+}
+
+.detail-value {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--cv-navy);
+  line-height: 1.3;
+}
+
+.text-primary-strong {
+  color: var(--cv-primary);
+}
+
+/* 2) النبذة التعريفية */
+.cv-bio-paragraph {
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: #334155;
+  background: #f8fafc;
+  border-right: 3px solid var(--cv-primary);
+  border-radius: 4px 8px 8px 4px;
+  padding: 0.85rem 1rem;
+  margin: 0;
+}
+
+/* 3) المسيرة الأكاديمية والتعليم */
+.edu-card {
+  background: #f8fafc;
+  border: 1px solid var(--cv-border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.edu-card-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.4rem;
+}
+
+@media (min-width: 640px) {
+  .edu-card-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+.edu-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--cv-navy);
+}
+
+.edu-year {
+  font-size: 0.78rem;
+  color: var(--cv-muted);
+}
+
+.edu-institute {
+  font-size: 0.85rem;
+  color: #475569;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.edu-second-spec {
+  font-size: 0.82rem;
+  color: var(--cv-muted);
+}
+
+/* 4) كروت المهن والوظائف المستهدفة (في الأسفل) */
+.professions-cv-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+@media (min-width: 540px) {
+  .professions-cv-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.prof-cv-box {
+  background: #ffffff;
+  border: 1.5px solid var(--cv-border);
+  border-radius: 12px;
+  padding: 0.85rem 0.9rem;
+  position: relative;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.prof-box-main {
+  border-color: #93c5fd;
+  background: #f0f7ff;
+}
+
+.prof-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--cv-primary);
+  margin-bottom: 0.35rem;
+}
+
+.prof-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--cv-navy);
+  margin-bottom: 0.25rem;
+}
+
+.prof-icon {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.prof-cat {
+  font-size: 0.72rem;
+  color: var(--cv-muted);
+}
+
+/* 5) سحابة المهارات */
+.skills-cv-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.skill-cv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1e293b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.sk-icon {
+  font-size: 0.9rem;
+  color: var(--cv-gold);
+}
+
+.sk-cat {
+  font-size: 0.68rem;
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+}
+
+/* 6) التقييمات */
+.ratings-cv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.rating-cv-card {
+  background: #f8fafc;
+  border: 1px solid var(--cv-border);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.rating-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.rater-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rater-avatar {
+  font-size: 1.5rem;
+  color: #94a3b8;
+}
+
+.rater-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--cv-navy);
+}
+
+.rating-time {
+  font-size: 0.7rem;
+  color: var(--cv-muted);
+}
+
+.rating-score {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--cv-gold);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.rating-text {
+  font-size: 0.85rem;
+  color: #334155;
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* صندوق فارغ */
+.cv-empty-box {
+  padding: 1.5rem;
+  text-align: center;
+  background: #f8fafc;
+  border-radius: 10px;
+  color: var(--cv-muted);
+  font-size: 0.88rem;
+}
+
+.notes-cv-text {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: #334155;
+  margin: 0;
+}
+
+/* -------------------------------------------------------- */
+/* تذييل السيرة الذاتية المعتمدة                             */
+/* -------------------------------------------------------- */
+.cv-official-footer {
+  background: #0f172a;
+  color: #cbd5e1;
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+@media (min-width: 640px) {
+  .cv-official-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: right;
+    padding: 1.25rem 1.75rem;
+  }
+}
+
+.footer-seal {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.seal-ico {
+  color: #38bdf8;
+  font-size: 1rem;
+}
+
+.footer-verify {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+}
+
+/* أنماط حسابات المحلات والمؤسسات */
+.business-profile-card {
+  background: #ffffff;
+  border: 1px solid var(--cv-border);
+  border-radius: 18px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+  padding: 1.5rem;
+}
+
+.biz-header {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  border-bottom: 1px solid var(--cv-border);
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.biz-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  overflow: hidden;
+}
+
+.biz-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.biz-info {
+  flex: 1;
+  min-width: 200px;
+}
+
+.biz-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.3rem;
+}
+
+.biz-title-row h1 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin: 0;
+  color: #0f172a;
+}
+
+.biz-sub {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.biz-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.info-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.info-box {
+  background: #f8fafc;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+
+.info-lbl {
+  display: block;
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 0.25rem;
+}
+
+.info-val {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.info-section {
+  background: #f8fafc;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.section-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 0.5rem;
+}
+
+.section-text {
+  font-size: 0.88rem;
+  color: #334155;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.mt-15 { margin-top: 1rem; }
+.mt-1 { margin-top: 0.75rem; }
+</style>
 {% endblock %}

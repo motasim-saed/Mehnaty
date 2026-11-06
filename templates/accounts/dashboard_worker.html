@@ -10,7 +10,7 @@
 .wdash-hero-deco1 { position: absolute; top: -60px; left: -60px; width: 220px; height: 220px; background: rgba(255,255,255,0.06); border-radius: 50%; pointer-events: none; }
 .wdash-hero-deco2 { position: absolute; bottom: -80px; right: -30px; width: 280px; height: 280px; background: rgba(255,255,255,0.04); border-radius: 50%; pointer-events: none; }
 .wdash-hero-left { position: relative; z-index: 1; }
-.wdash-hero-greeting { font-size: 0.88rem; font-weight: 600; color: rgba(255,255,255,0.75); margin: 0 0 0.3rem; }
+.wdash-hero-greeting { font-size: 0.66rem; font-weight: 600; color: rgba(255,255,255,0.75); margin: 0 0 0.3rem; }
 .wdash-hero-name { font-size: 1.7rem; font-weight: 900; color: #fff; margin: 0 0 0.6rem; line-height: 1.2; }
 .wdash-hero-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .wdash-hero-pill { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); color: #fff; font-size: 0.8rem; font-weight: 700; padding: 0.28rem 0.75rem; border-radius: 9999px; }
@@ -128,40 +128,46 @@
 
 {% block content %}
 <div class="wdash">
+  {% if user.is_worker and user.worker_profile.worker_type == 'academic' and not user.worker_profile.skills.all %}
+  <div class="wdash-upgrade-banner">
+    <div class="wdash-upgrade-text"><strong>أكمل بياناتك</strong><span>أضف المهن والمهارات لتوثيق حسابك ووصولك للوظائف.</span></div>
+    <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding' %}">أكمل الآن</a>
+  </div>
+  {% endif %}
 
   {# 1) Hero Banner #}
   <div class="wdash-hero">
-    <div class="wdash-hero-deco1"></div>
-    <div class="wdash-hero-deco2"></div>
+    <!-- <div class="wdash-hero-deco1"></div>
+    <div class="wdash-hero-deco2"></div> -->
     <div class="wdash-hero-left">
       <p class="wdash-hero-greeting">👋 مرحباً بعودتك</p>
       <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
       <div class="wdash-hero-meta">
         {% if profile %}
-          {% if profile.is_academic %}
+          <!-- {% if profile.is_academic %}
             <span class="wdash-hero-pill">🎓 أكاديمي</span>
             {% if profile.all_specializations %}
               <span class="wdash-hero-pill">{{ profile.all_specializations|first }}</span>
-            {% endif %}
-          {% else %}
+            {% endif %} -->
+          <!-- {% else %}
             <span class="wdash-hero-pill">🔧 مهني</span>
             {% if profile.all_professions %}
               <span class="wdash-hero-pill">{{ profile.all_professions|first }}</span>
             {% endif %}
-          {% endif %}
+          {% endif %} -->
         {% endif %}
-        {% if user.city %}<span class="wdash-hero-pill">📍 {{ user.city }}</span>{% endif %}
+        <!-- {% if user.city %}<span class="wdash-hero-pill">📍 {{ user.city }}</span>{% endif %} -->
         {% if has_quota %}<span class="wdash-hero-pill">⭐ {{ subscription_info.plan_name }}</span>{% endif %}
       </div>
     </div>
     <div class="wdash-hero-right">
-      <div class="wdash-sub-card">
+      <!-- <div class="wdash-sub-card">
         <span class="wdash-sub-label">حالة الاشتراك</span>
         <span class="wdash-sub-value">
           {% if has_quota %}✅{% else %}⚠️{% endif %}
           {{ subscription_info.plan_name }}
         </span>
-      </div>
+      </div> -->
       <a href="{% url 'jobs:subscription_plans' %}" class="wdash-sub-btn">🌟 باقات الاشتراك ←</a>
     </div>
   </div>
@@ -195,7 +201,7 @@
   </div>
 
   {# 3) Matched Jobs #}
-  <div>
+  <!-- <div>
     <div class="wdash-sec-head">
       <h2 class="wdash-sec-title">
         💼 وظائف مطابقة لتخصصك
@@ -260,9 +266,9 @@
         <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة مباشر ←</a>
       </div>
     {% endif %}
-  </div>
+  </div> -->
 
-  {# 4) Matched Activities #}
+  <!-- {# 4) Matched Activities #}
   {% if matched_activities %}
   <div>
     <div class="wdash-sec-head">
@@ -341,7 +347,7 @@
         </div>
       {% endif %}
     </div>
-  </div>
+  </div> -->
 
 </div>
 {% endblock %}

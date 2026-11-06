@@ -230,6 +230,15 @@
   document.addEventListener('htmx:responseError', function () {
     window.hideGlobalLoader();
   });
+  if (window.htmx && window.htmx.config) { window.htmx.config.timeout = 15000; }
+  document.addEventListener('htmx:sendError', function () {
+    window.hideGlobalLoader();
+    alert('عذراً، ضعف في الاتصال بالإنترنت أو الخادم لا يستجيب. يرجى المحاولة مرة أخرى.');
+  });
+  document.addEventListener('htmx:timeout', function () {
+    window.hideGlobalLoader();
+    alert('عذراً، ضعف في الاتصال بالإنترنت أو الخادم لا يستجيب. يرجى المحاولة مرة أخرى.');
+  });
 
   // ========================================================
   // إغلاق القائمة المنسدلة للمستخدم تلقائياً عند النقر في أي مكان بالشاشة أو زر Escape
@@ -244,10 +253,9 @@
       if (summary && summary.contains(e.target)) {
         return;
       }
-      // إغلاق القائمة عند النقر خارجها أو عند الضغط على أي رابط/زر بداخلها
+      // إغلاق القائمة فقط عند النقر خارجها (الروابط داخلها تنتقل ثم تُغلق تلقائياً)
       var clickedOutside = !menu.contains(e.target);
-      var clickedLink = e.target.closest('a, button');
-      if (clickedOutside || clickedLink) {
+      if (clickedOutside) {
         menu.removeAttribute('open');
       }
     });

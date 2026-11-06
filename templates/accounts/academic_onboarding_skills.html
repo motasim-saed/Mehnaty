@@ -1,0 +1,598 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}اختيار المهارات والقدرات - مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="onboard-container">
+
+  {# رأس الصفحة المدمج والأنيق المخصص للجوال أولاً #}
+  <header class="onboard-header onboard-header-skills">
+    <div class="step-badge step-badge-purple">
+      <span class="step-num step-num-purple">2</span>
+      <span>الخطوة الثانية من 2 &bull; المهارات والقدرات</span>
+    </div>
+    <h1 class="onboard-title">ما هي المهارات التي تتقنها؟</h1>
+    <p class="onboard-sub">حدد المهارات التي تتقنها  لتظهر في سيرتك الذاتية.</p>
+    
+    <div class="counter-card" id="counterCard">
+      <div class="counter-text">
+        <span>المهارات المختارة:</span>
+        <span class="counter-numbers"><strong id="skillCount">0</strong> مهارة</span>
+      </div>
+      <div class="selected-skills-preview" id="skillsPreviewText">
+انقر على المهارات لانتقائها   
+      </div>
+    </div>
+  </header>
+
+  <form method="post" id="skillsForm" class="onboard-form">
+    {% csrf_token %}
+
+    {# شريط البحث وأزرار التحكم السريع (تحديد الكل / إلغاء التحديد) #}
+    <div class="skills-control-bar">
+      <div class="search-box-wrap">
+        <i class="fa-solid fa-bolt search-ico search-ico-purple"></i>
+        <input type="text" id="skillSearch" class="search-input" placeholder="ابحث عن مهارة (Excel, Python, تصميم...)" autocomplete="off" />
+        <button type="button" id="clearSearch" class="clear-search-btn" style="display:none;" aria-label="مسح البحث">&times;</button>
+      </div>
+
+      
+
+    {# شبكة كروت ورقاقات المهارات (Interactive Skill Chips) #}
+    <div class="skills-grid" id="skillsGrid">
+      {% for s in skills %}
+      <label class="skill-chip {% if s.pk in selected_skills %}is-checked{% endif %}"
+             data-name="{{ s.name }}"
+             data-spec="{{ s.specialization.name|default:'' }}">
+        <input type="checkbox" 
+               name="skills" 
+               value="{{ s.pk }}" 
+               class="skill-input"
+               {% if s.pk in selected_skills %}checked{% endif %} />
+        
+        <div class="skill-chip-body">
+          <span class="skill-icon">{{ s.icon|default:"⚡" }}</span>
+          <span class="skill-name">{{ s.name }}</span>
+          {% if s.specialization %}
+          <span class="skill-spec-tag">{{ s.specialization.name }}</span>
+          {% endif %}
+          <span class="skill-check-badge">
+            <i class="fa-solid fa-check"></i>
+          </span>
+        </div>
+      </label>
+      {% empty %}
+      <div class="empty-state">
+        <p>لا توجد مهارات مسجلة حالياً في النظام.</p>
+      </div>
+      {% endfor %}
+    </div>
+
+    {# رسالة عند عدم العثور على نتائج بحث #}
+    <div id="noResults" class="no-results-msg" style="display: none;">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <p>لا توجد مهارة مطابقة للاسم الذي كتبته.</p>
+    </div>
+
+    {# شريط الإجراءات السفلي المثبت — أزرار منفصلة للحفظ وللسيرة الذاتية #}
+    <div class="bottom-action-bar">
+      <div class="action-buttons-wrap">
+        {# زر الحفظ المستقل #}
+        <button type="submit" name="action" value="save" class="btn-action-primary btn-save-skills" id="saveBtn">
+          <i class="fa-solid fa-floppy-disk"></i>
+          <span>حفظ والذهاب للوحة التحكم</span>
+        </button>
+
+        {# زر استعراض السيرة الذاتية المنفصل تماماً #}
+        <a href="{% url 'accounts:profile_detail' user.username %}" class="btn-action-secondary btn-view-cv" id="viewCvBtn">
+          <i class="fa-solid fa-file-invoice"></i>
+          <span>استعراض السيرة الذاتية</span>
+        </a>
+
+        {# زر العودة لشاشة المهن #}
+        <a href="{% url 'accounts:academic_onboarding' %}" class="btn-action-back" title="العودة لشاشة المهن">
+          <i class="fa-solid fa-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+
+  </form>
+</div>
+
+<style>
+/* ======================================================== */
+/* Onboarding Step 2 — Skills Mobile-First Styling          */
+/* ======================================================== */
+:root {
+  --ob-purple: #7c3aed;
+  --ob-purple-hover: #6d28d9;
+  --ob-purple-soft: rgba(124, 58, 237, 0.08);
+  --ob-border: #e2e8f0;
+}
+
+.onboard-container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1rem 1rem 6.5rem;
+  font-family: inherit;
+  direction: rtl;
+}
+
+/* Header */
+.onboard-header-skills {
+  background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 50%, #8b5cf6 100%);
+  color: #ffffff;
+  padding: 1.5rem 1.25rem 1.25rem;
+  border-radius: 18px;
+  box-shadow: 0 10px 25px -5px rgba(109, 40, 217, 0.3);
+  margin-bottom: 1.25rem;
+}
+
+.step-badge-purple {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.step-num-purple {
+  background: #ffffff;
+  color: #4c1d95;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.onboard-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin: 0 0 0.5rem;
+  line-height: 1.35;
+}
+
+.onboard-sub {
+  font-size: 0.9rem;
+  opacity: 0.92;
+  margin: 0 0 1rem;
+  line-height: 1.5;
+}
+
+/* Counter Card */
+.counter-card {
+  background: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.counter-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+
+.counter-numbers strong {
+  font-size: 1.2rem;
+  color: #c4b5fd;
+}
+
+.selected-skills-preview {
+  font-size: 0.78rem;
+  color: #e9d5ff;
+}
+
+/* Control Bar (Search + Quick Selection) */
+.skills-control-bar {
+  margin-bottom: 1.25rem;
+}
+
+.search-box-wrap {
+  position: relative;
+  margin-bottom: 0.75rem;
+}
+
+.search-ico-purple {
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #a855f7;
+  font-size: 0.95rem;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.8rem 2.6rem 0.8rem 2.4rem;
+  border: 1.5px solid var(--ob-border);
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-family: inherit;
+  background: #ffffff;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+}
+
+.clear-search-btn {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #cbd5e1;
+  color: #334155;
+  border: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+/* Quick Selection Buttons */
+.quick-select-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.btn-quick-select {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.btn-select-all {
+  background: #ede9fe;
+  color: #6d28d9;
+  border-color: #ddd6fe;
+}
+
+.btn-select-all:hover {
+  background: #ddd6fe;
+  color: #5b21b6;
+}
+
+.btn-deselect-all {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.btn-deselect-all:hover {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+/* Skills Grid — Chips wrap */
+.skills-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.skill-chip {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+  margin: 0;
+  user-select: none;
+}
+
+.skill-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skill-chip-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #334155;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+}
+
+.skill-chip:hover .skill-chip-body {
+  border-color: #c4b5fd;
+  transform: translateY(-1px);
+}
+
+.skill-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.skill-name {
+  line-height: 1.2;
+}
+
+.skill-spec-tag {
+  font-size: 0.68rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.skill-check-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  transition: all 0.2s ease;
+}
+
+/* Checked State */
+.skill-chip.is-checked .skill-chip-body {
+  background: #f5f3ff;
+  border-color: var(--ob-purple);
+  color: #5b21b6;
+  box-shadow: 0 3px 8px rgba(124, 58, 237, 0.15);
+}
+
+.skill-chip.is-checked .skill-check-badge {
+  background: var(--ob-purple);
+  color: #ffffff;
+}
+
+.skill-chip.is-checked .skill-spec-tag {
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+}
+
+/* No Results Message */
+.no-results-msg {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  width: 100%;
+}
+
+.no-results-msg i {
+  font-size: 2rem;
+  color: #94a3b8;
+  margin-bottom: 0.5rem;
+}
+
+.no-results-msg p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Bottom Action Bar */
+.bottom-action-bar {
+  position: fixed;
+  bottom: 58px;
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(226, 232, 240, 0.8);
+  padding: 0.75rem 1rem;
+  z-index: 900;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.action-buttons-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* زر الحفظ الأساسي */
+.btn-action-primary {
+  flex: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-action-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(109, 40, 217, 0.4);
+}
+
+/* زر استعراض السيرة الذاتية المنفصل */
+.btn-action-secondary {
+  flex: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: #ffffff;
+  color: #1e293b;
+  text-decoration: none;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.85rem 0.85rem;
+  font-size: 0.88rem;
+  font-weight: 800;
+  font-family: inherit;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-action-secondary:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* زر العودة الصغير */
+.btn-action-back {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: #64748b;
+  text-decoration: none;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.btn-action-back:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+/* Desktop Adjustment */
+@media (min-width: 992px) {
+  .bottom-action-bar {
+    bottom: 0;
+  }
+}
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const chips = document.querySelectorAll(".skill-chip");
+  const countEl = document.getElementById("skillCount");
+  const previewText = document.getElementById("skillsPreviewText");
+  const searchInput = document.getElementById("skillSearch");
+  const clearBtn = document.getElementById("clearSearch");
+  const noResults = document.getElementById("noResults");
+  const selectAllBtn = document.getElementById("selectAllBtn");
+  const deselectAllBtn = document.getElementById("deselectAllBtn");
+
+  // تحديث عداد المهارات
+  function updateCounter() {
+    const checked = document.querySelectorAll(".skill-input:checked");
+    const count = checked.length;
+    countEl.textContent = count;
+
+    if (count === 0) {
+      previewText.textContent = "انقر على المهارات ";
+    } else {
+      previewText.textContent = `تم تحديد ${count} من المهارات بنجاح`;
+    }
+  }
+
+  // التبديل عند النقر على الشريحة
+  chips.forEach((chip) => {
+    const checkbox = chip.querySelector(".skill-input");
+    checkbox.addEventListener("change", function () {
+      if (this.checked) {
+        chip.classList.add("is-checked");
+      } else {
+        chip.classList.remove("is-checked");
+      }
+      updateCounter();
+    });
+  });
+
+ 
+  // تصفية البحث المباشر
+  function applySearch() {
+    const q = (searchInput.value || "").trim().toLowerCase();
+    let visibleCount = 0;
+
+    chips.forEach((chip) => {
+      const name = (chip.getAttribute("data-name") || "").toLowerCase();
+      const spec = (chip.getAttribute("data-spec") || "").toLowerCase();
+      const matches = !q || name.includes(q) || spec.includes(q);
+
+      if (matches) {
+        chip.style.display = "";
+        visibleCount++;
+      } else {
+        chip.style.display = "none";
+      }
+    });
+
+    if (noResults) {
+      noResults.style.display = visibleCount === 0 ? "block" : "none";
+    }
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", function () {
+      if (this.value) {
+        clearBtn.style.display = "flex";
+      } else {
+        clearBtn.style.display = "none";
+      }
+      applySearch();
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function () {
+      searchInput.value = "";
+      this.style.display = "none";
+      applySearch();
+      searchInput.focus();
+    });
+  }
+
+  updateCounter();
+});
+</script>
+{% endblock %}

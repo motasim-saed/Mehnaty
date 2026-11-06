@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -69,7 +69,7 @@ class PlatformSettings(models.Model):
         num = (self.support_whatsapp or self.support_phone or "").strip()
         digits = "".join(c for c in num if c.isdigit())
         if not digits:
-            return "967770000000"
+            return "967771511800"
         if not digits.startswith("967"):
             digits = "967" + digits.lstrip("0")
         return digits
@@ -515,17 +515,17 @@ class User(AbstractUser):
         return f"{self.username} ({self.get_role_display()})"
 
 
-class ShopUserManager(models.Manager):
+class ShopUserManager(UserManager):
     def get_queryset(self):
         return super().get_queryset().filter(role=User.Roles.SHOP_OWNER)
 
 
-class InstitutionUserManager(models.Manager):
+class InstitutionUserManager(UserManager):
     def get_queryset(self):
         return super().get_queryset().filter(role=User.Roles.INSTITUTION)
 
 
-class CraftWorkerUserManager(models.Manager):
+class CraftWorkerUserManager(UserManager):
     """العمال الحرفيون/المهنيون فقط — شاشة منفصلة في الإدارة."""
 
     def get_queryset(self):
@@ -535,7 +535,7 @@ class CraftWorkerUserManager(models.Manager):
         )
 
 
-class AcademicWorkerUserManager(models.Manager):
+class AcademicWorkerUserManager(UserManager):
     """المتعلمون/الأكاديميون فقط — شاشة منفصلة في الإدارة."""
 
     def get_queryset(self):
@@ -545,7 +545,7 @@ class AcademicWorkerUserManager(models.Manager):
         )
 
 
-class PendingVerificationUserManager(models.Manager):
+class PendingVerificationUserManager(UserManager):
     def get_queryset(self):
         return super().get_queryset().filter(
             verification_status=User.VerificationStatus.PENDING
@@ -675,11 +675,26 @@ class InstitutionSubscription(UserSubscription):
         verbose_name_plural = "اشتراكات المؤسسات التعليمية"
 
 
+class ProfessionCategory(models.Model):
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم الفئة")
+    is_active = models.BooleanField(default=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "فئة مهنة"
+        verbose_name_plural = "فئات المهن"
+
+    def __str__(self):
+        return self.name
+
+
 class Profession(models.Model):
     """المهن والحرف — يدخلها الأدمن من لوحة التحكم وتظهر في فورم التسجيل والبحث."""
 
     code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز (للتوافق)")
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهنة")
+    category = models.ForeignKey(ProfessionCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name="professions", verbose_name="الفئة")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     is_any_job = models.BooleanField(default=False, verbose_name="أي عمل (يربط بعدة مهن)")
@@ -701,11 +716,27 @@ class Profession(models.Model):
         super().save(*args, **kwargs)
 
 
+class College(models.Model):
+    """الكليات (ثابتة) — طب، هندسة، علوم إدارية، تربية."""
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم الكلية")
+    is_active = models.BooleanField(default=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "كلية"
+        verbose_name_plural = "الكليات"
+
+    def __str__(self):
+        return self.name
+
+
 class Specialization(models.Model):
     """التخصصات الأكاديمية والعلمية — تدخلها الإدارة وتظهر في فورم تسجيل الأكاديمي."""
 
     code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز (للتوافق)")
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم التخصص")
+    college = models.ForeignKey(College, on_delete=models.SET_NULL, null=True, blank=True, related_name="specializations", verbose_name="الكلية")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّل")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -722,6 +753,30 @@ class Specialization(models.Model):
         if not self.code:
             import uuid
             self.code = f"spec_{uuid.uuid4().hex[:12]}"
+        super().save(*args, **kwargs)
+
+
+class Skill(models.Model):
+    """المهارات الفرعية — تدخلها الإدارة وتستخدم لربط العامل بالوظائف (مثل LinkedIn)."""
+    code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز")
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهارة")
+    icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
+    specialization = models.ForeignKey(Specialization, on_delete=models.CASCADE, null=True, blank=True, related_name="skills", verbose_name="التخصص")
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "مهارة"
+        verbose_name_plural = "المهارات"
+
+    def __str__(self):
+        return f"{self.icon} {self.name}".strip() if self.icon else self.name
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            import uuid
+            self.code = f"skill_{uuid.uuid4().hex[:12]}"
         super().save(*args, **kwargs)
 
 
@@ -772,6 +827,18 @@ class ActivityRole(models.Model):
     name = models.CharField(max_length=150, verbose_name="اسم الوظيفة الفرعية")
     icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة")
     description = models.CharField(max_length=255, blank=True, default="", verbose_name="وصف موجز للوظيفة")
+    specialization = models.ForeignKey(
+        "Specialization", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="activity_roles", verbose_name="التخصص المرتبط (اختياري)",
+    )
+    profession = models.ForeignKey(
+        "Profession", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="activity_roles", verbose_name="المهنة المرتبطة (اختياري)",
+    )
+    skill = models.ForeignKey(
+        "Skill", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="activity_roles", verbose_name="المهارة المرتبطة (اختياري)",
+    )
     is_academic = models.BooleanField(
         default=False,
         verbose_name="وظيفة أكاديمية / تتطلب مؤهلاً وتخصصاً",
@@ -898,8 +965,8 @@ class WorkerProfile(models.Model):
         max_length=10, choices=Gender.choices, default="", blank=True, db_index=True,
         verbose_name="الجنس",
     )
-    # --- البيانات الأكاديمية (للباحث عن عمل) ---
-    specialization = models.CharField(max_length=150, default="", blank=True, verbose_name="التخصص")
+    DEGREE_CHOICES = [("bachelor", "بكالوريوس"), ("diploma", "دبلوم")]
+    degree = models.CharField(max_length=20, choices=DEGREE_CHOICES, blank=True, default="", verbose_name="المرحلة")
     spec_main = models.ForeignKey(
         Specialization, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="primary_academics", verbose_name="التخصص الأساسي",
@@ -926,6 +993,7 @@ class WorkerProfile(models.Model):
         related_name="third_workers", verbose_name="مهنة إضافية (3)",
     )
     experience_years = models.PositiveIntegerField(default=0, blank=True, verbose_name="سنوات الخبرة")
+    skills = models.ManyToManyField("Skill", blank=True, related_name="workers", verbose_name="المهارات (فرعية)")
     bio = models.TextField(blank=True, verbose_name="نبذة تعريفية")
     notes = models.TextField(
         blank=True, verbose_name="ملاحظات إضافية",
@@ -953,8 +1021,8 @@ class WorkerProfile(models.Model):
         ]
 
     def __str__(self):
-        if self.worker_type == self.WorkerType.ACADEMIC and self.specialization:
-            return f"{self.user.username} - {self.specialization}"
+        if self.worker_type == self.WorkerType.ACADEMIC and self.spec_main:
+            return f"{self.user.username} - {self.spec_main.name}"
         if self.profession_id and self.profession:
             return f"{self.user.username} - {self.profession.name}"
         return f"{self.user.username} - {self.get_worker_type_display()}"
@@ -982,13 +1050,11 @@ class WorkerProfile(models.Model):
         return profs
 
     def all_specializations(self):
-        """قائمة التخصصات (الأساسي أولاً) — من علاقات قاعدة البيانات، ثم النص القديم."""
+        """قائمة التخصصات (الأساسي أولاً) — من علاقات قاعدة البيانات."""
         names = []
         for s in (self.spec_main, self.spec_second):
             if s and getattr(s, "name", None):
                 names.append(s.name)
-        if not names and self.specialization:
-            names.append(self.specialization)
         return names
 
     def save(self, *args, **kwargs):

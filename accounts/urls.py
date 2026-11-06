@@ -16,6 +16,8 @@ urlpatterns = [
     # دخول مستقل لكل فورم: المهن لحاله والأكاديمي لحاله
     path("register/professional/", views.register_professional, name="register_professional"),
     path("register/academic/", views.register_academic, name="register_academic"),
+    path("academic/onboarding/", views.academic_onboarding, name="academic_onboarding"),
+    path("academic/onboarding/skills/", views.academic_onboarding_skills, name="academic_onboarding_skills"),
     path("register/worker/", views.register_worker, name="register_worker"),
     path("register/shop/", views.register_shop, name="register_shop"),
     path("register/institution/", views.register_institution, name="register_institution"),

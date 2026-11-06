@@ -1,4 +1,4 @@
-from .models import Rating as _Rating
+from .models import Rating as _Rating, Skill
 import random
 import re
 from datetime import timedelta
@@ -36,7 +36,10 @@ from .forms import (
 from .models import (
     InstitutionProfile,
     InstitutionType,
+    Profession,
+    ProfessionCategory,
     ShopProfile,
+    Specialization,
     User,
     WorkerProfile,
 )
@@ -90,7 +93,9 @@ def _register_worker(request, worker_type_fixed):
             username_digits = re.sub(r"\D", "", cd.get("phone", ""))
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
-                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type})
+                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
+            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
+            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
             existing = User.objects.filter(username=username_digits).first()
             if existing:
                 # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
@@ -99,7 +104,9 @@ def _register_worker(request, worker_type_fixed):
                     messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
                     return redirect("accounts:verify_otp")
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type})
+                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
+            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
+            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
             try:
                 with transaction.atomic():
                     user = form.save(commit=False)
@@ -141,31 +148,26 @@ def _register_worker(request, worker_type_fixed):
                         # بيانات الأكاديمي فقط: التخصصات (من قاعدة البيانات) + الجامعة
                         specs = cd.get("spec_objs", [])
                         profile_kwargs.update(
-                            specialization="، ".join(str(s) for s in specs),
                             spec_main=specs[0] if len(specs) > 0 else None,
                             spec_second=specs[1] if len(specs) > 1 else None,
                             university=cd.get("university", ""),
                             graduation_year=cd.get("graduation_year"),
-                            cv_file=cd.get("cv_file"),
-                        )
-                        # المهن (اختيارية) — حتى 3
-                        ordered_p = cd.get("profession_objs", [])
-                        if ordered_p:
-                            profile_kwargs.update(
-                                profession=ordered_p[0] if len(ordered_p) > 0 else None,
-                                profession_2=ordered_p[1] if len(ordered_p) > 1 else None,
-                                profession_3=ordered_p[2] if len(ordered_p) > 2 else None,
-                            )
-                    WorkerProfile.objects.create(**profile_kwargs)
+                        cv_file=cd.get("cv_file"),
+                    )
+                    _profile = WorkerProfile.objects.create(**profile_kwargs)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type})
+                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
+            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
+            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
             _issue_otp(request, user, purpose="register")
             messages.success(request, "تم إنشاء حسابك — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
             return redirect("accounts:verify_otp")
     else:
         form = FormClass(initial={"worker_type": worker_type_fixed})
-    return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type_fixed})
+    return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type_fixed,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
+            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
+            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
 
 
 # ---------- التحقق برمز الجوال (OTP) ----------
@@ -563,12 +565,79 @@ def set_password_view(request):
             request.session.pop("set_password_user_id", None)
             login(request, user)
             display_name = user.display_name
-            messages.success(request, f"مرحباً بك يا {display_name}! تم حفظ كلمة السر وتفعيل حسابك بنجاح.")
+            if user.is_worker() and getattr(user.worker_profile, "worker_type", None) == WorkerProfile.WorkerType.ACADEMIC:
+                return redirect("accounts:academic_onboarding")
             return redirect("accounts:dashboard")
     else:
         form = SetNewPasswordForm()
 
     return render(request, "accounts/set_password.html", {"form": form, "user_obj": user})
+
+
+@login_required
+def academic_onboarding(request):
+    """صفحة اختيار المهن مقسمة حسب الفئات — الخطوة الأولى."""
+    profile = getattr(request.user, "worker_profile", None)
+    if not profile:
+        messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والمهنيين فقط.")
+        return redirect("accounts:dashboard")
+
+    categories = ProfessionCategory.objects.filter(is_active=True).prefetch_related("professions")
+    professions = Profession.objects.filter(is_active=True).select_related("category")
+    selected_professions = [p.pk for p in (profile.profession, profile.profession_2, profile.profession_3) if p]
+
+    if request.method == "POST":
+        ids = request.POST.getlist("professions")[:3]
+        ordered = [Profession.objects.filter(pk=i).first() for i in ids]
+        profile.profession = ordered[0] if len(ordered) > 0 else None
+        profile.profession_2 = ordered[1] if len(ordered) > 1 else None
+        profile.profession_3 = ordered[2] if len(ordered) > 2 else None
+        profile.save()
+        messages.success(request, "تم حفظ المهن بنجاح! الآن اختر مهاراتك.")
+        return redirect("accounts:academic_onboarding_skills")
+
+    return render(
+        request,
+        "accounts/academic_onboarding.html",
+        {
+            "profile": profile,
+            "categories": categories,
+            "professions": professions,
+            "selected_professions": selected_professions,
+        },
+    )
+
+
+@login_required
+def academic_onboarding_skills(request):
+    """صفحة اختيار المهارات — الخطوة الثانية."""
+    profile = getattr(request.user, "worker_profile", None)
+    if not profile:
+        messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والمهنيين فقط.")
+        return redirect("accounts:dashboard")
+
+    skills = Skill.objects.filter(is_active=True).select_related("specialization")
+    selected_skills = list(profile.skills.values_list("pk", flat=True))
+
+    if request.method == "POST":
+        skill_ids = request.POST.getlist("skills")
+        profile.skills.set(skill_ids)
+        messages.success(request, "تم حفظ المهارات بنجاح!")
+        action = request.POST.get("action", "save")
+        if action == "view_cv":
+            return redirect("accounts:profile_detail", username=request.user.username)
+        messages.success(request, "تم حفظ المهارات بنجاح!")
+        return redirect("accounts:dashboard")
+
+    return render(
+        request,
+        "accounts/academic_onboarding_skills.html",
+        {
+            "profile": profile,
+            "skills": skills,
+            "selected_skills": selected_skills,
+        },
+    )
 
 
 # للتوافقية
@@ -725,8 +794,7 @@ def worker_list(request):
     if q_text:
         prof_qs = Profession.objects.filter(name__icontains=q_text)
         query = (
-            Q(specialization__icontains=q_text)
-            | Q(university__icontains=q_text)
+            Q(university__icontains=q_text)
             | Q(spec_main__name__icontains=q_text)
             | Q(spec_second__name__icontains=q_text)
             | Q(user__full_name__icontains=q_text)

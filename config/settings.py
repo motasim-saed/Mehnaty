@@ -12,9 +12,14 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-z1stw$jam#hnvf_m43ljncd%riwe&-pz1+v33swcf52*g(dmf&")
-DEBUG = os.getenv("DEBUG", "True") == "True"
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if not SECRET_KEY:
+    if os.getenv("DEBUG", "False") == "True":
+        SECRET_KEY = "django-insecure-dev-only-key-change-in-production"
+    else:
+        raise RuntimeError("SECRET_KEY env var is required in production")
+DEBUG = os.getenv("DEBUG", "False") == "True"
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,.onrender.com").split(",") if h.strip()]
 INTERNAL_IPS = ["127.0.0.1"]
 
 CACHES = {
@@ -89,7 +94,7 @@ if DATABASE_URL and not USE_SQLITE:
     import dj_database_url
 
     DATABASES = {
-        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True)
+        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=True)
     }
     # ضروري عند استخدام Supabase Pooler (منفذ 6543) لمنع أخطاء prepared statement
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
@@ -128,7 +133,7 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 WHITENOISE_USE_COMPRESSION = True
-WHITENOISE_AUTOREFRESH = False
+WHITENOISE_AUTOREFRESH = True
 
 # ---------- Storage: Local / Supabase S3 Storage ----------
 SUPABASE_STORAGE_ACCESS_KEY = os.getenv("SUPABASE_STORAGE_ACCESS_KEY")
@@ -193,6 +198,10 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_REFERRER_POLICY = "same-origin"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -201,8 +210,8 @@ LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "home"
 
 # التحقق برمز الجوال (OTP) — مدة الصلاحية 3 دقائق وحد الإرسال 3 مرات باليوم
-OTP_DEV_MODE = DEBUG  # طوال فترة التطوير: True — عند الإطلاق: False
-OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "1234")  # الرمز للتطوير الداخلي
+OTP_DEV_MODE = os.getenv("OTP_DEV_MODE", "False") == "True"
+OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "")  # لا تضع قيمة افتراضية في production
 OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "3"))  # 3 دقائق فقط
 OTP_MAX_DAILY_RESENDS = int(os.getenv("OTP_MAX_DAILY_RESENDS", "3"))  # حد أقصى 3 مرات يومياً
 

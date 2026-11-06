@@ -13,6 +13,7 @@ from .models import (
     ActivityRole,
     CraftWorkerSubscription,
     CraftWorkerUser,
+    College,
     InstitutionProfile,
     InstitutionSubscription,
     InstitutionType,
@@ -20,10 +21,12 @@ from .models import (
     PendingVerificationUser,
     PlatformSettings,
     Profession,
+    ProfessionCategory,
     ShopActivity,
     ShopProfile,
     ShopSubscription,
     ShopUser,
+    Skill,
     Specialization,
     SubscriptionPlan,
     User,
@@ -273,7 +276,7 @@ class WorkerProfileInline(admin.StackedInline):
     model = WorkerProfile
     can_delete = False
     extra = 0
-    fields = ("worker_type", "gender", "profession", "specialization", "national_id", "id_image")
+    fields = ("worker_type", "gender", "profession", "spec_main", "spec_second", "degree", "national_id", "id_image")
 
 
 class ShopProfileInline(admin.StackedInline):
@@ -453,7 +456,7 @@ class AcademicWorkerUserAdmin(_FilteredUserAdminBase):
     list_filter = ("verification_status", "city", "is_active")
     search_fields = (
         "username", "full_name", "phone", "city",
-        "worker_profile__specialization", "worker_profile__university",
+        "worker_profile__spec_main__name", "worker_profile__spec_second__name", "worker_profile__university",
     )
 
     @admin.display(description="التخصص")
@@ -561,7 +564,7 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
                 p = user.worker_profile
                 add("التصنيف", _worker_kind_display(user))
                 add("المهنة", str(p.profession) if p.profession_id else "")
-                add("التخصص", p.specialization or (str(p.spec_main) if p.spec_main_id else ""))
+                add("التخصص", str(p.spec_main) if p.spec_main_id else "")
                 add("الجامعة", p.university)
                 add("رقم البطاقة", p.national_id)
                 if p.id_image:
@@ -630,16 +633,22 @@ class ShopProfileAdmin(admin.ModelAdmin):
 
 
 # ================= المهن والتخصصات والأنشطة =================
+@admin.register(ProfessionCategory)
+class ProfessionCategoryAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active")
+    search_fields = ("name",)
+
+
 @admin.register(Profession)
 class ProfessionAdmin(admin.ModelAdmin):
-    list_display = ("name", "icon", "is_any_job", "related_count", "is_active", "code")
-    list_filter = ("is_any_job", "is_active")
+    list_display = ("name", "category", "icon", "is_any_job", "related_count", "is_active", "code")
+    list_filter = ("category", "is_any_job", "is_active")
     search_fields = ("name", "code")
     list_editable = ("is_active", "is_any_job")
     filter_horizontal = ("related_professions",)
     fieldsets = (
         ("البيانات الأساسية", {
-            "fields": ("name", "icon", "code", "is_active"),
+            "fields": ("name", "category", "icon", "code", "is_active"),
         }),
         ("ربط المهن (أي عمل / بدون خبرة)", {
             "fields": ("is_any_job", "related_professions"),
@@ -656,8 +665,29 @@ class ProfessionAdmin(admin.ModelAdmin):
         return f"🔗 {count} مهنة مرتبطة" if count else "—"
 
 
+class SkillInline(admin.TabularInline):
+    model = Skill
+    extra = 1
+    fields = ("name", "icon", "is_active")
+
+
 @admin.register(Specialization)
+@admin.register(College)
+class CollegeAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active")
+    search_fields = ("name",)
+
+
 class SpecializationAdmin(admin.ModelAdmin):
+    list_display = ("name", "college", "code", "icon", "is_active")
+    list_filter = ("college", "is_active")
+    search_fields = ("name", "code")
+    list_editable = ("is_active",)
+    inlines = [SkillInline]
+
+
+@admin.register(Skill)
+class SkillAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "icon", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name", "code")

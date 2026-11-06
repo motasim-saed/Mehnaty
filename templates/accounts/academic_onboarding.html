@@ -1,0 +1,662 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}اختيار المهن المستهدفة - مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="onboard-container">
+
+  {# رأس الصفحة المدمج والأنيق المخصص للجوال أولاً #}
+  <header class="onboard-header">
+    <div class="step-badge">
+      <span class="step-num">1</span>
+      <span>الخطوة الأولى من 2 &bull; المهن المستهدفة</span>
+    </div>
+    <h1 class="onboard-title">ما هي المهن التي تمتلكها وترغب  بالعمل بها؟</h1>
+    <!-- <p class="onboard-sub">اختر حتى <strong>3 مهن كحد أقصى</strong> لتظهر في سيرتك الذاتية ويتم مطابقتك مع الوظائف المناسبة.</p> -->
+    
+    <div class="counter-card" id="counterCard">
+      <div class="counter-text">
+        <span>المهن المحددة:</span>
+        <span class="counter-numbers"><strong id="profCount">0</strong> / 3</span>
+      </div>
+      <div class="counter-bar-track">
+        <div class="counter-bar-fill" id="counterBar" style="width: 0%;"></div>
+      </div>
+    </div>
+  </header>
+
+  <form method="post" id="profForm" class="onboard-form">
+    {% csrf_token %}
+
+    {# شريط البحث السريع #}
+    <div class="search-box-wrap">
+      <i class="fa-solid fa-magnifying-glass search-ico"></i>
+      <input type="text" id="profSearch" class="search-input" placeholder="ابحث عن مهنة بالاسم..." autocomplete="off" />
+      <button type="button" id="clearSearch" class="clear-search-btn" style="display:none;" aria-label="مسح البحث">&times;</button>
+    </div>
+
+    {# فئات المهن — بدون زر 'جميع الفئات' — قابلة للتمرير الأفقي بسلاسة على الجوال #}
+    <div class="cats-section">
+      <div class="cats-label-row">
+        <span class="cats-label"><i class="fa-solid fa-layer-group"></i> فئات المهن:</span>
+        <span class="cats-hint">اختر الفئة لعرض المهن التابعة لها</span>
+      </div>
+      <div class="cats-scroll-track" id="catsTrack">
+        {% for cat in categories %}
+        <button type="button" 
+                class="cat-chip {% if forloop.first %}active{% endif %}" 
+                data-category="{{ cat.pk }}">
+          <span class="cat-name">{{ cat.name }}</span>
+          <span class="cat-count">{{ cat.professions.count }}</span>
+        </button>
+        {% empty %}
+        <div class="empty-cats">لا توجد فئات محددة حالياً.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {# شبكة كروت المهن — مصممة للجوال بعمودين واضحين وبطاقات لمسية أنيقة #}
+    <div class="profs-grid" id="profsGrid">
+      {% for p in professions %}
+      <label class="prof-card {% if p.pk in selected_professions %}is-checked{% endif %}" 
+             data-cat="{{ p.category_id|default:'none' }}"
+             data-name="{{ p.name }}">
+        <input type="checkbox" 
+               name="professions" 
+               value="{{ p.pk }}" 
+               class="prof-input"
+               {% if p.pk in selected_professions %}checked{% endif %} />
+        
+        <div class="prof-card-body">
+          <div class="prof-top-row">
+            <span class="prof-icon">{{ p.icon|default:"💼" }}</span>
+            <span class="prof-check-indicator">
+              <i class="fa-solid fa-check"></i>
+            </span>
+          </div>
+          <div class="prof-title">{{ p.name }}</div>
+          {% if p.category %}
+          <div class="prof-cat-label">{{ p.category.name }}</div>
+          {% endif %}
+        </div>
+      </label>
+      {% empty %}
+      <div class="empty-state">
+        <p>لا توجد مهن مسجلة حالياً.</p>
+      </div>
+      {% endfor %}
+    </div>
+
+    {# رسالة عدم وجود نتائج للبحث #}
+    <div id="noResults" class="no-results-msg" style="display: none;">
+      <i class="fa-solid fa-circle-question"></i>
+      <p>لا توجد مهن مطابقة للبحث ضمن الفئة المحددة.</p>
+    </div>
+
+    {# شريط الإجراءات السفلي المثبت لسهولة الوصول من الجوال #}
+    <div class="bottom-action-bar">
+      <div class="action-buttons-wrap">
+        <button type="submit" class="btn-continue" id="submitBtn">
+          <span>المتابعة لاختيار المهارات (2/2)</span>
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <a href="{% url 'accounts:dashboard' %}" class="btn-skip">
+          تخطي الآن
+        </a>
+      </div>
+    </div>
+
+  </form>
+</div>
+
+<style>
+/* ======================================================== */
+/* Onboarding Step 1 — Mobile-First Professional Styling     */
+/* ======================================================== */
+:root {
+  --ob-primary: #2563eb;
+  --ob-primary-hover: #1d4ed8;
+  --ob-primary-soft: rgba(37, 99, 235, 0.08);
+  --ob-primary-border: #93c5fd;
+  --ob-dark: #0f172a;
+  --ob-gray: #64748b;
+  --ob-light: #f8fafc;
+  --ob-border: #e2e8f0;
+}
+
+.onboard-container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1rem 1rem 6rem;
+  font-family: inherit;
+  direction: rtl;
+}
+
+/* Header */
+.onboard-header {
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #3b82f6 100%);
+  color: #ffffff;
+  padding: 1.5rem 1.25rem 1.25rem;
+  border-radius: 18px;
+  box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.25);
+  margin-bottom: 1.25rem;
+}
+
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.step-num {
+  background: #ffffff;
+  color: #1e3a8a;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.onboard-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin: 0 0 0.5rem;
+  line-height: 1.35;
+}
+
+.onboard-sub {
+  font-size: 0.9rem;
+  opacity: 0.92;
+  margin: 0 0 1rem;
+  line-height: 1.5;
+}
+
+/* Counter Card */
+.counter-card {
+  background: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.counter-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+
+.counter-numbers strong {
+  font-size: 1.15rem;
+  color: #60a5fa;
+}
+
+.counter-bar-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.counter-bar-fill {
+  height: 100%;
+  background: #38bdf8;
+  border-radius: 999px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Search Box */
+.search-box-wrap {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+.search-ico {
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.95rem;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.8rem 2.6rem 0.8rem 2.4rem;
+  border: 1.5px solid var(--ob-border);
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-family: inherit;
+  background: #ffffff;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--ob-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.clear-search-btn {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #cbd5e1;
+  color: #334155;
+  border: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+/* Categories Bar — Horizontal Scroll on Mobile */
+.cats-section {
+  margin-bottom: 1.25rem;
+}
+
+.cats-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.cats-label {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cats-hint {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.cats-scroll-track {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.cats-scroll-track::-webkit-scrollbar {
+  display: none;
+}
+
+.cat-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.9rem;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.cat-chip:hover {
+  border-color: #93c5fd;
+  color: var(--ob-primary);
+}
+
+.cat-chip.active {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2);
+}
+
+.cat-count {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.cat-chip.active .cat-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+/* Professions Grid */
+.profs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 600px) {
+  .profs-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.prof-card {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  margin: 0;
+  user-select: none;
+}
+
+.prof-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.prof-card-body {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 0.8rem;
+  min-height: 100px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.prof-card:hover .prof-card-body {
+  border-color: #bfdbfe;
+  transform: translateY(-2px);
+}
+
+.prof-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.prof-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.prof-check-indicator {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: transparent;
+  transition: all 0.2s ease;
+}
+
+.prof-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.35;
+  margin-bottom: 0.25rem;
+}
+
+.prof-cat-label {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Checked State */
+.prof-card.is-checked .prof-card-body {
+  border-color: var(--ob-primary);
+  background: #eff6ff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+}
+
+.prof-card.is-checked .prof-check-indicator {
+  background: var(--ob-primary);
+  border-color: var(--ob-primary);
+  color: #ffffff;
+}
+
+.prof-card.is-checked .prof-title {
+  color: #1d4ed8;
+}
+
+/* No Results Message */
+.no-results-msg {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  margin-top: 1rem;
+}
+
+.no-results-msg i {
+  font-size: 2rem;
+  color: #94a3b8;
+  margin-bottom: 0.5rem;
+}
+
+.no-results-msg p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Bottom Action Bar */
+.bottom-action-bar {
+  position: fixed;
+  bottom: 58px; /* يعلو الشريط السفلي العام */
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(226, 232, 240, 0.8);
+  padding: 0.75rem 1rem;
+  z-index: 900;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.action-buttons-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.btn-continue {
+  flex: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 0.85rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  transition: all 0.2s ease;
+}
+
+.btn-continue:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+}
+
+.btn-skip {
+  flex: 1;
+  text-align: center;
+  color: #64748b;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.85rem 0.5rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.btn-skip:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+/* Desktop Adjustment */
+@media (min-width: 992px) {
+  .bottom-action-bar {
+    bottom: 0;
+  }
+}
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const MAX_PROFESSIONS = 3;
+  const cards = document.querySelectorAll(".prof-card");
+  const countEl = document.getElementById("profCount");
+  const barEl = document.getElementById("counterBar");
+  const catButtons = document.querySelectorAll(".cat-chip");
+  const searchInput = document.getElementById("profSearch");
+  const clearBtn = document.getElementById("clearSearch");
+  const noResults = document.getElementById("noResults");
+
+  let activeCategory = null;
+  // تعيين أول فئة كفئة نشطة افتراضياً
+  const firstCatBtn = document.querySelector(".cat-chip.active");
+  if (firstCatBtn) {
+    activeCategory = firstCatBtn.getAttribute("data-category");
+  }
+
+  // تحديث العداد وشريط التقدم
+  function updateCounter() {
+    const checked = document.querySelectorAll(".prof-input:checked");
+    const count = checked.length;
+    countEl.textContent = count;
+    const pct = Math.min((count / MAX_PROFESSIONS) * 100, 100);
+    barEl.style.width = pct + "%";
+  }
+
+  // تطبيق التصفية حسب الفئة وكلمة البحث
+  function applyFilter() {
+    const q = (searchInput.value || "").trim().toLowerCase();
+    let visibleCount = 0;
+
+    cards.forEach((card) => {
+      const cat = card.getAttribute("data-cat");
+      const name = (card.getAttribute("data-name") || "").toLowerCase();
+
+      // شرط الفئة: إذا كان هناك فئة نشطة وبدون بحث شامل، نعرض مهن الفئة فقط
+      const matchesCategory = (activeCategory === null) || (cat === activeCategory);
+      const matchesQuery = !q || name.includes(q);
+
+      // في حالة وجود كلمة بحث، نبحث في الفئة المحددة (أو في الكل إذا رغب)
+      const shouldShow = matchesCategory && matchesQuery;
+
+      if (shouldShow) {
+        card.style.display = "";
+        visibleCount++;
+      } else {
+        card.style.display = "none";
+      }
+    });
+
+    if (noResults) {
+      noResults.style.display = visibleCount === 0 ? "block" : "none";
+    }
+  }
+
+  // التبديل بين فئات المهن
+  catButtons.forEach((btn) => {
+    btn.addEventListener("click", function () {
+      catButtons.forEach((b) => b.classList.remove("active"));
+      this.classList.add("active");
+      activeCategory = this.getAttribute("data-category");
+      applyFilter();
+    });
+  });
+
+  // التحكم باختيار المهن وفرض الحد الأقصى (3 مهن)
+  cards.forEach((card) => {
+    const checkbox = card.querySelector(".prof-input");
+    checkbox.addEventListener("change", function () {
+      const checked = document.querySelectorAll(".prof-input:checked");
+      if (checked.length > MAX_PROFESSIONS) {
+        this.checked = false;
+        alert("تنبيه: يمكنك اختيار حتى 3 مهن فقط كحد أقصى.");
+        return;
+      }
+
+      if (this.checked) {
+        card.classList.add("is-checked");
+      } else {
+        card.classList.remove("is-checked");
+      }
+      updateCounter();
+    });
+  });
+
+  // البحث المباشر
+  if (searchInput) {
+    searchInput.addEventListener("input", function () {
+      if (this.value) {
+        clearBtn.style.display = "flex";
+      } else {
+        clearBtn.style.display = "none";
+      }
+      applyFilter();
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function () {
+      searchInput.value = "";
+      this.style.display = "none";
+      applyFilter();
+      searchInput.focus();
+    });
+  }
+
+  // تشغيل التصفية والعداد عند تحميل الصفحة
+  updateCounter();
+  applyFilter();
+});
+</script>
+{% endblock %}

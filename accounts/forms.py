@@ -7,8 +7,10 @@ from django.contrib.auth.forms import AuthenticationForm
 from .models import (
     InstitutionProfile,
     InstitutionType,
+    College,
     Profession,
     ShopActivity,
+    Skill,
     ShopProfile,
     Specialization,
     User,
@@ -319,18 +321,21 @@ class ProfessionalWorkerRegisterForm(BaseWorkerRegisterForm):
 
 
 class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
-    """فورم الباحث الأكاديمي: التخصص (من قاعدة البيانات، حتى 2) + الجامعة + سنة التخرج + CV فقط."""
+    """فورم الباحث الأكاديمي."""
 
+    degree = forms.ChoiceField(
+        choices=WorkerProfile.DEGREE_CHOICES, label="المرحلة *",
+        widget=forms.Select,
+    )
+    college = forms.ModelChoiceField(
+        queryset=College.objects.filter(is_active=True), label="الكلية *",
+        # empty_label="اختر الكلية",
+        widget=forms.Select(attrs={"class": "form-select-sm"}),
+    )
     specializations = forms.MultipleChoiceField(
         choices=[],
         label="اختر تخصصك (واحد أو اثنان كحد أقصى) *",
         widget=forms.CheckboxSelectMultiple, required=True,
-    )
-    professions = forms.MultipleChoiceField(
-        choices=[],
-        label="مهنتك (اختياري — إن كانت لديك مهنة)",
-        widget=forms.CheckboxSelectMultiple, required=False,
-        help_text="إن كنت تمارس مهنة (سباكة، كهرباء، …) فحدّدها هنا — 선택ي.",
     )
     university = forms.CharField(
         max_length=150, label="الجامعة التي تخرجت منها *",
@@ -341,16 +346,13 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         widget=forms.NumberInput(attrs={"placeholder": "مثال: 2022", "inputmode": "numeric", "dir": "ltr"}),
         help_text="بين 1960 وسنة اليوم.",
     )
-    cv_file = forms.FileField(label="السيرة الذاتية (CV) *", help_text="PDF أو Word بحد أقصى 10MB.")
+    cv_file = forms.FileField(required=False, label="السيرة الذاتية (CV) (اختياري)", help_text="PDF أو Word بحد أقصى 10MB.")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # التخصصات تُجلب من قاعدة البيانات (تدخلها الإدارة)
         self.fields["specializations"].choices = [
             (str(s.pk), str(s)) for s in Specialization.objects.filter(is_active=True)
-        ]
-        self.fields["professions"].choices = [
-            (str(p.pk), str(p)) for p in Profession.objects.filter(is_active=True)
         ]
         # نص حقل الملاحظات مناسب للتخصص لا المهنة
         self.fields["notes"].help_text = "إن لم تجد تخصصك في القائمة: اختر «تخصص آخر» واكتب اسم تخصصك هنا."
@@ -359,7 +361,7 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
     def clean_cv_file(self):
         f = self.cleaned_data.get("cv_file")
         if not f:
-            raise forms.ValidationError("إرفاق السيرة الذاتية مطلوب.")
+            return f
         if f.size and f.size > 10 * 1024 * 1024:
             raise forms.ValidationError("حجم السيرة الذاتية كبير — الحد الأقصى 10MB.")
         name = (getattr(f, "name", "") or "").lower()
