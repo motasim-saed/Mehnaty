@@ -305,11 +305,15 @@ class UserSubscriptionInline(admin.TabularInline):
 # ================= المستخدمون =================
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    list_display = (
-        "username", "full_name", "role", "phone", "city",
-        "verification_badge", "is_subscribed", "is_active", "is_staff",
-    )
-    list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active")
+    list_display = (
+        "username", "full_name", "role_display", "phone", "city",
+        "verification_badge", "is_subscribed", "is_active", "is_staff",
+    )
+    list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active")
+
+    @admin.display(description="الدور")
+    def role_display(self, obj):
+        return obj.get_role_display()
     search_fields = ("username", "full_name", "phone", "email")
     actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
     date_hierarchy = "date_joined"
