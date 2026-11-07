@@ -10,7 +10,7 @@ class PlatformSettings(models.Model):
     site_name = models.CharField(max_length=100, default="مِهنَتي", verbose_name="اسم المنصة")
     free_mode_enabled = models.BooleanField(
         default=False,
-        verbose_name="تفعيل الوضع المجاني الشامل (مؤقت / تسويقي)",
+        verbose_name="تفعيل الوضع المجاني الشامل ",
         help_text="عند تفعيله، تصبح جميع الطلبات والخدمات ونشر الوظائف مجانية بدون أي قيود لجميع المستخدمين.",
     )
     default_free_days = models.PositiveIntegerField(
@@ -33,8 +33,8 @@ class PlatformSettings(models.Model):
         verbose_name="عدد المتقدمين المسموح لأصحاب العمل فتح أرقامهم مجاناً",
         help_text="الحد الأقصى لفتح بيانات وأرقام هواتف المتقدمين قبل الاشتراك.",
     )
-    support_phone = models.CharField(max_length=50, blank=True, default="770000000", verbose_name="هاتف الدعم والاشتراكات")
-    support_whatsapp = models.CharField(max_length=50, blank=True, default="770000000", verbose_name="واتساب الاشتراكات وتأكيد السداد")
+    support_phone = models.CharField(max_length=50, blank=True, default="771511800", verbose_name="هاتف الدعم والاشتراكات")
+    support_whatsapp = models.CharField(max_length=50, blank=True, default="771511800", verbose_name="واتساب الاشتراكات وتأكيد السداد")
     max_shop_selections = models.PositiveIntegerField(
         default=3,
         verbose_name="أقصى عدد محلات/جهات يختارها العامل عند التقديم",
@@ -210,17 +210,17 @@ class User(AbstractUser):
         REJECTED = "rejected", "يحتاج تصحيح بيانات"
 
     class IssueField(models.TextChoices):
-        ID_IMAGE = "id_image", "صورة البطاقة / الهوية الشخصية"
+        ID_IMAGE = "id_image", "صورة البطاقة"
         LOCATION = "location", "الموقع والعنوان الجغرافي"
         INFO = "info", "البيانات الشخصية / الاسم"
-        LICENSE = "license", "السجل التجاري / الترخيص"
+        LICENSE = "license", "السجل التجاري  "
         OTHER = "other", "ملاحظة أخرى"
 
     role = models.CharField(max_length=20, choices=Roles.choices, verbose_name="نوع الحساب")
     full_name = models.CharField(max_length=150, blank=True, verbose_name="الاسم الكامل")
     phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
-    whatsapp = models.CharField(max_length=20, blank=True, verbose_name="رقم الواتساب (اختياري)")
-    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة / المحافظة")
+    whatsapp = models.CharField(max_length=20, blank=True, verbose_name="رقم الواتساب ")
+    city = models.CharField(max_length=100, blank=True, verbose_name="المدينة")
 
     # حالة التوثيق والتحقق من فريق الدعم
     verification_status = models.CharField(
@@ -280,7 +280,7 @@ class User(AbstractUser):
         return self.role == self.Roles.INSTITUTION
 
     def is_employer(self):
-        """صاحب عمل: محل أو مؤسسة تعليمية (كلاهما ينشر وظائف ويبحث عن كوادر)."""
+        """صاحب عمل: محل أو مؤسسة تعليمية (كلاهما ينشر وظائف ويبحث عن عمال)."""
         return self.role in (self.Roles.SHOP_OWNER, self.Roles.INSTITUTION)
 
     def is_verified(self):
@@ -559,7 +559,7 @@ class ShopUser(User):
 
     class Meta:
         proxy = True
-        verbose_name = "صاحب محل / نشاط تجاري"
+        verbose_name = "   نشاط تجاري"
         verbose_name_plural = "فرز أصحاب المحلات والأنشطة"
 
 
@@ -570,7 +570,7 @@ class InstitutionUser(User):
 
     class Meta:
         proxy = True
-        verbose_name = "جهة / مؤسسة تعليمية"
+        verbose_name = "  مؤسسة تعليمية"
         verbose_name_plural = "فرز المؤسسات التعليمية"
 
 
@@ -581,7 +581,7 @@ class CraftWorkerUser(User):
 
     class Meta:
         proxy = True
-        verbose_name = "عامل حرفي / مهني"
+        verbose_name = "عامل  / مهني"
         verbose_name_plural = "فرز العمال الحرفيين والمهنيين"
 
 
@@ -592,7 +592,7 @@ class AcademicWorkerUser(User):
 
     class Meta:
         proxy = True
-        verbose_name = "متعلّم / أكاديمي (معلم)"
+        verbose_name = "متعلّم / أكاديمي "
         verbose_name_plural = "فرز المتعلمين والمعلمين"
 
 
@@ -642,7 +642,7 @@ class CraftWorkerSubscription(UserSubscription):
     class Meta:
         proxy = True
         verbose_name = "اشتراك مهني / حرفي"
-        verbose_name_plural = "اشتراكات المهنيين والحرفيين"
+        verbose_name_plural = "اشتراكات المهنيين "
 
 
 class AcademicWorkerSubscription(UserSubscription):
@@ -692,7 +692,7 @@ class ProfessionCategory(models.Model):
 class Profession(models.Model):
     """المهن والحرف — يدخلها الأدمن من لوحة التحكم وتظهر في فورم التسجيل والبحث."""
 
-    code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز (للتوافق)")
+    code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز ")
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهنة")
     category = models.ForeignKey(ProfessionCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name="professions", verbose_name="الفئة")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
@@ -829,19 +829,19 @@ class ActivityRole(models.Model):
     description = models.CharField(max_length=255, blank=True, default="", verbose_name="وصف موجز للوظيفة")
     specialization = models.ForeignKey(
         "Specialization", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="activity_roles", verbose_name="التخصص المرتبط (اختياري)",
+        related_name="activity_roles", verbose_name="التخصص المرتبط ",
     )
     profession = models.ForeignKey(
         "Profession", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="activity_roles", verbose_name="المهنة المرتبطة (اختياري)",
+        related_name="activity_roles", verbose_name="المهنة المرتبطة ",
     )
     skill = models.ForeignKey(
         "Skill", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="activity_roles", verbose_name="المهارة المرتبطة (اختياري)",
+        related_name="activity_roles", verbose_name="المهارة المرتبطة ",
     )
     is_academic = models.BooleanField(
         default=False,
-        verbose_name="وظيفة أكاديمية / تتطلب مؤهلاً وتخصصاً",
+        verbose_name="وظيفة أكاديمية ",
         help_text="تظهر أيضاً كفرصة للمتعلمين والأكاديميين عند التقديم والبحث.",
     )
     is_teaching = models.BooleanField(
@@ -973,7 +973,7 @@ class WorkerProfile(models.Model):
     )
     spec_second = models.ForeignKey(
         Specialization, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="secondary_academics", verbose_name="تخصص ثانٍ (اختياري)",
+        related_name="secondary_academics", verbose_name="تخصص أخر ",
     )
     university = models.CharField(max_length=150, default="", blank=True, verbose_name="الجامعة")
     graduation_year = models.PositiveIntegerField(null=True, blank=True, verbose_name="سنة التخرج")
@@ -986,11 +986,11 @@ class WorkerProfile(models.Model):
     )
     profession_2 = models.ForeignKey(
         Profession, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="secondary_workers", verbose_name="مهنة إضافية (2)",
+        related_name="secondary_workers", verbose_name="مهنةاخرى ",
     )
     profession_3 = models.ForeignKey(
         Profession, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="third_workers", verbose_name="مهنة إضافية (3)",
+        related_name="third_workers", verbose_name="مهنةاخرى",
     )
     experience_years = models.PositiveIntegerField(default=0, blank=True, verbose_name="سنوات الخبرة")
     skills = models.ManyToManyField("Skill", blank=True, related_name="workers", verbose_name="المهارات (فرعية)")
@@ -1099,7 +1099,7 @@ class ShopProfile(models.Model):
     )
     id_image = models.ImageField(upload_to="shop_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
     shop_image = models.ImageField(upload_to="shop_photos/", blank=True, verbose_name="صورة المحل")
-    commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="رقم السجل التجاري (إن وجد)")
+    commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="رقم السجل التجاري ")
 
     def __str__(self):
         return self.shop_name
@@ -1156,7 +1156,7 @@ class InstitutionProfile(models.Model):
         blank=True, verbose_name="ملاحظات إضافية",
         help_text="أي تفاصيل إضافية — وإن كان نوع جهتك غير موجود بالقائمة اذكره هنا.",
     )
-    commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="الرقم التجاري / رقم الترخيص (اختياري)")
+    commercial_reg_no = models.CharField(max_length=50, blank=True, verbose_name="رقم الترخيص ")
     id_image = models.ImageField(upload_to="institution_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
     institution_image = models.ImageField(upload_to="institution_photos/", blank=True, verbose_name="صورة للمؤسسة")
 

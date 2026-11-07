@@ -146,7 +146,7 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-id-card-clip sec-ico"></i>
-          <h2>البيانات والمعلومات الشخصية المفصلة</h2>
+          <h2>البيانات والمعلومات الشخصية </h2>
         </div>
         <div class="cv-sec-content">
           <div class="cv-details-grid">
@@ -167,7 +167,7 @@
 
             {% if wp.spec_second %}
             <div class="detail-cell">
-              <span class="detail-label">تخصص أكاديمي ثانٍ</span>
+              <span class="detail-label">تخصص  ثانٍ</span>
               <span class="detail-value">{{ wp.spec_second.name }}</span>
             </div>
             {% endif %}
@@ -201,12 +201,12 @@
               <span class="detail-value">{{ wp.experience_years }} سنوات</span>
             </div>
 
-            {% if wp.daily_rate %}
+            <!-- {% if wp.daily_rate %}
             <div class="detail-cell">
               <span class="detail-label">الأجر اليومي المتوقع</span>
               <span class="detail-value">{{ wp.daily_rate }} ريال / يوم</span>
             </div>
-            {% endif %}
+            {% endif %} -->
 
             {% if wp.age %}
             <div class="detail-cell">
@@ -293,16 +293,16 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-briefcase sec-ico"></i>
-          <h2>المهن والوظائف المستهدفة للعمل</h2>
+          <h2>المهن والوظائف  الاخرى  </h2>
         </div>
         <div class="cv-sec-content">
           {% if wp.profession or wp.profession_2 or wp.profession_3 %}
           <div class="professions-cv-grid">
             {% if wp.profession %}
             <div class="prof-cv-box prof-box-main">
-              <div class="prof-tag">المهنة الأساسية ★</div>
+              <!-- <div class="prof-tag">المهنة الأساسية ★</div> -->
               <div class="prof-name">
-                <span class="prof-icon">{{ wp.profession.icon|default:"🛠️" }}</span>
+                <!-- <span class="prof-icon">{{ wp.profession.icon|default:"" }}</span> -->
                 <span>{{ wp.profession.name }}</span>
               </div>
               {% if wp.profession.category %}
@@ -313,9 +313,9 @@
 
             {% if wp.profession_2 %}
             <div class="prof-cv-box">
-              <div class="prof-tag">مهنة ثانوية</div>
+              <!-- <div class="prof-tag">مهنة ثانوية</div> -->
               <div class="prof-name">
-                <span class="prof-icon">{{ wp.profession_2.icon|default:"🛠️" }}</span>
+                <!-- <span class="prof-icon">{{ wp.profession_2.icon|default:"🛠️" }}</span> -->
                 <span>{{ wp.profession_2.name }}</span>
               </div>
               {% if wp.profession_2.category %}
@@ -326,9 +326,9 @@
 
             {% if wp.profession_3 %}
             <div class="prof-cv-box">
-              <div class="prof-tag">مهنة ثانوية</div>
+              <!-- <div class="prof-tag">مهنة ثانوية</div> -->
               <div class="prof-name">
-                <span class="prof-icon">{{ wp.profession_3.icon|default:"🛠️" }}</span>
+                <!-- <span class="prof-icon">{{ wp.profession_3.icon|default:"🛠️" }}</span> -->
                 <span>{{ wp.profession_3.name }}</span>
               </div>
               {% if wp.profession_3.category %}
@@ -351,14 +351,14 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-bolt sec-ico sec-ico-gold"></i>
-          <h2>المهارات والقدرات العملية (Skills)</h2>
+          <h2>المهارات والقدرات  </h2>
         </div>
         <div class="cv-sec-content">
           {% if wp.skills.all %}
           <div class="skills-cv-cloud">
             {% for sk in wp.skills.all %}
             <div class="skill-cv-chip">
-              <span class="sk-icon">{{ sk.icon|default:"⚡" }}</span>
+              <!-- <span class="sk-icon">{{ sk.icon|default:"⚡" }}</span> -->
               <span class="sk-name">{{ sk.name }}</span>
               {% if sk.specialization %}
               <span class="sk-cat">{{ sk.specialization.name }}</span>
@@ -433,9 +433,9 @@
         <i class="fa-solid fa-shield-halved seal-ico"></i>
         <span>سيرة ذاتية رسمية موثقة ومعتمدة لدى منصة <strong>مِهنَتي</strong></span>
       </div>
-      <div class="footer-verify" dir="ltr">
+      <!-- <div class="footer-verify" dir="ltr">
         mehnaty.com/u/{{ profile_user.username }}/
-      </div>
+      </div> -->
     </footer>
 
   </div>

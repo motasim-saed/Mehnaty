@@ -38,6 +38,7 @@
         </div>
         <div class="pwd-wrap">
           {{ form.password }}
+          <button type="button" class="pwd-toggle-btn" data-target="id_password" title="إظهار / إخفاء"></button>
           <button type="button" id="togglePassword" class="pwd-toggle-btn" title="إظهار / إخفاء"><i class="fa-solid fa-eye"></i></button>
         </div>
         {% if form.password.errors %}
@@ -64,4 +65,5 @@
 
 {% block extra_js %}
 <script src="{% static 'js/login.js' %}?v=7.3" defer></script>
+<script src="{% static 'js/password_toggle.js' %}?v=7.3" defer></script>
 {% endblock %}

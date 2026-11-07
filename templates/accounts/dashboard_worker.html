@@ -6,19 +6,14 @@
 .wdash { max-width: 1100px; margin: 0 auto; padding-bottom: 5rem; display: flex; flex-direction: column; gap: 1.6rem; }
 
 /* Hero */
-.wdash-hero { background: linear-gradient(135deg, #1e40af 0%, #2563eb 45%, #4f46e5 100%); border-radius: 24px; padding: 2rem 2.2rem; display: flex; align-items: center; justify-content: space-between; gap: 1.4rem; flex-wrap: wrap; position: relative; overflow: hidden; box-shadow: 0 12px 40px rgba(37,99,235,0.3); }
-.wdash-hero-deco1 { position: absolute; top: -60px; left: -60px; width: 220px; height: 220px; background: rgba(255,255,255,0.06); border-radius: 50%; pointer-events: none; }
-.wdash-hero-deco2 { position: absolute; bottom: -80px; right: -30px; width: 280px; height: 280px; background: rgba(255,255,255,0.04); border-radius: 50%; pointer-events: none; }
-.wdash-hero-left { position: relative; z-index: 1; }
-.wdash-hero-greeting { font-size: 0.66rem; font-weight: 600; color: rgba(255,255,255,0.75); margin: 0 0 0.3rem; }
-.wdash-hero-name { font-size: 1.7rem; font-weight: 900; color: #fff; margin: 0 0 0.6rem; line-height: 1.2; }
-.wdash-hero-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.wdash-hero-pill { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); color: #fff; font-size: 0.8rem; font-weight: 700; padding: 0.28rem 0.75rem; border-radius: 9999px; }
-.wdash-hero-right { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 0.8rem; }
-.wdash-sub-card { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 0.9rem 1.2rem; min-width: 180px; }
-.wdash-sub-label { font-size: 0.75rem; font-weight: 600; color: rgba(255,255,255,0.7); margin-bottom: 0.3rem; display: block; }
-.wdash-sub-value { font-size: 1rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 0.4rem; }
-.wdash-sub-btn { background: #fff; color: #1d4ed8; font-size: 0.82rem; font-weight: 800; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.wdash-hero { background: linear-gradient(135deg, #1e40af 0%, #2563eb 45%, #4f46e5 100%); border-radius: 14px; padding: 0.85rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; position: relative; overflow: hidden; box-shadow: 0 4px 18px rgba(37,99,235,0.22); }
+.wdash-hero-left { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.2rem; }
+.wdash-hero-greeting { font-size: 0.72rem; font-weight: 600; color: rgba(255,255,255,0.85); margin: 0; line-height: 1; }
+.wdash-hero-title-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wdash-hero-name { font-size: 1.15rem; font-weight: 800; color: #fff; margin: 0; line-height: 1.2; }
+.wdash-hero-pill { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px; }
+.wdash-hero-right { position: relative; z-index: 1; display: flex; align-items: center; }
+.wdash-sub-btn { background: #fff; color: #1d4ed8; font-size: 0.78rem; font-weight: 800; padding: 0.45rem 0.85rem; border-radius: 9px; text-decoration: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 .wdash-sub-btn:hover { background: #eff6ff; color: #1d4ed8; transform: translateY(-1px); }
 
 /* Quick Actions */
@@ -114,11 +109,9 @@
 
 @media (max-width: 860px) {
   .wdash-actions { grid-template-columns: 1fr; }
-  .wdash-hero { flex-direction: column; align-items: flex-start; padding: 1.5rem; }
-  .wdash-hero-right { align-items: flex-start; width: 100%; }
-  .wdash-sub-card { width: 100%; }
+  .wdash-hero { padding: 0.75rem 0.95rem; }
+  .wdash-hero-name { font-size: 1.05rem; }
   .wdash-two-col { grid-template-columns: 1fr; }
-  .wdash-hero-name { font-size: 1.35rem; }
 }
 @media (min-width: 600px) and (max-width: 860px) {
   .wdash-actions { grid-template-columns: 1fr 1fr; }
@@ -135,39 +128,18 @@
   </div>
   {% endif %}
 
-  {# 1) Hero Banner #}
+  {# 1) Hero Banner — شريط ترحيب مدمج وأنيق مناسب للجوال واللابتوب #}
   <div class="wdash-hero">
-    <!-- <div class="wdash-hero-deco1"></div>
-    <div class="wdash-hero-deco2"></div> -->
     <div class="wdash-hero-left">
-      <p class="wdash-hero-greeting">👋 مرحباً بعودتك</p>
-      <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
-      <div class="wdash-hero-meta">
-        {% if profile %}
-          <!-- {% if profile.is_academic %}
-            <span class="wdash-hero-pill">🎓 أكاديمي</span>
-            {% if profile.all_specializations %}
-              <span class="wdash-hero-pill">{{ profile.all_specializations|first }}</span>
-            {% endif %} -->
-          <!-- {% else %}
-            <span class="wdash-hero-pill">🔧 مهني</span>
-            {% if profile.all_professions %}
-              <span class="wdash-hero-pill">{{ profile.all_professions|first }}</span>
-            {% endif %}
-          {% endif %} -->
+      <span class="wdash-hero-greeting">👋 مرحباً بعودتك</span>
+      <div class="wdash-hero-title-row">
+        <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
+        {% if has_quota %}
+        <span class="wdash-hero-pill">⭐ {{ subscription_info.plan_name }}</span>
         {% endif %}
-        <!-- {% if user.city %}<span class="wdash-hero-pill">📍 {{ user.city }}</span>{% endif %} -->
-        {% if has_quota %}<span class="wdash-hero-pill">⭐ {{ subscription_info.plan_name }}</span>{% endif %}
       </div>
     </div>
     <div class="wdash-hero-right">
-      <!-- <div class="wdash-sub-card">
-        <span class="wdash-sub-label">حالة الاشتراك</span>
-        <span class="wdash-sub-value">
-          {% if has_quota %}✅{% else %}⚠️{% endif %}
-          {{ subscription_info.plan_name }}
-        </span>
-      </div> -->
       <a href="{% url 'jobs:subscription_plans' %}" class="wdash-sub-btn">🌟 باقات الاشتراك ←</a>
     </div>
   </div>
