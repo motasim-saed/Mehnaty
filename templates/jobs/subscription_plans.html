@@ -74,15 +74,15 @@
   <header class="plans-page-head">
     {% if user.is_authenticated %}
       {% if user_category == 'worker' %}
-        <h1>باقات المهنيين والأكاديميين</h1>
+        <h1>باقات الاشخاص </h1>
         <p>باقات مخصصة لحسابك للتقديم على الوظائف ونشر طلبات التوظيف</p>
       {% else %}
-        <h1>باقات المحلات والمؤسسات التعليمية</h1>
+        <h1>باقات المحلات والموسسات   </h1>
         <p>باقات مخصصة لمنشأتك لنشر إعلانات الوظائف والوصول للكفاءات</p>
       {% endif %}
     {% else %}
       <h1>باقات الاشتراك والأسعار</h1>
-      <p>اختر الباقة المناسبة لطبيعة حسابك واستمتع بكافة المزايا والفرص بدون حدود</p>
+      <p>اختر الباقة المناسبة لطبيعة حسابك واستمتع بكافة المزايا والفرص  المميزة</p>
     {% endif %}
   </header>
 
@@ -90,11 +90,11 @@
   {% if not user.is_authenticated %}
     <nav class="plans-nav-tabs">
       <a href="?tab=worker" class="plans-tab-btn {% if active_tab == 'worker' %}active{% endif %}">
-        <span> باقات المهنيين والأكاديميين</span>
+        <span> باقات  الاشخاص </span>
         <span class="tab-count-badge">{{ worker_plans|length }} باقات</span>
       </a>
       <a href="?tab=employer" class="plans-tab-btn {% if active_tab == 'employer' %}active{% endif %}">
-        <span> باقات المحلات والمؤسسات التعليمية</span>
+        <span> باقات المحلات والمؤسسات </span>
         <span class="tab-count-badge">{{ employer_plans|length }} باقات</span>
       </a>
     </nav>
@@ -128,12 +128,12 @@
             <span class="plan-period">/ {{ plan.duration_days }} يوم</span>
           </div>
 
-          <div class="plan-quota-summary">
+          <!-- <div class="plan-quota-summary">
             <div>
               ⚡ طلبات الوظائف المتاحة: 
               <strong>{% if plan.job_requests_limit == 0 %}غير محدودة (∞){% else %}{{ plan.job_requests_limit }} طلب وظيفة{% endif %}</strong>
             </div>
-          </div>
+          </div> -->
 
           <ul class="plan-features-list">
             {% for feat in plan.feature_list %}
@@ -201,7 +201,7 @@
             <span class="plan-period">/ {{ plan.duration_days }} يوم</span>
           </div>
 
-          <div class="plan-quota-summary">
+          <!-- <div class="plan-quota-summary">
             <div>
               📢 نشر الوظائف: 
               <strong>{% if plan.job_posts_limit == 0 %}غير محدود (∞){% else %}{{ plan.job_posts_limit }} إعلانات وظائف{% endif %}</strong>
@@ -210,7 +210,7 @@
               👥 فتح بيانات المتقدمين: 
               <strong>{% if plan.applicant_unlocks_limit == 0 %}غير محدود (∞){% else %}فتح {{ plan.applicant_unlocks_limit }} كادراً{% endif %}</strong>
             </div>
-          </div>
+          </div> -->
 
           <ul class="plan-features-list">
             {% for feat in plan.feature_list %}
@@ -231,7 +231,7 @@
           </ul>
 
           {% if user.is_authenticated %}
-            <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967770000000' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة المنشآت ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}" 
+            <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة المنشآت ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}" 
                target="_blank" 
                rel="noopener" 
                class="btn-plan-subscribe btn-plan-primary">

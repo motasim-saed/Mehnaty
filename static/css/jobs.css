@@ -906,7 +906,7 @@ textarea.seek-input { height: auto; min-height: 90px; padding: 0.75rem 1rem; }
 .plans-nav-tabs { display: flex; flex-direction: row; justify-content: center; gap: 0.8rem; margin-bottom: 2.2rem; flex-wrap: nowrap; }
 .plans-tab-btn {
   display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.75rem 1.6rem; border-radius: 14px;
-  font-family: inherit; font-size: 0.98rem; font-weight: 800; text-decoration: none; color: var(--slate-600);
+  font-family: inherit; font-size: 0.88rem; font-weight: 500; text-decoration: none; color: var(--slate-600);
   background: #ffffff; border: 1.5px solid var(--slate-200); transition: all 0.22s ease; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
 }
 .plans-tab-btn:hover { color: var(--slate-900); border-color: var(--slate-300); transform: translateY(-1px); }
