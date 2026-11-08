@@ -9,6 +9,7 @@ from .models import (
     Profession,
     ProfessionCategory,
     ShopActivity,
+    ShopActivityCategory,
     Skill,
     ShopProfile,
     Specialization,
@@ -522,6 +523,12 @@ class ShopRegisterForm(forms.Form):
     shop_name = forms.CharField(
         max_length=150, label="اسم المحل *",
         widget=forms.TextInput(attrs={"placeholder": "مثال: ورشة النور للصيانة"}),
+    )
+
+    activity_category = forms.ModelChoiceField(
+        queryset=ShopActivityCategory.objects.filter(is_active=True),
+        label="فئة النشاط التجاري *", empty_label="— اختر الفئة —",
+        required=True,
     )
 
     activity = forms.ModelChoiceField(

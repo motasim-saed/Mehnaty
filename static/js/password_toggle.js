@@ -11,10 +11,10 @@ document.addEventListener('DOMContentLoaded', function () {
       if (input) {
         if (input.type === 'password') {
           input.type = 'text';
-          this.textContent = '';
+          this.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
         } else {
           input.type = 'password';
-          this.textContent = '';
+          this.innerHTML = '<i class="fa-solid fa-eye"></i>';
         }
       }
     });

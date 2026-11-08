@@ -780,10 +780,25 @@ class Skill(models.Model):
         super().save(*args, **kwargs)
 
 
+class ShopActivityCategory(models.Model):
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم الفئة")
+    is_active = models.BooleanField(default=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "فئة نشاط تجاري"
+        verbose_name_plural = "فئات الأنشطة التجارية"
+
+    def __str__(self):
+        return self.name
+
+
 class ShopActivity(models.Model):
     """أنواع الأنشطة التجارية — يدخلها الأدمن وتظهر في فورم تسجيل المحل وطلب الوظائف."""
 
     name = models.CharField(max_length=150, unique=True, verbose_name="اسم النشاط")
+    category = models.ForeignKey(ShopActivityCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name="activities", verbose_name="الفئة")
     icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة النشاط")
     description = models.CharField(max_length=255, blank=True, default="", verbose_name="وصف مختصر للنشاط")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّل")

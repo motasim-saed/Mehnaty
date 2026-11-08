@@ -230,14 +230,12 @@
   document.addEventListener('htmx:responseError', function () {
     window.hideGlobalLoader();
   });
-  if (window.htmx && window.htmx.config) { window.htmx.config.timeout = 15000; }
+  if (window.htmx && window.htmx.config) { window.htmx.config.timeout = 0; }
   document.addEventListener('htmx:sendError', function () {
     window.hideGlobalLoader();
-    alert('عذراً، ضعف في الاتصال بالإنترنت أو الخادم لا يستجيب. يرجى المحاولة مرة أخرى.');
   });
   document.addEventListener('htmx:timeout', function () {
     window.hideGlobalLoader();
-    alert('عذراً، ضعف في الاتصال بالإنترنت أو الخادم لا يستجيب. يرجى المحاولة مرة أخرى.');
   });
 
   // ========================================================

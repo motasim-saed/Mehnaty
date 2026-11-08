@@ -22,7 +22,8 @@ from .models import (
     PlatformSettings,
     Profession,
     ProfessionCategory,
-    ShopActivity,
+    ShopActivity,
+    ShopActivityCategory,
     ShopProfile,
     ShopSubscription,
     ShopUser,
@@ -738,12 +739,33 @@ class InstitutionRoleInline(admin.TabularInline):
     verbose_name_plural = "الوظائف الفرعية لنوع المؤسسة (التدريس / عمل عادي)"
 
 
+class ShopActivityInline(admin.TabularInline):
+    model = ShopActivity
+    extra = 1
+    fields = ("name", "icon", "is_active")
+    show_change_link = True
+    verbose_name = "نشاط تجاري تابع لهذه الفئة"
+    verbose_name_plural = "الأنشطة التجارية التابعة لهذه الفئة"
+
+
+@admin.register(ShopActivityCategory)
+class ShopActivityCategoryAdmin(admin.ModelAdmin):
+    list_display = ("name", "activities_count", "is_active")
+    search_fields = ("name",)
+    inlines = [ShopActivityInline]
+
+    @admin.display(description="عدد الأنشطة")
+    def activities_count(self, obj):
+        count = obj.activities.count()
+        return f"{count} نشاط" if count else "—"
+
+
 @admin.register(ShopActivity)
 class ShopActivityAdmin(admin.ModelAdmin):
-    list_display = ("name", "icon", "roles_count", "is_active", "created_at")
-    list_filter = ("is_active",)
-    search_fields = ("name", "description")
-    inlines = [ActivityRoleInline]
+    list_display = ("name", "category", "icon", "roles_count", "is_active", "created_at")
+    list_filter = ("category", "is_active",)
+    search_fields = ("name", "description")
+    inlines = [ActivityRoleInline]
 
     @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
