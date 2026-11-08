@@ -777,7 +777,9 @@ class ActivityRoleAdmin(admin.ModelAdmin):
     list_display = ("name", "owner_display", "icon", "is_academic_badge", "is_teaching", "is_active", "created_at")
     list_filter = ("activity", "institution_type", "is_academic", "is_teaching", "is_active")
     search_fields = ("name", "activity__name", "institution_type__name", "description")
-    list_editable = ("is_active", "is_teaching")
+    list_editable = ("is_active", "is_teaching")
+
+    filter_horizontal = ("activities", "institution_types")
 
     @admin.display(description="الجهة التابعة لها")
     def owner_display(self, obj):

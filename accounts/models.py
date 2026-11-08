@@ -831,6 +831,18 @@ class ActivityRole(models.Model):
         related_name="roles",
         verbose_name="النشاط التجاري التابع له",
     )
+    activities = models.ManyToManyField(
+        ShopActivity,
+        blank=True,
+        related_name="roles_m2m",
+        verbose_name="الأنشطة التجارية (متعدد)",
+    )
+    institution_types = models.ManyToManyField(
+        "InstitutionType",
+        blank=True,
+        related_name="roles_m2m",
+        verbose_name="أنواع المؤسسات (متعدد)",
+    )
     institution_type = models.ForeignKey(
         "InstitutionType",
         on_delete=models.CASCADE,
@@ -838,6 +850,12 @@ class ActivityRole(models.Model):
         blank=True,
         related_name="roles",
         verbose_name="نوع المؤسسة التعليمية التابع لها",
+    )
+    institution_types = models.ManyToManyField(
+        "InstitutionType",
+        blank=True,
+        related_name="roles_m2m",
+        verbose_name="أنواع المؤسسات (متعدد)",
     )
     name = models.CharField(max_length=150, verbose_name="اسم الوظيفة الفرعية")
     icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة")
