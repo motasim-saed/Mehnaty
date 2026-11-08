@@ -6,8 +6,6 @@
 <div class="auth-wrap auth-wrap-narrow">
   <div class="auth-card auth-card-centered">
 
-   
-
     <h2 class="auth-title">تسجيل الدخول</h2>
 
     <p class="auth-sub">أدخل رقم الجوال وكلمة السر للوصول إلى حسابك</p>
@@ -38,8 +36,9 @@
         </div>
         <div class="pwd-wrap">
           {{ form.password }}
-          <button type="button" class="pwd-toggle-btn" data-target="id_password" title="إظهار / إخفاء"></button>
-          <button type="button" id="togglePassword" class="pwd-toggle-btn" title="إظهار / إخفاء"><i class="fa-solid fa-eye"></i></button>
+          <button type="button" id="togglePassword" class="pwd-toggle-btn" data-target="id_password" title="إظهار / إخفاء كلمة السر" aria-label="إظهار أو إخفاء كلمة السر">
+            <i class="fa-solid fa-eye"></i>
+          </button>
         </div>
         {% if form.password.errors %}
           <div class="field-error">{{ form.password.errors }}</div>
@@ -64,6 +63,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/login.js' %}?v=7.3" defer></script>
-<script src="{% static 'js/password_toggle.js' %}?v=7.3" defer></script>
+<script src="{% static 'js/password_toggle.js' %}?v=7.5" defer></script>
 {% endblock %}
