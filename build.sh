@@ -6,6 +6,9 @@ set -o errexit
 pip install --upgrade pip
 pip install -r requirements.txt
 
+# Clean old static files if needed
+rm -rf staticfiles/*
+
 # Run migrations
 python manage.py migrate --no-input
 
