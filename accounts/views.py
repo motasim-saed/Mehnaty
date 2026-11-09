@@ -257,17 +257,29 @@ def verify_otp(request):
         "remaining_seconds": remaining_seconds,
         "resends_left": resends_left,
         "max_daily": max_daily,
+        "dev_mode": dev_mode,
+        "dev_code": str(getattr(settings, "OTP_DEV_CODE", "1234")) if dev_mode else "",
     }
 
     if request.method == "POST":
-        code = re.sub(r"\D", "", request.POST.get("code", ""))
+        raw_code = request.POST.get("code", "")
+        code = re.sub(r"\D", "", raw_code)
+        dev_code = str(getattr(settings, "OTP_DEV_CODE", "1234"))
         expected = str(request.session.get("otp_code", ""))
 
         if remaining_seconds <= 0:
-            messages.error(request, "انتهت صلاحية الرمز (3 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
+            error_msg = "انتهت صلاحية الرمز (3 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه."
+            messages.error(request, error_msg)
+            context["error"] = error_msg
             return render(request, "accounts/verify_otp.html", context)
 
-        if code and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
+        if not code:
+            error_msg = "يرجى إدخال رمز التحقق المكون من 4 أرقام."
+            messages.error(request, error_msg)
+            context["error"] = error_msg
+            return render(request, "accounts/verify_otp.html", context)
+
+        if code == expected or (dev_mode and code == dev_code):
             if not user.is_active:
                 user.is_active = True
                 user.save(update_fields=["is_active"])
