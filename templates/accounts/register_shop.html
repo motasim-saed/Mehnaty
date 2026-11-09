@@ -169,18 +169,30 @@
   </form>
 </div>
 {% endblock %}
-
 {% block extra_js %}
+<script src="{% static 'js/shop_register.js' %}" defer></script>
+<script id="activity-category-map" type="application/json">
+{
+  {% for act in form.activity.field.queryset %}
+  "{{ act.pk }}": "{{ act.category_id|default:'' }}"{% if not forloop.last %},{% endif %}
+  {% endfor %}
+}
+</script>
 <script>
-(function(){
+(function () {
   var catSel = document.getElementById('id_activity_category');
   var actSel = document.getElementById('id_activity');
-  if (!catSel || !actSel) return;
+  var mapEl = document.getElementById('activity-category-map');
+  if (!catSel || !actSel || !mapEl) return;
   var map = {};
-  {% for act in form.activity.field.queryset %}map["{{ act.pk }}"] = "{{ act.category_id|default:'' }}";{% endfor %}
+  try {
+    map = JSON.parse(mapEl.textContent);
+  } catch (e) {
+    map = {};
+  }
   function filter() {
     var cat = catSel.value;
-    Array.prototype.forEach.call(actSel.options, function(opt){
+    Array.prototype.forEach.call(actSel.options, function (opt) {
       if (opt.value === '') { opt.hidden = false; return; }
       var c = map[opt.value];
       opt.hidden = (cat === '' || c !== cat);

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}لوحة التحكم — مِهنَتي{% endblock %}
 
-{% block extra_head %}
+{% block content %}
 <style>
 .wdash { max-width: 1100px; margin: 0 auto; padding-bottom: 5rem; display: flex; flex-direction: column; gap: 1.6rem; }
 
@@ -117,9 +117,6 @@
   .wdash-actions { grid-template-columns: 1fr 1fr; }
 }
 </style>
-{% endblock %}
-
-{% block content %}
 <div class="wdash">
   {% if user.is_worker and user.worker_profile.worker_type == 'academic' and not user.worker_profile.skills.all %}
   <div class="wdash-upgrade-banner">

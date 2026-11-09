@@ -580,7 +580,7 @@ class ShopRegisterForm(forms.Form):
     )
 
     notes = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "أي تفاصيل إضافية تريد إخبارنا بها..."}),
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": " أي تفاصيل إضافية تريدون إخبارنا بها مثلا قم بذكر نوع الوظائف الفرعيه التي تخص نشاطك..."}),
         required=False, label="ملاحظات إضافية",
         help_text="إن كان نشاطك التجاري غير موجود في القائمة اذكره هنا.",
     )
@@ -708,7 +708,7 @@ class InstitutionRegisterForm(forms.Form):
     )
 
     notes = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "أي تفاصيل إضافية تريدون إخبارنا بها..."}),
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": " أي تفاصيل إضافية تريدون إخبارنا بها مثلا قم بذكر نوع الوظائف الفرعيه التي تخص نشاطك "}),
         required=False, label="ملاحظات إضافية",
         help_text="إن كان نوع جهتكم غير موجود في القائمة اذكروه هنا.",
     )

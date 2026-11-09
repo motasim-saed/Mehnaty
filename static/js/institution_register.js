@@ -1,18 +1,7 @@
-/**
- * institution_register.js
- * ------------------------------------------
- * يتحكم في صفحة تسجيل المؤسسة التعليمية:
- * 1) معاينة صورة البطاقة وصورة المؤسسة قبل الرفع (مع فحص الحجم 5MB).
- * 2) زر "تحديد الموقع على خرائط جوجل" — يحدد الإحداثيات GPS أو يفتح الخريطة.
- * 3) زر " لصق" — يلصق رابط الخريطة من الحافظة ويستخرج lat/lng تلقائياً.
- * 4) أي تغيير يدوي في حقل رابط الخريطة يُحدّث lat/lng فوراً.
- * ------------------------------------------
- */
-
 document.addEventListener('DOMContentLoaded', function () {
 
   /* ============================================================
-     1) معاينة الصور مع فحص الحجم
+     1) معاينة الصور مع فحص الحجم (مطابق للـ IDs في HTML لديك)
      ============================================================ */
   function bindPreview(inputId, previewId) {
     var input = document.getElementById(inputId);
@@ -33,15 +22,13 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       var url = URL.createObjectURL(f);
-      preview.innerHTML =
-        '<img src="' + url + '" alt="معاينة" class="js-preview-img">';
+      preview.innerHTML = '<img src="' + url + '" alt="معاينة" class="js-preview-img" style="max-width:100px; max-height:100px; display:block; margin-top:5px;">';
     });
   }
 
-  // بطاقة المدير الشخصية
+  // ربط معاينة البطاقة وصورة المحل بالأسماء الصحيحة
   bindPreview('id_id_image', 'idPreview');
-  // صورة / شعار المؤسسة
-  bindPreview('id_institution_image', 'instPreview');
+  bindPreview('id_shop_image', 'shopPreview');
 
 
   /* ============================================================
@@ -77,9 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (m && m[1] && m[2]) {
         var lat = parseFloat(m[1]);
         var lng = parseFloat(m[2]);
-        if (!isNaN(lat) && !isNaN(lng) &&
-            lat >= -90 && lat <= 90 &&
-            lng >= -180 && lng <= 180) {
+        if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
           return { lat: lat, lng: lng };
         }
       }
@@ -89,7 +74,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
   /* ============================================================
-     4) دالة — تطبيق رابط الخريطة + lat/lng في حقول النموذج
+     4) دالة — تطبيق رابط الخريطة + lat/lng وإظهار الرسالة
      ============================================================ */
   function applyLocation(url, msg) {
     if (!url) return;
@@ -102,17 +87,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (mapsStatusMsg) {
-      mapsStatusMsg.classList.remove('is-hidden');
+      mapsStatusMsg.classList.remove('is-hidden', 'is-danger', 'is-info');
       mapsStatusMsg.classList.add('is-success');
-      mapsStatusMsg.textContent = '' + (msg || 'تم تثبيت رابط الموقع!');
+      mapsStatusMsg.innerHTML = msg || 'تم تثبيت رابط الموقع بنجاح!';
     }
     refreshMapsBtn();
   }
 
 
-  /* ============================================================
-     زر ذكي: فارغ = لصق من الحافظة / فيه نص = نسخ إلى الحافظة
-     ============================================================ */
   function refreshMapsBtn() {
     if (!btnPasteAction) return;
     var hasText = !!(mapsLinkInput && mapsLinkInput.value.trim());
@@ -125,108 +107,108 @@ document.addEventListener('DOMContentLoaded', function () {
     if (txt) txt.textContent = hasText ? 'نسخ' : 'لصق';
   }
 
-  function copyMapsLink() {
-    var val = mapsLinkInput.value.trim();
-    function done() { applyLocation(val, 'تم نسخ رابط الموقع'); }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(val).then(done).catch(function () {
-        mapsLinkInput.select();
-        try { document.execCommand('copy'); done(); } catch (e) { /* تجاهل */ }
-      });
-    } else {
-      mapsLinkInput.select();
-      try { document.execCommand('copy'); done(); } catch (e) { /* تجاهل */ }
-    }
-  }
-
 
   /* ============================================================
-     5) زر "تحديد الموقع على خرائط جوجل"
+     5) زر "تحديد الموقع" مع إظهار رسالة طلب الإذن للمستخدم
      ============================================================ */
   if (btnOpenMaps) {
     btnOpenMaps.addEventListener('click', function () {
       if (mapsBtnIcon) mapsBtnIcon.textContent = '⏳';
       if (mapsBtnText) mapsBtnText.textContent = 'جاري تحديد موقعك...';
 
+      // إظهار رسالة إرشادية للمستخدم يطلب فيها السماح بالمتصفح
+      if (mapsStatusMsg) {
+        mapsStatusMsg.classList.remove('is-hidden', 'is-success', 'is-danger');
+        mapsStatusMsg.classList.add('is-info');
+        mapsStatusMsg.innerHTML = '📍 <b>تنبيه:</b> سيسألك المتصفح الآن منح الإذن لتحديد موقعك. الرجاء الضغط على <b>(السماح / Allow)</b>.';
+      }
+
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
-          // نجح — حصلنا على الإحداثيات
           function (pos) {
             var lat = pos.coords.latitude.toFixed(6);
             var lng = pos.coords.longitude.toFixed(6);
-            var url = 'https://www.google.com/maps?q='+ lat +','+ lng;
-            applyLocation(url, 'تم تثبيت الموقع! فُتحت الخريطة لتأكيده أو تعديله.');
+            var url = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+            applyLocation(url, '✅ تم تثبيت موقعك! فُتحت الخريطة للتأكيد. <b>(يمكنك العودة لهذه الصفحة لإكمال التسجيل)</b>');
+            if (mapsBtnIcon) mapsBtnIcon.textContent = '';
+            if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
+            
             window.open(url, '_blank');
-            if (mapsBtnIcon) mapsBtnIcon.textContent = '';
-            if (mapsBtnText) mapsBtnText.textContent = 'تحديد موقع المؤسسة على خرائط جوجل';
           },
-          // رُفض أو فشل
-          function () {
-            var city = (cityInput && cityInput.value.trim()) || 'صنعاء';
-            var fallbackUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(city);
+          function (error) {
+            var city = (cityInput && cityInput.value.trim()) || '';
+            var fallbackUrl = city ? 'https://www.google.com/maps/search/' + encodeURIComponent(city) : 'https://maps.google.com';
+            
             window.open(fallbackUrl, '_blank');
+            
             if (mapsBtnIcon) mapsBtnIcon.textContent = '';
-            if (mapsBtnText) mapsBtnText.textContent = 'تحديد موقع المؤسسة على خرائط جوجل';
+            if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
+            
             if (mapsStatusMsg) {
-              mapsStatusMsg.classList.remove('is-hidden');
-              mapsStatusMsg.classList.remove('is-success');
-              mapsStatusMsg.classList.add('is-info');
-              mapsStatusMsg.innerHTML =
-                'ℹ حدد موقع المؤسسة في الخريطة، ثم اضغط <b>(مشاركة / نسخ الرابط)</b>' +
-                ' واضغط زر <b>( لصق)</b> هنا.';
+              mapsStatusMsg.classList.remove('is-hidden', 'is-success', 'is-info');
+              mapsStatusMsg.classList.add('is-danger');
+              mapsStatusMsg.innerHTML = '⚠️ <b>تم رفض إذن الموقع:</b> يرجى السماح للموقع بالوصول للإحداثيات من إعدادات المتصفح، أو تحديد الموقع يدوياً ولصق الرابط.';
             }
           },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       } else {
         window.open('https://maps.google.com', '_blank');
         if (mapsBtnIcon) mapsBtnIcon.textContent = '';
-        if (mapsBtnText) mapsBtnText.textContent = 'تحديد موقع المؤسسة على خرائط جوجل';
+        if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
+        if (mapsStatusMsg) {
+          mapsStatusMsg.classList.remove('is-hidden', 'is-success', 'is-info');
+          mapsStatusMsg.classList.add('is-danger');
+          mapsStatusMsg.textContent = '⚠️ متصفحك لا يدعم خاصية تحديد الموقع الجغرافي.';
+        }
       }
     });
   }
 
 
   /* ============================================================
-     6) الزر الذكي — نسخ إن وُجد نص، لصق إن كان فارغاً
+     6) الزر الذكي (لصق / نسخ)
      ============================================================ */
   if (btnPasteAction) {
     btnPasteAction.addEventListener('click', function () {
       var hasText = !!(mapsLinkInput && mapsLinkInput.value.trim());
       if (hasText) {
-        copyMapsLink();
+        var val = mapsLinkInput.value.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(function() {
+            applyLocation(val, 'تم نسخ رابط الموقع بنجاح!');
+          });
+        }
         return;
       }
       if (navigator.clipboard && navigator.clipboard.readText) {
-        navigator.clipboard.readText()
-          .then(function (clip) {
-            if (clip && clip.trim()) {
-              applyLocation(clip.trim(), 'تم لصق الرابط بنجاح!');
-            } else {
-              alert('الحافظة فارغة — انسخ رابط الموقع من تطبيق الخرائط أولاً.');
-            }
-          })
-          .catch(function () {
-            if (mapsLinkInput) mapsLinkInput.focus();
-          });
-      } else {
-        if (mapsLinkInput) mapsLinkInput.focus();
+        navigator.clipboard.readText().then(function (clip) {
+          if (clip && clip.trim()) {
+            applyLocation(clip.trim(), 'تم لصق الرابط واستخراج الإحداثيات بنجاح!');
+          } else {
+            alert('الحافظة فارغة — انسخ رابط الموقع من خرائط جوجل أولاً.');
+          }
+        }).catch(function () {
+          if (mapsLinkInput) mapsLinkInput.focus();
+        });
       }
     });
   }
 
 
   /* ============================================================
-     7) الكتابة / اللصق اليدوي في حقل الرابط
+     7) الكتابة اليدوية في حقل الرابط
      ============================================================ */
   if (mapsLinkInput) {
     mapsLinkInput.addEventListener('input', function () {
       var val = mapsLinkInput.value.trim();
-      if (val) applyLocation(val, 'تم التعرف على الرابط!');
+      if (val) {
+        applyLocation(val, 'تم التعرف على الرابط وتحديث الإحداثيات!');
+      }
       refreshMapsBtn();
     });
   }
 
   refreshMapsBtn();
 
-}); // end DOMContentLoaded
+});

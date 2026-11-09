@@ -705,21 +705,21 @@ class CollegeAdmin(admin.ModelAdmin):
     inlines = [SpecializationInline]
 
 
-@admin.register(Specialization)
-class SpecializationAdmin(admin.ModelAdmin):
-    list_display = ("name", "college", "code", "icon", "is_active")
-    list_filter = ("college", "is_active")
-    search_fields = ("name", "code")
-    list_editable = ("is_active",)
-    inlines = [SkillInline]
+@admin.register(Specialization)
+class SpecializationAdmin(admin.ModelAdmin):
+    list_display = ("name", "college", "code", "icon", "is_active")
+    list_filter = ("college", "is_active")
+    search_fields = ("name", "code")
+    list_editable = ("is_active",)
 
 
-@admin.register(Skill)
-class SkillAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "icon", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("name", "code")
-    list_editable = ("is_active",)
+@admin.register(Skill)
+class SkillAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "icon", "is_active")
+    list_filter = ("is_active", "specializations")
+    search_fields = ("name", "code")
+    list_editable = ("is_active",)
+    filter_horizontal = ("specializations",)
 
 
 class ActivityRoleInline(admin.TabularInline):

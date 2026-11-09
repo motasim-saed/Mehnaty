@@ -761,7 +761,7 @@ class Skill(models.Model):
     code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز")
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهارة")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
-    specialization = models.ForeignKey(Specialization, on_delete=models.CASCADE, null=True, blank=True, related_name="skills", verbose_name="التخصص")
+    specializations = models.ManyToManyField(Specialization, blank=True, related_name="skills", verbose_name="التخصصات")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     created_at = models.DateTimeField(auto_now_add=True)
 

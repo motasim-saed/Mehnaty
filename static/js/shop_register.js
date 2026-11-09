@@ -82,32 +82,35 @@ document.addEventListener('DOMContentLoaded', function () {
       mapsBtnIcon.textContent = '⏳';
       mapsBtnText.textContent = 'جاري فتح الخرائط وتثبيت موقعك...';
 
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          function (pos) {
-            var lat = pos.coords.latitude.toFixed(6);
-            var lng = pos.coords.longitude.toFixed(6);
-            var gmapsUrl = 'https://www.google.com/maps?q='+ lat +','+ lng;
-            applyLocationValue(gmapsUrl, 'تم تثبيت الرابط');
-            window.open(gmapsUrl, '_blank');
-            mapsBtnIcon.textContent = '';
-            mapsBtnText.textContent = 'تحديد الموقع';
-          },
-          function () {
-            var city = (cityInput && cityInput.value.trim()) || 'صنعاء';
-            var fallbackUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(city);
-            window.open(fallbackUrl, '_blank');
-            mapsBtnIcon.textContent = '';
-            mapsBtnText.textContent = 'تحديد الموقع';
-            if (mapsStatusMsg) {
-              mapsStatusMsg.classList.remove('is-hidden');
-              mapsStatusMsg.classList.add('is-info');
-            }
-          },
+       var mapWin = window.open('about:blank', '_blank');
+       if (navigator.geolocation) {
+         navigator.geolocation.getCurrentPosition(
+           function (pos) {
+             var lat = pos.coords.latitude.toFixed(6);
+             var lng = pos.coords.longitude.toFixed(6);
+             var gmapsUrl = 'https://www.google.com/maps?q='+ lat +','+ lng;
+             applyLocationValue(gmapsUrl, 'تم تثبيت الرابط');
+             if (mapWin) mapWin.location.href = gmapsUrl;
+             mapsBtnIcon.textContent = '';
+             mapsBtnText.textContent = 'تحديد الموقع';
+           },
+           function (err) {
+             var city = (cityInput && cityInput.value.trim()) || 'صنعاء';
+             var fallbackUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(city);
+             if (mapWin) mapWin.location.href = fallbackUrl; else window.open(fallbackUrl, '_blank');
+             mapsBtnIcon.textContent = '';
+             mapsBtnText.textContent = 'تحديد الموقع';
+             if (mapsStatusMsg) {
+               mapsStatusMsg.classList.remove('is-hidden');
+               mapsStatusMsg.classList.remove('is-success');
+               mapsStatusMsg.classList.add('is-info');
+               mapsStatusMsg.textContent = '⚠️ لم يتم منح إذن الموقع. افتح إعدادات المتصفح واسمح للموقع بالوصول إلى الموقع، أو الصق رابط الخرائط يدوياً.';
+             }
+           },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
         );
       } else {
-        window.open('https://maps.google.com', '_blank');
+        if (mapWin) mapWin.location.href = 'https://maps.google.com'; else window.open('https://maps.google.com', '_blank');
         mapsBtnIcon.textContent = '';
         mapsBtnText.textContent = 'تحديد الموقع';
       }

@@ -360,8 +360,8 @@
             <div class="skill-cv-chip">
               <!-- <span class="sk-icon">{{ sk.icon|default:"⚡" }}</span> -->
               <span class="sk-name">{{ sk.name }}</span>
-              {% if sk.specialization %}
-              <span class="sk-cat">{{ sk.specialization.name }}</span>
+{% if sk.specializations.all %}
+<span class="sk-cat">{{ sk.specializations.all|join:", " }}</span>
               {% endif %}
             </div>
             {% endfor %}
