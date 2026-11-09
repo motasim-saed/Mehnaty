@@ -22,6 +22,7 @@ urlpatterns = [
     path("register/shop/", views.register_shop, name="register_shop"),
     path("register/institution/", views.register_institution, name="register_institution"),
     path("verify/", views.verify_otp, name="verify_otp"),
+    path("help/", views.help_page, name="help"),
     path("verify/resend/", views.resend_otp, name="resend_otp"),
     path("login/", views.login_view, name="login"),
     path("forgot-password/", views.forgot_password_view, name="forgot_password"),

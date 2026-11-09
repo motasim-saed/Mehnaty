@@ -48,8 +48,11 @@
         </button>
       </form>
 
-      <p class="otp-note">
-        {% if resends_left > 0 %}
+       <p class="otp-note">
+         إذا لم يصل الرمز الآن، يمكنك إدخاله لاحقاً في شاشة تسجيل الدخول.
+       </p>
+       <p class="otp-note">
+         {% if resends_left > 0 %}
           متبقي لك <strong>{{ resends_left }}</strong> من {{ max_daily }} محاولات إرسال اليوم.
         {% else %}
           <span class="otp-note-danger">استنفدت الحد الأقصى لمحاولات الإرسال لهذا اليوم ({{ max_daily }} مرات).</span>

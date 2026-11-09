@@ -6,9 +6,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
-
-from .models import (
-    AcademicWorkerSubscription,
+from .models import (
+
+    HelpText,
+    AcademicWorkerSubscription,
     AcademicWorkerUser,
     ActivityRole,
     CraftWorkerSubscription,
@@ -818,3 +819,6 @@ class InstitutionProfileAdmin(admin.ModelAdmin):
         if obj.id_image:
             return thumb(obj.id_image.url)
         return "-"
+from django.contrib import admin
+from .models import HelpText
+admin.site.register(HelpText)

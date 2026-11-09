@@ -1256,3 +1256,19 @@ class Rating(models.Model):
 
     def __str__(self):
         return f"{self.from_user} -> {self.to_user}: {self.score}"
+
+
+class HelpText(models.Model):
+    title = models.CharField(max_length=200, verbose_name="العنوان")
+    body = models.TextField(verbose_name="النص")
+    order = models.PositiveIntegerField(default=0, verbose_name="الترتيب")
+    is_active = models.BooleanField(default=True, verbose_name="مفعل")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "-created_at"]
+        verbose_name = "نص مساعدة"
+        verbose_name_plural = "نصوص المساعدة"
+
+    def __str__(self):
+        return self.title

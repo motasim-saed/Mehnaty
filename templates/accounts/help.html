@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}مساعدة — مِهنَتي{% endblock %}
+{% block content %}
+<div class="help-wrap">
+  <h2>المساعدة</h2>
+  <div class="help-grid">
+    {% for t in texts %}
+      <div class="help-card">
+        <h3>{{ t.title }}</h3>
+        <p>{{ t.body }}</p>
+      </div>
+    {% empty %}
+      <p>لا توجد نصوص مساعدة حالياً.</p>
+    {% endfor %}
+  </div>
+</div>
+<style>
+.help-wrap{max-width:900px;margin:0 auto;padding:20px;}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;}
+.help-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.05);}
+.help-card h3{margin:0 0 8px;font-size:1.1rem;}
+.help-card p{margin:0;white-space:pre-line;}
+</style>
+{% endblock %}

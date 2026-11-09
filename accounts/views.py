@@ -34,6 +34,7 @@ from .forms import (
     get_worker_form,
 )
 from .models import (
+    HelpText,
     InstitutionProfile,
     InstitutionType,
     Profession,
@@ -211,11 +212,21 @@ def _issue_otp(request, user, purpose="register"):
     expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 3)
     expires_at = timezone.now() + timedelta(minutes=expiry_minutes)
 
+    digits = re.sub(r"\\D", "", str(user.phone or ""))
     request.session["otp_user_id"] = user.pk
     request.session["otp_phone"] = user.phone
     request.session["otp_code"] = code
     request.session["otp_purpose"] = purpose
     request.session["otp_expires_at"] = expires_at.isoformat()
+
+    # حفظ تقدم التحقق في الكاش ( keyed by phone ) لاستعادته بعد إغلاق الصفحة
+    cache.set(f"otp_state_{digits}", {
+        "user_id": user.pk,
+        "phone": user.phone,
+        "code": code,
+        "purpose": purpose,
+        "expires_at": expires_at.isoformat(),
+    }, timeout=86400)
 
     _increment_daily_otp_count(user.phone)
     return code
@@ -230,9 +241,22 @@ def verify_otp(request):
     """شاشة التحقق: صلاحية 3 دقائق، عداد تنازلي، وحد أقصى 3 محاولات يومياً."""
     user_id = request.session.get("otp_user_id")
     phone = request.session.get("otp_phone", "")
+    # استعادة التقدم من الكاش في حال فقدان الجلسة (إغلاق الصفحة)
     if not user_id:
-        messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
-        return redirect("accounts:otp_login")
+        lookup_phone = request.POST.get("phone") or request.GET.get("phone") or phone
+        digits = re.sub(r"\\D", "", str(lookup_phone or ""))
+        state = cache.get(f"otp_state_{digits}") if digits else None
+        if state:
+            request.session["otp_user_id"] = state["user_id"]
+            request.session["otp_phone"] = state["phone"]
+            request.session["otp_code"] = state["code"]
+            request.session["otp_purpose"] = state["purpose"]
+            request.session["otp_expires_at"] = state["expires_at"]
+            user_id = state["user_id"]
+            phone = state["phone"]
+        else:
+            messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
+            return redirect("accounts:otp_login")
     user = get_object_or_404(User, pk=user_id)
     dev_mode = getattr(settings, "OTP_DEV_MODE", True)
 
@@ -473,6 +497,25 @@ def login_view(request):
         return redirect("accounts:dashboard")
 
     if request.method == "POST":
+        # السماح بإدخال رمز التحقق في شاشة تسجيل الدخول (في حال لم يصل الرمز في الوقت)
+        entered_code = re.sub(r"\\D", "", request.POST.get("code", ""))
+        phone_raw = request.POST.get("phone", "")
+        digits = re.sub(r"\\D", "", phone_raw or "")
+        if entered_code and digits:
+            state = cache.get(f"otp_state_{digits}")
+            if state and str(state.get("code")) == entered_code:
+                user = User.objects.filter(pk=state["user_id"]).first()
+                if user:
+                    purpose = state.get("purpose", "login")
+                    _clear_otp(request)
+                    cache.delete(f"otp_state_{digits}")
+                    if purpose in ("register", "reset_password", "set_password"):
+                        request.session["set_password_user_id"] = user.pk
+                        messages.success(request, "تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر.")
+                        return redirect("accounts:set_password")
+                    login(request, user)
+                    messages.success(request, "تم تسجيل الدخول بنجاح.")
+                    return redirect("accounts:dashboard")
         form = UserLoginForm(request.POST)
         if form.is_valid():
             # إذا كان الحساب مسجلاً قديماً بدون كلمة سر
@@ -638,6 +681,11 @@ def academic_onboarding_skills(request):
             "selected_skills": selected_skills,
         },
     )
+
+
+def help_page(request):
+    texts = HelpText.objects.filter(is_active=True)
+    return render(request, "accounts/help.html", {"texts": texts})
 
 
 # للتوافقية

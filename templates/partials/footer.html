@@ -44,6 +44,7 @@
             <li><a href="{% url 'jobs:subscription_plans' %}"> باقات الاشتراك</a></li>
             <li><a href="#"> الشروط والأحكام</a></li>
             <li><a href="#"> سياسة الخصوصية</a></li>
+            <li><a href="{% url 'accounts:help' %}">مساعدة</a></li>
             <li>
               <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
                 {% csrf_token %}
@@ -72,6 +73,7 @@
             <li><a href="{% url 'jobs:subscription_plans' %}">باقات الاشتراك</a></li>
             <li><a href="#">الشروط والأحكام</a></li>
             <li><a href="#">سياسة الخصوصية</a></li>
+            <li><a href="{% url 'accounts:help' %}">مساعدة</a></li>
           </ul>
         </div>
       {% endif %}
@@ -112,6 +114,7 @@
         <a href="#">الشروط والأحكام</a>
         <span>•</span>
         <a href="#">سياسة الخصوصية</a>
+        <a href="{% url 'accounts:help' %}">مساعدة</a>
         <span>•</span>
         <a href="{% if platform_settings.support_whatsapp %}https://wa.me/{{ platform_settings.support_whatsapp }}{% else %}#{% endif %}" target="_blank" rel="noopener"> المساعدة والدعم</a>
       </div>
