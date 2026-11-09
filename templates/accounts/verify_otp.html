@@ -23,7 +23,20 @@
         <label for="id_code" class="form-label-bold">رمز التحقق</label>
         <input type="text" name="code" id="id_code" inputmode="numeric" dir="ltr"
                placeholder="• • • •" maxlength="6" autocomplete="one-time-code" required autofocus
-               class="otp-input">
+               class="otp-input {% if error %}is-invalid{% endif %}"
+               value="{{ code_entered|default:'' }}">
+        {% if error %}
+          <div class="field-error otp-field-error" id="codeError" role="alert">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span>{{ error }}</span>
+          </div>
+        {% endif %}
+        {% if dev_mode and dev_code %}
+          <div class="otp-dev-hint">
+            <i class="fa-solid fa-code"></i>
+            <span>رمز التحقق التجريبي (مرحلة التطوير): <strong>{{ dev_code }}</strong></span>
+          </div>
+        {% endif %}
       </div>
 
       {# مؤقت العد التنازلي — القيم تُمرر عبر data-attributes بدون JS مضمن #}

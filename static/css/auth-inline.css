@@ -84,6 +84,43 @@
   width: 100%; max-width: 260px; margin: 0 auto; display: block;
   transition: all 0.2s ease;
 }
+.otp-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  outline: none;
+}
+.otp-input.is-invalid {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2 !important;
+  color: #b91c1c !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+}
+.otp-field-error {
+  text-align: center;
+  margin-top: 0.6rem;
+  font-size: 0.88rem;
+  color: #dc2626;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.otp-dev-hint {
+  margin: 0.75rem auto 0;
+  max-width: 340px;
+  font-size: 0.82rem;
+  color: #0369a1;
+  background: #f0f9ff;
+  border: 1px dashed #7dd3fc;
+  padding: 0.45rem 0.8rem;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
 .otp-timer {
   font-size: 0.88rem; color: var(--slate-500); margin-bottom: 1.2rem;
   font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.4rem;

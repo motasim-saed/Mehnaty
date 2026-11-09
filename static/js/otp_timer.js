@@ -48,6 +48,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  var codeInput = document.getElementById('id_code');
+  var codeError = document.getElementById('codeError');
+  if (codeInput) {
+    codeInput.addEventListener('input', function () {
+      if (codeInput.classList.contains('is-invalid')) {
+        codeInput.classList.remove('is-invalid');
+      }
+      if (codeError) {
+        codeError.style.display = 'none';
+      }
+    });
+  }
+
   updateTimer();
   var timerInterval = setInterval(updateTimer, 1000);
 });

@@ -299,7 +299,10 @@ def verify_otp(request):
             display_name = user.display_name
             messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
             return redirect("accounts:dashboard")
-        messages.error(request, "الرمز المدخل غير صحيح — يرجى التأكد وإعادة المحاولة.")
+        error_msg = "رمز التحقق المدخل غير صحيح — يرجى التأكد وإعادة المحاولة."
+        messages.error(request, error_msg)
+        context["error"] = error_msg
+        context["code_entered"] = raw_code
 
     return render(request, "accounts/verify_otp.html", context)
 
