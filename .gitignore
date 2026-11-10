@@ -7,3 +7,4 @@ media/
 staticfiles/
 .vscode/
 *.log
+.db_host_cache.json

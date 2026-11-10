@@ -1,26 +1,35 @@
 {% if user.is_authenticated and subscription_info %}
-<div class="user-sub-unified-banner">
+<div class="user-sub-unified-banner" data-subscription-state="{{ subscription_info.state }}">
   <div>
-    <span>{% if subscription_info.has_quota %}⭐{% else %}⚠️{% endif %}</span>
+    <span>
+      {% if subscription_info.state == 'subscribed' %}⭐
+      {% elif subscription_info.state == 'trial' %}🎁
+      {% elif subscription_info.state == 'free_mode' %}🌐
+      {% else %}👤{% endif %}
+    </span>
     <span>{{ subscription_info.plan_name }}</span>
     <span>
       {% if subscription_info.is_active and subscription_info.remaining_days %}
         {{ subscription_info.remaining_days }} يوم متبقي
-      {% elif subscription_info.has_quota %}
-        {% if subscription_info.free_jobs_quota is not None and subscription_info.free_jobs_quota > 0 %}
+      {% elif subscription_info.state == 'subscribed' %}
+        ✓ باقة نشطة
+      {% elif subscription_info.state == 'trial' %}
+        {% if subscription_info.free_jobs_quota > 0 %}
           {{ subscription_info.free_jobs_quota }} طلب متبقي
-        {% elif subscription_info.free_posts_quota is not None and subscription_info.free_posts_quota > 0 %}
+        {% elif subscription_info.free_posts_quota > 0 %}
           {{ subscription_info.free_posts_quota }} إعلان متبقي
         {% else %}
-          ✓ باقة نشطة
+          ✓ باقة تجريبية
         {% endif %}
+      {% elif subscription_info.state == 'free_mode' %}
+        ✓ كل الخدمات مجانية
       {% else %}
-        الرصيد منتهي
+        لا يوجد اشتراك نشط
       {% endif %}
     </span>
   </div>
   <a href="{% url 'jobs:subscription_plans' %}">
-    باقات الاشتراك ←
+    {% if subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
   </a>
 </div>
 {% endif %}

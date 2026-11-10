@@ -692,6 +692,18 @@ def help_page(request):
 CustomLoginView = login_view
 
 
+def _seek_role_summary(inbox):
+    """ملخص أسماء الوظائف الفرعية المطلوبة في الطلبات المباشرة — بدون أي بيانات شخصية."""
+    summary = {}
+    for item in inbox:
+        req = item["request"]
+        role = getattr(req, "activity_role", None)
+        activity = getattr(req, "activity", None)
+        name = role.name if role else (activity.name if activity else "وظائف عامة")
+        summary[name] = summary.get(name, 0) + 1
+    return [{"name": name, "count": count} for name, count in summary.items()]
+
+
 # ---------- لوحة التحكم ----------
 @login_required
 def dashboard(request):
@@ -743,8 +755,9 @@ def dashboard(request):
             "accounts/dashboard_institution.html",
             {
                 "my_jobs": my_jobs,
-                "seek_inbox": full_inbox[:5],
                 "seek_inbox_total": len(full_inbox),
+                "seek_roles": _seek_role_summary(full_inbox),
+                "applications_total": Application.objects.filter(job__shop_owner=request.user).count(),
                 "full_access": full_access,
                 "subscription_info": subscription_info,
             },
@@ -780,8 +793,9 @@ def dashboard(request):
             "accounts/dashboard_shop.html",
             {
                 "my_jobs": my_jobs,
-                "seek_inbox": full_inbox[:5],
                 "seek_inbox_total": len(full_inbox),
+                "seek_roles": _seek_role_summary(full_inbox),
+                "applications_total": Application.objects.filter(job__shop_owner=request.user).count(),
                 "shop_activity": shop_activity,
                 "matching_workers": matching_workers,
                 "matching_workers_total": matching_total,
@@ -906,12 +920,8 @@ def worker_list(request):
     if role_filter:
         scoped_workers = [w for w in scoped_workers if role_filter.lower() in (getattr(w, "profession", None) and w.profession.name or "").lower() or role_filter.lower() in (getattr(w, "spec_main", None) and w.spec_main.name or "").lower()]
     if full_access:
-        limit = 0
-        try:
-            sub = request.user.active_subscription
-            limit = getattr(sub.plan, "applicant_unlocks_limit", 0) if sub and sub.plan else 0
-        except Exception:
-            limit = 0
+        sub = request.user.get_active_subscription()
+        limit = getattr(sub.plan, "applicant_unlocks_limit", 0) if sub and sub.plan else 0
         if limit and limit > 0:
             scoped_workers = scoped_workers[:limit]
     if selected_type in (WorkerProfile.WorkerType.PROFESSIONAL, WorkerProfile.WorkerType.ACADEMIC):
@@ -933,6 +943,7 @@ def worker_list(request):
             "worker_type": selected_type,
             "counts": counts,
             "full_access": request.user.has_full_directory_access(),
+            "subscription_info": request.user.get_subscription_details(),
             "employer_activity": activity,
             "employer_scope_name": employer_scope_name,
             "is_institution_viewer": is_institution_viewer,
@@ -952,10 +963,16 @@ def profile_detail(request, username):
         messages.error(request, "لا يمكنك عرض حسابات من نفس فئتك، فقط الفئة المعاكسة.")
         return redirect("accounts:dashboard")
 
-    # فحص الوصول الكامل: المشترك يرى كل شيء، غير المشترك يرى التخصص والمحافظة فقط (معاينة مقفلة ومصداقية)
+    # فحص الوصول الكامل: المشترك يرى كل شيء، غير المشترك لا تُفتح له تفاصيل الكادر
     full_access = True
     if profile_user.role == User.Roles.WORKER and request.user != profile_user and request.user.is_employer():
         full_access = request.user.has_full_directory_access()
+        if not full_access:
+            messages.warning(
+                request,
+                "بيانات الكوادر وتفاصيل التواصل متاحة لأصحاب العمل المشتركين فقط — يرجى تفعيل إحدى باقات الاشتراك.",
+            )
+            return redirect("jobs:subscription_plans")
 
     return render(
         request,

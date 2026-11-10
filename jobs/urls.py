@@ -12,6 +12,7 @@ router.register("jobs", JobViewSet, basename="api-jobs")
 urlpatterns = [
     path("", views.job_list, name="job_list"),
     path("new/", views.job_create, name="job_create"),
+    path("applicants/", views.employer_applicants, name="employer_applicants"),
     path("<int:pk>/", views.job_detail, name="job_detail"),
     path("<int:pk>/apply/", views.job_apply, name="job_apply"),
     path("my-applications/", views.my_applications, name="my_applications"),

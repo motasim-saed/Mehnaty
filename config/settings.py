@@ -58,6 +58,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.middleware.SubscriptionStatusMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -98,6 +99,19 @@ if DATABASE_URL and not USE_SQLITE:
     }
     # ضروري عند استخدام Supabase Pooler (منفذ 6543) لمنع أخطاء prepared statement
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+
+    # تجاوز أعطال DNS المحلية: حلّ العنوان مسبقاً وتمرير hostaddr لـ libpq،
+    # مع اللجوء إلى DNS عام أو عنوان مخزّن عند تعذّر محلّل النظام.
+    _db_host = DATABASES["default"].get("HOST")
+    if _db_host:
+        try:
+            from config.db_resolver import resolve_db_host
+
+            _db_hostaddr = resolve_db_host(_db_host)
+            if _db_hostaddr:
+                DATABASES["default"].setdefault("OPTIONS", {})["hostaddr"] = _db_hostaddr
+        except Exception:  # noqa: BLE001
+            pass
 else:
     DATABASES = {
         "default": {

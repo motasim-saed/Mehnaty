@@ -68,14 +68,14 @@
           {% elif user.role == 'shop_owner' %}
             <li><a href="{% url 'accounts:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><i class="fa-solid fa-house"></i> لوحتي</a></li>
             <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"><i class="fa-solid fa-users"></i> المهنيين</a></li>
-            <li><a href="{% url 'jobs:seek_inbox' %}" class="nav-link {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}"><i class="fa-solid fa-inbox"></i> المتقدمون</a></li>
-            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}"><i class="fa-solid fa-briefcase"></i> وظائفي</a></li>
+            <li><a href="{% url 'jobs:employer_applicants' %}" class="nav-link {% if request.resolver_match.url_name == 'employer_applicants' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}"><i class="fa-solid fa-inbox"></i> المتقدمون</a></li>
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' %}active{% endif %}"><i class="fa-solid fa-briefcase"></i> وظائفي</a></li>
             <li><a href="{% url 'accounts:profile_detail' user.username %}" class="nav-link {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}"><i class="fa-solid fa-user"></i> ملفي</a></li>
           {% elif user.role == 'institution' %}
             <li><a href="{% url 'accounts:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><i class="fa-solid fa-house"></i> لوحتي</a></li>
             <li><a href="{% url 'accounts:worker_list' %}" class="nav-link {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}"><i class="fa-solid fa-users"></i> الأكاديميين</a></li>
-            <li><a href="{% url 'jobs:seek_inbox' %}" class="nav-link {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}"><i class="fa-solid fa-inbox"></i> المتقدمون</a></li>
-            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}"><i class="fa-solid fa-briefcase"></i> وظائفي</a></li>
+            <li><a href="{% url 'jobs:employer_applicants' %}" class="nav-link {% if request.resolver_match.url_name == 'employer_applicants' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}"><i class="fa-solid fa-inbox"></i> المتقدمون</a></li>
+            <li><a href="{% url 'jobs:job_list' %}" class="nav-link {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' %}active{% endif %}"><i class="fa-solid fa-briefcase"></i> وظائفي</a></li>
             <li><a href="{% url 'accounts:profile_detail' user.username %}" class="nav-link {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}"><i class="fa-solid fa-user"></i> ملفي</a></li>
           {% else %}
             <li><a href="{% url 'accounts:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><i class="fa-solid fa-house"></i> لوحتي</a></li>

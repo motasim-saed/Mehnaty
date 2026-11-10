@@ -7,4 +7,12 @@ def platform_settings(request):
         settings = PlatformSettings.get_settings()
     except Exception:
         settings = None
-    return {"platform_settings": settings}
+    subscription_info = None
+    user = getattr(request, "user", None)
+    if user is not None and getattr(user, "is_authenticated", False):
+        try:
+            subscription_info = user.get_subscription_details()
+            request.subscription_info = subscription_info
+        except Exception:
+            subscription_info = None
+    return {"platform_settings": settings, "subscription_info": subscription_info}

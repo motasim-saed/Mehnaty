@@ -25,11 +25,11 @@
               <li><a href="{% url 'jobs:my_seek_requests' %}"> طلباتي المباشرة</a></li>
             {% elif user.role == 'shop_owner' %}
               <li><a href="{% url 'accounts:worker_list' %}"> الكفاءات والمهنيين</a></li>
-              <li><a href="{% url 'jobs:seek_inbox' %}"> طلبات المتقدمين</a></li>
+              <li><a href="{% url 'jobs:employer_applicants' %}"> المتقدمون على الوظائف</a></li>
               <li><a href="{% url 'jobs:job_list' %}"> وظائفي المنشورة</a></li>
             {% elif user.role == 'institution' %}
               <li><a href="{% url 'accounts:worker_list' %}"> الكوادر والأكاديميين</a></li>
-              <li><a href="{% url 'jobs:seek_inbox' %}"> طلبات المتقدمين</a></li>
+              <li><a href="{% url 'jobs:employer_applicants' %}"> المتقدمون على الوظائف</a></li>
               <li><a href="{% url 'jobs:job_list' %}"> وظائفي المنشورة</a></li>
             {% endif %}
           </ul>

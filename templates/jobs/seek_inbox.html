@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% block title %}الطلبات   — مِهنَتي {% endblock %}
+{% block title %}طلبات التوظيف المباشرة — مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h2> طلبات  عن عمل</h2>
-    <p>كل من طلب نشاطك التجاري يصلك هنا — راجع ملفه ثم تواصل أو وظّف أو أغلق</p>
+    <h2>طلبات التوظيف المباشرة</h2>
+    <p>طلبات موجهة لنشاطك أو نوع مؤسستك — ليست تقديمات على وظائف منشورة. لعرض التقديمات على وظائفك استخدم <a href="{% url 'jobs:employer_applicants' %}">صفحة المتقدمين</a>.</p>
   </div>
   <div class="flex-gap">
     <span class="chip blue">{{ total }} طلب</span>

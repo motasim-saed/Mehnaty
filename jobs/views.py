@@ -275,6 +275,37 @@ def received_applications(request, pk):
 
 @login_required
 @role_required(["shop_owner", "institution"])
+def employer_applicants(request):
+    """كل التقديمات على وظائف الحساب الحالي فقط (بدون الطلبات المباشرة)."""
+    base_qs = Application.objects.filter(job__shop_owner=request.user)
+    counts = {
+        "all": base_qs.count(),
+        "pending": base_qs.filter(status=Application.Status.PENDING).count(),
+        "accepted": base_qs.filter(status=Application.Status.ACCEPTED).count(),
+        "rejected": base_qs.filter(status=Application.Status.REJECTED).count(),
+    }
+    status = request.GET.get("status", "all").strip()
+    if status not in {"pending", "accepted", "rejected"}:
+        status = "all"
+    applications = base_qs.select_related(
+        "job", "worker", "worker__worker_profile"
+    ).order_by("-created_at")
+    if status != "all":
+        applications = applications.filter(status=status)
+    return render(
+        request,
+        "jobs/employer_applicants.html",
+        {
+            "applications": applications,
+            "counts": counts,
+            "status": status,
+            "full_access": request.user.has_full_directory_access(),
+        },
+    )
+
+
+@login_required
+@role_required(["shop_owner", "institution"])
 def application_decision(request, pk, decision):
     app = get_object_or_404(Application, pk=pk, job__shop_owner=request.user)
     if decision == "accept":

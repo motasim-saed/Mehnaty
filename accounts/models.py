@@ -296,8 +296,52 @@ class User(AbstractUser):
         return self.verification_status == self.VerificationStatus.REJECTED
 
     def get_active_subscription(self):
-        """الحصول على الاشتراك الفعال الساري للمستخدم."""
-        return self.subscriptions.filter(status=UserSubscription.Status.ACTIVE, end_date__gte=timezone.now()).first()
+        """الحصول على الاشتراك الفعال الساري للمستخدم (الأحدث نهايةً إن وُجد أكثر من واحد)."""
+        return (
+            self.subscriptions.filter(
+                status=UserSubscription.Status.ACTIVE,
+                end_date__gte=timezone.now(),
+            )
+            .order_by("-end_date")
+            .first()
+        )
+
+    def refresh_subscription_status(self):
+        """مزامنة حالة الاشتراك مع سجلات الاشتراكات الفعلية عند كل فتح أو حدث.
+
+        - إن وُجد اشتراك نشط ساري: تفعيل is_subscribed وتحديث تاريخ الانتهاء.
+        - إن لم يوجد أي اشتراك ساري: إلغاء التفعيل إذا كان التاريخ منتهياً.
+        لا تتم أي كتابة إلا عند وجود اختلاف فعلي لتجنب إثقال قاعدة البيانات.
+        """
+        now = timezone.now()
+        sub = (
+            self.subscriptions.filter(
+                status=UserSubscription.Status.ACTIVE,
+                end_date__gte=now,
+            )
+            .order_by("-end_date")
+            .first()
+        )
+        if sub is not None:
+            fields = []
+            if not self.is_subscribed:
+                self.is_subscribed = True
+                fields.append("is_subscribed")
+            if self.subscription_expires_at != sub.end_date:
+                self.subscription_expires_at = sub.end_date
+                fields.append("subscription_expires_at")
+            if fields:
+                self.save(update_fields=fields)
+            return True
+
+        if (
+            self.is_subscribed
+            and self.subscription_expires_at is not None
+            and self.subscription_expires_at < now
+        ):
+            self.is_subscribed = False
+            self.save(update_fields=["is_subscribed"])
+        return False
 
     def has_job_quota(self):
         """فحص هل يحق للعامل طلب أو التقديم على وظيفة (وضع مجاني، اشتراك ساري، أو رصيد مجاني)."""
@@ -382,6 +426,9 @@ class User(AbstractUser):
             return True
         if self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
             return True
+        # الباقة التجريبية (الرصيد المجاني) تُعتبر اشتراكاً فعّالاً حتى نفاد الرصيد
+        if self.free_jobs_quota > 0 or self.free_posts_quota > 0:
+            return True
         return False
 
     def get_subscription_badge(self):
@@ -399,66 +446,77 @@ class User(AbstractUser):
         return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
 
     def get_subscription_details(self):
-        """تفاصيل شاملة ومفصلة للاشتراك لعرضها في أعلى الشاشة وصفحة الباقات."""
+        """تفاصيل شاملة ومفصلة للاشتراك لعرضها في أعلى الشاشة وصفحة الباقات.
+
+        تعتمد الحالة دائماً على سجل الاشتراك الفعلي (وليس على حقل is_subscribed وحده)
+        حتى لا تظهر بطاقة «غير مشترك» لحساب يمتلك باقة نشطة.
+        """
         settings = PlatformSettings.get_settings()
+        now = timezone.now()
         sub = self.get_active_subscription()
 
         is_free_mode = settings.free_mode_enabled
-        is_active = False
+        legacy_package = bool(
+            self.is_subscribed
+            and (self.subscription_expires_at is None or self.subscription_expires_at >= now)
+        )
+        has_package = sub is not None or legacy_package
+        is_trial = bool(
+            self.free_trial_expires_at and self.free_trial_expires_at >= now
+        ) or (not has_package and (self.free_jobs_quota > 0 or self.free_posts_quota > 0))
+
+        is_active = is_free_mode or has_package or is_trial
         account_type = "حساب مجاني"
         plan_name = "لا يوجد اشتراك نشط"
         status_badge = "badge-expired"
+        state = "free"
         expires_at = None
         remaining_days = 0
 
         if is_free_mode:
-            is_active = True
             account_type = "وضع مجاني شامل"
             plan_name = "وضع مجاني شامل"
             status_badge = "badge-free-mode"
-        elif sub:
-            is_active = True
-            plan_name = sub.plan.name if sub.plan else "باقة مميزة"
+            state = "free_mode"
+        elif has_package:
+            if sub is not None:
+                plan_name = sub.plan.name if sub.plan else "باقة مميزة"
+                expires_at = sub.end_date
+                remaining_days = sub.remaining_days()
+            else:
+                plan_name = "باقة نشطة"
+                expires_at = self.subscription_expires_at
+                if expires_at:
+                    remaining_days = max(0, (expires_at - now).days + 1)
             account_type = plan_name
             status_badge = "badge-pro"
-            expires_at = sub.end_date
-            remaining_days = sub.remaining_days()
-        elif self.is_subscribed and self.subscription_expires_at and self.subscription_expires_at >= timezone.now():
-            is_active = True
-            account_type = "باقة نشطة"
-            plan_name = "باقة نشطة"
-            status_badge = "badge-pro"
-            expires_at = self.subscription_expires_at
-            remaining_days = max(0, (self.subscription_expires_at - timezone.now()).days + 1)
-        elif self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
-            is_active = True
+            state = "subscribed"
+        elif is_trial:
             account_type = "باقة تجريبية"
             plan_name = "باقة تجريبية"
             status_badge = "badge-trial"
-            expires_at = self.free_trial_expires_at
-            remaining_days = max(0, (self.free_trial_expires_at - timezone.now()).days + 1)
-        elif self.free_jobs_quota > 0 or self.free_posts_quota > 0:
-            is_active = True
-            account_type = "باقة تجريبية"
-            plan_name = "باقة تجريبية"
-            status_badge = "badge-trial"
+            state = "trial"
+            if self.free_trial_expires_at and self.free_trial_expires_at >= now:
+                expires_at = self.free_trial_expires_at
+                remaining_days = max(0, (expires_at - now).days + 1)
         else:
-            is_active = False
             account_type = "حساب مجاني"
             plan_name = "حساب مجاني"
             status_badge = "badge-expired"
+            state = "free"
 
-        has_quota = (
-            is_free_mode
-            or (sub is not None)
-            or (self.free_jobs_quota > 0)
-            or (self.free_posts_quota > 0)
-        )
+        has_quota = is_free_mode or has_package or (self.free_jobs_quota > 0) or (self.free_posts_quota > 0)
+        # الباقة التجريبية تُعتبر اشتراكاً: تفتح التفاصيل وتُخفي بطاقات الترقية
+        has_directory_access = bool(self.is_superuser or self.is_staff or is_active)
 
         return {
             "is_active": is_active,
             "has_quota": has_quota,
             "is_free_mode": is_free_mode,
+            "has_package": has_package,
+            "is_trial": is_trial,
+            "has_directory_access": has_directory_access,
+            "state": state,
             "account_type": account_type,
             "plan_name": plan_name,
             "status_badge": status_badge,
