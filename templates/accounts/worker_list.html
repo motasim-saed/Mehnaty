@@ -181,7 +181,7 @@
                   <div class="worker-detail-row">
                     <span class="ico">📚</span>
                     <span class="worker-tag-bubble">
-                      {{ w.spec_main.name|default:w.specialization }}
+                      {{ w.spec_main.name }}
                       {% if full_access and w.spec_second %} / {{ w.spec_second.name }}{% endif %}
                     </span>
                   </div>

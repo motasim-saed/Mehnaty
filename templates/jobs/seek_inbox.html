@@ -12,9 +12,14 @@
   </div>
 </div>
 
-{% if inbox %}
+{% if not has_roles %}
+  <div class="empty"><p>لا يوجد لديك وظائف فرعية.</p></div>
+{% elif inbox %}
+  {% regroup inbox by request.activity_role as role_list %}
+  {% for role in role_list %}
+  <h3>{{ role.grouper.name|default:"عام" }} — {{ role.list|length }} شخص</h3>
   <div class="list">
-    {% for item in inbox %}
+    {% for item in role.list %}
       {% with r=item.request %}
       <article class="list-card">
         <div class="list-card-top">
@@ -45,6 +50,7 @@
       {% endwith %}
     {% endfor %}
   </div>
+  {% endfor %}
 {% else %}
   <div class="empty">
     <div class="empty-icon"></div>

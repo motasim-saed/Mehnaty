@@ -155,6 +155,7 @@
               <span class="detail-value">{{ profile_user.display_name }}</span>
             </div>
 
+            {% if wp.worker_type == 'academic' %}
             <div class="detail-cell">
               <span class="detail-label">المؤهل الأكاديمي</span>
               <span class="detail-value">{{ wp.get_degree_display|default:"غير محدد" }}</span>
@@ -173,9 +174,10 @@
             {% endif %}
 
             <div class="detail-cell">
-              <span class="detail-label">الجامعة / الكلية</span>
+              <span class="detail-label">الجامعة  </span>
               <span class="detail-value">{{ wp.university|default:"غير محدد" }}</span>
             </div>
+            {% endif %}
 
             {% if wp.graduation_year %}
             <div class="detail-cell">
@@ -185,13 +187,13 @@
             {% endif %}
 
             <div class="detail-cell">
-              <span class="detail-label">المحافظة / المدينة</span>
+              <span class="detail-label">المحافظة </span>
               <span class="detail-value">{{ profile_user.city|default:"غير محدد" }}</span>
             </div>
 
             {% if wp.district %}
             <div class="detail-cell">
-              <span class="detail-label">المديرية / المنطقة</span>
+              <span class="detail-label">المديرية  </span>
               <span class="detail-value">{{ wp.district }}</span>
             </div>
             {% endif %}
@@ -254,7 +256,7 @@
       {# ====================================================== #}
       {# 3) المسيرة الأكاديمية والتعليم (Education)              #}
       {# ====================================================== #}
-      {% if wp.worker_type == 'academic' or wp.university or wp.spec_main %}
+      {% if wp.worker_type == 'academic' %}
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-graduation-cap sec-ico"></i>
@@ -345,6 +347,7 @@
         </div>
       </section>
 
+      {% if wp.worker_type == 'academic' %}
       {# ====================================================== #}
       {# 5) المهارات والقدرات العملية (مع المهن في الأسفل)       #}
       {# ====================================================== #}
@@ -373,6 +376,7 @@
           {% endif %}
         </div>
       </section>
+      {% endif %}
 
       {# ====================================================== #}
       {# 6) التقييمات والآراء (ومن ثم التقييمات)                  #}

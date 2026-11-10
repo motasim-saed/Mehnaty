@@ -65,7 +65,8 @@
         {% endfor %}
       </div>
 
-      <div class="fix-actions">
+       <div class="fix-actions">
+         <button type="button" id="btnLocate" class="btn btn-outline">تحديد الموقع بالخريطة</button>
         <button type="submit" class="btn btn-primary fix-submit">
            حفظ التعديلات وإرسال الحساب للتوثيق
         </button>
@@ -79,4 +80,18 @@
 </div>
 
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('btnLocate')?.addEventListener('click', function(){
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var la=document.getElementById('id_latitude'); var lo=document.getElementById('id_longitude');
+      if(la) la.value=pos.coords.latitude; if(lo) lo.value=pos.coords.longitude;
+      alert('تم تحديد الموقع');
+    }, function(){ alert('تعذر تحديد الموقع'); });
+  } else { alert('المتصفح لا يدعم تحديد الموقع'); }
+});
+</script>
 {% endblock %}

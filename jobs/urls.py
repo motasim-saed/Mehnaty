@@ -28,6 +28,7 @@ urlpatterns = [
     path("seek/submit/", views_seek.seek_job_submit, name="seek_submit"),
     path("seek/my-requests/", views_seek.my_seek_requests, name="my_seek_requests"),
     path("seek/inbox/", views_seek.seek_inbox, name="seek_inbox"),
+    path("seek/inbox/grouped/", views_seek.seek_inbox_grouped, name="seek_inbox_grouped"),
     path("seek/requests/<int:pk>/<str:decision>/", views_seek.seek_decision, name="seek_decision"),
     # — باقات الاشتراكات —
     path("plans/", views_seek.subscription_plans, name="subscription_plans"),

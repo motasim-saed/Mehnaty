@@ -818,6 +818,7 @@ def worker_list(request):
 
     is_admin = request.user.is_superuser or request.user.is_staff
     is_institution_viewer = (request.user.role == User.Roles.INSTITUTION)
+    full_access = request.user.has_full_directory_access()
     if is_admin:
         default_type = "all"
     elif is_institution_viewer:
@@ -834,10 +835,13 @@ def worker_list(request):
 
     q_text = (request.GET.get("profession", "") or request.GET.get("q", "")).strip()
     city = request.GET.get("city", "").strip()
+    role_filter = request.GET.get("role", "").strip()
 
+    from jobs.models import DirectJobSeekRequest
+    seeking_user_ids = DirectJobSeekRequest.objects.filter(status__in=["pending","contacted"]).values_list("user_id", flat=True)
     workers_qs = WorkerProfile.objects.select_related(
         "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
-    ).filter(user__role=User.Roles.WORKER)
+    ).filter(user__role=User.Roles.WORKER, user_id__in=seeking_user_ids)
 
     if q_text:
         prof_qs = Profession.objects.filter(name__icontains=q_text)
@@ -890,7 +894,7 @@ def worker_list(request):
             if employer_role_names:
                 scoped_workers = [w for w in workers_qs if worker_belongs_to_roles(w, employer_role_names)]
             else:
-                scoped_workers = list(workers_qs)
+                scoped_workers = []
 
     counts = {
         "all": len(scoped_workers),
@@ -899,6 +903,17 @@ def worker_list(request):
     }
 
     # تصفية حسب نوع الكادر المختار
+    if role_filter:
+        scoped_workers = [w for w in scoped_workers if role_filter.lower() in (getattr(w, "profession", None) and w.profession.name or "").lower() or role_filter.lower() in (getattr(w, "spec_main", None) and w.spec_main.name or "").lower()]
+    if full_access:
+        limit = 0
+        try:
+            sub = request.user.active_subscription
+            limit = getattr(sub.plan, "applicant_unlocks_limit", 0) if sub and sub.plan else 0
+        except Exception:
+            limit = 0
+        if limit and limit > 0:
+            scoped_workers = scoped_workers[:limit]
     if selected_type in (WorkerProfile.WorkerType.PROFESSIONAL, WorkerProfile.WorkerType.ACADEMIC):
         display_workers = [w for w in scoped_workers if w.worker_type == selected_type]
     else:
@@ -923,6 +938,7 @@ def worker_list(request):
             "is_institution_viewer": is_institution_viewer,
             "q": q_text,
             "city": city,
+            "role_filter": role_filter,
             "page_title": page_title,
         },
     )

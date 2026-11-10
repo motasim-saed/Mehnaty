@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>مجمع طالبي التوظيف (حسب الوظيفة الفرعية)</h2>
+<p>إجمالي: {{ total }}</p>
+{% for g in grouped %}
+  <div class="card">
+    <h3>{{ g.role }} — {{ g.count }} شخص</h3>
+    {% if subscribed %}
+      <ul>
+      {% for item in g.items %}
+        <li>{{ item.request.user.display_name }} — {{ item.request.city }}</li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p>اشترك لعرض التفاصيل.</p>
+    {% endif %}
+  </div>
+{% empty %}
+  <p>لا توجد طلبات.</p>
+{% endfor %}
+{% endblock %}

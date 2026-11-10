@@ -273,8 +273,19 @@ def my_seek_requests(request):
 @role_required(["shop_owner", "institution"])
 def seek_inbox(request):
     """صندوق وارد صاحب العمل: طلبات الباحثين التي تستهدف نشاطه — يقبل أو يرفض بعد مراجعة البروفايل."""
-    inbox = get_seek_inbox_for_employer(request.user)
-    return render(request, "jobs/seek_inbox.html", {"inbox": inbox, "total": len(inbox)})
+    from accounts.models import ShopProfile, InstitutionProfile
+    sp = getattr(request.user, "shop_profile", None)
+    ip = getattr(request.user, "institution_profile", None)
+    roles = []
+    if sp and getattr(sp, "activity_id", None):
+        roles = [r.name for r in sp.activity.roles.filter(is_active=True)]
+    elif ip and getattr(ip, "institution_type_id", None):
+        roles = [r.name for r in ip.institution_type.roles.filter(is_active=True)]
+    has_roles = bool(roles)
+    inbox = get_seek_inbox_for_employer(request.user) if has_roles else []
+    if has_roles:
+        inbox = [it for it in inbox if (it["request"].activity_role and it["request"].activity_role.name in roles)]
+    return render(request, "jobs/seek_inbox.html", {"inbox": inbox, "total": len(inbox), "has_roles": has_roles})
 
 
 @login_required
@@ -390,3 +401,19 @@ def api_get_shops_for_activity(request, activity_id):
         })
     return JsonResponse(data, safe=False)
 
+
+@login_required
+@role_required(["shop_owner", "institution"])
+def seek_inbox_grouped(request):
+    inbox = get_seek_inbox_for_employer(request.user)
+    groups = {}
+    for item in inbox:
+        r = item["request"]
+        key = r.activity_role.name if r.activity_role else (r.activity.name if r.activity else "عام")
+        groups.setdefault(key, []).append(item)
+    grouped = [{"role": k, "count": len(v), "items": v} for k, v in groups.items()]
+    info = request.user.get_subscription_details()
+    subscribed = bool(info.get("is_active") and info.get("has_quota"))
+    return render(request, "jobs/seek_inbox_grouped.html", {
+        "grouped": grouped, "total": len(inbox), "subscribed": subscribed, "info": info,
+    })
