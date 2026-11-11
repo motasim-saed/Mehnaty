@@ -209,7 +209,12 @@
   // تكامل HTMX مع رمز الحماية CSRF ومؤشرات التحميل
   // ========================================================
   document.addEventListener('htmx:configRequest', function (evt) {
-    var tokenInput = document.querySelector('[name=csrfmiddlewaretoken]');
+    // نأخذ الرمز من النموذج الذي يُرسل فعلاً أولاً (قد توجد عدة نماذج في الصفحة)
+    var elt = evt.detail && evt.detail.elt;
+    var form = elt && elt.closest ? elt.closest('form') : null;
+    var tokenInput = form
+      ? form.querySelector('[name=csrfmiddlewaretoken]')
+      : document.querySelector('[name=csrfmiddlewaretoken]');
     var token = tokenInput ? tokenInput.value : '';
     if (!token) {
       var match = document.cookie.match(/csrftoken=([^;]+)/);

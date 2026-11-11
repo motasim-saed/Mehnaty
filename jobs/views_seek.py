@@ -5,6 +5,8 @@
   3. اختيار المحلات / المؤسسات المتاحة (حسب النشاط والوظيفة الفرعية)
   4. إرسال الطلب — الطلب الأول مجاني، ثم بالاشتراكات
 """
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -22,6 +24,8 @@ from accounts.models import (
 
 from .models import DirectJobSeekRequest
 from .services import get_seek_inbox_for_employer
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -168,6 +172,7 @@ def seek_job_submit(request):
             created_count += 1
             activity_names.append(activity.name)
         except Exception:
+            logger.exception("تعذر إنشاء طلب وظيفة مباشر للنشاط %s", act_id)
             continue
 
     for it_id in selected_inst_type_ids:
@@ -183,7 +188,7 @@ def seek_job_submit(request):
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
-                institution_type=inst_type,
+                target_institution_type=inst_type,
                 activity_role=activity_role,
                 city=city or request.user.city or "",
                 qualification_or_skills=qualification,
@@ -193,6 +198,7 @@ def seek_job_submit(request):
             created_count += 1
             activity_names.append(inst_type.name)
         except Exception:
+            logger.exception("تعذر إنشاء طلب وظيفة مباشر لنوع المؤسسة %s", it_id)
             continue
 
     # خصم من الرصيد مرة واحدة للعملية كاملة
@@ -201,7 +207,7 @@ def seek_job_submit(request):
 
     messages.success(
         request,
-        f"تم نشر طلب وظيفتك بنجاح لـ {created_count} أنشطة تجارية ({'، '.join(activity_names)})!"
+        f"تم نشر طلب وظيفتك بنجاح لـ {created_count} جهة ({'، '.join(activity_names)})!"
         "سيصل لجميع المحلات والجهات المعتمدة في مدينتك."
     )
     return redirect("jobs:my_seek_requests")
@@ -230,6 +236,7 @@ def my_seek_requests(request):
     user_city = request.user.city or ""
     for r in reqs:
         target_city = r.city or user_city
+        r.display_city = target_city
         if r.activity_id:
             shop_qs = ShopProfile.objects.filter(
                 activity=r.activity,

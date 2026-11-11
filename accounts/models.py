@@ -1067,6 +1067,7 @@ class WorkerProfile(models.Model):
         related_name="secondary_academics", verbose_name="تخصص أخر ",
     )
     university = models.CharField(max_length=150, default="", blank=True, verbose_name="الجامعة")
+    is_studying = models.BooleanField(default=False, verbose_name="مازلت أدرس")
     graduation_year = models.PositiveIntegerField(null=True, blank=True, verbose_name="سنة التخرج")
     cv_file = models.FileField(upload_to="worker_cvs/", blank=True, verbose_name="السيرة الذاتية (PDF)")
 

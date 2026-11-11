@@ -1219,29 +1219,30 @@ textarea.seek-input { height: auto; min-height: 90px; padding: 0.75rem 1rem; }
 
 .seek-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.4rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1.1rem;
 }
 
 .seek-choice-card {
   background: #ffffff;
   border: 1.5px solid var(--slate-200);
-  border-radius: 16px;
-  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  padding: 0.5rem 0.65rem;
   display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
+  align-items: center;
+  gap: 0.5rem;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   user-select: none;
+  box-shadow: none;
 }
 
 .seek-choice-card:hover {
   border-color: #94a3b8;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.04);
 }
 
 .seek-choice-card.matched {
@@ -1256,26 +1257,26 @@ textarea.seek-input { height: auto; min-height: 90px; padding: 0.75rem 1rem; }
 }
 
 .choice-custom-checkbox {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
   border: 2px solid var(--slate-300);
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: 0;
   transition: all 0.2s ease;
   color: transparent;
-  font-size: 0.85rem;
+  font-size: 0.65rem;
   font-weight: 900;
 }
 
 .seek-choice-card.is-selected {
   border-color: var(--primary);
   background: #eff6ff;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.1);
 }
 
 .seek-choice-card.is-selected .choice-custom-checkbox {
@@ -1285,10 +1286,19 @@ textarea.seek-input { height: auto; min-height: 90px; padding: 0.75rem 1rem; }
 }
 
 .choice-icon {
-  font-size: 1.6rem;
+  font-size: 1.1rem;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--slate-50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
   flex-shrink: 0;
 }
+
+.seek-choice-card.is-selected .choice-icon { background: #dbeafe; }
 
 .choice-content {
   flex: 1;
@@ -1296,20 +1306,28 @@ textarea.seek-input { height: auto; min-height: 90px; padding: 0.75rem 1rem; }
 }
 
 .choice-name {
-  margin: 0 0 0.3rem;
-  font-size: 0.98rem;
+  margin: 0 0 0.15rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: var(--slate-900);
+  line-height: 1.35;
+}
+
+.choice-entity-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--slate-500);
 }
 
 .choice-subrole-badge {
   display: inline-block;
   background: #e0e7ff;
   color: #3730a3;
-  padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-  font-size: 0.78rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 5px;
+  font-size: 0.66rem;
   font-weight: 700;
+  line-height: 1.5;
 }
 
 .seek-form-container {

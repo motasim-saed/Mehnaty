@@ -34,6 +34,10 @@ _csrf_origins = os.getenv(
     "https://*.onrender.com,https://mehnaty-1.onrender.com,http://localhost:8000,http://127.0.0.1:8000",
 )
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(",") if o.strip()]
+# اسم مخصص لكوكي CSRF لمنع تعارضه مع أي تطبيق آخر على نفس النطاق
+CSRF_COOKIE_NAME = "mehnaty_csrftoken"
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_FAILURE_VIEW = "accounts.views.csrf_failure_view"
 
 INSTALLED_APPS = [
     "django.contrib.admin",

@@ -12,7 +12,7 @@
 
     <p class="auth-sub">أدخل رقم الجوال وكلمة السر للوصول إلى حسابك</p>
 
-    <form method="post" id="loginForm" novalidate class="auth-form-rtl">
+    <form method="post" id="loginForm" novalidate class="auth-form-rtl" hx-boost="false" data-turbo="false">
       {% csrf_token %}
 
       {% if form.non_field_errors %}

@@ -144,8 +144,6 @@
 {% elif user.role == 'worker' %}
 
 <div class="jl-wrap">
-  {# بانر الاشتراك الموحد #}
-  {% include 'partials/subscription_banner.html' %}
 
   <!-- تنبيه بلا اشتراك -->
   {% if not full_access and matched_count > 0 %}

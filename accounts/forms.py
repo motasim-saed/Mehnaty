@@ -361,8 +361,10 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
     """فورم الباحث الأكاديمي."""
 
     degree = forms.ChoiceField(
-        choices=WorkerProfile.DEGREE_CHOICES, label="المرحلة *",
+        choices=[("", "اختر المؤهل الأكاديمي")] + list(WorkerProfile.DEGREE_CHOICES),
+        label="المؤهل الأكاديمي *",
         widget=forms.Select,
+        error_messages={"required": "يرجى اختيار المؤهل الأكاديمي."},
     )
 
     college = forms.ModelChoiceField(
@@ -377,15 +379,29 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         widget=forms.CheckboxSelectMultiple, required=True,
     )
 
+    professions = forms.MultipleChoiceField(
+        choices=[],
+        label="المهنة أو المهن التي تجيدها (اختياري)",
+        widget=forms.CheckboxSelectMultiple, required=False,
+        help_text="يمكنك اختيار حتى 3 مهن — ستظهر في سيرتك الذاتية.",
+    )
+
     university = forms.CharField(
-        max_length=150, label="الجامعة التي تخرجت منها *",
+        max_length=150, label="الجامعة التي تدرس أو تخرجت منها *",
         widget=forms.TextInput(attrs={"placeholder": "مثال: جامعة إب"}),
     )
 
+    is_studying = forms.BooleanField(
+        required=False,
+        label="مازلت أدرس (لم أتخرج بعد)",
+        widget=forms.CheckboxInput,
+    )
+
     graduation_year = forms.IntegerField(
-        label="سنة التخرج *",
+        label="سنة التخرج",
+        required=False,
         widget=forms.NumberInput(attrs={"placeholder": "مثال: 2022", "inputmode": "numeric", "dir": "ltr"}),
-        help_text="بين 1960 وسنة اليوم.",
+        help_text="بين 1960 وسنة اليوم — تُترك فارغة إذا كنت مازلت تدرس.",
     )
 
     cv_file = forms.FileField(required=False, label="السيرة الذاتية (CV) (اختياري)", help_text="PDF أو Word بحد أقصى 10MB.")
@@ -395,6 +411,9 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         # التخصصات تُجلب من قاعدة البيانات (تدخلها الإدارة)
         self.fields["specializations"].choices = [
             (str(s.pk), str(s)) for s in Specialization.objects.filter(is_active=True)
+        ]
+        self.fields["professions"].choices = [
+            (str(p.pk), str(p)) for p in Profession.objects.filter(is_active=True)
         ]
         # نص حقل الملاحظات مناسب للتخصص لا المهنة
         self.fields["notes"].help_text = "إن لم تجد تخصصك في القائمة: اختر «تخصص آخر» واكتب اسم تخصصك هنا."
@@ -416,12 +435,25 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
 
         return f
 
+    def clean_degree(self):
+        degree = self.cleaned_data.get("degree")
+
+        if not degree:
+            raise forms.ValidationError("يرجى اختيار المؤهل الأكاديمي.")
+
+        return degree
+
     def clean_graduation_year(self):
         y = self.cleaned_data.get("graduation_year")
+
+        # إذا كان مازال يدرس فلا حاجة لسنة التخرج
+        if self.data.get("is_studying"):
+            return None
+
         current = datetime.date.today().year
 
         if y is None:
-            raise forms.ValidationError("سنة التخرج مطلوبة.")
+            raise forms.ValidationError("سنة التخرج مطلوبة — أو حدد خيار «مازلت أدرس».")
 
         if y < 1960 or y > current:
             raise forms.ValidationError(f"سنة التخرج يجب أن تكون بين 1960 و {current}.")
@@ -461,7 +493,11 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
                 if len(ordered) != len(selected):
                     self.add_error("specializations", "أحد التخصصات المختارة غير صالح.")
                 else:
-                    cleaned["spec_objs"] = ordered
+                    college = cleaned.get("college")
+                    if college and any(s.college_id and s.college_id != college.pk for s in ordered):
+                        self.add_error("specializations", "التخصصات المختارة لا تنتمي إلى الكلية المحددة.")
+                    else:
+                        cleaned["spec_objs"] = ordered
         # معالجة المهن (اختيارية — حتى 3)
 
         if hasattr(self.data, "getlist"):

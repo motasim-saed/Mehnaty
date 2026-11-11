@@ -302,9 +302,13 @@
 
         <h3>{{ form.degree.label }}</h3>
 
+        <p class="sec-hint">اختر نوع المؤهل الأكاديمي — إلزامي لإكمال التسجيل</p>
+
       </div>
 
       {{ form.degree }}
+
+      {% if form.degree.errors %}<div class="field-error">{{ form.degree.errors }}</div>{% endif %}
 
       <div class="section-title-wrap" style="margin-top:1rem;">
 
@@ -398,16 +402,26 @@
 
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="gradYearGroup">
 
           <label for="{{ form.graduation_year.id_for_label }}">{{ form.graduation_year.label }}</label>
 
           {{ form.graduation_year }}
 
+          {% if form.graduation_year.help_text %}<small class="helptext">{{ form.graduation_year.help_text }}</small>{% endif %}
+
           {% if form.graduation_year.errors %}<div class="field-error">{{ form.graduation_year.errors }}</div>{% endif %}
 
         </div>
 
+      </div>
+
+      <div class="form-group" style="margin-top:.75rem;">
+        <label for="{{ form.is_studying.id_for_label }}" style="display:flex;align-items:center;gap:.55rem;cursor:pointer;font-weight:700;color:var(--slate-800);">
+          {{ form.is_studying }}
+          <span>{{ form.is_studying.label }}</span>
+        </label>
+        {% if form.is_studying.errors %}<div class="field-error">{{ form.is_studying.errors }}</div>{% endif %}
       </div>
 
       <div class="form-group">
@@ -624,6 +638,29 @@ document.addEventListener('DOMContentLoaded', function(){
     }
     profCategory.addEventListener('change', filterProfessions);
     filterProfessions();
+  }
+
+  // --- خيار (مازلت أدرس): تعطيل حقل سنة التخرج ---
+  var studyCheck = document.querySelector('input[name="is_studying"]');
+  var gradYear = document.querySelector('input[name="graduation_year"]');
+  var gradYearGroup = document.getElementById('gradYearGroup');
+
+  function toggleGraduationYear(){
+    if(!studyCheck || !gradYear) return;
+    var studying = studyCheck.checked;
+    gradYear.disabled = studying;
+    gradYear.required = !studying;
+    if(studying){
+      gradYear.value = '';
+    }
+    if(gradYearGroup){
+      gradYearGroup.style.opacity = studying ? '0.5' : '1';
+    }
+  }
+
+  if(studyCheck){
+    studyCheck.addEventListener('change', toggleGraduationYear);
+    toggleGraduationYear();
   }
 });
 </script>

@@ -610,7 +610,7 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
 @admin.register(WorkerProfile)
 class WorkerProfileAdmin(admin.ModelAdmin):
     list_display = ("user", "worker_type", "gender", "profession", "national_id", "id_image_preview")
-    list_filter = ("worker_type", "gender", ProfessionCountFilter, "graduation_year")
+    list_filter = ("worker_type", "gender", ProfessionCountFilter, "is_studying", "graduation_year")
     search_fields = ("user__username", "user__full_name", "national_id", "user__phone")
     raw_id_fields = ("user", "profession", "spec_main")
     list_per_page = 30

@@ -11,10 +11,6 @@
 .wdash-hero-greeting { font-size: 0.72rem; font-weight: 600; color: rgba(255,255,255,0.85); margin: 0; line-height: 1; }
 .wdash-hero-title-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .wdash-hero-name { font-size: 1.15rem; font-weight: 800; color: #fff; margin: 0; line-height: 1.2; }
-.wdash-hero-pill { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px; }
-.wdash-hero-right { position: relative; z-index: 1; display: flex; align-items: center; }
-.wdash-sub-btn { background: #fff; color: #1d4ed8; font-size: 0.78rem; font-weight: 800; padding: 0.45rem 0.85rem; border-radius: 9px; text-decoration: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-.wdash-sub-btn:hover { background: #eff6ff; color: #1d4ed8; transform: translateY(-1px); }
 
 /* Quick Actions */
 .wdash-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
@@ -131,13 +127,7 @@
       <span class="wdash-hero-greeting">👋 مرحباً بعودتك</span>
       <div class="wdash-hero-title-row">
         <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
-        {% if has_quota %}
-        <span class="wdash-hero-pill">⭐ {{ subscription_info.plan_name }}</span>
-        {% endif %}
       </div>
-    </div>
-    <div class="wdash-hero-right">
-      <a href="{% url 'jobs:subscription_plans' %}" class="wdash-sub-btn">🌟 باقات الاشتراك ←</a>
     </div>
   </div>
 

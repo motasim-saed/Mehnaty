@@ -14,6 +14,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
 
 from jobs.models import Application, Job
 
@@ -47,6 +49,16 @@ from .models import (
 
 
 # ---------- الشاشة الرئيسية (قبل تسجيل الدخول) ----------
+def csrf_failure_view(request, reason=""):
+    """معالجة ودّية لفشل CSRF في صفحات الدخول بدل إظهار خطأ 403."""
+    from django.views.csrf import csrf_failure as default_csrf_failure
+
+    if "/accounts/login" in request.path:
+        messages.error(request, "انتهت صلاحية الصفحة أو الجلسة، يرجى إعادة المحاولة.")
+        return redirect("accounts:login")
+    return default_csrf_failure(request, reason=reason)
+
+
 def home(request):
     """شاشة تعريفية بالمنصة + إحصائيات سريعة مع كاش متين وفوري."""
     stats = cache.get("home_stats")
@@ -78,10 +90,14 @@ def home(request):
 
 
 # ---------- التسجيل ----------
+@never_cache
+@ensure_csrf_cookie
 def register_choice(request):
     return render(request, "accounts/register_choice.html")
 
 
+@never_cache
+@ensure_csrf_cookie
 def _register_worker(request, worker_type_fixed):
     """نواة التسجيل المشتركة — كل نوع له مسار مستقل تماماً + تحقق OTP."""
     FormClass = get_worker_form(worker_type_fixed)
@@ -148,11 +164,17 @@ def _register_worker(request, worker_type_fixed):
                     else:
                         # بيانات الأكاديمي فقط: التخصصات (من قاعدة البيانات) + الجامعة
                         specs = cd.get("spec_objs", [])
+                        profs = cd.get("profession_objs", [])
+                        is_studying = bool(cd.get("is_studying"))
                         profile_kwargs.update(
                             spec_main=specs[0] if len(specs) > 0 else None,
                             spec_second=specs[1] if len(specs) > 1 else None,
+                            profession=profs[0] if len(profs) > 0 else None,
+                            profession_2=profs[1] if len(profs) > 1 else None,
+                            profession_3=profs[2] if len(profs) > 2 else None,
                             university=cd.get("university", ""),
-                            graduation_year=cd.get("graduation_year"),
+                            is_studying=is_studying,
+                            graduation_year=None if is_studying else cd.get("graduation_year"),
                         cv_file=cd.get("cv_file"),
                     )
                     _profile = WorkerProfile.objects.create(**profile_kwargs)
@@ -237,6 +259,8 @@ def _clear_otp(request):
         request.session.pop(key, None)
 
 
+@never_cache
+@ensure_csrf_cookie
 def verify_otp(request):
     """شاشة التحقق: صلاحية 3 دقائق، عداد تنازلي، وحد أقصى 3 محاولات يومياً."""
     user_id = request.session.get("otp_user_id")
@@ -342,6 +366,8 @@ def resend_otp(request):
     return redirect("accounts:verify_otp")
 
 
+@never_cache
+@ensure_csrf_cookie
 def otp_login(request):
     """الدخول برمز التحقق: أدخل رقم الجوال → نرسل الرمز → شاشة التحقق (للعمال وأصحاب المحلات والمؤسسات)."""
     if request.method == "POST":
@@ -358,16 +384,22 @@ def otp_login(request):
     return render(request, "accounts/otp_login.html", {})
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_professional(request):
     """الدخول المستقل لفورم المهن فقط."""
     return _register_worker(request, WorkerProfile.WorkerType.PROFESSIONAL)
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_academic(request):
     """الدخول المستقل لفورم الأكاديمي فقط."""
     return _register_worker(request, WorkerProfile.WorkerType.ACADEMIC)
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_worker(request):
     """مسار قديم للتوافق — يوجّه حسب ?type= إلى المسار المستقل."""
     requested = (request.GET.get("type") or request.POST.get("worker_type") or "").strip()
@@ -376,6 +408,8 @@ def register_worker(request):
     return _register_worker(request, WorkerProfile.WorkerType.ACADEMIC)
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_shop(request):
     """تسجيل صاحب المحل — نفس دورة العامل: إنشاء حساب غير مفعّل + تحقق OTP."""
     if request.method == "POST":
@@ -433,6 +467,8 @@ def register_shop(request):
     return render(request, "accounts/register_shop.html", {"form": form})
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_institution(request):
     """تسجيل صاحب المؤسسة التعليمية (مدرسة، معهد، جامعة، أكاديمية، مركز تدريب) مع تحقق OTP."""
     if request.method == "POST":
@@ -491,6 +527,8 @@ def register_institution(request):
     return render(request, "accounts/register_institution.html", {"form": form})
 
 
+@never_cache
+@ensure_csrf_cookie
 def login_view(request):
     """شاشة تسجيل الدخول الموحدة لجميع المستخدمين برقم الجوال وكلمة السر."""
     if request.user.is_authenticated:
@@ -552,6 +590,8 @@ def login_view(request):
     return render(request, "accounts/login.html", {"form": form})
 
 
+@never_cache
+@ensure_csrf_cookie
 def forgot_password_view(request):
     """شاشة نسيت كلمة السر — إرسال رمز التحقق إلى رقم الجوال بنفس مدة الرمز وحد الـ 3 مرات."""
     if request.user.is_authenticated:
@@ -588,6 +628,8 @@ def forgot_password_view(request):
     return render(request, "accounts/forgot_password.html", {"form": form})
 
 
+@never_cache
+@ensure_csrf_cookie
 def set_password_view(request):
     """شاشة تعيين كلمة السر وتأكيدها بعد التحقق من رقم الجوال."""
     user_id = request.session.get("set_password_user_id")
@@ -630,8 +672,10 @@ def academic_onboarding(request):
     selected_professions = [p.pk for p in (profile.profession, profile.profession_2, profile.profession_3) if p]
 
     if request.method == "POST":
-        ids = request.POST.getlist("professions")[:3]
-        ordered = [Profession.objects.filter(pk=i).first() for i in ids]
+        ids = list(dict.fromkeys(request.POST.getlist("professions")))[:3]
+        active = list(Profession.objects.filter(pk__in=ids, is_active=True))
+        by_id = {str(p.pk): p for p in active}
+        ordered = [by_id[i] for i in ids if i in by_id]
         profile.profession = ordered[0] if len(ordered) > 0 else None
         profile.profession_2 = ordered[1] if len(ordered) > 1 else None
         profile.profession_3 = ordered[2] if len(ordered) > 2 else None
@@ -663,7 +707,11 @@ def academic_onboarding_skills(request):
     selected_skills = list(profile.skills.values_list("pk", flat=True))
 
     if request.method == "POST":
-        skill_ids = request.POST.getlist("skills")
+        skill_ids = list(
+            Skill.objects.filter(
+                pk__in=request.POST.getlist("skills"), is_active=True
+            ).values_list("pk", flat=True)
+        )
         profile.skills.set(skill_ids)
         messages.success(request, "تم حفظ المهارات بنجاح!")
         action = request.POST.get("action", "save")

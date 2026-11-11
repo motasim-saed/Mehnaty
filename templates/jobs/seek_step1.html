@@ -5,9 +5,6 @@
 
 <div class="seek-page-wrapper">
 
-  {# بانر الاشتراك الموحد #}
-  {% include 'partials/subscription_banner.html' %}
-
   {% if not has_quota %}
     <div class="alert alert-warning" style="margin-bottom:1.2rem;padding:.8rem 1.1rem;">
       <span>🔒</span>
@@ -20,7 +17,7 @@
     <h1 class="seek-header-title">📤 أنشطة مستهدفة</h1>
     <p class="seek-header-sub">اختر الأنشطة والمؤسسات التي تريد إيصال طلبك إليها</p>
     {% if worker_terms %}
-      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">🎯 {{ worker_terms|join:"، " }}</span>
+      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">النوع {{ worker_terms|join:"، " }}</span>
     {% endif %}
   </header>
 
@@ -51,8 +48,8 @@
             <div class="choice-custom-checkbox">✓</div>
             <div class="choice-icon">{{ item.activity.icon }}</div>
             <div class="choice-content">
-              <h4 class="choice-name">{{ item.activity.name }}</h4>
-              <span class="choice-subrole-badge">الوظيفة الفرعية: {{ item.matched_roles|join:"، " }}</span>
+              <h4 class="choice-name"><span class="choice-entity-label"> </span> {{ item.activity.name }}</h4>
+              <span class="choice-subrole-badge">  {{ item.matched_roles|join:"، " }}</span>
             </div>
           </label>
         {% endfor %}
@@ -73,8 +70,8 @@
             <div class="choice-custom-checkbox">✓</div>
             <div class="choice-icon">{{ item.institution_type.icon }}</div>
             <div class="choice-content">
-              <h4 class="choice-name">{{ item.institution_type.name }}</h4>
-              <span class="choice-subrole-badge">الوظيفة الفرعية: {{ item.matched_roles|join:"، " }}</span>
+              <h4 class="choice-name"><span class="choice-entity-label"> </span> {{ item.institution_type.name }}</h4>
+              <span class="choice-subrole-badge">  {{ item.matched_roles|join:"، " }}</span>
             </div>
           </label>
         {% endfor %}

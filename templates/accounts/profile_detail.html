@@ -73,7 +73,7 @@
           <div class="cv-academic-title">
             {% if wp.worker_type == 'academic' %}
               <i class="fa-solid fa-graduation-cap title-ico"></i>
-              <span>{{ wp.get_degree_display|default:"مؤهل جامعي" }} في <strong>{{ wp.spec_main.name|default:"تخصص أكاديمي" }}</strong></span>
+              <span>{{ wp.get_degree_display|default:"مؤهل جامعي" }} في <strong>{{ wp.spec_main.name|default:"تخصص أكاديمي" }}</strong>{% if wp.is_studying %} — مازلت أدرس{% endif %}</span>
             {% else %}
               <i class="fa-solid fa-user-gear title-ico"></i>
               <span>مهني معتمد وموثق</span>
@@ -158,7 +158,7 @@
             {% if wp.worker_type == 'academic' %}
             <div class="detail-cell">
               <span class="detail-label">المؤهل الأكاديمي</span>
-              <span class="detail-value">{{ wp.get_degree_display|default:"غير محدد" }}</span>
+              <span class="detail-value">{{ wp.get_degree_display|default:"غير محدد" }}{% if wp.is_studying %} — مازلت أدرس{% endif %}</span>
             </div>
 
             <div class="detail-cell">
@@ -179,7 +179,12 @@
             </div>
             {% endif %}
 
-            {% if wp.graduation_year %}
+            {% if wp.is_studying %}
+            <div class="detail-cell">
+              <span class="detail-label">الحالة الدراسية</span>
+              <span class="detail-value">مازلت أدرس</span>
+            </div>
+            {% elif wp.graduation_year %}
             <div class="detail-cell">
               <span class="detail-label">سنة التخرج</span>
               <span class="detail-value">{{ wp.graduation_year }}</span>
@@ -242,7 +247,7 @@
           <div class="cv-bio-paragraph bio-generated">
             {% if wp.worker_type == 'academic' %}
             كادر أكاديمي متخصص في <strong>{{ wp.spec_main.name|default:"المجال التخصصي" }}</strong>
-            {% if wp.university %}خريج جامعة <strong>{{ wp.university }}</strong>{% endif %}
+            {% if wp.university %}{% if wp.is_studying %}يدرس في جامعة{% else %}خريج جامعة{% endif %} <strong>{{ wp.university }}</strong>{% endif %}
             {% if wp.degree %}بمؤهل <strong>{{ wp.get_degree_display }}</strong>{% endif %}.
             يتمتع بكفاءة عالية واستعداد تام للمساهمة في بيئات العمل الأكاديمية والمهنية وتلبية احتياجات المؤسسات وأصحاب العمل بكفاءة وانضباط.
             {% else %}
@@ -268,7 +273,11 @@
               <div class="edu-title">
                 {{ wp.get_degree_display|default:"مؤهل جامعي" }} في {{ wp.spec_main.name|default:"تخصص معتمد" }}
               </div>
-              {% if wp.graduation_year %}
+              {% if wp.is_studying %}
+              <div class="edu-year">
+                <i class="fa-regular fa-calendar"></i> مازلت أدرس
+              </div>
+              {% elif wp.graduation_year %}
               <div class="edu-year">
                 <i class="fa-regular fa-calendar"></i> سنة التخرج: {{ wp.graduation_year }}
               </div>

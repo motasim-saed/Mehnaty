@@ -31,7 +31,7 @@
   {# الهيدر العلوي #}
   {% include 'partials/header.html' %}
 
-  {% if user.is_authenticated %}{% include 'partials/subscription_banner.html' %}{% endif %}
+  {% if user.is_authenticated and request.resolver_match.url_name != 'subscription_plans' %}{% include 'partials/subscription_banner.html' %}{% endif %}
   {# المحتوى الرئيسي #}
   <main class="main-container">
     {% include 'partials/messages.html' %}
@@ -157,7 +157,7 @@
     </div>
   </div>
 
-  <script src="{% static 'js/base.js' %}?v=7.6" defer></script>
+  <script src="{% static 'js/base.js' %}?v=7.7" defer></script>
   <script src="{% static 'js/toast.js' %}?v=7.5" defer></script>
   {% block extra_js %}{% endblock %}
 

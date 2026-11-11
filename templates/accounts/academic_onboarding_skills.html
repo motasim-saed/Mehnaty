@@ -26,6 +26,13 @@
     </div>
   </header>
 
+  {% if profile.spec_main or profile.profession %}
+  <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;">
+    {% if profile.spec_main %}<span style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">🎓 التخصص: {{ profile.spec_main.name }}</span>{% endif %}
+    {% if profile.profession %}<span style="background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">💼 المهنة: {{ profile.profession.name }}{% if profile.profession_2 %}، {{ profile.profession_2.name }}{% endif %}{% if profile.profession_3 %}، {{ profile.profession_3.name }}{% endif %}</span>{% endif %}
+  </div>
+  {% endif %}
+
   <form method="post" id="skillsForm" class="onboard-form">
     {% csrf_token %}
 

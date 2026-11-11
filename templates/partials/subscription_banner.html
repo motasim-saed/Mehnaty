@@ -1,4 +1,4 @@
-{% if user.is_authenticated and subscription_info %}
+{% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
 <div class="user-sub-unified-banner" data-subscription-state="{{ subscription_info.state }}">
   <div>
     <span>

@@ -12,11 +12,6 @@
     <span>العودة إلى قائمة الوظائف</span>
   </a>
 
-  {# بانر الاشتراك الموحد إذا كان كادراً #}
-  {% if user.role == 'worker' %}
-    {% include 'partials/subscription_banner.html' %}
-  {% endif %}
-
   {# بطاقة الترويسة الرئيسية #}
   <header class="jd-hero-card">
     <div class="jd-hero-top">

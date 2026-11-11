@@ -192,7 +192,7 @@
                   <div class="worker-detail-row">
                     <!-- <span class="ico">🏛️</span> -->
                     <span style="color: var(--slate-600); font-size: 0.84rem;">
-                      {{ w.university }}{% if w.graduation_year %} ({{ w.graduation_year }}){% endif %}
+                      {{ w.university }}{% if w.is_studying %} (مازلت أدرس){% elif w.graduation_year %} ({{ w.graduation_year }}){% endif %}
                     </span>
                   </div>
                 {% endif %}

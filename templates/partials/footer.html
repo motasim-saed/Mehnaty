@@ -21,8 +21,8 @@
             <li><a href="{% url 'accounts:profile_detail' user.username %}"> ملفي الشخصي</a></li>
             {% if user.role == 'worker' %}
               <li><a href="{% url 'jobs:job_list' %}"> فرص العمل</a></li>
-              <li><a href="{% url 'jobs:seek_step1' %}"> طلب وظيفة مباشر</a></li>
-              <li><a href="{% url 'jobs:my_seek_requests' %}"> طلباتي المباشرة</a></li>
+              <li><a href="{% url 'jobs:seek_step1' %}"> طلب وظيفة </a></li>
+              <li><a href="{% url 'jobs:my_seek_requests' %}"> طلباتي </a></li>
             {% elif user.role == 'shop_owner' %}
               <li><a href="{% url 'accounts:worker_list' %}"> الكفاءات والمهنيين</a></li>
               <li><a href="{% url 'jobs:employer_applicants' %}"> المتقدمون على الوظائف</a></li>
@@ -112,8 +112,9 @@
       <p>© <span id="year">2026</span> منصة مِهنَتي — جميع الحقوق محفوظة.</p>
       <div class="footer-legal">
         <a href="#">الشروط والأحكام</a>
-        <span>•</span>
+        <span> </span>
         <a href="#">سياسة الخصوصية</a>
+        <spa> </spa>
         <a href="{% url 'accounts:help' %}">مساعدة</a>
         <span>•</span>
         <a href="{% if platform_settings.support_whatsapp %}https://wa.me/{{ platform_settings.support_whatsapp }}{% else %}#{% endif %}" target="_blank" rel="noopener"> المساعدة والدعم</a>

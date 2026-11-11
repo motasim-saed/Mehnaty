@@ -5,7 +5,7 @@
 <div class="plans-wrapper">
 
   {# 1) بطاقة حالة الحساب والاشتراك في أعلى الصفحة #}
-  {% if user.is_authenticated and subscription_info %}
+  {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
     <section class="user-sub-status-card">
       <div class="user-status-main">
         <div class="status-avatar-ico">
