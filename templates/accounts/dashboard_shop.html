@@ -54,43 +54,7 @@
     <p>انشر أول طلب وسيصلك المهنيون مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
-<!-- 
-<h3 class="mt-15">كفاءات وعمال لنشاطك ({% if shop_activity %}{{ shop_activity.name }}{% else %}نشاطك{% endif %}) ({{ matching_workers_total|default:0 }})</h3>
-{% if not subscription_info.has_directory_access and matching_workers %}
-  <div class="chip amber" style="display:flex; margin-bottom: 0.9rem; padding: 0.6rem 1rem; border-radius: 10px; font-weight: normal; font-size: 0.85rem;">
-    <span>🔒 أرقام التواصل مع الكوادر متاحة للمشتركين فقط —</span>
-    <a href="{% url 'jobs:subscription_plans' %}" style="color: inherit; font-weight: 800; text-decoration: underline; margin-right: 0.35rem;">اشترك الآن لفتح الاتصال المباشر والتعاقد ←</a>
-  </div>
-{% endif %}
 {% if matching_workers %}
-  <div class="list">
-    {% for w in matching_workers %}
-      <article class="list-card">
-        <div class="list-card-top">
-          <h3 class="list-card-title">
-            {% if subscription_info.has_directory_access %}
-              <a href="{% url 'accounts:profile_detail' w.user.username %}">{{ w.user.display_name }}</a>
-            {% else %}
-              <span style="color:var(--slate-600);">🛠️ كادر مهني موثق #{{ w.user.pk }}</span>
-            {% endif %}
-          </h3>
-          <span class="chip green">{{ w.profession.name|default:w.all_professions|join:"• " }}</span>
-        </div>
-        <div class="list-card-meta">
-          {% if subscription_info.has_directory_access and w.experience_years %}<span class="chip">خبرة {{ w.experience_years }} سنوات</span>{% endif %}
-          {% if w.user.city %}<span class="chip">📍 محافظة {{ w.user.city }}</span>{% endif %}
-          {% if not subscription_info.has_directory_access %}<span class="chip amber">🔒 رقم التواصل متاح بالاشتراك</span>{% endif %}
-        </div>
-        <div class="list-card-actions">
-          {% if subscription_info.has_directory_access %}
-            <a class="btn btn-primary btn-sm" href="{% url 'accounts:profile_detail' w.user.username %}">عرض الملف والتواصل</a>
-          {% else %}
-            <a class="btn btn-outline btn-sm" href="{% url 'jobs:subscription_plans' %}?tab=employer">🔒 اشترك لعرض الكادر</a>
-          {% endif %}
-        </div>
-      </article>
-    {% endfor %}
-  </div> -->
   <p><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">عرض كل عمال نشاطك  ←</a></p>
 {% else %}
   <div class="empty">
