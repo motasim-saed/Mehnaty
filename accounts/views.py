@@ -113,7 +113,7 @@ def _register_worker(request, worker_type_fixed):
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
             "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
             "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
-            existing = User.objects.filter(username=username_digits).first()
+            existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
             if existing:
                 # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
                 if not existing.is_active and existing.role == User.Roles.WORKER:
@@ -164,14 +164,10 @@ def _register_worker(request, worker_type_fixed):
                     else:
                         # بيانات الأكاديمي فقط: التخصصات (من قاعدة البيانات) + الجامعة
                         specs = cd.get("spec_objs", [])
-                        profs = cd.get("profession_objs", [])
                         is_studying = bool(cd.get("is_studying"))
                         profile_kwargs.update(
                             spec_main=specs[0] if len(specs) > 0 else None,
                             spec_second=specs[1] if len(specs) > 1 else None,
-                            profession=profs[0] if len(profs) > 0 else None,
-                            profession_2=profs[1] if len(profs) > 1 else None,
-                            profession_3=profs[2] if len(profs) > 2 else None,
                             university=cd.get("university", ""),
                             is_studying=is_studying,
                             graduation_year=None if is_studying else cd.get("graduation_year"),
@@ -281,7 +277,7 @@ def verify_otp(request):
         else:
             messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
             return redirect("accounts:otp_login")
-    user = get_object_or_404(User, pk=user_id)
+    user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
     dev_mode = getattr(settings, "OTP_DEV_MODE", True)
 
     expires_raw = request.session.get("otp_expires_at")
@@ -348,7 +344,7 @@ def resend_otp(request):
     if not user_id:
         messages.error(request, "لا يوجد تحقق معلّق.")
         return redirect("accounts:otp_login")
-    user = get_object_or_404(User, pk=user_id)
+    user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
     phone = user.phone or request.session.get("otp_phone", "")
 
     max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
@@ -373,8 +369,8 @@ def otp_login(request):
     if request.method == "POST":
         raw = request.POST.get("phone", "")
         digits = re.sub(r"\D", "", raw or "")
-        user = User.objects.filter(username=digits).first() or \
-            User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+        user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=digits).first() or \
+            User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
         if not user or user.role not in (User.Roles.WORKER, User.Roles.SHOP_OWNER, User.Roles.INSTITUTION):
             messages.error(request, "لا يوجد حساب بهذا الرقم — أنشئ حساباً جديداً أولاً.")
             return render(request, "accounts/otp_login.html", {})
@@ -420,7 +416,7 @@ def register_shop(request):
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
                 return render(request, "accounts/register_shop.html", {"form": form})
-            existing = User.objects.filter(username=username_digits).first()
+            existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
             if existing:
                 # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
                 if not existing.is_active and existing.role == User.Roles.SHOP_OWNER:
@@ -479,7 +475,7 @@ def register_institution(request):
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
                 return render(request, "accounts/register_institution.html", {"form": form})
-            existing = User.objects.filter(username=username_digits).first()
+            existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
             if existing:
                 if not existing.is_active and existing.role == User.Roles.INSTITUTION:
                     _issue_otp(request, existing, purpose="register")
@@ -542,7 +538,7 @@ def login_view(request):
         if entered_code and digits:
             state = cache.get(f"otp_state_{digits}")
             if state and str(state.get("code")) == entered_code:
-                user = User.objects.filter(pk=state["user_id"]).first()
+                user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(pk=state["user_id"]).first()
                 if user:
                     purpose = state.get("purpose", "login")
                     _clear_otp(request)
@@ -602,9 +598,9 @@ def forgot_password_view(request):
         if form.is_valid():
             phone = form.cleaned_data["phone"]
             digits = re.sub(r"\D", "", phone)
-            user = User.objects.filter(username=digits).first() or \
-                   User.objects.filter(phone=phone).first() or \
-                   User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+            user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=digits).first() or \
+                    User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone=phone).first() or \
+                    User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
 
             if not user:
                 form.add_error("phone", "لا يوجد حساب مسجل برقم الجوال هذا. يرجى التأكد أو إنشاء حساب جديد.")
@@ -634,7 +630,7 @@ def set_password_view(request):
     """شاشة تعيين كلمة السر وتأكيدها بعد التحقق من رقم الجوال."""
     user_id = request.session.get("set_password_user_id")
     if user_id:
-        user = get_object_or_404(User, pk=user_id)
+        user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
     elif request.user.is_authenticated:
         user = request.user
     else:
@@ -794,7 +790,7 @@ def dashboard(request):
         # المؤسسة التعليمية ترى وظائفها + طلبات الباحثين الموجهة لها
         from jobs.services import get_seek_inbox_for_employer
 
-        my_jobs = request.user.posted_jobs.all()[:5]
+        my_jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
         full_access = request.user.has_full_directory_access()
         subscription_info = request.user.get_subscription_details()
@@ -814,7 +810,7 @@ def dashboard(request):
         # صاحب المحل: وظائفه + طلبات الباحثين عن نشاطه + العمال المنتمون لأدوار نشاطه
         from jobs.services import get_seek_inbox_for_employer, worker_belongs_to_activity
 
-        my_jobs = request.user.posted_jobs.all()[:5]
+        my_jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
         full_access = request.user.has_full_directory_access()
         subscription_info = request.user.get_subscription_details()
@@ -822,7 +818,7 @@ def dashboard(request):
         shop_activity = None
         try:
             shop = request.user.shop_profile
-            shop_activity = shop.activity if shop else None
+            shop_activity = (ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first() if shop and shop.activity_id else None)
         except Exception:
             shop_activity = None
 
@@ -1006,7 +1002,7 @@ def worker_list(request):
 @login_required
 def profile_detail(request, username):
     """عرض بروفايل: يمنع رؤية نفس الفئة (عامل لا يرى عامل، صاحب عمل لا يرى صاحب عمل)."""
-    profile_user = get_object_or_404(User, username=username)
+    profile_user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), username=username)
     if request.user.role == profile_user.role and request.user != profile_user:
         messages.error(request, "لا يمكنك عرض حسابات من نفس فئتك، فقط الفئة المعاكسة.")
         return redirect("accounts:dashboard")
@@ -1299,7 +1295,7 @@ def rate_user(request, username):
     from django.contrib import messages
     from django.contrib.auth import get_user_model
     User = get_user_model()
-    target = get_object_or_404(User, username=username)
+    target = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), username=username)
     if target == request.user:
         messages.error(request, "لا يمكنك تقييم نفسك")
         return redirect("accounts:profile_detail", username=username)

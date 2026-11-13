@@ -89,7 +89,7 @@ def job_list(request):
                 "subscription_info": subscription_info,
             },
         )
-    jobs = request.user.posted_jobs.all()
+    jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()
     return render(request, "jobs/job_list.html", {"jobs": jobs})
 
 
@@ -148,7 +148,7 @@ def job_create(request):
 
 @login_required
 def job_detail(request, pk):
-    job = get_object_or_404(Job, pk=pk)
+    job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
     already_applied = (
         request.user.is_authenticated
         and request.user.is_worker()
@@ -198,7 +198,7 @@ def job_apply(request, pk):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
-    job = get_object_or_404(Job, pk=pk)
+    job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
 
     # التحقق من أن الوظيفة تقبل التقديم ولم تكتمل الطلبات
     if not job.can_receive_applications:
@@ -251,7 +251,7 @@ def my_applications(request):
 @login_required
 @role_required(["shop_owner", "institution"])
 def received_applications(request, pk):
-    job = get_object_or_404(Job, pk=pk, shop_owner=request.user)
+    job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk, shop_owner=request.user)
     apps = list(job.applications.select_related("worker", "worker__worker_profile").all())
     full_access = request.user.has_full_directory_access()
     # الأنسب لمهنة الوظيفة أولاً — نفس محرك المطابقة
@@ -307,7 +307,7 @@ def employer_applicants(request):
 @login_required
 @role_required(["shop_owner", "institution"])
 def application_decision(request, pk, decision):
-    app = get_object_or_404(Application, pk=pk, job__shop_owner=request.user)
+    app = get_object_or_404(Application.objects.select_related("job", "job__shop_owner", "worker", "worker__worker_profile"), pk=pk, job__shop_owner=request.user)
     if decision == "accept":
         app.status = Application.Status.ACCEPTED
         app.job.status = Job.Status.DONE # تم منح الوظيفة

@@ -212,15 +212,15 @@
 
       </div>
 
+      <div id="noProfCategoryHint" class="alert alert-info" style="margin: 0.75rem 0;">
+        👈 يرجى اختيار فئة المهنة أولاً لعرض المهن التابعة لها.
+      </div>
+
+      <div id="professionsSection" class="is-hidden">
+
       <details class="collapse-card" open>
 
         <summary> قائمة المهن — اضغط </summary>
-
-        <div id="noProfCategoryHint" class="alert alert-info" style="margin: 0.75rem 0;">
-
-          👈 يرجى اختيار فئة المهنة أولاً لعرض المهن التابعة لها.
-
-        </div>
 
         <div id="emptyCategoryHint" class="alert alert-warning is-hidden" style="margin: 0.75rem 0;">
 
@@ -255,6 +255,8 @@
       <div id="otherProfessionHint" class="alert alert-info is-hidden">
 
          اخترت «مهنة أخرى» — اكتب اسم مهنتك في حقل الملاحظات الإضافية بالأسفل ليتم اضافتها الى قائمة المهن    .
+
+      </div>
 
       </div>
 
@@ -330,11 +332,14 @@
 
       </div>
 
+      <div id="noCollegeHint" class="alert alert-info" style="margin: 0.75rem 0;">
+        👈 يرجى اختيار المؤهل الأكاديمي والكلية أولاً لعرض التخصصات.
+      </div>
+
+      <div id="specsSection" class="is-hidden">
+
       <details class="collapse-card" open>
         <summary> قائمة التخصصات — اضغط </summary>
-        <div id="noCollegeHint" class="alert alert-info" style="margin: 0.75rem 0;">
-          👈 يرجى اختيار الكلية أولاً لعرض التخصصات التابعة لها.
-        </div>
         <div id="emptyCollegeHint" class="alert alert-warning is-hidden" style="margin: 0.75rem 0;">
           لا توجد تخصصات مضافة لهذه الكلية حالياً.
         </div>
@@ -358,37 +363,7 @@
 
       </div>
 
-      {% if form.professions %}
-
-      <details class="collapse-card" style="margin-top:1rem;">
-
-        <summary> مهنتك (اختياري) — اضغط   </summary>
-
-        <div class="professions-checkbox-grid" id="professionsGridAcademic">
-
-          {% for choice in form.professions %}
-
-            <label class="profession-chip" data-value="{{ choice.data.value }}">
-
-              {{ choice.tag }}
-
-              <span class="chip-content">
-
-                <span class="chip-label">{{ choice.choice_label }}</span>
-
-              </span>
-
-            </label>
-
-          {% endfor %}
-
-        </div>
-
-      </details>
-
-      {% if form.professions.errors %}<div class="field-error">{{ form.professions.errors }}</div>{% endif %}
-
-      {% endif %}
+      </div>
 
       <div class="form-grid-2">
 
@@ -566,14 +541,23 @@
 <script src="{% static 'js/worker_register.js' %}?v=7.3" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
-  // --- فرز التخصصات حسب الكلية (للأكاديمي) ---
+  // --- إظهار التخصصات بعد اختيار المؤهل والكلية (للأكاديمي) ---
+  var degreeSelect = document.querySelector('select[name="degree"]');
   var collegeSelect = document.querySelector('select[name="college"]');
+  var specsSection = document.getElementById('specsSection');
   var specChips = document.querySelectorAll('#specsGrid .spec-chip');
   var noCollegeHint = document.getElementById('noCollegeHint');
   var emptyCollegeHint = document.getElementById('emptyCollegeHint');
 
   function filterSpecs(){
+    var degree = degreeSelect ? degreeSelect.value : '';
     var cid = collegeSelect ? collegeSelect.value : '';
+    var ready = Boolean(degree && cid);
+
+    if(specsSection) specsSection.classList.toggle('is-hidden', !ready);
+    if(noCollegeHint) noCollegeHint.classList.toggle('is-hidden', ready);
+    if(!ready) return;
+
     var matchCount = 0;
     specChips.forEach(function(chip){
       var cc = chip.getAttribute('data-college');
@@ -583,13 +567,11 @@ document.addEventListener('DOMContentLoaded', function(){
       // keep selections when switching categories
     });
 
-    if(!cid){
-      if(noCollegeHint) noCollegeHint.classList.remove('is-hidden');
-      if(emptyCollegeHint) emptyCollegeHint.classList.add('is-hidden');
-    } else {
-      if(noCollegeHint) noCollegeHint.classList.add('is-hidden');
-      if(emptyCollegeHint) emptyCollegeHint.classList.toggle('is-hidden', matchCount > 0);
-    }
+    if(emptyCollegeHint) emptyCollegeHint.classList.toggle('is-hidden', matchCount > 0);
+  }
+
+  if(degreeSelect){
+    degreeSelect.addEventListener('change', filterSpecs);
   }
 
   if(collegeSelect){
@@ -600,17 +582,27 @@ document.addEventListener('DOMContentLoaded', function(){
       firstOpt.value = '';
     }
     collegeSelect.addEventListener('change', filterSpecs);
+  }
+
+  if(degreeSelect || collegeSelect){
     filterSpecs();
   }
 
-  // --- فرز المهن حسب الفئة (للمهني) ---
+  // --- إظهار المهن بعد اختيار الفئة (للمهني) ---
   var profCategory = document.querySelector('select[name="profession_category"]');
+  var professionsSection = document.getElementById('professionsSection');
   var profChips = document.querySelectorAll('#professionsGrid .prof-chip');
   var noProfCategoryHint = document.getElementById('noProfCategoryHint');
   var emptyCategoryHint = document.getElementById('emptyCategoryHint');
 
   function filterProfessions(){
     var cid = profCategory ? profCategory.value : '';
+    var ready = Boolean(cid);
+
+    if(professionsSection) professionsSection.classList.toggle('is-hidden', !ready);
+    if(noProfCategoryHint) noProfCategoryHint.classList.toggle('is-hidden', ready);
+    if(!ready) return;
+
     var matchCount = 0;
     profChips.forEach(function(chip){
       var cc = chip.getAttribute('data-category');
@@ -620,13 +612,7 @@ document.addEventListener('DOMContentLoaded', function(){
       // keep selections when switching categories
     });
 
-    if(!cid){
-      if(noProfCategoryHint) noProfCategoryHint.classList.remove('is-hidden');
-      if(emptyCategoryHint) emptyCategoryHint.classList.add('is-hidden');
-    } else {
-      if(noProfCategoryHint) noProfCategoryHint.classList.add('is-hidden');
-      if(emptyCategoryHint) emptyCategoryHint.classList.toggle('is-hidden', matchCount > 0);
-    }
+    if(emptyCategoryHint) emptyCategoryHint.classList.toggle('is-hidden', matchCount > 0);
   }
 
   if(profCategory){

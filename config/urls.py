@@ -17,9 +17,5 @@ urlpatterns = [
     path("jobs/", include("jobs.urls")),
 ]
 
-# if settings.DEBUG:
-    # import debug_toolbar
-    # urlpatterns = [path("__debug__/", include(debug_toolbar.urls))] + urlpatterns
-
 if settings.DEBUG and not settings.MEDIA_URL.startswith("http"):
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

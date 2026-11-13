@@ -301,7 +301,7 @@ def seek_decision(request, pk, decision):
     """قرار صاحب العمل على طلب باحث: تواصل / توظيف / إغلاق (رفض)."""
     from django.shortcuts import get_object_or_404
 
-    req = get_object_or_404(DirectJobSeekRequest, pk=pk)
+    req = get_object_or_404(DirectJobSeekRequest.objects.select_related("user", "user__worker_profile", "activity", "activity_role"), pk=pk)
     # تحقق أن الطلب يخص هذا صاحب العمل فعلاً (يظهر في صندوقه)
     inbox_ids = {item["request"].pk for item in get_seek_inbox_for_employer(request.user)}
     if req.pk not in inbox_ids:

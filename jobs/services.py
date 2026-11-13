@@ -430,12 +430,6 @@ def seek_match_for_employer(seek_request, employer_user):
 
     # طلب عام (غير مخصص لجهة بعينها): يُعرض لجميع أصحاب العمل في النشاط
     if shop is not None:
-        # الشرط الحاسم: الباحث يجب أن تطابق مهنته أو تخصصه إحدى الوظائف الفرعية لنشاط المحل
-        if shop.activity_id:
-            seeker_profile = getattr(getattr(seek_request, "user", None), "worker_profile", None)
-            if not worker_belongs_to_activity(seeker_profile, shop.activity):
-                return 0, False, ["لا تنتمي مهنة الباحث لأدوار نشاط محلك"]
-
         # نفس النشاط (مطعم -> كل المطاعم) => التوزيع الأساسي
         if req_activity_id and shop.activity_id and req_activity_id == shop.activity_id:
             score += 100
@@ -481,7 +475,12 @@ def get_seek_inbox_for_employer(user):
 
     reqs = (
         DirectJobSeekRequest.objects.filter(status__in=["pending", "contacted"])
-        .select_related("user", "activity", "activity_role", "target_shop", "target_institution")
+        .select_related(
+            "user", "user__worker_profile",
+            "activity", "activity_role",
+            "target_shop", "target_shop__activity",
+            "target_institution", "target_institution__institution_type",
+        )
         .order_by("-created_at")
     )
     inbox = []
@@ -525,7 +524,7 @@ def worker_belongs_to_activity(profile, activity):
     """
     if activity is None:
         return True
-    roles = [r.name for r in activity.roles.filter(is_active=True)]
+    roles = [r.name for r in activity.roles.all() if getattr(r, "is_active", True)]
     if not roles:
         return False
     return worker_belongs_to_roles(profile, roles)
@@ -570,7 +569,7 @@ def get_activities_for_worker(user):
                 if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
                     matched.append(r.name)
                     matched_roles_objs.append(r)
-        primary_role = matched_roles_objs[0] if matched_roles_objs else act.roles.filter(is_active=True).first()
+        primary_role = matched_roles_objs[0] if matched_roles_objs else next((r for r in act.roles.all() if r.is_active), None)
         result.append({
             "activity": act,
             "matched_roles": matched,
@@ -611,7 +610,7 @@ def get_institution_types_for_worker(user):
                 if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
                     matched.append(r.name)
                     matched_roles_objs.append(r)
-        primary_role = matched_roles_objs[0] if matched_roles_objs else it.roles.filter(is_active=True).first()
+        primary_role = matched_roles_objs[0] if matched_roles_objs else next((r for r in it.roles.all() if r.is_active), None)
         result.append({
             "institution_type": it,
             "matched_roles": matched,

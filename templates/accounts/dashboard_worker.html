@@ -134,6 +134,21 @@
   {# تنبيه التوثيق #}
   {% include 'partials/verification_banner.html' %}
 
+<div class="card" style="margin-bottom:1rem;">
+  <h3>كيف تستخدم المنصة؟</h3>
+  <ul>
+    {% if user.worker_profile.worker_type == 'academic' %}
+      <li>تصفح الوظائف الأكاديمية/التدريسية المطابقة.</li>
+      <li>قدّم على الوظائف (الطلب الأول مجاني).</li>
+      <li>تابع حالتك في «تقديماتي» و«المهارات».</li>
+    {% else %}
+      <li>تصفح الوظائف المطابقة لمهنتك.</li>
+      <li>قدّم على الوظائف المتاحة (الطلب الأول مجاني).</li>
+      <li>تابع حالة تقديمك في «تقديماتي».</li>
+    {% endif %}
+  </ul>
+</div>
+
   {# 2) Quick Actions #}
   <div class="wdash-actions">
     <a href="{% url 'jobs:seek_step1' %}" class="wdash-action wdash-action-blue" id="action-seek">

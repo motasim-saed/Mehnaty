@@ -13,6 +13,15 @@
 
 {% include 'partials/verification_banner.html' %}
 
+<div class="card" style="margin-bottom:1rem;">
+  <h3>كيف تستخدم المنصة؟</h3>
+  <ul>
+    <li>انشر وظيفة (زر + نشر وظيفة) ليظهر للمهنيين/الأكاديميين.</li>
+    <li>راجع التقديمات على كل وظيفة واقبل/ارفض.</li>
+    <li>تصفح دليل الكوادر للبحث عن متقدمين مطابقين لنشاطك.</li>
+  </ul>
+</div>
+
 {% if my_jobs %}
   <div class="list">
     {% for j in my_jobs %}
@@ -45,7 +54,7 @@
     <p>انشر أول طلب وسيصلك المهنيون مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
-
+<!-- 
 <h3 class="mt-15">كفاءات وعمال لنشاطك ({% if shop_activity %}{{ shop_activity.name }}{% else %}نشاطك{% endif %}) ({{ matching_workers_total|default:0 }})</h3>
 {% if not subscription_info.has_directory_access and matching_workers %}
   <div class="chip amber" style="display:flex; margin-bottom: 0.9rem; padding: 0.6rem 1rem; border-radius: 10px; font-weight: normal; font-size: 0.85rem;">
@@ -81,8 +90,8 @@
         </div>
       </article>
     {% endfor %}
-  </div>
-  <p><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">عرض كل عمال نشاطك ({{ matching_workers_total }}) ←</a></p>
+  </div> -->
+  <p><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">عرض كل عمال نشاطك  ←</a></p>
 {% else %}
   <div class="empty">
     <div class="empty-icon">👥</div>
@@ -96,7 +105,6 @@
 </p>
 
 <h3 class="mt-15">تنبيهات طلبات التوظيف المباشرة ({{ seek_inbox_total|default:0 }})</h3>
-{% if seek_inbox_total %}
   <div style="background: linear-gradient(135deg, #eff6ff, #e0f2fe); border: 1px solid #bae6fd; border-radius: 14px; padding: 1.1rem 1.25rem; display: flex; gap: 1rem; align-items: flex-start;">
     <div style="font-size: 1.7rem; line-height: 1;">🔔</div>
     <div>
@@ -118,7 +126,4 @@
       </p>
     </div>
   </div>
-{% else %}
-  <div class="empty"><div class="empty-icon">📭</div><p>لا توجد طلبات توظيف مباشرة جديدة حالياً.</p></div>
-{% endif %}
 {% endblock %}

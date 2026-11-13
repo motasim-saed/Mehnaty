@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser, UserManager
+from django.core.cache import cache
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -61,8 +62,17 @@ class PlatformSettings(models.Model):
 
     @classmethod
     def get_settings(cls):
+        cached = cache.get("platform_settings")
+        if cached is not None:
+            return cached
         obj, _ = cls.objects.get_or_create(id=1)
+        cache.set("platform_settings", obj, 300)
         return obj
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.delete("platform_settings")
+        return self
 
     @property
     def clean_whatsapp_number(self):

@@ -25,7 +25,7 @@
   <script src="{% static 'js/htmx.min.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
-<body hx-boost="true" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body{% if not debug %} hx-boost="true"{% endif %} hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <div class="htmx-indicator-bar" id="htmx-indicator"></div>
 
   {# الهيدر العلوي #}

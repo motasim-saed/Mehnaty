@@ -5,6 +5,9 @@
 
 <div class="msr-wrap">
 
+  {# بانر الاشتراك الموحد #}
+  {% include 'partials/subscription_banner.html' %}
+
   <!-- ترويسة الصفحة -->
   <div class="msr-page-head" style="margin-bottom: 1.4rem;">
     <h1 style="font-size: 1.5rem; font-weight: 900; color: var(--slate-900); margin: 0 0 .3rem;">📋 طلباتي الوظيفية</h1>
@@ -13,10 +16,10 @@
 
   <!-- ③ Tabs -->
   <div class="msr-tabs">
-    <button class="msr-tab active" onclick="switchTab('direct', this)">
+    <!-- <button class="msr-tab active" onclick="switchTab('direct', this)">
       📤 طلباتي المباشرة
       <span class="msr-tab-count">{{ reqs|length }}</span>
-    </button>
+    </button> -->
     <button class="msr-tab" onclick="switchTab('apps', this)">
       📨 تقديماتي على الوظائف
       <span class="msr-tab-count">{{ apps|length }}</span>
@@ -30,7 +33,16 @@
         <div class="msr-card">
           <div class="msr-card-top">
             <h2 class="msr-card-title">
-              📍 المحافظة: {{ r.display_city|default:"غير محددة" }}
+              {% if r.activity %}
+                {{ r.activity.icon|default:"🏢" }}
+                <span>{{ r.activity.name }}</span>
+                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
+              {% elif r.target_institution_type %}
+                🏫 <span>{{ r.target_institution_type.name }}</span>
+                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
+              {% else %}
+                📋 طلب وظيفة مباشر
+              {% endif %}
             </h2>
             <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
               <span class="msr-status {{ r.status }}">
@@ -46,6 +58,7 @@
 
           <!-- تفاصيل الطلب -->
           <div class="msr-tags">
+            {% if r.city %}<span class="msr-tag">📍 {{ r.city }}</span>{% endif %}
             {% if r.qualification_or_skills %}<span class="msr-tag">🎓 {{ r.qualification_or_skills }}</span>{% endif %}
            
           </div>
@@ -89,11 +102,27 @@
           {% if r.status == 'pending' %}
             {% if r.matching_shops %}
               <div class="msr-shops-section">
-                <div class="msr-shops-label">🏪 وصل طلبك إلى {{ r.matching_shops|length }} محل في {{ r.display_city|default:"محافظتك" }}</div>
+                <div class="msr-shops-label">🏪 المحلات التي وصلها طلبك ({{ r.matching_shops|length }}):</div>
+                <!-- <div class="msr-shops-pills">
+                  {% for shop in r.matching_shops %}
+                    <span class="msr-shop-pill">
+                      {{ shop.shop_name }}
+                      {% if shop.user.city %}<small style="color:var(--slate-400)">• {{ shop.user.city }}</small>{% endif %}
+                    </span>
+                  {% endfor %}
+                </div> -->
               </div>
             {% elif r.matching_institutions %}
               <div class="msr-shops-section">
-                <div class="msr-shops-label">🏫 وصل طلبك إلى {{ r.matching_institutions|length }} مؤسسة في {{ r.display_city|default:"محافظتك" }}</div>
+                <div class="msr-shops-label">🏫 المؤسسات التي وصلها طلبك ({{ r.matching_institutions|length }}):</div>
+                <!-- <div class="msr-shops-pills">
+                  {% for inst in r.matching_institutions %}
+                    <span class="msr-shop-pill">
+                      {{ inst.institution_name }}
+                      {% if inst.user.city %}<small style="color:var(--slate-400)">• {{ inst.user.city }}</small>{% endif %}
+                    </span>
+                  {% endfor %}
+                </div> -->
               </div>
             {% else %}
               <p style="font-size:.8rem;color:var(--slate-400);margin:.6rem 0 0;font-style:italic">
