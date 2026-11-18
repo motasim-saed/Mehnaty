@@ -24,8 +24,12 @@
         <span style="font-size:.85rem; font-weight:700; color:var(--slate-600);">
           استيعاب الطلبات:
           <strong style="color:var(--primary); font-size:1.05rem;">{{ job.applications_count }}</strong>
-          من
-          <strong>{{ job.max_applicants }}</strong>
+          {% if job.max_applicants %}
+            من
+            <strong>{{ job.max_applicants }}</strong>
+          {% else %}
+            <span style="color:var(--slate-500);">— غير محدود</span>
+          {% endif %}
         </span>
         {% if job.is_applications_full or job.status == 'suspended' %}
           <span style="background:#fee2e2; color:#991b1b; padding:.25rem .65rem; border-radius:20px; font-size:.8rem; font-weight:800;">
@@ -33,7 +37,7 @@
           </span>
         {% else %}
           <span style="background:#ecfdf5; color:#065f46; padding:.25rem .65rem; border-radius:20px; font-size:.8rem; font-weight:700;">
-            🟢 متبقي {{ job.remaining_applications_slots }} مقاعد للتقديم
+            {% if job.max_applicants %}🟢 متبقي {{ job.remaining_applications_slots }} مقاعد للتقديم{% else %}🟢 مفتوحة للتقديم{% endif %}
           </span>
         {% endif %}
       </div>

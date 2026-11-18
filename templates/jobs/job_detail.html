@@ -57,7 +57,7 @@
 
           <span class="jd-hero-meta-item" style="background:#eff6ff; color:#1d4ed8; font-weight:700; padding:0.2rem 0.6rem; border-radius:6px;">
             <span>📥</span>
-            <span>التقديمات المستلمة: {{ job.applications.count }} من {{ job.max_applicants }}</span>
+            <span>التقديمات المستلمة: {{ job.applications.count }}{% if job.max_applicants %} من {{ job.max_applicants }}{% endif %}</span>
           </span>
         </div>
       </div>
@@ -71,7 +71,7 @@
         {% elif job.status == 'open' %}
           <span class="jd-status-badge status-badge-open">
             <span>🟢</span>
-            <span>مفتوح للتقديم (متبقي {{ job.remaining_applications_slots }} مقاعد)</span>
+            <span>مفتوح للتقديم{% if job.max_applicants %} (متبقي {{ job.remaining_applications_slots }} مقاعد){% endif %}</span>
           </span>
         {% else %}
           <span class="jd-status-badge status-badge-closed">
@@ -203,7 +203,7 @@
           <div class="jd-spec-icon">👥</div>
           <div class="jd-spec-details">
             <span class="jd-spec-label">حد المتقدمين المسموح به</span>
-            <span class="jd-spec-val">{{ job.max_applicants }} متقدمين (مستلم {{ job.applications.count }})</span>
+            <span class="jd-spec-val">{% if job.max_applicants %}{{ job.max_applicants }} متقدمين{% else %}غير محدود{% endif %} (مستلم {{ job.applications.count }})</span>
           </div>
         </div>
       </div>
@@ -309,7 +309,7 @@
   {% if user == job.shop_owner %}
     <div class="jd-owner-action-card">
       <div class="jd-owner-text">
-        <h4>👥 التقديمات المستلمة على هذه الوظيفة ({{ job.applications.count }} من {{ job.max_applicants }})</h4>
+        <h4>👥 التقديمات المستلمة على هذه الوظيفة ({{ job.applications.count }}{% if job.max_applicants %} من {{ job.max_applicants }}{% endif %})</h4>
         <p>
           {% if job.is_applications_full %}
             <span style="color:#dc2626; font-weight:700;">⚠️ اكتمل الحد الأقصى للمتقدمين — تم إيقاف استقبال طلبات جديدة تلقائياً.</span>

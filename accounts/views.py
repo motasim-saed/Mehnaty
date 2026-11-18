@@ -36,6 +36,7 @@ from .forms import (
     get_worker_form,
 )
 from .models import (
+    ActivityRole,
     HelpText,
     InstitutionProfile,
     InstitutionType,
@@ -128,6 +129,8 @@ def _register_worker(request, worker_type_fixed):
                 with transaction.atomic():
                     user = form.save(commit=False)
                     user.role = User.Roles.WORKER
+                    user.free_jobs_quota = 1
+                    user.free_posts_quota = 0
                     # اسم المستخدم يُولّد تلقائياً من رقم الهاتف (أرقام فقط)
                     user.username = username_digits
                     user.full_name = cd.get("full_name", "")
@@ -430,6 +433,8 @@ def register_shop(request):
                     user = User(
                         username=username_digits,
                         role=User.Roles.SHOP_OWNER,
+                        free_jobs_quota=0,
+                        free_posts_quota=3,
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
@@ -488,6 +493,8 @@ def register_institution(request):
                     user = User(
                         username=username_digits,
                         role=User.Roles.INSTITUTION,
+                        free_jobs_quota=0,
+                        free_posts_quota=3,
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
@@ -788,12 +795,21 @@ def dashboard(request):
         )
     elif request.user.role == User.Roles.INSTITUTION:
         # المؤسسة التعليمية ترى وظائفها + طلبات الباحثين الموجهة لها
-        from jobs.services import get_seek_inbox_for_employer
+        from jobs.services import get_seek_inbox_for_employer, worker_interest_by_roles
 
         my_jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
         full_access = request.user.has_full_directory_access()
         subscription_info = request.user.get_subscription_details()
+
+        role_interest, interested_total = [], 0
+        institution = getattr(request.user, "institution_profile", None)
+        if institution is not None:
+            linked_roles = institution.roles.filter(is_active=True)
+            if not linked_roles.exists() and institution.institution_type_id:
+                linked_roles = institution.institution_type.all_active_roles()
+            role_interest, interested_total = worker_interest_by_roles(linked_roles)
+
         return render(
             request,
             "accounts/dashboard_institution.html",
@@ -801,6 +817,8 @@ def dashboard(request):
                 "my_jobs": my_jobs,
                 "seek_inbox_total": len(full_inbox),
                 "seek_roles": _seek_role_summary(full_inbox),
+                "role_interest": role_interest,
+                "interested_total": interested_total,
                 "applications_total": Application.objects.filter(job__shop_owner=request.user).count(),
                 "full_access": full_access,
                 "subscription_info": subscription_info,
@@ -808,7 +826,11 @@ def dashboard(request):
         )
     else:
         # صاحب المحل: وظائفه + طلبات الباحثين عن نشاطه + العمال المنتمون لأدوار نشاطه
-        from jobs.services import get_seek_inbox_for_employer, worker_belongs_to_activity
+        from jobs.services import (
+            get_seek_inbox_for_employer,
+            worker_belongs_to_activity,
+            worker_interest_by_roles,
+        )
 
         my_jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
@@ -816,11 +838,16 @@ def dashboard(request):
         subscription_info = request.user.get_subscription_details()
 
         shop_activity = None
-        try:
-            shop = request.user.shop_profile
-            shop_activity = (ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first() if shop and shop.activity_id else None)
-        except Exception:
-            shop_activity = None
+        shop = getattr(request.user, "shop_profile", None)
+        if shop is not None and shop.activity_id:
+            shop_activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
+
+        role_interest, interested_total = [], 0
+        if shop is not None:
+            linked_roles = shop.roles.filter(is_active=True)
+            if not linked_roles.exists() and shop_activity is not None:
+                linked_roles = shop_activity.all_active_roles()
+            role_interest, interested_total = worker_interest_by_roles(linked_roles)
 
         matching_workers = []
         matching_total = 0
@@ -839,6 +866,8 @@ def dashboard(request):
                 "my_jobs": my_jobs,
                 "seek_inbox_total": len(full_inbox),
                 "seek_roles": _seek_role_summary(full_inbox),
+                "role_interest": role_interest,
+                "interested_total": interested_total,
                 "applications_total": Application.objects.filter(job__shop_owner=request.user).count(),
                 "shop_activity": shop_activity,
                 "matching_workers": matching_workers,

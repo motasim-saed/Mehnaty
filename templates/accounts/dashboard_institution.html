@@ -41,11 +41,13 @@
           </span>
         </div>
         <div class="list-card-meta">
-          <span class="chip">📥 {{ j.applications.count }} من {{ j.max_applicants }} تقديمات</span>
+          <span class="chip">📥 {{ j.applications.count }}{% if j.max_applicants %} من {{ j.max_applicants }}{% endif %} تقديمات</span>
           {% if j.is_applications_full %}
             <span class="chip red">⚠️ مغلقة تلقائياً لاكتمال الحد</span>
-          {% else %}
+          {% elif j.max_applicants %}
             <span class="chip blue">متبقي {{ j.remaining_applications_slots }} مقاعد</span>
+          {% else %}
+            <span class="chip blue">مفتوحة للتقديم — غير محدود</span>
           {% endif %}
         </div>
         <div class="list-card-actions">
@@ -69,30 +71,26 @@
   <a class="btn btn-primary btn-sm" href="{% url 'jobs:employer_applicants' %}">👥 المتقدمون على وظائفك ({{ applications_total|default:0 }})</a>
 </p>
 
-<h3 class="mt-15">تنبيهات طلبات التوظيف المباشرة ({{ seek_inbox_total|default:0 }})</h3>
-{% if seek_inbox_total %}
-  <div style="background: linear-gradient(135deg, #eff6ff, #e0f2fe); border: 1px solid #bae6fd; border-radius: 14px; padding: 1.1rem 1.25rem; display: flex; gap: 1rem; align-items: flex-start;">
-    <div style="font-size: 1.7rem; line-height: 1;">🔔</div>
-    <div>
-      <strong style="display: block; color: var(--slate-900); margin-bottom: .35rem; font-size: 1rem;">
-        يوجد {{ seek_inbox_total }} طلب توظيف مباشر جديد موجه لنوع مؤسستك
-      </strong>
-      <p style="margin: 0 0 .65rem; color: var(--slate-600); font-size: .88rem; line-height: 1.7;">
-        هناك باحثون عن عمل يطلبون وظائف في نوع مؤسستك. هذا التنبيه يعكس تفاعل المنصة ونمو عدد المستخدمين.
-      </p>
-      {% if seek_roles %}
-        <div style="display: flex; gap: .4rem; flex-wrap: wrap;">
-          {% for role in seek_roles %}
-            <span class="chip blue">{{ role.name }} · {{ role.count }}</span>
-          {% endfor %}
-        </div>
-      {% endif %}
-      <p style="margin: .65rem 0 0; color: var(--slate-500); font-size: .8rem;">
-        هذه الطلبات لا تُعد تقديمات على وظائفك المنشورة، ولا يتم عرض بيانات أصحابها.
-      </p>
-    </div>
+<h3 class="mt-15">تنبيهات الطلبات الجديدة وتفاعل المستخدمين ({{ seek_inbox_total|default:0 }})</h3>
+<div style="background: linear-gradient(135deg, #eff6ff, #e0f2fe); border: 1px solid #bae6fd; border-radius: 14px; padding: 1.1rem 1.25rem; display: flex; gap: 1rem; align-items: flex-start;">
+  <div style="font-size: 1.7rem; line-height: 1;">🔔</div>
+  <div>
+    <strong style="display: block; color: var(--slate-900); margin-bottom: .35rem; font-size: 1rem;">
+      يوجد {{ interested_total|default:0 }} مستخدم مسجل لديهم إحدى الوظائف الفرعية لنوع مؤسستك
+    </strong>
+    <p style="margin: 0 0 .65rem; color: var(--slate-600); font-size: .88rem; line-height: 1.7;">
+      يشمل المهنيين والأكاديميين المطابقين للوظائف الفرعية لنوع مؤسستك — وعدد طلبات التوظيف المباشرة الجديدة: {{ seek_inbox_total|default:0 }}. هذا التنبيه يعكس تفاعل المنصة ونمو عدد المستخدمين.
+    </p>
+    {% if role_interest %}
+      <div style="display: flex; gap: .4rem; flex-wrap: wrap;">
+        {% for role in role_interest %}
+          <span class="chip blue">{{ role.name }} · {{ role.count }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <p style="margin: .65rem 0 0; color: var(--slate-500); font-size: .8rem;">
+      تظهر الأعداد فقط دون أي بيانات شخصية، ولا تُعد تقديمات على وظائفك المنشورة.
+    </p>
   </div>
-{% else %}
-  <div class="empty"><div class="empty-icon">📭</div><p>لا توجد طلبات توظيف مباشرة جديدة حالياً.</p></div>
-{% endif %}
+</div>
 {% endblock %}

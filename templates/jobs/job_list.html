@@ -192,7 +192,7 @@
               {% if r.job.is_applications_full or r.job.status == 'suspended' %}
                 <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
               {% else %}
-                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }} من {{ r.job.max_applicants }} طلبات</span>
+                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }}{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
               {% endif %}
               {% if r.job.housing %}<span class="jl-tag">🏠 يشمل سكن</span>{% endif %}
               {% if r.job.meals %}<span class="jl-tag">🍽️ يشمل تغذية</span>{% endif %}
@@ -238,7 +238,7 @@
               {% if r.job.is_applications_full or r.job.status == 'suspended' %}
                 <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
               {% else %}
-                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }} من {{ r.job.max_applicants }} طلبات</span>
+                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }}{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
               {% endif %}
               <span class="jl-tag tag-locked">🔒 الراتب والدوام محجوبان</span>
             </div>

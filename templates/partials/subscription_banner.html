@@ -14,21 +14,31 @@
       {% elif subscription_info.state == 'subscribed' %}
         ✓ باقة نشطة
       {% elif subscription_info.state == 'trial' %}
-        {% if subscription_info.free_jobs_quota > 0 %}
-          {{ subscription_info.free_jobs_quota }} طلب متبقي
-        {% elif subscription_info.free_posts_quota > 0 %}
-          {{ subscription_info.free_posts_quota }} إعلان متبقي
+        {% if user.is_worker %}
+          {% if subscription_info.free_jobs_quota > 0 %}
+            {{ subscription_info.free_jobs_quota }} طلب توظيف متبقي
+          {% else %}
+            انتهت الطلبات المجانية
+          {% endif %}
         {% else %}
-          ✓ باقة تجريبية
+          {% if subscription_info.free_posts_quota > 0 %}
+            {{ subscription_info.free_posts_quota }} إعلان وظيفة متبقي
+          {% else %}
+            انتهت الإعلانات المجانية
+          {% endif %}
         {% endif %}
       {% elif subscription_info.state == 'free_mode' %}
         ✓ كل الخدمات مجانية
       {% else %}
-        لا يوجد اشتراك نشط
+        {% if user.is_worker %}
+          انتهت الطلبات المجانية — اشترك للمتابعة
+        {% else %}
+          انتهت الإعلانات المجانية — اشترك لنشر الوظائف
+        {% endif %}
       {% endif %}
     </span>
   </div>
-  <a href="{% url 'jobs:subscription_plans' %}">
+  <a href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
     {% if subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
   </a>
 </div>

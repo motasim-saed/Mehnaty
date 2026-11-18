@@ -100,6 +100,13 @@ def job_create(request):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك نشر طلبات حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
+    if not request.user.can_post_job():
+        messages.warning(
+            request,
+            "لقد استنفدت رصيدك من إعلانات الوظائف — يرجى تفعيل اشتراكك في إحدى باقات المنشآت لنشر وظائف جديدة."
+        )
+        return redirect("jobs:subscription_plans")
+
     if request.method == "POST":
         kind = request.POST.get("kind", JobForm.KIND_STAFF)
         form = JobForm(request.POST, user=request.user, kind=kind)
@@ -131,6 +138,7 @@ def job_create(request):
                         break
 
             job.save()
+            request.user.use_job_post_quota()
             messages.success(request, "تم نشر طلب الوظيفة — سيظهر الآن للعمال والأكاديميين المسجلين بنفس المهنة/التخصص فقط.")
             return redirect("jobs:job_list")
     else:

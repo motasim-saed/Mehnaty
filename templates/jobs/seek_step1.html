@@ -14,10 +14,10 @@
 
   {# ترويسة الصفحة #}
   <header class="seek-header-box">
-    <h1 class="seek-header-title">📤 أنشطة مستهدفة</h1>
-    <p class="seek-header-sub">اختر الأنشطة والمؤسسات التي تريد إيصال طلبك إليها</p>
+    <h1 class="seek-header-title">📤 طلب وظيفة مباشر</h1>
+    <p class="seek-header-sub">المحلات والمؤسسات التي لديها وظائف فرعية تناسب ملفك الشخصي — اختر الوظيفة والجهة.</p>
     {% if worker_terms %}
-      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">النوع {{ worker_terms|join:"، " }}</span>
+      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">تخصصاتك: {{ worker_terms|join:"، " }}</span>
     {% endif %}
   </header>
 
@@ -27,58 +27,73 @@
     {# شريط عداد الاختيارات المعلق #}
     <div class="seek-selection-bar" id="selectionStickyBar">
       <div class="seek-selection-text">
-        تم تحديد: <strong id="selectedTotalCount">0</strong> جهات مستهدفة
+        تم تحديد: <strong id="selectedTotalCount">0</strong> طلبات
       </div>
       <small style="color: var(--slate-500); font-size: 0.82rem;">
-        يصل طلبك تلقائياً لجميع المحلات والمنشآت المعتمدة في هذه الأنشطة
+        يُرسل طلبك مباشرة للجهة المحددة مع اسم الوظيفة المطابقة لملفك.
       </small>
     </div>
 
-    {# أنشطة مطابقة #}
-    {% if matched %}
+    {# المحلات المرتبطة بوظائف فرعية مطابقة لملف العامل #}
+    {% if shop_cards %}
       <h3 class="seek-section-heading">
-        <span>🏪 أنشطة مستهدفة</span>
-        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ matched|length }}</span>
+        <span>🏪 محلات لديها وظائف تناسبك</span>
+        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ shop_cards|length }} محل</span>
       </h3>
       <div class="seek-cards-grid">
-        {% for item in matched %}
-          <label class="seek-choice-card matched" for="act_{{ item.activity.pk }}">
-            <input type="checkbox" name="activity_ids" value="{{ item.activity.pk }}" 
-                   id="act_{{ item.activity.pk }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
-            <div class="choice-custom-checkbox">✓</div>
-            <div class="choice-icon">{{ item.activity.icon }}</div>
-            <div class="choice-content">
-              <h4 class="choice-name"><span class="choice-entity-label"> </span> {{ item.activity.name }}</h4>
-              <span class="choice-subrole-badge">  {{ item.matched_roles|join:"، " }}</span>
-            </div>
-          </label>
+        {% for entry in shop_cards %}
+          {% for role in entry.roles %}
+            <label class="seek-choice-card matched" for="shop_{{ entry.shop.pk }}_{{ role.pk }}">
+              <input type="checkbox" name="shop_role_pairs" value="{{ entry.shop.pk }}:{{ role.pk }}"
+                     id="shop_{{ entry.shop.pk }}_{{ role.pk }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+              <div class="choice-custom-checkbox">✓</div>
+              <div class="choice-icon">🏪</div>
+              <div class="choice-content">
+                <h4 class="choice-name">{{ entry.shop.shop_name }}</h4>
+                <span class="choice-subrole-badge">💼 {{ role.name }}</span>
+                <div style="font-size:.72rem;color:var(--slate-500);margin-top:.25rem;">
+                  📍 {{ entry.shop.user.city|default:"—" }}{% if entry.shop.address %} • {{ entry.shop.address|truncatechars:30 }}{% endif %}
+                </div>
+              </div>
+            </label>
+          {% endfor %}
         {% endfor %}
       </div>
     {% endif %}
 
-    {# مؤسسات مطابقة #}
-    {% if matched_inst %}
+    {# المؤسسات التعليمية المرتبطة بوظائف فرعية مطابقة لملف العامل #}
+    {% if institution_cards %}
       <h3 class="seek-section-heading">
-        <span>🏫 مؤسسات مستهدفة</span>
-        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ matched_inst|length }}</span>
+        <span>🏫 مؤسسات لديها وظائف تناسبك</span>
+        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ institution_cards|length }} مؤسسة</span>
       </h3>
       <div class="seek-cards-grid">
-        {% for item in matched_inst %}
-          <label class="seek-choice-card matched" for="inst_{{ item.institution_type.pk }}">
-            <input type="checkbox" name="institution_type_ids" value="{{ item.institution_type.pk }}" 
-                   id="inst_{{ item.institution_type.pk }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
-            <div class="choice-custom-checkbox">✓</div>
-            <div class="choice-icon">{{ item.institution_type.icon }}</div>
-            <div class="choice-content">
-              <h4 class="choice-name"><span class="choice-entity-label"> </span> {{ item.institution_type.name }}</h4>
-              <span class="choice-subrole-badge">  {{ item.matched_roles|join:"، " }}</span>
-            </div>
-          </label>
+        {% for entry in institution_cards %}
+          {% for role in entry.roles %}
+            <label class="seek-choice-card matched" for="inst_{{ entry.institution.pk }}_{{ role.pk }}">
+              <input type="checkbox" name="institution_role_pairs" value="{{ entry.institution.pk }}:{{ role.pk }}"
+                     id="inst_{{ entry.institution.pk }}_{{ role.pk }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+              <div class="choice-custom-checkbox">✓</div>
+              <div class="choice-icon">🏫</div>
+              <div class="choice-content">
+                <h4 class="choice-name">{{ entry.institution.institution_name }}</h4>
+                <span class="choice-subrole-badge">💼 {{ role.name }}</span>
+                <div style="font-size:.72rem;color:var(--slate-500);margin-top:.25rem;">
+                  📍 {{ entry.institution.user.city|default:"—" }}{% if entry.institution.address %} • {{ entry.institution.address|truncatechars:30 }}{% endif %}
+                </div>
+              </div>
+            </label>
+          {% endfor %}
         {% endfor %}
       </div>
     {% endif %}
 
-    {# تم حذف قسم الأنشطة الإضافية — يظهر فقط ما يطابق تخصص العامل #}
+    {% if employers_total == 0 %}
+      <div class="alert alert-warning" style="margin:1rem 0;padding:1rem 1.2rem;">
+        <span>⚠️</span>
+        <span style="font-size:.9rem;font-weight:700;">لا توجد حالياً محلات أو مؤسسات معتمدة لديها وظائف فرعية تناسب ملفك الشخصي. تأكد من اكتمال تخصصاتك/مهنك أو تواصل مع الدعم.</span>
+      </div>
+    {% endif %}
 
     {# فورم تفاصيل الطلب #}
     <section class="seek-form-container">
@@ -112,7 +127,7 @@
           <span>نشر الطلب للجهات المحددة</span>
           <span>←</span>
         </button>
-        <p style="text-align:center;font-size:.76rem;color:var(--slate-400);margin:.5rem 0 0;">لم تحدد جهة بعد — اختر نشاطاً أعلاه</p>
+        <p style="text-align:center;font-size:.76rem;color:var(--slate-400);margin:.5rem 0 0;">لم تحدد وظيفة بعد — اختر وظيفة أعلاه</p>
       {% else %}
         <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-submit-seek" style="text-decoration:none;">
           <span>🚀 اشترك لتفعيل النشر ←</span>
@@ -155,7 +170,7 @@
     const checked = document.querySelectorAll('.seek-checkbox:checked').length;
     if (checked === 0) {
       e.preventDefault();
-      alert('يرجى تحديد جهة أو نشاط واحد على الأقل قبل النشر.');
+      alert('يرجى تحديد وظيفة وجهة واحدة على الأقل قبل النشر.');
       return;
     }
   });

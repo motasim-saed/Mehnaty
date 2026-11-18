@@ -39,34 +39,82 @@ def seek_job_step1(request):
     has_quota = request.user.has_job_quota()
     subscription_info = request.user.get_subscription_details()
 
-    from .services import get_activities_for_worker, get_institution_types_for_worker
+    from .services import worker_academic_terms, worker_matching_role_ids, worker_profession_names
 
-    annotated = get_activities_for_worker(request.user)
-    matched = [a for a in annotated if a["is_matched"]]
-    others = [a for a in annotated if not a["is_matched"]]
-    inst_annotated = get_institution_types_for_worker(request.user)
-    matched_inst = [a for a in inst_annotated if a["is_matched"]]
-    others_inst = [a for a in inst_annotated if not a["is_matched"]]
+    worker_profile = getattr(request.user, "worker_profile", None)
+    user_city = (request.user.city or "").strip()
+    matching_role_ids = worker_matching_role_ids(worker_profile)
+
+    # المحلات المعتمدة المرتبطة بوظائف فرعية مطابقة لملف المستخدم فقط
+    shop_cards = []
+    if matching_role_ids:
+        shops = (
+            ShopProfile.objects.filter(
+                user__verification_status="verified",
+                roles__id__in=matching_role_ids,
+                roles__is_active=True,
+            )
+            .select_related("user", "activity")
+            .prefetch_related("roles")
+            .distinct()
+        )
+        for shop in shops:
+            roles = [r for r in shop.roles.all() if r.is_active and r.pk in matching_role_ids]
+            if not roles:
+                continue
+            shop_cards.append({"shop": shop, "roles": roles})
+        shop_cards.sort(
+            key=lambda entry: (
+                0 if user_city and (entry["shop"].user.city or "").strip() == user_city else 1,
+                entry["shop"].shop_name,
+            )
+        )
+
+    # المؤسسات التعليمية المعتمدة المرتبطة بوظائف فرعية مطابقة فقط
+    institution_cards = []
+    if matching_role_ids:
+        institutions = (
+            InstitutionProfile.objects.filter(
+                user__verification_status="verified",
+                roles__id__in=matching_role_ids,
+                roles__is_active=True,
+            )
+            .select_related("user", "institution_type")
+            .prefetch_related("roles")
+            .distinct()
+        )
+        for institution in institutions:
+            roles = [
+                r for r in institution.roles.all() if r.is_active and r.pk in matching_role_ids
+            ]
+            if not roles:
+                continue
+            institution_cards.append({"institution": institution, "roles": roles})
+        institution_cards.sort(
+            key=lambda entry: (
+                0
+                if user_city and (entry["institution"].user.city or "").strip() == user_city
+                else 1,
+                entry["institution"].institution_name,
+            )
+        )
+
     settings = PlatformSettings.get_settings()
     badge = request.user.get_subscription_badge()
     max_selections = settings.max_shop_selections
 
-    worker_profile = getattr(request.user, "worker_profile", None)
-    from .services import worker_academic_terms, worker_profession_names
     worker_terms = worker_profession_names(worker_profile) + worker_academic_terms(worker_profile)
 
     return render(request, "jobs/seek_step1.html", {
-        "matched": matched,
-        "others": others,
-        "activities": [a["activity"] for a in matched],
-        "matched_inst": matched_inst,
-        "others_inst": others_inst,
+        "shop_cards": shop_cards,
+        "institution_cards": institution_cards,
         "settings": settings,
         "max_selections": max_selections,
         "badge": badge,
         "worker_terms": worker_terms,
         "has_quota": has_quota,
         "subscription_info": subscription_info,
+        "employers_total": len(shop_cards) + len(institution_cards),
     })
 
 
@@ -107,6 +155,18 @@ def seek_job_submit(request):
     # أنواع المؤسسات المختارة
     selected_inst_type_ids = request.POST.getlist("institution_type_ids")
 
+    # أزواج (محل/مؤسسة : وظيفة فرعية) المختارة من الشاشة الجديدة
+    def _parse_pairs(field_name):
+        pairs = []
+        for raw in request.POST.getlist(field_name):
+            parts = str(raw).split(":", 1)
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                pairs.append((int(parts[0]), int(parts[1])))
+        return list(dict.fromkeys(pairs))
+
+    shop_role_pairs = _parse_pairs("shop_role_pairs")
+    institution_role_pairs = _parse_pairs("institution_role_pairs")
+
     # فحص الرصيد / الاشتراك
     if not request.user.has_job_quota():
         messages.warning(
@@ -118,7 +178,11 @@ def seek_job_submit(request):
     # فحص الحد الأقصى للاختيارات
     settings = PlatformSettings.get_settings()
     max_selections = settings.max_shop_selections
-    total_selections = len(selected_activity_ids) + len(selected_inst_type_ids)
+    unique_employers = {("shop", sid) for sid, _ in shop_role_pairs}
+    unique_employers.update(("inst", iid) for iid, _ in institution_role_pairs)
+    total_selections = (
+        len(selected_activity_ids) + len(selected_inst_type_ids) + len(unique_employers)
+    )
 
     if max_selections > 0 and total_selections > max_selections:
         messages.error(
@@ -127,38 +191,120 @@ def seek_job_submit(request):
         )
         return redirect("jobs:seek_step1")
 
-    # قصر الاختيارات على الأنشطة/الأنواع التي تطابق مهنة العامل حصراً
-    from .services import get_activities_for_worker, get_institution_types_for_worker, get_matched_role_ids
-    annotated = get_activities_for_worker(request.user)
-    matched_ids = {str(a["activity"].pk) for a in annotated if a["is_matched"]}
-    selected_activity_ids = [aid for aid in selected_activity_ids if str(aid) in matched_ids]
+    # التحقق من أن الجهات المختارة مفعّلة فعلاً (نسمح بالمطابقات وغير المطابقات
+    # حتى يستطيع الأكاديمي إيصال طلبه لأي مؤسسة/نشاط يراه مناسباً).
+    active_activity_ids = set(
+        ShopActivity.objects.filter(
+            pk__in=selected_activity_ids, is_active=True
+        ).values_list("pk", flat=True)
+    )
+    selected_activity_ids = [
+        aid for aid in selected_activity_ids if str(aid).isdigit() and int(aid) in active_activity_ids
+    ]
 
-    inst_annotated = get_institution_types_for_worker(request.user)
-    matched_inst_ids = {str(a["institution_type"].pk) for a in inst_annotated if a["is_matched"]}
-    selected_inst_type_ids = [aid for aid in selected_inst_type_ids if str(aid) in matched_inst_ids]
+    from accounts.models import InstitutionType
 
-    total_selections = len(selected_activity_ids) + len(selected_inst_type_ids)
+    active_inst_type_ids = set(
+        InstitutionType.objects.filter(
+            pk__in=selected_inst_type_ids, is_active=True
+        ).values_list("pk", flat=True)
+    )
+    selected_inst_type_ids = [
+        aid for aid in selected_inst_type_ids if str(aid).isdigit() and int(aid) in active_inst_type_ids
+    ]
+
+    total_selections = (
+        len(selected_activity_ids)
+        + len(selected_inst_type_ids)
+        + len(shop_role_pairs)
+        + len(institution_role_pairs)
+    )
     if total_selections == 0:
-        messages.error(request, "يرجى تحديد نشاط تجاري أو مؤسسة تعليمية يطابق مهنتك أو تخصصك.")
+        messages.error(request, "يرجى تحديد محل أو مؤسسة ووظيفة مناسبة واحدة على الأقل.")
         return redirect("jobs:seek_step1")
 
     worker_profile = getattr(request.user, "worker_profile", None)
+    from .services import (
+        get_matched_institution_role_ids,
+        get_matched_role_ids,
+        worker_matching_role_ids,
+    )
+
+    worker_role_ids = worker_matching_role_ids(worker_profile)
 
     created_count = 0
     activity_names = []
+
+    # المحلات المحددة: طلب مباشر لصاحب المحل بوظيفة مرتبطة به ومطابقة لملف المستخدم فقط
+    for shop_id, role_id in shop_role_pairs:
+        try:
+            shop = ShopProfile.objects.select_related("activity").get(
+                pk=shop_id, user__verification_status="verified"
+            )
+        except ShopProfile.DoesNotExist:
+            continue
+        if role_id not in worker_role_ids:
+            continue
+        role = shop.roles.filter(pk=role_id, is_active=True).first()
+        if role is None:
+            continue
+        try:
+            DirectJobSeekRequest.objects.create(
+                user=request.user,
+                activity=shop.activity,
+                activity_role=role,
+                target_shop=shop,
+                city=city or request.user.city or "",
+                qualification_or_skills=qualification,
+                notes=notes,
+                is_free_quota_used=not request.user.is_subscribed,
+            )
+            created_count += 1
+            activity_names.append(f"{shop.shop_name} — {role.name}")
+        except Exception:
+            logger.exception("تعذر إنشاء طلب وظيفة مباشر للمحل %s", shop_id)
+
+    # المؤسسات التعليمية المحددة: طلب مباشر للمؤسسة بوظيفة فرعية مطابقة فقط
+    for inst_id, role_id in institution_role_pairs:
+        try:
+            institution = InstitutionProfile.objects.select_related("institution_type").get(
+                pk=inst_id, user__verification_status="verified"
+            )
+        except InstitutionProfile.DoesNotExist:
+            continue
+        if role_id not in worker_role_ids:
+            continue
+        role = institution.roles.filter(pk=role_id, is_active=True).first()
+        if role is None:
+            continue
+        try:
+            DirectJobSeekRequest.objects.create(
+                user=request.user,
+                target_institution=institution,
+                target_institution_type=institution.institution_type,
+                activity_role=role,
+                city=city or request.user.city or "",
+                qualification_or_skills=qualification,
+                notes=notes,
+                is_free_quota_used=not request.user.is_subscribed,
+            )
+            created_count += 1
+            activity_names.append(f"{institution.institution_name} — {role.name}")
+        except Exception:
+            logger.exception("تعذر إنشاء طلب وظيفة مباشر للمؤسسة %s", inst_id)
     for act_id in selected_activity_ids:
         try:
             activity = ShopActivity.objects.get(pk=act_id, is_active=True)
             role_id = request.POST.get(f"role_id_{act_id}")
-            activity_role = None
-            if role_id:
-                activity_role = ActivityRole.objects.filter(pk=role_id, activity=activity, is_active=True).first()
-            if not activity_role and worker_profile:
+            activity_role = activity.all_active_roles().filter(pk=role_id).first() if role_id else None
+            if worker_profile is not None:
                 matched_role_ids = get_matched_role_ids(worker_profile, activity)
-                if matched_role_ids:
+                if not matched_role_ids:
+                    continue
+                if activity_role is None or activity_role.pk not in matched_role_ids:
                     activity_role = ActivityRole.objects.filter(pk=matched_role_ids[0]).first()
-            if not activity_role:
-                activity_role = activity.roles.filter(is_active=True).first()
+            elif activity_role is None:
+                activity_role = activity.all_active_roles().first()
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -180,11 +326,15 @@ def seek_job_submit(request):
             from accounts.models import InstitutionType
             inst_type = InstitutionType.objects.get(pk=it_id, is_active=True)
             role_id = request.POST.get(f"role_id_inst_{it_id}")
-            activity_role = None
-            if role_id:
-                activity_role = ActivityRole.objects.filter(pk=role_id, institution_type=inst_type, is_active=True).first()
-            if not activity_role:
-                activity_role = inst_type.roles.filter(is_active=True).first()
+            activity_role = inst_type.all_active_roles().filter(pk=role_id).first() if role_id else None
+            if worker_profile is not None:
+                matched_role_ids = get_matched_institution_role_ids(worker_profile, inst_type)
+                if not matched_role_ids:
+                    continue
+                if activity_role is None or activity_role.pk not in matched_role_ids:
+                    activity_role = ActivityRole.objects.filter(pk=matched_role_ids[0]).first()
+            elif activity_role is None:
+                activity_role = inst_type.all_active_roles().first()
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -202,8 +352,10 @@ def seek_job_submit(request):
             continue
 
     # خصم من الرصيد مرة واحدة للعملية كاملة
-    if created_count > 0:
-        request.user.use_job_quota()
+    if created_count == 0:
+        messages.error(request, "لم يتم إنشاء أي طلب — تأكد من اختيار وظيفة تناسب ملفك الشخصي.")
+        return redirect("jobs:seek_step1")
+    request.user.use_job_quota()
 
     messages.success(
         request,
@@ -237,7 +389,9 @@ def my_seek_requests(request):
     for r in reqs:
         target_city = r.city or user_city
         r.display_city = target_city
-        if r.activity_id:
+        if r.target_shop_id:
+            r.matching_shops = [r.target_shop]
+        elif r.activity_id:
             shop_qs = ShopProfile.objects.filter(
                 activity=r.activity,
                 user__verification_status="verified",
@@ -249,7 +403,9 @@ def my_seek_requests(request):
                 r.matching_shops = list(shop_qs)
         else:
             r.matching_shops = []
-        if getattr(r, "target_institution_type_id", None):
+        if r.target_institution_id:
+            r.matching_institutions = [r.target_institution]
+        elif getattr(r, "target_institution_type_id", None):
             from accounts.models import InstitutionProfile
             inst_qs = InstitutionProfile.objects.filter(
                 institution_type=r.target_institution_type,
@@ -284,10 +440,16 @@ def seek_inbox(request):
     sp = getattr(request.user, "shop_profile", None)
     ip = getattr(request.user, "institution_profile", None)
     roles = []
-    if sp and getattr(sp, "activity_id", None):
-        roles = [r.name for r in sp.activity.roles.filter(is_active=True)]
-    elif ip and getattr(ip, "institution_type_id", None):
-        roles = [r.name for r in ip.institution_type.roles.filter(is_active=True)]
+    if sp:
+        role_qs = sp.roles.filter(is_active=True)
+        if not role_qs.exists() and getattr(sp, "activity_id", None):
+            role_qs = sp.activity.all_active_roles()
+        roles = [r.name for r in role_qs]
+    elif ip:
+        role_qs = ip.roles.filter(is_active=True)
+        if not role_qs.exists() and getattr(ip, "institution_type_id", None):
+            role_qs = ip.institution_type.all_active_roles()
+        roles = [r.name for r in role_qs]
     has_roles = bool(roles)
     inbox = get_seek_inbox_for_employer(request.user) if has_roles else []
     if has_roles:
@@ -381,10 +543,13 @@ def subscription_plans(request):
 
 @login_required
 def api_get_roles(request, activity_id):
-    """API: جلب الوظائف الفرعية لنشاط معين (AJAX)."""
-    roles = ActivityRole.objects.filter(
-        activity_id=activity_id, is_active=True
-    ).values("id", "name", "icon", "is_academic", "description")
+    """API: جلب الوظائف الفرعية لنشاط معين (FK + M2M) (AJAX)."""
+    from accounts.models import ShopActivity
+
+    activity = ShopActivity.objects.filter(pk=activity_id).first()
+    if activity is None:
+        return JsonResponse([], safe=False)
+    roles = activity.all_active_roles().values("id", "name", "icon", "is_academic", "description")
     return JsonResponse(list(roles), safe=False)
 
 

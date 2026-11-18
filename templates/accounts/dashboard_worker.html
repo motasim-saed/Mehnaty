@@ -219,7 +219,7 @@
               {% if r.job.is_applications_full or r.job.status == 'suspended' %}
                 <span class="wdash-chip wdash-chip-locked">🔒 اكتمل العدد</span>
               {% else %}
-                <span class="wdash-chip">📥 {{ r.job.applications_count }}/{{ r.job.max_applicants }}</span>
+                <span class="wdash-chip">📥 {{ r.job.applications_count }}{% if r.job.max_applicants %}/{{ r.job.max_applicants }}{% endif %}</span>
               {% endif %}
             </div>
             {% if not has_quota %}
@@ -274,7 +274,7 @@
         {% for r in seek_reqs %}
           <div class="wdash-row-item">
             <div class="wdash-row-item-main">
-              <h4 class="wdash-row-item-title">{{ r.activity.icon }} {{ r.activity_role.name|default:r.activity.name }}</h4>
+              <h4 class="wdash-row-item-title">{{ r.activity.icon }} {% firstof r.activity_role.name r.activity.name "وظائف عامة" %}</h4>
               <p class="wdash-row-item-sub">📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"d/m/Y" }}</p>
             </div>
             <span class="wdash-status-pill {% if r.status == 'hired' %}status-hired{% elif r.status == 'pending' %}status-pending{% elif r.status == 'rejected' %}status-rejected{% else %}status-other{% endif %}">

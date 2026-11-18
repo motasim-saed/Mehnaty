@@ -19,8 +19,9 @@ def _badge(text, bg="#64748b"):
 class JobAdmin(admin.ModelAdmin):
     list_display = (
         "title", "shop_owner", "activity", "activity_role", "teaching_info",
-        "target_worker", "city", "salary_offer", "status_badge", "created_at",
+        "target_worker", "city", "salary_offer", "max_applicants", "status_badge", "created_at",
     )
+    list_editable = ("max_applicants",)
     list_filter = ("status", "activity", "activity_role__is_teaching", "target_worker", "city", "created_at")
     search_fields = ("title", "description", "shop_owner__username", "shop_owner__full_name", "city")
     date_hierarchy = "created_at"

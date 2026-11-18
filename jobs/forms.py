@@ -1,6 +1,7 @@
 from django import forms
+from django.db.models import Q
 
-from accounts.models import ActivityRole
+from accounts.models import ActivityRole, PlatformSettings
 
 from .models import Application, Job
 
@@ -48,16 +49,6 @@ class JobForm(forms.ModelForm):
         label="إلى *", widget=forms.TimeInput(attrs={"type": "time"}), required=False,
     )
 
-    max_applicants = forms.IntegerField(
-        label="الحد الأقصى للمتقدمين *",
-        min_value=1,
-        max_value=100,
-        initial=5,
-        required=False,
-        help_text="يتوقف استقبال الطلبات تلقائياً وتتحول الوظيفة لمعلقة عند اكتمال هذا العدد (الافتراضي 5).",
-        widget=forms.NumberInput(attrs={"min": 1, "max": 100, "placeholder": "5"}),
-    )
-
     class Meta:
         model = Job
         fields = [
@@ -73,7 +64,6 @@ class JobForm(forms.ModelForm):
             "housing",
             "meals",
             "salary_offer",
-            "max_applicants",
             "description",
             "notes",
         ]
@@ -98,15 +88,16 @@ class JobForm(forms.ModelForm):
     def __init__(self, *args, user=None, kind=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.shop_activity = None
+        self.owner_shop = None
+        self.owner_institution = None
         self.owner_institution_type = None
         self.teaching_map = {}
-        from accounts.models import PlatformSettings
-        try:
-            ps = PlatformSettings.get_settings()
-            if ps.default_max_job_applicants and "max_applicants" in self.fields and not self.instance.pk:
-                self.fields["max_applicants"].initial = ps.default_max_job_applicants
-        except Exception:
-            pass
+        # الحد الأقصى للمتقدمين تحدده الإدارة فقط — لا يظهر في فورم صاحب العمل
+        if not self.instance.pk:
+            try:
+                self.instance.max_applicants = PlatformSettings.get_settings().default_max_job_applicants
+            except Exception:
+                self.instance.max_applicants = 5
         # الزر المختار في شاشة المؤسسة: موظفين (افتراضي) أو معلمين
         self.kind = kind if kind in self.KIND_CHOICES else self.KIND_STAFF
         if user is not None and getattr(user, "is_authenticated", False):
@@ -114,6 +105,7 @@ class JobForm(forms.ModelForm):
                 shop = user.shop_profile
             except Exception:
                 shop = None
+            self.owner_shop = shop
             if shop is not None and getattr(shop, "activity_id", None):
                 self.shop_activity = shop.activity
             else:
@@ -121,33 +113,51 @@ class JobForm(forms.ModelForm):
                     institution = user.institution_profile
                 except Exception:
                     institution = None
+                self.owner_institution = institution
                 if institution is not None and getattr(institution, "institution_type_id", None):
                     self.owner_institution_type = institution.institution_type
         if self.shop_activity is not None:
-            roles = ActivityRole.objects.filter(
-                is_active=True, activity=self.shop_activity
-            ).select_related("activity")
+            roles = self.owner_shop.roles.filter(is_active=True).distinct().select_related(
+                "activity"
+            )
+            if not roles.exists():
+                roles = ActivityRole.objects.filter(is_active=True).filter(
+                    Q(activity=self.shop_activity) | Q(activities=self.shop_activity)
+                ).distinct().select_related("activity")
             self.fields["activity_role"].help_text = (
                 f"وظائف نشاطك ({self.shop_activity.name}) فقط — تصل لمن سجل نفس المهنة أو التخصص."
             )
         elif self.owner_institution_type is not None:
+            owner_q = (
+                Q(institution_type=self.owner_institution_type)
+                | Q(institution_types=self.owner_institution_type)
+            )
+            owner_institution_roles = None
+            if self.owner_institution is not None:
+                owner_institution_roles = self.owner_institution.roles.filter(is_active=True)
             if self.is_teacher_kind:
-                roles = ActivityRole.objects.filter(
-                    is_active=True,
-                    institution_type=self.owner_institution_type,
-                    is_teaching=True,
-                ).select_related("institution_type")
+                roles = (owner_institution_roles or ActivityRole.objects.none()).filter(
+                    is_teaching=True
+                ).distinct().select_related("institution_type")
+                if not roles.exists():
+                    roles = ActivityRole.objects.filter(
+                        is_active=True,
+                        is_teaching=True,
+                    ).filter(owner_q).distinct().select_related("institution_type")
                 self.fields["activity_role"].label = "المهمة التدريسية المطلوبة *"
                 self.fields["activity_role"].help_text = (
                     f"وظائف التدريس لنوع مؤسستك ({self.owner_institution_type.name}) —"
                     " حدد عدد الحصص ومدة الحصة."
                 )
             else:
-                roles = ActivityRole.objects.filter(
-                    is_active=True,
-                    institution_type=self.owner_institution_type,
-                    is_teaching=False,
-                ).select_related("institution_type")
+                roles = (owner_institution_roles or ActivityRole.objects.none()).filter(
+                    is_teaching=False
+                ).distinct().select_related("institution_type")
+                if not roles.exists():
+                    roles = ActivityRole.objects.filter(
+                        is_active=True,
+                        is_teaching=False,
+                    ).filter(owner_q).distinct().select_related("institution_type")
                 self.fields["activity_role"].label = "الموظف المطلوب *"
                 self.fields["activity_role"].help_text = (
                     f"وظائف التوظيف لنوع مؤسستك ({self.owner_institution_type.name}) —"
@@ -189,13 +199,24 @@ class JobForm(forms.ModelForm):
         role = cleaned.get("activity_role")
         if role:
             # الوظيفة يجب أن تنتمي لجهة صاحب العمل (نشاط محله أو نوع مؤسسته)
-            if self.shop_activity is not None and role.activity_id != self.shop_activity.id:
+            shop_role_allowed = bool(
+                self.owner_shop is not None
+                and self.owner_shop.roles.filter(pk=role.pk).exists()
+            )
+            if self.shop_activity is not None and not shop_role_allowed and not (
+                role.activity_id == self.shop_activity.id
+                or role.activities.filter(pk=self.shop_activity.id).exists()
+            ):
                 self.add_error(
                     "activity_role",
                     f"الوظيفة الفرعية يجب أن تنتمي لنشاط محلك ({self.shop_activity.name}) فقط.",
                 )
-            elif self.owner_institution_type is not None and (
-                role.institution_type_id != self.owner_institution_type.id
+            elif self.owner_institution_type is not None and not (
+                self.owner_institution is not None
+                and self.owner_institution.roles.filter(pk=role.pk).exists()
+            ) and not (
+                role.institution_type_id == self.owner_institution_type.id
+                or role.institution_types.filter(pk=self.owner_institution_type.id).exists()
             ):
                 self.add_error(
                     "activity_role",

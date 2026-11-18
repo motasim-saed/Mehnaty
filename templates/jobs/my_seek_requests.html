@@ -5,9 +5,6 @@
 
 <div class="msr-wrap">
 
-  {# بانر الاشتراك الموحد #}
-  {% include 'partials/subscription_banner.html' %}
-
   <!-- ترويسة الصفحة -->
   <div class="msr-page-head" style="margin-bottom: 1.4rem;">
     <h1 style="font-size: 1.5rem; font-weight: 900; color: var(--slate-900); margin: 0 0 .3rem;">📋 طلباتي الوظيفية</h1>
@@ -33,7 +30,13 @@
         <div class="msr-card">
           <div class="msr-card-top">
             <h2 class="msr-card-title">
-              {% if r.activity %}
+              {% if r.target_shop %}
+                🏪 <span>{{ r.target_shop.shop_name }}</span>
+                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
+              {% elif r.target_institution %}
+                🏫 <span>{{ r.target_institution.institution_name }}</span>
+                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
+              {% elif r.activity %}
                 {{ r.activity.icon|default:"🏢" }}
                 <span>{{ r.activity.name }}</span>
                 {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
@@ -169,7 +172,7 @@
               {% if a.job.is_applications_full or a.job.status == 'suspended' %}
                 <span class="msr-tag" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔒 اكتمل العدد ({{ a.job.applications_count }}/{{ a.job.max_applicants }})</span>
               {% else %}
-                <span class="msr-tag" style="background:#eff6ff;color:#1e40af;">📥 متقدمين: {{ a.job.applications_count }} من {{ a.job.max_applicants }}</span>
+                <span class="msr-tag" style="background:#eff6ff;color:#1e40af;">📥 متقدمين: {{ a.job.applications_count }}{% if a.job.max_applicants %} من {{ a.job.max_applicants }}{% endif %}</span>
               {% endif %}
               <span class="msr-tag" style="background:var(--slate-100);color:var(--slate-600);">الحالة: {{ a.job.effective_status_display }}</span>
             </div>
