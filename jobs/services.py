@@ -40,7 +40,7 @@ def normalize_ar(text):
     t = _TASHKEEL.sub("", t)
     t = _ALEF_RE.sub("ا", t)
     t = t.replace("ة", "ه").replace("ى", "ي").replace("ؤ", "و").replace("ئ", "ي")
-    t = _WSPACE_RE.sub("", t).strip()
+    t = _WSPACE_RE.sub(" ", t).strip()
     # إزالة "ال" التعريف من بداية كل كلمة لتحسين المطابقة (الطباخ == طباخ)
     words = []
     for w in t.split(" "):
@@ -560,7 +560,7 @@ def get_activities_for_worker(user):
         matched = []
         matched_roles_objs = []
         total = 0
-        for r in act.roles.all():
+        for r in act.active_roles():
             if not r.is_active:
                 continue
             total += 1
@@ -601,7 +601,7 @@ def get_institution_types_for_worker(user):
         matched = []
         matched_roles_objs = []
         total = 0
-        for r in it.roles.all():
+        for r in it.active_roles():
             if not r.is_active:
                 continue
             total += 1
@@ -629,7 +629,7 @@ def get_matched_role_ids(profile, activity):
     prep_terms = [_prep_term(t) for t in terms if t]
     prep_terms = [pt for pt in prep_terms if pt]
     matched = []
-    for r in activity.roles.filter(is_active=True):
+    for r in activity.active_roles():
         prep_r = _prep_role(r.name)
         if any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
             matched.append(r.pk)

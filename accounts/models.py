@@ -957,7 +957,10 @@ class ShopActivity(models.Model):
         return f"{self.icon} {self.name}".strip() if self.icon else self.name
 
     def active_roles(self):
-        return self.roles.filter(is_active=True)
+        from .models import ActivityRole
+        return ActivityRole.objects.filter(is_active=True).filter(
+            models.Q(activity=self) | models.Q(activities=self)
+        ).distinct()
 
 
 class ActivityRole(models.Model):
@@ -994,12 +997,6 @@ class ActivityRole(models.Model):
         blank=True,
         related_name="roles",
         verbose_name="نوع المؤسسة التعليمية التابع لها",
-    )
-    institution_types = models.ManyToManyField(
-        "InstitutionType",
-        blank=True,
-        related_name="roles_m2m",
-        verbose_name="أنواع المؤسسات (متعدد)",
     )
     name = models.CharField(max_length=150, verbose_name="اسم الوظيفة الفرعية")
     icon = models.CharField(max_length=20, blank=True, default="", verbose_name="أيقونة")
@@ -1110,7 +1107,10 @@ class InstitutionType(models.Model):
         return f"{self.icon} {self.name}".strip() if self.icon else self.name
 
     def active_roles(self):
-        return self.roles.filter(is_active=True)
+        from .models import ActivityRole
+        return ActivityRole.objects.filter(is_active=True).filter(
+            models.Q(institution_type=self) | models.Q(institution_types=self)
+        ).distinct()
 
 
 class WorkerProfile(models.Model):
