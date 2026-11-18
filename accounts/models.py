@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -98,9 +99,8 @@ class SubscriptionPlan(models.Model):
 
     class TargetRole(models.TextChoices):
         ALL = "all", "لجميع الفئات"
-        
-        WORKER = "worker", "  (مهنيين وأكاديميين)"
-        EMPLOYER = "employer", "  (محلات ومؤسسات)"
+        WORKER = "worker", "المهنيين والأكاديميين (الأفراد)"
+        EMPLOYER = "employer", "المحلات والمؤسسات (أصحاب العمل)"
 
     name = models.CharField(max_length=150, verbose_name="اسم الباقة")
     badge = models.CharField(max_length=50, blank=True, default="", verbose_name="شارة الباقة (مثلاً: الأكثر طلباً)")
@@ -114,17 +114,17 @@ class SubscriptionPlan(models.Model):
     job_requests_limit = models.PositiveIntegerField(
         default=10,
         verbose_name="حد طلبات الوظائف المتاحة (0 = غير محدود)",
-        help_text="كم طلب وظيفة مسموح للعامل تقديمه خلال فترة الباقة.",
+        help_text="كم طلب وظيفة مسموح للعامل تقديمه خلال فترة الباقة (خاص بالكوادر).",
     )
     job_posts_limit = models.PositiveIntegerField(
         default=5,
         verbose_name="حد نشر إعلانات الوظائف (0 = غير محدود)",
-        help_text="كم وظيفة يمكن لصاحب العمل نشرها خلال فترة الباقة.",
+        help_text="كم وظيفة يمكن لصاحب العمل نشرها خلال فترة الباقة (خاص بالمنشآت).",
     )
     applicant_unlocks_limit = models.PositiveIntegerField(
         default=20,
         verbose_name="حد فتح أرقام المتقدمين والاتصال بهم (0 = غير محدود)",
-        help_text="كم متقدم يمكن لصاحب العمل رؤية أرقام هواتفهم والتواصل معهم.",
+        help_text="كم متقدم يمكن لصاحب العمل رؤية أرقام هواتفهم والتواصل معهم (خاص بالمنشآت).",
     )
 
     features = models.TextField(
@@ -143,7 +143,7 @@ class SubscriptionPlan(models.Model):
 
     def __str__(self):
         price_str = "مجانية" if self.is_free or self.price == 0 else f"{self.price:g} ريال"
-        return f"{self.name} ({self.duration_days} يوم — {price_str})"
+        return f"{self.name} [{self.get_target_role_display()}] ({self.duration_days} يوم — {price_str})"
 
     def feature_list(self):
         if not self.features:
@@ -192,6 +192,14 @@ class UserSubscription(models.Model):
         if self.end_date < timezone.now():
             return 0
         return max(0, (self.end_date - timezone.now()).days + 1)
+
+    def clean(self):
+        super().clean()
+        if hasattr(self, "user") and hasattr(self, "plan") and self.user and self.plan:
+            if self.user.is_worker() and self.plan.target_role == SubscriptionPlan.TargetRole.EMPLOYER:
+                raise ValidationError({"plan": "هذه الباقة مخصصة لأصحاب المحلات والمؤسسات ولا يمكن تعيينها لكادر/مهني/أكاديمي."})
+            if self.user.is_employer() and self.plan.target_role == SubscriptionPlan.TargetRole.WORKER:
+                raise ValidationError({"plan": "هذه الباقة مخصصة للمهنيين والأكاديميين ولا يمكن تعيينها لصاحب محل أو مؤسسة."})
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -293,6 +301,29 @@ class User(AbstractUser):
         """صاحب عمل: محل أو مؤسسة تعليمية (كلاهما ينشر وظائف ويبحث عن عمال)."""
         return self.role in (self.Roles.SHOP_OWNER, self.Roles.INSTITUTION)
 
+    def clean(self):
+        super().clean()
+        # فصل وتصفير الأرصدة غير الخاصة بفئة المستخدم تماماً
+        if self.role == self.Roles.WORKER:
+            self.free_posts_quota = 0
+        elif self.role in (self.Roles.SHOP_OWNER, self.Roles.INSTITUTION):
+            self.free_jobs_quota = 0
+
+    def save(self, *args, **kwargs):
+        # فصل وتصفير الأرصدة غير الخاصة بالفئة قبل الحفظ
+        update_fields = kwargs.get("update_fields")
+        if self.role == self.Roles.WORKER:
+            if self.free_posts_quota != 0:
+                self.free_posts_quota = 0
+                if update_fields is not None and "free_posts_quota" not in update_fields:
+                    kwargs["update_fields"] = list(update_fields) + ["free_posts_quota"]
+        elif self.role in (self.Roles.SHOP_OWNER, self.Roles.INSTITUTION):
+            if self.free_jobs_quota != 0:
+                self.free_jobs_quota = 0
+                if update_fields is not None and "free_jobs_quota" not in update_fields:
+                    kwargs["update_fields"] = list(update_fields) + ["free_jobs_quota"]
+        super().save(*args, **kwargs)
+
     def is_verified(self):
         """هل الحساب موثّق ومعتمد من فريق الدعم؟"""
         return self.verification_status == self.VerificationStatus.VERIFIED or self.is_superuser
@@ -357,6 +388,8 @@ class User(AbstractUser):
         """فحص هل يحق للعامل طلب أو التقديم على وظيفة (وضع مجاني، اشتراك ساري، أو رصيد مجاني)."""
         if self.is_superuser or self.is_staff:
             return True
+        if not self.is_worker():
+            return False
         settings = PlatformSettings.get_settings()
         if settings.free_mode_enabled:
             return True
@@ -373,6 +406,8 @@ class User(AbstractUser):
         """خصم طلب واحد من الرصيد أو تسجيله في الاشتراك."""
         if self.is_superuser or self.is_staff:
             return True
+        if not self.is_worker():
+            return False
         settings = PlatformSettings.get_settings()
         if settings.free_mode_enabled:
             return True
@@ -393,6 +428,8 @@ class User(AbstractUser):
         """فحص هل يحق لصاحب العمل نشر وظيفة جديدة."""
         if self.is_superuser or self.is_staff:
             return True
+        if not self.is_employer():
+            return False
         settings = PlatformSettings.get_settings()
         if settings.free_mode_enabled:
             return True
@@ -409,6 +446,8 @@ class User(AbstractUser):
         """خصم إعلان وظيفة واحد من رصيد صاحب العمل."""
         if self.is_superuser or self.is_staff:
             return True
+        if not self.is_employer():
+            return False
         settings = PlatformSettings.get_settings()
         if settings.free_mode_enabled:
             return True
@@ -436,10 +475,10 @@ class User(AbstractUser):
             return True
         if self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
             return True
-        # الباقة التجريبية (الرصيد المجاني) تُعتبر اشتراكاً فعّالاً حتى نفاد الرصيد
-        if self.free_jobs_quota > 0 or self.free_posts_quota > 0:
-            return True
-        return False
+        # الباقة التجريبية (الرصيد المجاني) تُعتبر اشتراكاً فعّالاً حتى نفاد الرصيد المخصص للفئة
+        if self.is_worker():
+            return self.free_jobs_quota > 0
+        return self.free_posts_quota > 0
 
     def get_subscription_badge(self):
         """شارة الاشتراك لعرضها في لوحة التحكم."""
@@ -451,15 +490,19 @@ class User(AbstractUser):
             days = sub.remaining_days()
             plan_name = sub.plan.name if sub.plan else "اشتراك نشط"
             return {"text": f"{plan_name} ({days} يوم متبقي)", "class": "badge-pro", "is_active": True, "sub": sub}
-        if self.free_jobs_quota > 0:
-            return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح)", "class": "badge-trial", "is_active": True}
-        return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
+        if self.is_worker():
+            if self.free_jobs_quota > 0:
+                return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح)", "class": "badge-trial", "is_active": True}
+            return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
+        else:
+            if self.free_posts_quota > 0:
+                return {"text": f"رصيد إعلانات مجاني ({self.free_posts_quota} متاح)", "class": "badge-trial", "is_active": True}
+            return {"text": "انتهت الإعلانات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
 
     def get_subscription_details(self):
         """تفاصيل شاملة ومفصلة للاشتراك لعرضها في أعلى الشاشة وصفحة الباقات.
 
-        تعتمد الحالة دائماً على سجل الاشتراك الفعلي (وليس على حقل is_subscribed وحده)
-        حتى لا تظهر بطاقة «غير مشترك» لحساب يمتلك باقة نشطة.
+        تعتمد الحالة دائماً على سجل الاشتراك الفعلي وفئة المستخدم، ومفصولة تماماً بين الكوادر والمنشآت.
         """
         settings = PlatformSettings.get_settings()
         now = timezone.now()
@@ -471,9 +514,23 @@ class User(AbstractUser):
             and (self.subscription_expires_at is None or self.subscription_expires_at >= now)
         )
         has_package = sub is not None or legacy_package
+
+        if self.is_worker():
+            has_role_trial = self.free_jobs_quota > 0
+            role_type_label = "حساب كادر / باحث عن عمل"
+        elif self.is_shop_owner():
+            has_role_trial = self.free_posts_quota > 0
+            role_type_label = "حساب صاحب محل"
+        elif self.is_institution():
+            has_role_trial = self.free_posts_quota > 0
+            role_type_label = "حساب مؤسسة"
+        else:
+            has_role_trial = (self.free_jobs_quota > 0 or self.free_posts_quota > 0)
+            role_type_label = "حساب مستخدم"
+
         is_trial = bool(
             self.free_trial_expires_at and self.free_trial_expires_at >= now
-        ) or (not has_package and (self.free_jobs_quota > 0 or self.free_posts_quota > 0))
+        ) or (not has_package and has_role_trial)
 
         is_active = is_free_mode or has_package or is_trial
         account_type = "حساب مجاني"
@@ -511,13 +568,29 @@ class User(AbstractUser):
                 remaining_days = max(0, (expires_at - now).days + 1)
         else:
             account_type = "حساب مجاني"
-            plan_name = "حساب مجاني"
+            if self.is_worker():
+                plan_name = "انتهت الطلبات المجانية"
+            else:
+                plan_name = "انتهت الإعلانات المجانية"
             status_badge = "badge-expired"
             state = "free"
 
-        has_quota = is_free_mode or has_package or (self.free_jobs_quota > 0) or (self.free_posts_quota > 0)
-        # الباقة التجريبية تُعتبر اشتراكاً: تفتح التفاصيل وتُخفي بطاقات الترقية
+        has_quota = is_free_mode or has_package or has_role_trial
         has_directory_access = bool(self.is_superuser or self.is_staff or is_active)
+
+        # حساب الرصيد المتبقي بدقة للاشتراك النشط
+        plan_job_requests_remaining = None
+        plan_job_posts_remaining = None
+        if sub and sub.plan:
+            if sub.plan.job_requests_limit > 0:
+                plan_job_requests_remaining = max(0, sub.plan.job_requests_limit - sub.job_requests_used)
+            else:
+                plan_job_requests_remaining = "unlimited"
+
+            if sub.plan.job_posts_limit > 0:
+                plan_job_posts_remaining = max(0, sub.plan.job_posts_limit - sub.job_posts_used)
+            else:
+                plan_job_posts_remaining = "unlimited"
 
         return {
             "is_active": is_active,
@@ -529,12 +602,15 @@ class User(AbstractUser):
             "state": state,
             "account_type": account_type,
             "plan_name": plan_name,
+            "role_type_label": role_type_label,
             "status_badge": status_badge,
             "expires_at": expires_at,
             "remaining_days": remaining_days,
             "sub": sub,
-            "free_jobs_quota": self.free_jobs_quota,
-            "free_posts_quota": self.free_posts_quota,
+            "free_jobs_quota": self.free_jobs_quota if self.is_worker() else 0,
+            "free_posts_quota": self.free_posts_quota if self.is_employer() else 0,
+            "plan_job_requests_remaining": plan_job_requests_remaining,
+            "plan_job_posts_remaining": plan_job_posts_remaining,
         }
 
     def get_role_display(self):

@@ -128,6 +128,8 @@ def _register_worker(request, worker_type_fixed):
                 with transaction.atomic():
                     user = form.save(commit=False)
                     user.role = User.Roles.WORKER
+                    user.free_jobs_quota = 1
+                    user.free_posts_quota = 0
                     # اسم المستخدم يُولّد تلقائياً من رقم الهاتف (أرقام فقط)
                     user.username = username_digits
                     user.full_name = cd.get("full_name", "")
@@ -430,6 +432,8 @@ def register_shop(request):
                     user = User(
                         username=username_digits,
                         role=User.Roles.SHOP_OWNER,
+                        free_jobs_quota=0,
+                        free_posts_quota=3,
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
@@ -488,6 +492,8 @@ def register_institution(request):
                     user = User(
                         username=username_digits,
                         role=User.Roles.INSTITUTION,
+                        free_jobs_quota=0,
+                        free_posts_quota=3,
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
