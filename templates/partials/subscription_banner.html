@@ -18,13 +18,11 @@
           {% if subscription_info.free_jobs_quota > 0 %}
             {{ subscription_info.free_jobs_quota }} طلب توظيف متبقي
           {% else %}
-            انتهت الطلبات المجانية
           {% endif %}
         {% else %}
           {% if subscription_info.free_posts_quota > 0 %}
             {{ subscription_info.free_posts_quota }} إعلان وظيفة متبقي
           {% else %}
-            انتهت الإعلانات المجانية
           {% endif %}
         {% endif %}
       {% elif subscription_info.state == 'free_mode' %}
