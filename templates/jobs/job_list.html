@@ -146,14 +146,6 @@
 
 <div class="jl-wrap">
 
-  <!-- تنبيه بلا اشتراك -->
-  {% if not full_access and matched_count > 0 %}
-    <div class="jl-paywall-notice">
-      <span>🔒 يوجد <strong>{{ matched_count }}</strong> وظيفة لتخصصك — اشترك لعرض التفاصيل الكاملة والتقديم</span>
-      <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-subscribe-yellow">🌟 اشترك الآن ←</a>
-    </div>
-  {% endif %}
-
   <!-- شريط عنوان + عدد -->
   <div class="jl-stats-bar">
     <h1 class="jl-stats-title">

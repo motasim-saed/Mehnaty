@@ -268,7 +268,7 @@
     <div class="wdash-panel">
       <div class="wdash-panel-head">
         <h3 class="wdash-panel-title">📢 طلباتي المتاحة</h3>
-        <a href="{% url 'jobs:my_seek_requests' %}" class="wdash-sec-link">الكل ({{ seek_total }}) ←</a>
+        <a href="{% url 'jobs:my_seek_requests' %}?tab=seek" class="wdash-sec-link">الكل ({{ seek_total }}) ←</a>
       </div>
       {% if seek_reqs %}
         {% for r in seek_reqs %}
@@ -293,7 +293,7 @@
     <div class="wdash-panel">
       <div class="wdash-panel-head">
         <h3 class="wdash-panel-title">📑 تقديماتي على الوظائف</h3>
-        <a href="{% url 'jobs:my_seek_requests' %}" class="wdash-sec-link">الكل ({{ apps_total }}) ←</a>
+        <a href="{% url 'jobs:my_seek_requests' %}?tab=apps" class="wdash-sec-link">الكل ({{ apps_total }}) ←</a>
       </div>
       {% if my_apps %}
         {% for a in my_apps %}
