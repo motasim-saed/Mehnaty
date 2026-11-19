@@ -1,14 +1,9 @@
 from django.db import migrations
 
 
-class Migration(migrations.Migration):
-    dependencies = [
-        ("accounts", "0025_academicworkersubscription_craftworkersubscription_and_more"),
-    ]
-
-    operations = [
-        migrations.RunSQL(
-            sql="""
+def enable_rls(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("""
             DO $$
             DECLARE r record;
             BEGIN
@@ -16,7 +11,14 @@ class Migration(migrations.Migration):
                 EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', r.tablename);
               END LOOP;
             END $$;
-            """,
-            reverse_sql=migrations.RunSQL.noop,
-        ),
+        """)
+
+
+class Migration(migrations.Migration):
+    dependencies = [
+        ("accounts", "0025_academicworkersubscription_craftworkersubscription_and_more"),
+    ]
+
+    operations = [
+        migrations.RunPython(enable_rls, migrations.RunPython.noop),
     ]

@@ -2,197 +2,291 @@
 {% block title %}طلباتي الوظيفية — مِهنَتي{% endblock %}
 
 {% block content %}
+<style>
+.msr-wrap { max-width: 1100px; margin: 0 auto; padding-bottom: 3rem; }
+.msr-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--slate-200); padding-bottom: 0; }
+.msr-tab { padding: 0.65rem 1.3rem; font-size: 0.9rem; font-weight: 700; color: var(--slate-500); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; transition: all 0.2s; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 0.4rem; }
+.msr-tab:hover { color: var(--primary); background: var(--slate-50); }
+.msr-tab.active { color: var(--primary); border-bottom-color: var(--primary); background: #eff6ff; }
+.msr-tab-count { font-size: 0.72rem; font-weight: 800; background: var(--primary); color: #fff; padding: 0.1rem 0.5rem; border-radius: 99px; }
+.msr-tab.active .msr-tab-count { background: #1d4ed8; }
+.msr-panel { display: none; }
+.msr-panel.active { display: block; }
+.msr-groups-list { display: flex; flex-direction: column; gap: 1.2rem; }
+.msr-group-card {
+  background: #ffffff;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 20px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  transition: all 0.22s ease;
+}
+.msr-group-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08);
+}
+.msr-group-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--slate-100);
+  flex-wrap: wrap;
+}
+.msr-group-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.msr-group-track-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 0.35rem 0.85rem;
+  border-radius: 10px;
+}
+.msr-group-track-badge.prof {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.msr-group-track-badge.academic {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.msr-group-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.8rem;
+}
+.msr-group-card-body {
+  padding-top: 1rem;
+}
+.msr-group-reach-banner {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border: 1.5px solid #86efac;
+  border-radius: 16px;
+  padding: 1.1rem 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.msr-reach-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  flex-shrink: 0;
+}
+.msr-reach-text {
+  flex: 1;
+}
+.msr-reach-main {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #14532d;
+  margin-bottom: 0.35rem;
+  line-height: 1.4;
+}
+.msr-reach-main strong {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #16a34a;
+}
+.msr-reach-breakdown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: #15803d;
+  font-weight: 700;
+}
+.reach-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #ffffff;
+  padding: 0.2rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #bbf7d0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+.reach-sep {
+  color: #86efac;
+}
+.msr-group-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.msr-group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  color: var(--slate-700);
+  padding: 0.3rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.msr-group-contacts {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.msr-status { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; padding: 0.3rem 0.8rem; border-radius: 99px; white-space: nowrap; }
+.msr-status.pending { background: #fef3c7; color: #92400e; }
+.msr-status.contacted { background: #dbeafe; color: #1d4ed8; }
+.msr-status.hired { background: #dcfce7; color: #15803d; }
+.msr-status.closed { background: #f3f4f6; color: #6b7280; }
+.app-status.pending { background: #fef3c7; color: #92400e; }
+.app-status.accepted { background: #dcfce7; color: #15803d; }
+.app-status.rejected { background: #fee2e2; color: #b91c1c; }
+.app-card { background: #fff; border: 1.5px solid var(--slate-200); border-radius: 18px; padding: 1.3rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,.03); transition: all 0.2s; }
+.app-card:hover { border-color: #93c5fd; box-shadow: 0 6px 18px rgba(37,99,235,.08); }
+.app-card-main { flex: 1; min-width: 220px; }
+.app-card-title { font-size: 1rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.3rem; }
+.app-card-title a { color: inherit; text-decoration: none; }
+.app-card-title a:hover { color: var(--primary); }
+.app-card-employer { font-size: 0.84rem; color: var(--slate-600); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+.app-card-date { font-size: 0.76rem; color: var(--slate-400); }
+.app-card-status { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; flex-shrink: 0; }
+.msr-empty { text-align: center; padding: 3.5rem 1rem; background: #fff; border-radius: 20px; border: 1.5px dashed var(--slate-200); }
+.msr-empty-icon { font-size: 3.5rem; margin-bottom: 1rem; }
+.msr-empty h3 { font-size: 1.15rem; font-weight: 800; color: var(--slate-800); margin: 0 0 0.5rem; }
+.msr-empty p { color: var(--slate-500); font-size: 0.88rem; margin: 0 0 1.5rem; }
+.msr-empty-actions { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; }
+.btn-msr-primary { display: inline-flex; align-items: center; gap: 0.4rem; background: linear-gradient(135deg,#1e3a8a,#2563eb); color: #fff!important; font-weight: 800; font-size: 0.9rem; padding: 0.7rem 1.4rem; border-radius: 12px; text-decoration: none; transition: all 0.2s; box-shadow: 0 4px 12px rgba(37,99,235,.22); }
+.btn-msr-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+</style>
 
 <div class="msr-wrap">
 
   <!-- ترويسة الصفحة -->
   <div class="msr-page-head" style="margin-bottom: 1.4rem;">
     <h1 style="font-size: 1.5rem; font-weight: 900; color: var(--slate-900); margin: 0 0 .3rem;">📋 طلباتي الوظيفية</h1>
-    <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">طلبات متاحة للجهات المطابقة (ليست تقديمات مباشرة) وتقديماتك على الوظائف</p>
+    <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">متابعة حالة طلباتك المتاحة للجهات وتقديماتك على إعلانات الوظائف</p>
   </div>
 
   <!-- ③ Tabs -->
   <div class="msr-tabs">
-    <button class="msr-tab active" onclick="switchTab('seek', this)">
+    <button class="msr-tab {% if active_tab != 'apps' %}active{% endif %}" onclick="switchTab('seek', this)">
       📢 طلبات متاحة
-      <span class="msr-tab-count">{{ reqs|length }}</span>
+      <span class="msr-tab-count">{{ seek_cards|length }}</span>
     </button>
-    <button class="msr-tab" onclick="switchTab('apps', this)">
+    <button class="msr-tab {% if active_tab == 'apps' %}active{% endif %}" onclick="switchTab('apps', this)">
       📨 تقديماتي على الوظائف
       <span class="msr-tab-count">{{ apps|length }}</span>
     </button>
   </div>
 
-  <div class="msr-notice">
-    <span class="msr-notice-icon">ℹ️</span>
-    <div>
-      <strong>هذه ليست طلبات مباشرة.</strong>
-      هي طلبات متاحة للجهات المطابقة حسب المهنة أو التخصص، ويمكن لأصحاب العمل الاطلاع عليها مباشرة.
-      لا نعرض أسماء المحلات أو المؤسسات هنا، بل الفئة فقط للحفاظ على الخصوصية.
-    </div>
-  </div>
-
-  {% if seek_summary %}
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem;">
-      <h2 style="font-size:1rem;font-weight:900;color:var(--slate-900);margin:0;">📊 ملخص حسب المهنة / التخصص</h2>
-      <span style="font-size:.76rem;color:var(--slate-500);font-weight:600;">عدد الوظائف الفرعية المتاحة والجهات التي وصلها طلبك</span>
-    </div>
-    <div class="msr-summary-grid">
-      {% for s in seek_summary %}
-        <div class="msr-summary-card">
-          <div class="msr-summary-head">
-            <span class="msr-summary-icon">{% if s.track == 'academic' %}🎓{% else %}💼{% endif %}</span>
-            <div>
-              <h3 class="msr-summary-title">{{ s.term }}</h3>
-              <span class="msr-summary-sub">{{ s.track_label }}</span>
+  <!-- ④ Panel: الطلبات المتاحة (موجزة ومجمعة حسب المهنة أو التخصص) -->
+  <div class="msr-panel {% if active_tab != 'apps' %}active{% endif %}" id="panel-seek">
+    {% if seek_cards %}
+      <div class="msr-groups-list">
+        {% for g in seek_cards %}
+          <div class="msr-group-card">
+            <div class="msr-group-card-header">
+              <div class="msr-group-title-wrap">
+                <span class="msr-group-track-badge {% if g.track == 'academic' %}academic{% else %}prof{% endif %}">
+                  {{ g.track_icon }} {{ g.track_label }}: <strong>{{ g.term }}</strong>
+                </span>
+                <span class="msr-status {{ g.status }}">{{ g.status_display }}</span>
+              </div>
+              <div class="msr-group-header-meta">
+                <span class="msr-card-date">📅 {{ g.created_at|date:"Y/m/d" }}</span>
+                {% if g.expires_at %}
+                  <span class="msr-card-date" style="color:#b45309;font-weight:700;">⏳ ينتهي بعد {{ g.days_remaining }} يوم</span>
+                {% endif %}
+              </div>
             </div>
-          </div>
-          <div class="msr-summary-stats">
-            <div><strong>{{ s.roles_count }}</strong><span>وظيفة فرعية متاحة</span></div>
-            <div><strong>{{ s.recipients }}</strong><span>جهة وصلها طلبك</span></div>
-          </div>
-          {% if s.shops_count or s.institutions_count %}
-            <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem;font-size:.72rem;color:var(--slate-500);font-weight:700;">
-              <span>🏪 {{ s.shops_count }} محل</span>
-              <span>•</span>
-              <span>🏫 {{ s.institutions_count }} مؤسسة</span>
-              <span>•</span>
-              <span>📢 {{ s.requests }} طلب</span>
-            </div>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
 
-  {% if seek_shops or seek_institutions %}
-    <div class="msr-entities-block">
-      <div class="msr-entities-head">
-        <div>
-          <h3>الجهات المتاحة</h3>
-          <p>بطاقة واحدة لكل جهة، بدون أسماء وبدون تكرار.</p>
-        </div>
-        <span class="msr-tab-count">{{ seek_entities_total }}</span>
-      </div>
-
-      {% if seek_shops %}
-        <div class="msr-entities-group">
-          <h4 class="msr-entities-title">🏪 المحلات المتاحة <span>{{ seek_shops|length }}</span></h4>
-          <div class="msr-entities-grid">
-            {% for c in seek_shops %}
-              <div class="msr-entity-card">
-                <span class="msr-entity-ico">{{ c.icon }}</span>
-                <div class="msr-entity-main">
-                  <strong>{{ c.label }}</strong>
-                  <small>{% if c.city %}📍 {{ c.city }}{% else %}فئة متاحة{% endif %}{% if c.requests > 1 %} • {{ c.requests }} طلبات{% endif %}</small>
+            <div class="msr-group-card-body">
+              {# إشعار الوصول المختصر والبارز المطلوب #}
+              <div class="msr-group-reach-banner">
+                <span class="msr-reach-icon">📢</span>
+                <div class="msr-reach-text">
+                  {% if g.total_recipients > 0 %}
+                    <div class="msr-reach-main">
+                      تم وصول طلبك إلى عدد <strong>{{ g.total_recipients }}</strong> من المحلات والمؤسسات
+                    </div>
+                    <div class="msr-reach-breakdown">
+                      {% if g.shops_count > 0 %}
+                        <span class="reach-item">🏪 <strong>{{ g.shops_count }}</strong> {% if g.shops_count == 1 %}محل تجاري{% elif g.shops_count == 2 %}محلين تجاريين{% else %}محلات تجارية{% endif %}</span>
+                      {% endif %}
+                      {% if g.shops_count > 0 and g.institutions_count > 0 %}
+                        <span class="reach-sep">•</span>
+                      {% endif %}
+                      {% if g.institutions_count > 0 %}
+                        <span class="reach-item">🏫 <strong>{{ g.institutions_count }}</strong> {% if g.institutions_count == 1 %}مؤسسة تعليمية{% elif g.institutions_count == 2 %}مؤسستين تعليميتين{% else %}مؤسسات تعليمية{% endif %}</span>
+                      {% endif %}
+                    </div>
+                  {% else %}
+                    <div class="msr-reach-main">
+                      طلبك نشط ومعتمد — بانتظار توفر جهات مطابقة في مدينتك
+                    </div>
+                    <div class="msr-reach-breakdown" style="color:var(--slate-500);font-weight:600;">
+                      يصل طلبك تلقائياً وبشكل فوري لأي محل أو مؤسسة تطابق {{ g.track_label }}ك فور تسجيلهم.
+                    </div>
+                  {% endif %}
                 </div>
               </div>
-            {% endfor %}
-          </div>
-        </div>
-      {% endif %}
 
-      {% if seek_institutions %}
-        <div class="msr-entities-group">
-          <h4 class="msr-entities-title">🏫 المؤسسات المتاحة <span>{{ seek_institutions|length }}</span></h4>
-          <div class="msr-entities-grid">
-            {% for c in seek_institutions %}
-              <div class="msr-entity-card">
-                <span class="msr-entity-ico">{{ c.icon }}</span>
-                <div class="msr-entity-main">
-                  <strong>{{ c.label }}</strong>
-                  <small>{% if c.city %}📍 {{ c.city }}{% else %}فئة متاحة{% endif %}{% if c.requests > 1 %} • {{ c.requests }} طلبات{% endif %}</small>
-                </div>
+              {# معلومات إضافية مختصرة ومفيدة #}
+              <div class="msr-group-meta-row">
+                {% if g.roles_display %}
+                  <span class="msr-group-pill">💼 الوظائف: {{ g.roles_display }}</span>
+                {% endif %}
+                {% if g.cities_display %}
+                  <span class="msr-group-pill">📍 المدينة: {{ g.cities_display }}</span>
+                {% endif %}
               </div>
-            {% endfor %}
-          </div>
-        </div>
-      {% endif %}
-    </div>
-  {% endif %}
 
-  <!-- ④ Panel: الطلبات المتاحة -->
-  <div class="msr-panel active" id="panel-seek">
-    {% if reqs %}
-      {% for r in reqs %}
-        <div class="msr-card">
-          <div class="msr-card-top">
-            <h2 class="msr-card-title">
-              <span class="msr-cat-badge">{{ r.category_icon }} {{ r.category_label }}</span>
-              <span style="color:var(--slate-400);font-weight:400">←</span>
-              <span style="{% if r.seek_track == 'academic' %}color:#1e40af;{% else %}color:#9a3412;{% endif %}">
-                {{ r.track_label }}: {{ r.matched_term_display|default:"—" }}
-              </span>
-            </h2>
-            <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
-              <span class="msr-status {{ r.status }}">
-                {% if r.status == 'pending' %}⏳ قيد المعالجة
-                {% elif r.status == 'contacted' %}📞 تم التواصل
-                {% elif r.status == 'hired' %}✅ تم القبول والتوظيف
-                {% elif r.status == 'closed' %}❌ مغلق
-                {% else %}{{ r.get_status_display }}{% endif %}
-              </span>
-              <span class="msr-card-date">{{ r.created_at|date:"Y/m/d" }}</span>
-              {% if r.expires_at %}
-                <span class="msr-card-date" style="color:#b45309;">⏳ ينتهي {{ r.expires_at|date:"Y/m/d" }} ({{ r.days_remaining }} يوم)</span>
+              {# جهات التواصل في حال تواصل صاحب عمل أو تم التوظيف #}
+              {% if g.contacts %}
+                <div class="msr-group-contacts">
+                  {% for c in g.contacts %}
+                    <div class="msr-employer-contact {% if c.is_hired %}hired{% endif %}">
+                      <span class="msr-employer-contact-icon">{{ c.icon }}</span>
+                      <div>
+                        <div class="msr-employer-contact-text">
+                          {% if c.is_hired %}✅ تم قبولك وتوظيفك في:{% else %}📞 تواصل معك صاحب العمل:{% endif %}
+                          {{ c.name }}
+                        </div>
+                        {% if c.city %}
+                          <div class="msr-employer-contact-sub">📍 {{ c.city }}</div>
+                        {% endif %}
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
               {% endif %}
             </div>
           </div>
-
-          <!-- تفاصيل الطلب: فئة فقط بدون اسم الجهة -->
-          <div class="msr-tags">
-            {% if r.city %}<span class="msr-tag">📍 {{ r.city }}</span>{% endif %}
-            <span class="msr-tag" style="background:#eff6ff;color:#1d4ed8;font-weight:700;">📊 العدد: {{ r.recipient_count }} جهة</span>
-            {% if r.qualification_or_skills %}<span class="msr-tag">🎓 {{ r.qualification_or_skills }}</span>{% endif %}
-          </div>
-
-          {% if r.notes %}
-            <p style="font-size:.84rem;color:var(--slate-600);margin:0 0 .8rem;padding:.6rem .8rem;background:var(--slate-50);border-radius:8px;border-right:3px solid #93c5fd;">{{ r.notes }}</p>
-          {% endif %}
-
-          {% if r.status == 'pending' and not r.recipient_count %}
-            <p style="font-size:.8rem;color:var(--slate-400);margin:.6rem 0 0;font-style:italic">
-              ⏳ يصل طلبك تلقائياً لأي جهة جديدة تسجل في هذه الفئة بمدينتك فور اعتمادها.
-            </p>
-          {% endif %}
-
-          <!-- لا تُكشف هوية الجهة إلا بعد أن تتواصل معك فعلياً -->
-          {% if r.status == 'contacted' or r.status == 'hired' %}
-            {% if r.target_shop %}
-              <div class="msr-employer-contact">
-                <span class="msr-employer-contact-icon">🏪</span>
-                <div>
-                  <div class="msr-employer-contact-text">
-                    {% if r.status == 'hired' %}✅ تم قبولك وتوظيفك في{% else %}📞 تواصل معك{% endif %}
-                    {{ r.target_shop.shop_name }}
-                  </div>
-                  {% if r.target_shop.user.city %}
-                    <div class="msr-employer-contact-sub">📍 {{ r.target_shop.user.city }}</div>
-                  {% endif %}
-                </div>
-              </div>
-            {% elif r.target_institution %}
-              <div class="msr-employer-contact">
-                <span class="msr-employer-contact-icon">🏫</span>
-                <div>
-                  <div class="msr-employer-contact-text">
-                    {% if r.status == 'hired' %}✅ تم قبولك في{% else %}📞 تواصل معك{% endif %}
-                    {{ r.target_institution.institution_name }}
-                  </div>
-                  {% if r.target_institution.user.city %}
-                    <div class="msr-employer-contact-sub">📍 {{ r.target_institution.user.city }}</div>
-                  {% endif %}
-                </div>
-              </div>
-            {% endif %}
-          {% endif %}
-        </div>
-      {% endfor %}
+        {% endfor %}
+      </div>
     {% else %}
       <div class="msr-empty">
         <div class="msr-empty-icon">📢</div>
         <h3>لم تنشر أي طلب متاح بعد</h3>
-        <p>انشر طلبك ليكون متاحاً للمحلات والمؤسسات المعتمدة التي تناسب مهنتك أو تخصصك، دون أن يكون تقديماً مباشراً.</p>
+        <p>انشر طلبك ليكون متاحاً للمحلات والمؤسسات المعتمدة التي تناسب مهنتك أو تخصصك، دون الحاجة للبحث اليدوي.</p>
         <div class="msr-empty-actions">
           <a href="{% url 'jobs:seek_step1' %}" class="btn-msr-primary">📝 نشر طلب متاح ←</a>
         </div>
@@ -200,8 +294,8 @@
     {% endif %}
   </div>
 
-  <!-- ⑤ Panel: التقديمات -->
-  <div class="msr-panel" id="panel-apps">
+  <!-- ⑤ Panel: التقديمات على الوظائف المعلنة -->
+  <div class="msr-panel {% if active_tab == 'apps' %}active{% endif %}" id="panel-apps">
     {% if apps %}
       {% for a in apps %}
         <div class="app-card">
@@ -263,7 +357,19 @@ function switchTab(name, btn) {
   document.querySelectorAll('.msr-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('panel-' + name).classList.add('active');
   btn.classList.add('active');
+  const url = new URL(window.location);
+  url.searchParams.set('tab', name);
+  window.history.replaceState({}, '', url);
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab === 'apps') {
+    const tabs = document.querySelectorAll('.msr-tab');
+    if (tabs.length > 1) switchTab('apps', tabs[1]);
+  }
+});
 </script>
 
 {% endblock %}

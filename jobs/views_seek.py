@@ -135,9 +135,9 @@ def seek_job_step1(request):
                     })
 
     def _build_groups(cards, kind):
-        """دمج البطاقات المتشابهة: بطاقة واحدة لكل (فئة الجهة + الوظيفة الفرعية).
+        """دمج البطاقات: بطاقة واحدة لكل فئة (نشاط تجاري أو نوع مؤسسة).
 
-        مثال: مدرستان تحتاجان «حارس» => بطاقة «مدرسة — حارس» واحدة فقط.
+        مثال: مدرستان أو وظيفتان فرعيتان بنفس الجهة («حارس» و«سائق») => بطاقة «مدرسة» واحدة فقط تظهر ويتم اختيارها.
         """
         groups = {}
         for entry in cards:
@@ -151,7 +151,7 @@ def seek_job_step1(request):
                     category = getattr(role, "activity", None) or getattr(role, "institution_type", None)
                 if category is None:
                     continue
-                key = (category.pk, role.pk)
+                key = category.pk
                 group = groups.get(key)
                 if group is None:
                     group = {
@@ -159,20 +159,33 @@ def seek_job_step1(request):
                         "category_id": category.pk,
                         "label": category.name or ("محل تجاري" if kind == "shop" else "مؤسسة تعليمية"),
                         "icon": getattr(category, "icon", "") or ("🏪" if kind == "shop" else "🏫"),
-                        "role_name": role.name,
-                        "role_id": role.pk,
-                        "value": f"{category.pk}:{role.pk}",
+                        "roles": [],
+                        "role_ids": [],
+                        "role_names": [],
                         "cities": [],
+                        "employer_ids": set(),
                         "employers_count": 0,
                     }
                     groups[key] = group
+
+                if role.pk not in group["role_ids"]:
+                    group["role_ids"].append(role.pk)
+                    group["roles"].append(role)
+                    group["role_names"].append(role.name)
+
+                emp_id = getattr(employer, "pk", None)
+                if emp_id:
+                    group["employer_ids"].add(emp_id)
+
                 city = (getattr(getattr(employer, "user", None), "city", "") or "").strip()
                 if city and city not in group["cities"]:
                     group["cities"].append(city)
-                group["employers_count"] += 1
 
         result = list(groups.values())
         for group in result:
+            group["employers_count"] = len(group.pop("employer_ids"))
+            group["role_display"] = "، ".join(group["role_names"])
+            group["pair_values_joined"] = ",".join(f"{group['category_id']}:{rid}" for rid in group["role_ids"])
             cities = group["cities"]
             if not cities:
                 group["cities_display"] = ""
@@ -181,7 +194,7 @@ def seek_job_step1(request):
             else:
                 group["cities_display"] = "عدة مدن"
             group["city_match"] = 0 if (user_city and user_city in cities) else 1
-        result.sort(key=lambda g: (g["city_match"], g["label"], g["role_name"]))
+        result.sort(key=lambda g: (g["city_match"], g["label"]))
         return result
 
     shop_groups_by_track = {
@@ -285,9 +298,11 @@ def seek_job_submit(request):
     def _parse_pairs(field_name):
         pairs = []
         for raw in request.POST.getlist(field_name):
-            parts = str(raw).split(":", 1)
-            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                pairs.append((int(parts[0]), int(parts[1])))
+            for item in str(raw).split(","):
+                item = item.strip()
+                parts = item.split(":", 1)
+                if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                    pairs.append((int(parts[0]), int(parts[1])))
         return list(dict.fromkeys(pairs))
 
     shop_role_pairs = _parse_pairs("shop_role_pairs")
@@ -326,8 +341,8 @@ def seek_job_submit(request):
     max_selections = settings.max_shop_selections
     unique_employers = {("shop", sid) for sid, _ in shop_role_pairs}
     unique_employers.update(("inst", iid) for iid, _ in institution_role_pairs)
-    unique_groups = {("act", aid, rid) for aid, rid in activity_role_pairs}
-    unique_groups.update(("itype", iid, rid) for iid, rid in institution_type_role_pairs)
+    unique_groups = {("act", aid) for aid, _ in activity_role_pairs}
+    unique_groups.update(("itype", iid) for iid, _ in institution_type_role_pairs)
     total_selections = (
         len(selected_activity_ids)
         + len(selected_inst_type_ids)
@@ -621,8 +636,8 @@ def seek_job_submit(request):
 @login_required
 @role_required("worker")
 def my_seek_requests(request):
-    """عرض طلبات العامل المتاحة (غير المباشرة) + تقديماته على الوظائف المعلنة."""
-    from .services import purge_expired_seek_requests, worker_available_roles_by_term
+    """عرض طلبات العامل المتاحة مجمعة ومختصرة حسب التخصص أو المهنة دون بطاقات منفصلة لكل طلب."""
+    from .services import purge_expired_seek_requests
 
     purge_expired_seek_requests()
     reqs = list(
@@ -641,36 +656,11 @@ def my_seek_requests(request):
         ).order_by("-created_at")
     )
 
-    user_city = request.user.city or ""
-    seek_summary = {}
-    summary_order = []
-    seek_recipients = {}
+    user_city = (request.user.city or "").strip()
 
-    def _summary_entry(track, term):
-        key = (track, term)
-        item = seek_summary.get(key)
-        if item is None:
-            item = {
-                "track": track,
-                "track_label": "تخصص" if track == DirectJobSeekRequest.Track.ACADEMIC else "مهنة",
-                "term": term,
-                "roles_count": 0,
-                "requests": 0,
-                "shop_ids": set(),
-                "institution_ids": set(),
-                "request_role_ids": set(),
-            }
-            seek_summary[key] = item
-            summary_order.append(key)
-        return item
-
-    # بطاقة لكل مهنة/تخصص: عدد الوظائف الفرعية المتاحة للتوظيف
-    profile = getattr(request.user, "worker_profile", None)
-    for entry in worker_available_roles_by_term(profile):
-        item = _summary_entry(entry["track"], entry["term"])
-        item["roles_count"] = len(entry["role_ids"])
+    # حساب الجهات المطابقة لكل طلب
     for r in reqs:
-        target_city = r.city or user_city
+        target_city = (r.city or user_city or "").strip()
         r.display_city = target_city
         if r.target_shop_id:
             r.matching_shops = [r.target_shop]
@@ -680,6 +670,10 @@ def my_seek_requests(request):
                 user__verification_status="verified",
                 user__posted_jobs__isnull=False,
             ).select_related("user")
+            if r.activity_role_id:
+                role_shops = shop_qs.filter(roles__id=r.activity_role_id)
+                if role_shops.exists():
+                    shop_qs = role_shops
             if target_city:
                 city_shops = shop_qs.filter(user__city=target_city)
                 r.matching_shops = list(city_shops) if city_shops.exists() else list(shop_qs)
@@ -687,6 +681,7 @@ def my_seek_requests(request):
                 r.matching_shops = list(shop_qs)
         else:
             r.matching_shops = []
+
         if r.target_institution_id:
             r.matching_institutions = [r.target_institution]
         elif getattr(r, "target_institution_type_id", None):
@@ -696,6 +691,10 @@ def my_seek_requests(request):
                 user__verification_status="verified",
                 user__posted_jobs__isnull=False,
             ).select_related("user")
+            if r.activity_role_id:
+                role_insts = inst_qs.filter(roles__id=r.activity_role_id)
+                if role_insts.exists():
+                    inst_qs = role_insts
             if target_city:
                 city_insts = inst_qs.filter(user__city=target_city)
                 r.matching_institutions = list(city_insts) if city_insts.exists() else list(inst_qs)
@@ -704,70 +703,114 @@ def my_seek_requests(request):
         else:
             r.matching_institutions = []
 
-        # العدّاد فقط داخل الطلب: كم جهة مطابقة وصلها، دون عرض أسماء أو فرز.
         r.recipient_count = len(r.matching_shops) + len(r.matching_institutions)
 
-        # جهات فريدة على مستوى الشاشة كلها: بطاقة واحدة لكل جهة مهما تكرر الطلب.
-        for shop in r.matching_shops:
-            key = ("shop", shop.pk)
-            card = seek_recipients.get(key)
-            if card is None:
-                card = {
-                    "icon": "🏪",
+    # تجميع الطلبات حسب المهنة أو التخصص:
+    # بطاقة واحدة موجزة لكل مهنة/تخصص بدلاً من بطاقة منفصلة لكل طلب
+    grouped = {}
+    grouped_order = []
+
+    for r in reqs:
+        track = r.seek_track or DirectJobSeekRequest.Track.PROFESSIONAL
+        track_label = "تخصص" if track == DirectJobSeekRequest.Track.ACADEMIC else "مهنة"
+        track_icon = "🎓" if track == DirectJobSeekRequest.Track.ACADEMIC else "💼"
+        term = (r.matched_term_display or "").strip() or ("تخصص عام" if track == DirectJobSeekRequest.Track.ACADEMIC else "مهنة عامة")
+
+        key = (track, term)
+        if key not in grouped:
+            grouped[key] = {
+                "track": track,
+                "track_label": track_label,
+                "track_icon": track_icon,
+                "term": term,
+                "requests": [],
+                "shop_ids": set(),
+                "institution_ids": set(),
+                "status": "pending",
+                "status_display": "⏳ قيد المعالجة والعرض",
+                "created_at": r.created_at,
+                "expires_at": r.expires_at,
+                "days_remaining": r.days_remaining,
+                "contacts": [],
+                "cities": set(),
+                "role_names": set(),
+            }
+            grouped_order.append(key)
+
+        g = grouped[key]
+        g["requests"].append(r)
+
+        if r.activity_role:
+            g["role_names"].add(r.activity_role.name)
+
+        if r.city:
+            g["cities"].add(r.city)
+
+        if r.created_at and (not g["created_at"] or r.created_at > g["created_at"]):
+            g["created_at"] = r.created_at
+        if r.expires_at and (not g["expires_at"] or r.expires_at > g["expires_at"]):
+            g["expires_at"] = r.expires_at
+            g["days_remaining"] = r.days_remaining
+
+        # دمج المحلات والمؤسسات الفريدة التي وصلها الطلب
+        for s in r.matching_shops:
+            g["shop_ids"].add(s.pk)
+        for i in r.matching_institutions:
+            g["institution_ids"].add(i.pk)
+
+        # تحديد الحالة الإجمالية للبطاقة
+        if r.status == DirectJobSeekRequest.Status.HIRED:
+            g["status"] = "hired"
+            g["status_display"] = "✅ تم القبول والتوظيف"
+        elif r.status == DirectJobSeekRequest.Status.CONTACTED and g["status"] != "hired":
+            g["status"] = "contacted"
+            g["status_display"] = "📞 تم التواصل"
+
+        # جهات التواصل إذا تم التواصل أو التوظيف
+        if r.status in (DirectJobSeekRequest.Status.CONTACTED, DirectJobSeekRequest.Status.HIRED):
+            if r.target_shop and r.target_shop.pk not in [c.get("pk") for c in g["contacts"]]:
+                g["contacts"].append({
+                    "pk": r.target_shop.pk,
                     "kind": "shop",
-                    "label": (shop.activity.name if getattr(shop, "activity", None) else "") or "محل تجاري",
-                    "city": shop.user.city or "",
-                    "requests": 0,
-                }
-                seek_recipients[key] = card
-            card["requests"] += 1
-        for inst in r.matching_institutions:
-            key = ("institution", inst.pk)
-            card = seek_recipients.get(key)
-            if card is None:
-                inst_type = getattr(inst, "institution_type", None)
-                card = {
-                    "icon": "🏫",
+                    "icon": "🏪",
+                    "name": r.target_shop.shop_name,
+                    "city": r.target_shop.user.city or "",
+                    "is_hired": (r.status == DirectJobSeekRequest.Status.HIRED),
+                })
+            elif r.target_institution and r.target_institution.pk not in [c.get("pk") for c in g["contacts"]]:
+                g["contacts"].append({
+                    "pk": r.target_institution.pk,
                     "kind": "institution",
-                    "label": (inst_type.name if inst_type else "") or "مؤسسة تعليمية",
-                    "city": inst.user.city or "",
-                    "requests": 0,
-                }
-                seek_recipients[key] = card
-            card["requests"] += 1
+                    "icon": "🏫",
+                    "name": r.target_institution.institution_name,
+                    "city": r.target_institution.user.city or "",
+                    "is_hired": (r.status == DirectJobSeekRequest.Status.HIRED),
+                })
 
-        # ملخص حسب المهنة/التخصص: عدد الطلبات والجهات التي وصلها الطلب
-        term = (r.matched_term_display or "").strip() or "وظيفة عامة"
-        item = _summary_entry(r.seek_track, term)
-        item["requests"] += 1
-        if r.activity_role_id:
-            item["request_role_ids"].add(r.activity_role_id)
-        item["shop_ids"].update(shop.pk for shop in r.matching_shops)
-        item["institution_ids"].update(inst.pk for inst in r.matching_institutions)
-
-    seek_summary_list = []
-    for key in summary_order:
-        item = seek_summary[key]
-        requested_roles = len(item.pop("request_role_ids"))
-        if requested_roles > item["roles_count"]:
-            item["roles_count"] = requested_roles
-        item["shops_count"] = len(item.pop("shop_ids"))
-        item["institutions_count"] = len(item.pop("institution_ids"))
-        item["recipients"] = item["shops_count"] + item["institutions_count"]
-        if item["roles_count"] or item["requests"] or item["recipients"]:
-            seek_summary_list.append(item)
+    seek_cards = []
+    for key in grouped_order:
+        g = grouped[key]
+        g["shops_count"] = len(g["shop_ids"])
+        g["institutions_count"] = len(g["institution_ids"])
+        g["total_recipients"] = g["shops_count"] + g["institutions_count"]
+        g["requests_count"] = len(g["requests"])
+        g["cities_display"] = "، ".join(sorted(g["cities"]))
+        g["roles_display"] = "، ".join(sorted(g["role_names"]))
+        seek_cards.append(g)
 
     badge = request.user.get_subscription_badge()
     subscription_info = request.user.get_subscription_details()
+
+    active_tab = request.GET.get("tab", "seek").strip()
+    if active_tab not in ("seek", "apps"):
+        active_tab = "seek"
 
     return render(
         request, "jobs/my_seek_requests.html", {
             "reqs": reqs,
             "apps": apps,
-            "seek_summary": seek_summary_list,
-            "seek_shops": [c for c in seek_recipients.values() if c["kind"] == "shop"],
-            "seek_institutions": [c for c in seek_recipients.values() if c["kind"] == "institution"],
-            "seek_entities_total": len(seek_recipients),
+            "seek_cards": seek_cards,
+            "active_tab": active_tab,
             "badge": badge,
             "subscription_info": subscription_info,
         }

@@ -2,15 +2,13 @@
 {% block title %}طلب وظيفة متاح — مِهنَتي{% endblock %}
 
 {% block content %}
+<style>
+.choice-subroles-wrap { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.35rem 0; }
+.choice-meta-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.25rem; }
+.choice-meta-pill { font-size: 0.72rem; color: var(--slate-600); font-weight: 700; background: var(--slate-100); padding: 0.15rem 0.5rem; border-radius: 6px; border: 1px solid var(--slate-200); }
+</style>
 
 <div class="seek-page-wrapper">
-
-  {% if not has_quota %}
-    <div class="alert alert-warning" style="margin-bottom:1.2rem;padding:.8rem 1.1rem;">
-      <span>🔒</span>
-      <span style="font-size:.88rem;font-weight:700;">رصيدك انتهى — <a href="{% url 'jobs:subscription_plans' %}?tab=worker" style="font-weight:800;text-decoration:underline;">اشترك الآن ←</a></span>
-    </div>
-  {% endif %}
 
   {# ترويسة الصفحة #}
   <header class="seek-header-box">
@@ -67,19 +65,26 @@
       </h3>
       <div class="seek-cards-grid">
         {% for group in shop_cards %}
-          <label class="seek-choice-card matched" for="shop_group_{{ group.category_id }}_{{ group.role_id }}">
-            <input type="checkbox" name="activity_role_pairs" value="{{ group.value }}"
-                   id="shop_group_{{ group.category_id }}_{{ group.role_id }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+          <label class="seek-choice-card matched" for="shop_group_{{ group.category_id }}">
+            <input type="checkbox" name="activity_role_pairs" value="{{ group.pair_values_joined }}"
+                   id="shop_group_{{ group.category_id }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
             <div class="choice-custom-checkbox">✓</div>
             <div class="choice-icon">{{ group.icon }}</div>
             <div class="choice-content">
               <h4 class="choice-name">{{ group.icon }} {{ group.label }}</h4>
-              <span class="choice-subrole-badge">💼 {{ group.role_name }}</span>
-              {% if group.cities_display %}
-                <div style="font-size:.72rem;color:var(--slate-500);margin-top:.25rem;">
-                  📍 {{ group.cities_display }}
-                </div>
-              {% endif %}
+              <div class="choice-subroles-wrap">
+                {% for rname in group.role_names %}
+                  <span class="choice-subrole-badge">💼 {{ rname }}</span>
+                {% endfor %}
+              </div>
+              <div class="choice-meta-row">
+                {% if group.employers_count > 1 %}
+                  <span class="choice-meta-pill">🏪 {{ group.employers_count }} محلات</span>
+                {% endif %}
+                {% if group.cities_display %}
+                  <span class="choice-meta-pill">📍 {{ group.cities_display }}</span>
+                {% endif %}
+              </div>
             </div>
           </label>
         {% endfor %}
@@ -94,19 +99,26 @@
       </h3>
       <div class="seek-cards-grid">
         {% for group in institution_cards %}
-          <label class="seek-choice-card matched" for="inst_group_{{ group.category_id }}_{{ group.role_id }}">
-            <input type="checkbox" name="institution_type_role_pairs" value="{{ group.value }}"
-                   id="inst_group_{{ group.category_id }}_{{ group.role_id }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+          <label class="seek-choice-card matched" for="inst_group_{{ group.category_id }}">
+            <input type="checkbox" name="institution_type_role_pairs" value="{{ group.pair_values_joined }}"
+                   id="inst_group_{{ group.category_id }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
             <div class="choice-custom-checkbox">✓</div>
             <div class="choice-icon">{{ group.icon }}</div>
             <div class="choice-content">
               <h4 class="choice-name">{{ group.icon }} {{ group.label }}</h4>
-              <span class="choice-subrole-badge">💼 {{ group.role_name }}</span>
-              {% if group.cities_display %}
-                <div style="font-size:.72rem;color:var(--slate-500);margin-top:.25rem;">
-                  📍 {{ group.cities_display }}
-                </div>
-              {% endif %}
+              <div class="choice-subroles-wrap">
+                {% for rname in group.role_names %}
+                  <span class="choice-subrole-badge">💼 {{ rname }}</span>
+                {% endfor %}
+              </div>
+              <div class="choice-meta-row">
+                {% if group.employers_count > 1 %}
+                  <span class="choice-meta-pill">🏫 {{ group.employers_count }} مؤسسات</span>
+                {% endif %}
+                {% if group.cities_display %}
+                  <span class="choice-meta-pill">📍 {{ group.cities_display }}</span>
+                {% endif %}
+              </div>
             </div>
           </label>
         {% endfor %}

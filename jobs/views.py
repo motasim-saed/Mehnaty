@@ -262,8 +262,8 @@ def job_apply(request, pk):
 @login_required
 @role_required("worker")
 def my_applications(request):
-    apps = request.user.job_applications.select_related("job").all()
-    return render(request, "jobs/my_applications.html", {"apps": apps})
+    from django.urls import reverse
+    return redirect(f"{reverse('jobs:my_seek_requests')}?tab=apps")
 
 
 @login_required

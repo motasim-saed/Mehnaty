@@ -1,47 +1,49 @@
 {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
 <div class="user-sub-unified-banner" data-subscription-state="{{ subscription_info.state }}">
   <div>
-    <span>
-      {% if subscription_info.state == 'subscribed' %}⭐
-      {% elif subscription_info.state == 'trial' %}🎁
-      {% elif subscription_info.state == 'free_mode' %}🌐
-      {% else %}👤{% endif %}
-    </span>
-    <span>{{ subscription_info.plan_name }}</span>
-    <span>
-      {% if subscription_info.is_active and subscription_info.remaining_days %}
-        {{ subscription_info.remaining_days }} يوم متبقي
-      {% elif subscription_info.state == 'subscribed' %}
-        ✓ باقة نشطة
-      {% elif subscription_info.state == 'trial' %}
-        {% if user.is_worker %}
-          {% if subscription_info.free_jobs_quota > 0 %}
-            {{ subscription_info.free_jobs_quota }} طلب توظيف متبقي
-          {% else %}
-            انتهت الطلبات المجانية
-          {% endif %}
-        {% else %}
-          {% if subscription_info.free_posts_quota > 0 %}
-            {{ subscription_info.free_posts_quota }} إعلان وظيفة متبقي
-          {% else %}
-            انتهت الإعلانات المجانية
-          {% endif %}
-        {% endif %}
-      {% elif subscription_info.state == 'free_mode' %}
-        ✓ كل الخدمات مجانية
+    {% if subscription_info.state == 'subscribed' %}
+      <span>⭐</span>
+      <span>{{ subscription_info.plan_name }}</span>
+      {% if subscription_info.remaining_days %}
+        <span>— {{ subscription_info.remaining_days }} يوم متبقي</span>
       {% else %}
-        {% if not subscription_info.is_trial_time_active %}
-          انتهت الفترة التجريبية — اشترك للمتابعة
-        {% elif user.is_worker %}
-          انتهت الطلبات المجانية — اشترك للمتابعة
+        <span>— ✓ نشطة</span>
+      {% endif %}
+
+    {% elif subscription_info.state == 'trial' %}
+      <span>🎁</span>
+      {% if user.is_worker %}
+        {% if subscription_info.free_jobs_quota > 0 %}
+          <span>فترة تجريبية — {{ subscription_info.free_jobs_quota }} طلب توظيف متبقي</span>
         {% else %}
-          انتهت الإعلانات المجانية — اشترك لنشر الوظائف
+          <span>انتهت الطلبات المجانية — اشترك للمتابعة</span>
+        {% endif %}
+      {% else %}
+        {% if subscription_info.free_posts_quota > 0 %}
+          <span>فترة تجريبية — {{ subscription_info.free_posts_quota }} إعلان وظيفة متبقي</span>
+        {% else %}
+          <span>انتهت الإعلانات المجانية — اشترك لنشر الوظائف</span>
         {% endif %}
       {% endif %}
-    </span>
+
+    {% elif subscription_info.state == 'free_mode' %}
+      <span>🌐</span>
+      <span>{{ subscription_info.plan_name }} — ✓ كل الخدمات مجانية</span>
+
+    {% else %}
+      {# free / expired #}
+      <span>👤</span>
+      {% if not subscription_info.is_trial_time_active %}
+        <span>انتهت الفترة التجريبية — اشترك للمتابعة</span>
+      {% elif user.is_worker %}
+        <span>انتهت الطلبات المجانية — اشترك للمتابعة</span>
+      {% else %}
+        <span>انتهت الإعلانات المجانية — اشترك لنشر الوظائف</span>
+      {% endif %}
+    {% endif %}
   </div>
   <a href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
-    {% if subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
+    {% if subscription_info.state == 'subscribed' or subscription_info.state == 'free_mode' %}إدارة الاشتراك ←{% else %}اشترك الآن ←{% endif %}
   </a>
 </div>
 {% endif %}
