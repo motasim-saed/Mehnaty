@@ -8,44 +8,121 @@
   <!-- ترويسة الصفحة -->
   <div class="msr-page-head" style="margin-bottom: 1.4rem;">
     <h1 style="font-size: 1.5rem; font-weight: 900; color: var(--slate-900); margin: 0 0 .3rem;">📋 طلباتي الوظيفية</h1>
-    <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">متابعة طلبات التوظيف المباشرة والتقديمات على الوظائف</p>
+    <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">طلبات متاحة للجهات المطابقة (ليست تقديمات مباشرة) وتقديماتك على الوظائف</p>
   </div>
 
   <!-- ③ Tabs -->
   <div class="msr-tabs">
-    <!-- <button class="msr-tab active" onclick="switchTab('direct', this)">
-      📤 طلباتي المباشرة
+    <button class="msr-tab active" onclick="switchTab('seek', this)">
+      📢 طلبات متاحة
       <span class="msr-tab-count">{{ reqs|length }}</span>
-    </button> -->
+    </button>
     <button class="msr-tab" onclick="switchTab('apps', this)">
       📨 تقديماتي على الوظائف
       <span class="msr-tab-count">{{ apps|length }}</span>
     </button>
   </div>
 
-  <!-- ④ Panel: الطلبات المباشرة -->
-  <div class="msr-panel active" id="panel-direct">
+  <div class="msr-notice">
+    <span class="msr-notice-icon">ℹ️</span>
+    <div>
+      <strong>هذه ليست طلبات مباشرة.</strong>
+      هي طلبات متاحة للجهات المطابقة حسب المهنة أو التخصص، ويمكن لأصحاب العمل الاطلاع عليها مباشرة.
+      لا نعرض أسماء المحلات أو المؤسسات هنا، بل الفئة فقط للحفاظ على الخصوصية.
+    </div>
+  </div>
+
+  {% if seek_summary %}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem;">
+      <h2 style="font-size:1rem;font-weight:900;color:var(--slate-900);margin:0;">📊 ملخص حسب المهنة / التخصص</h2>
+      <span style="font-size:.76rem;color:var(--slate-500);font-weight:600;">عدد الوظائف الفرعية المتاحة والجهات التي وصلها طلبك</span>
+    </div>
+    <div class="msr-summary-grid">
+      {% for s in seek_summary %}
+        <div class="msr-summary-card">
+          <div class="msr-summary-head">
+            <span class="msr-summary-icon">{% if s.track == 'academic' %}🎓{% else %}💼{% endif %}</span>
+            <div>
+              <h3 class="msr-summary-title">{{ s.term }}</h3>
+              <span class="msr-summary-sub">{{ s.track_label }}</span>
+            </div>
+          </div>
+          <div class="msr-summary-stats">
+            <div><strong>{{ s.roles_count }}</strong><span>وظيفة فرعية متاحة</span></div>
+            <div><strong>{{ s.recipients }}</strong><span>جهة وصلها طلبك</span></div>
+          </div>
+          {% if s.shops_count or s.institutions_count %}
+            <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem;font-size:.72rem;color:var(--slate-500);font-weight:700;">
+              <span>🏪 {{ s.shops_count }} محل</span>
+              <span>•</span>
+              <span>🏫 {{ s.institutions_count }} مؤسسة</span>
+              <span>•</span>
+              <span>📢 {{ s.requests }} طلب</span>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if seek_shops or seek_institutions %}
+    <div class="msr-entities-block">
+      <div class="msr-entities-head">
+        <div>
+          <h3>الجهات المتاحة</h3>
+          <p>بطاقة واحدة لكل جهة، بدون أسماء وبدون تكرار.</p>
+        </div>
+        <span class="msr-tab-count">{{ seek_entities_total }}</span>
+      </div>
+
+      {% if seek_shops %}
+        <div class="msr-entities-group">
+          <h4 class="msr-entities-title">🏪 المحلات المتاحة <span>{{ seek_shops|length }}</span></h4>
+          <div class="msr-entities-grid">
+            {% for c in seek_shops %}
+              <div class="msr-entity-card">
+                <span class="msr-entity-ico">{{ c.icon }}</span>
+                <div class="msr-entity-main">
+                  <strong>{{ c.label }}</strong>
+                  <small>{% if c.city %}📍 {{ c.city }}{% else %}فئة متاحة{% endif %}{% if c.requests > 1 %} • {{ c.requests }} طلبات{% endif %}</small>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if seek_institutions %}
+        <div class="msr-entities-group">
+          <h4 class="msr-entities-title">🏫 المؤسسات المتاحة <span>{{ seek_institutions|length }}</span></h4>
+          <div class="msr-entities-grid">
+            {% for c in seek_institutions %}
+              <div class="msr-entity-card">
+                <span class="msr-entity-ico">{{ c.icon }}</span>
+                <div class="msr-entity-main">
+                  <strong>{{ c.label }}</strong>
+                  <small>{% if c.city %}📍 {{ c.city }}{% else %}فئة متاحة{% endif %}{% if c.requests > 1 %} • {{ c.requests }} طلبات{% endif %}</small>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <!-- ④ Panel: الطلبات المتاحة -->
+  <div class="msr-panel active" id="panel-seek">
     {% if reqs %}
       {% for r in reqs %}
         <div class="msr-card">
           <div class="msr-card-top">
             <h2 class="msr-card-title">
-              {% if r.target_shop %}
-                🏪 <span>{{ r.target_shop.shop_name }}</span>
-                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
-              {% elif r.target_institution %}
-                🏫 <span>{{ r.target_institution.institution_name }}</span>
-                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
-              {% elif r.activity %}
-                {{ r.activity.icon|default:"🏢" }}
-                <span>{{ r.activity.name }}</span>
-                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
-              {% elif r.target_institution_type %}
-                🏫 <span>{{ r.target_institution_type.name }}</span>
-                {% if r.activity_role %}<span style="color:var(--slate-400);font-weight:400">←</span><span>{{ r.activity_role.name }}</span>{% endif %}
-              {% else %}
-                📋 طلب وظيفة مباشر
-              {% endif %}
+              <span class="msr-cat-badge">{{ r.category_icon }} {{ r.category_label }}</span>
+              <span style="color:var(--slate-400);font-weight:400">←</span>
+              <span style="{% if r.seek_track == 'academic' %}color:#1e40af;{% else %}color:#9a3412;{% endif %}">
+                {{ r.track_label }}: {{ r.matched_term_display|default:"—" }}
+              </span>
             </h2>
             <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
               <span class="msr-status {{ r.status }}">
@@ -56,21 +133,30 @@
                 {% else %}{{ r.get_status_display }}{% endif %}
               </span>
               <span class="msr-card-date">{{ r.created_at|date:"Y/m/d" }}</span>
+              {% if r.expires_at %}
+                <span class="msr-card-date" style="color:#b45309;">⏳ ينتهي {{ r.expires_at|date:"Y/m/d" }} ({{ r.days_remaining }} يوم)</span>
+              {% endif %}
             </div>
           </div>
 
-          <!-- تفاصيل الطلب -->
+          <!-- تفاصيل الطلب: فئة فقط بدون اسم الجهة -->
           <div class="msr-tags">
             {% if r.city %}<span class="msr-tag">📍 {{ r.city }}</span>{% endif %}
+            <span class="msr-tag" style="background:#eff6ff;color:#1d4ed8;font-weight:700;">📊 العدد: {{ r.recipient_count }} جهة</span>
             {% if r.qualification_or_skills %}<span class="msr-tag">🎓 {{ r.qualification_or_skills }}</span>{% endif %}
-           
           </div>
 
           {% if r.notes %}
             <p style="font-size:.84rem;color:var(--slate-600);margin:0 0 .8rem;padding:.6rem .8rem;background:var(--slate-50);border-radius:8px;border-right:3px solid #93c5fd;">{{ r.notes }}</p>
           {% endif %}
 
-          <!-- من تواصل / وظّف -->
+          {% if r.status == 'pending' and not r.recipient_count %}
+            <p style="font-size:.8rem;color:var(--slate-400);margin:.6rem 0 0;font-style:italic">
+              ⏳ يصل طلبك تلقائياً لأي جهة جديدة تسجل في هذه الفئة بمدينتك فور اعتمادها.
+            </p>
+          {% endif %}
+
+          <!-- لا تُكشف هوية الجهة إلا بعد أن تتواصل معك فعلياً -->
           {% if r.status == 'contacted' or r.status == 'hired' %}
             {% if r.target_shop %}
               <div class="msr-employer-contact">
@@ -100,49 +186,15 @@
               </div>
             {% endif %}
           {% endif %}
-
-          <!-- المحلات / المؤسسات المستهدفة -->
-          {% if r.status == 'pending' %}
-            {% if r.matching_shops %}
-              <div class="msr-shops-section">
-                <div class="msr-shops-label">🏪 المحلات التي وصلها طلبك ({{ r.matching_shops|length }}):</div>
-                <!-- <div class="msr-shops-pills">
-                  {% for shop in r.matching_shops %}
-                    <span class="msr-shop-pill">
-                      {{ shop.shop_name }}
-                      {% if shop.user.city %}<small style="color:var(--slate-400)">• {{ shop.user.city }}</small>{% endif %}
-                    </span>
-                  {% endfor %}
-                </div> -->
-              </div>
-            {% elif r.matching_institutions %}
-              <div class="msr-shops-section">
-                <div class="msr-shops-label">🏫 المؤسسات التي وصلها طلبك ({{ r.matching_institutions|length }}):</div>
-                <!-- <div class="msr-shops-pills">
-                  {% for inst in r.matching_institutions %}
-                    <span class="msr-shop-pill">
-                      {{ inst.institution_name }}
-                      {% if inst.user.city %}<small style="color:var(--slate-400)">• {{ inst.user.city }}</small>{% endif %}
-                    </span>
-                  {% endfor %}
-                </div> -->
-              </div>
-            {% else %}
-              <p style="font-size:.8rem;color:var(--slate-400);margin:.6rem 0 0;font-style:italic">
-                ⏳ يصل طلبك تلقائياً لأي منشأة جديدة تسجل في هذا المجال بمدينتك فور اعتمادها.
-              </p>
-            {% endif %}
-          {% endif %}
-
         </div>
       {% endfor %}
     {% else %}
       <div class="msr-empty">
-        <div class="msr-empty-icon">📤</div>
-        <h3>لم تنشر أي طلب وظيفة مباشر بعد</h3>
-        <p>انشر طلبك الآن ليصل فوراً للمحلات والمؤسسات المعتمدة التي تناسب مهنتك وتخصصك.</p>
+        <div class="msr-empty-icon">📢</div>
+        <h3>لم تنشر أي طلب متاح بعد</h3>
+        <p>انشر طلبك ليكون متاحاً للمحلات والمؤسسات المعتمدة التي تناسب مهنتك أو تخصصك، دون أن يكون تقديماً مباشراً.</p>
         <div class="msr-empty-actions">
-          <a href="{% url 'jobs:seek_step1' %}" class="btn-msr-primary">📝 نشر طلب وظيفة مباشر ←</a>
+          <a href="{% url 'jobs:seek_step1' %}" class="btn-msr-primary">📝 نشر طلب متاح ←</a>
         </div>
       </div>
     {% endif %}

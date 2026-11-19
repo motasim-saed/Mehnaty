@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Job(models.Model):
@@ -88,6 +91,11 @@ class Job(models.Model):
         help_text="أقصى عدد للطلبات قبل إيقاف التقديم تلقائياً (0 = غير محدود)",
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, verbose_name="حالة الوظيفة")
+    expires_at = models.DateTimeField(
+        null=True, blank=True, db_index=True,
+        verbose_name="تاريخ انتهاء صلاحية الإعلان",
+        help_text="بعد هذا التاريخ يتوقف استقبال الطلبات تلقائياً. تركه فارغاً يعني إعلاناً دائماً.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -162,13 +170,29 @@ class Job(models.Model):
         return None
 
     @property
+    def is_expired(self):
+        """هل انتهت مدة الإعلان الزمنية؟"""
+        return bool(self.expires_at and self.expires_at < timezone.now())
+
+    @property
+    def days_remaining(self):
+        """الأيام المتبقية على بقاء الإعلان ساريًا (None = دائم)."""
+        if not self.expires_at:
+            return None
+        if self.expires_at < timezone.now():
+            return 0
+        return max(0, (self.expires_at - timezone.now()).days + 1)
+
+    @property
     def can_receive_applications(self):
         """هل تقبل الوظيفة تقديمات جديدة حالياً؟"""
-        return self.status == self.Status.OPEN and not self.is_applications_full
+        return self.status == self.Status.OPEN and not self.is_applications_full and not self.is_expired
 
     @property
     def effective_status_display(self):
-        """حالة العرض الذكية: تظهر معلقة عند اكتمال الطلبات."""
+        """حالة العرض الذكية: تظهر معلقة عند اكتمال الطلبات أو منتهية عند انقضاء المدة."""
+        if self.status == self.Status.OPEN and self.is_expired:
+            return "منتهية الصلاحية"
         if self.status == self.Status.OPEN and self.is_applications_full:
             return "معلقة (اكتملت الطلبات)"
         return self.get_status_display()
@@ -210,6 +234,10 @@ class DirectJobSeekRequest(models.Model):
         CONTACTED = "contacted", "تم التواصل"
         HIRED = "hired", "تم التوظيف"
         CLOSED = "closed", "مغلق"
+
+    class Track(models.TextChoices):
+        PROFESSIONAL = "professional", "مهنة"
+        ACADEMIC = "academic", "تخصص"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -259,11 +287,26 @@ class DirectJobSeekRequest(models.Model):
         verbose_name="نوع مؤسسة تعليمية مستهدف (اختياري)",
         help_text="إذا حُدد، يصل الطلب لجميع المؤسسات من هذا النوع.",
     )
+    seek_track = models.CharField(
+        max_length=20, choices=Track.choices, default=Track.PROFESSIONAL, db_index=True,
+        verbose_name="مسار الطلب",
+        help_text="هل قُدم الطلب بناءً على المهنة أم التخصص الأكاديمي.",
+    )
+    matched_term = models.CharField(
+        max_length=150, blank=True, default="",
+        verbose_name="المصطلح المطابق",
+        help_text="المهنة أو التخصص الذي طابق الوظيفة الفرعية وقت إنشاء الطلب.",
+    )
     city = models.CharField(max_length=100, blank=True, verbose_name="المدينة المستهدفة للعمل")
     qualification_or_skills = models.CharField(max_length=255, blank=True, verbose_name="المؤهل أو سنوات الخبرة")
     notes = models.TextField(blank=True, verbose_name="ملاحظات ورسالة للجهة")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, verbose_name="حالة الطلب")
     is_free_quota_used = models.BooleanField(default=True, verbose_name="تم استخدام الطلب المجاني")
+    expires_at = models.DateTimeField(
+        null=True, blank=True, db_index=True,
+        verbose_name="تاريخ انتهاء صلاحية الطلب",
+        help_text="بعد هذا التاريخ يصبح الطلب غير مرئي لأصحاب العمل ويُحذف تلقائياً حسب الإعدادات.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -281,4 +324,57 @@ class DirectJobSeekRequest(models.Model):
         else:
             role_name = "طلب عام"
         return f"طلب {role_name} — {self.user.display_name}"
+
+    @property
+    def is_expired(self):
+        return bool(self.expires_at and self.expires_at < timezone.now())
+
+    @property
+    def days_remaining(self):
+        if not self.expires_at:
+            return None
+        if self.expires_at < timezone.now():
+            return 0
+        return max(0, (self.expires_at - timezone.now()).days + 1)
+
+    @property
+    def track_label(self):
+        return "تخصص" if self.seek_track == self.Track.ACADEMIC else "مهنة"
+
+    @property
+    def matched_term_display(self):
+        if self.matched_term:
+            return self.matched_term
+        if self.activity_role_id and self.activity_role:
+            return self.activity_role.name
+        if self.target_institution_type_id and self.target_institution_type:
+            return self.target_institution_type.name
+        return ""
+
+    @property
+    def target_category(self):
+        """فئة الجهة المستهدفة دون كشف هويتها: محل / مؤسسة / جهة عامة."""
+        if self.target_shop_id:
+            return "shop"
+        if self.target_institution_id:
+            return "institution"
+        if self.activity_id:
+            return "activity"
+        if self.target_institution_type_id:
+            return "institution_type"
+        return "general"
+
+    @property
+    def category_label(self):
+        return {
+            "shop": "محل تجاري",
+            "institution": "مؤسسة تعليمية",
+            "activity": "نشاط تجاري",
+            "institution_type": "مؤسسة تعليمية",
+            "general": "جهة متاحة",
+        }.get(self.target_category, "جهة متاحة")
+
+    @property
+    def category_icon(self):
+        return "🏪" if self.target_category in {"shop", "activity"} else ("🏫" if self.target_category != "general" else "📋")
 

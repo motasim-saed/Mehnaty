@@ -236,6 +236,176 @@ def is_academic_worker(profile):
     return bool(profile) and getattr(profile, "worker_type", "") == "academic"
 
 
+# ---------- 2.1) مسار المطابقة: مهنة أم تخصص ----------
+
+_TRACK_PROFESSIONAL = "professional"
+_TRACK_ACADEMIC = "academic"
+
+
+def role_track(role):
+    """تحديد مسار الوظيفة الفرعية: مهنة (professional) أم تخصص (academic).
+
+    الأولوية لعلامة is_academic التي يضبطها الأدمن، ثم وجود ربط تخصص بلا ربط مهنة.
+    """
+    if role is None:
+        return _TRACK_PROFESSIONAL
+    if getattr(role, "is_academic", False):
+        return _TRACK_ACADEMIC
+    if getattr(role, "specialization_id", None) and not getattr(role, "profession_id", None):
+        return _TRACK_ACADEMIC
+    return _TRACK_PROFESSIONAL
+
+
+def worker_terms_for_track(profile, track):
+    """مصطلحات العامل المعتمدة في مسار معين فقط (فصل تام بين المهنة والتخصص)."""
+    if track == _TRACK_ACADEMIC:
+        return worker_academic_terms(profile)
+    return worker_profession_names(profile, include_related=True)
+
+
+def _term_matches_role(term, role, track):
+    if not term or role is None or not getattr(role, "name", ""):
+        return False
+    if track == _TRACK_ACADEMIC:
+        return _loose_term_role_match(term, role.name)
+    return _strict_term_match(term, role.name)
+
+
+def worker_matches_role(profile, role, track=None):
+    """هل يطابق ملف العامل وظيفة فرعية في مسارها الصحيح فقط."""
+    if profile is None or role is None:
+        return False
+    track = track or role_track(role)
+    if role_track(role) != track:
+        return False
+    return any(
+        _term_matches_role(term, role, track)
+        for term in worker_terms_for_track(profile, track)
+    )
+
+
+def worker_matched_term(profile, role, track=None):
+    """أول مصطلح من ملف العامل يطابق الوظيفة الفرعية (لحفظه مع الطلب)."""
+    if profile is None or role is None:
+        return ""
+    track = track or role_track(role)
+    if role_track(role) != track:
+        return ""
+    for term in worker_terms_for_track(profile, track):
+        if _term_matches_role(term, role, track):
+            return term
+    return ""
+
+
+def worker_matches_any_role(profile, roles, track):
+    """هل يطابق العامل أي وظيفة فرعية من قائمة أدوار مسار معين."""
+    track = track or _TRACK_PROFESSIONAL
+    return any(worker_matches_role(profile, role, track) for role in roles or [])
+
+
+def worker_matching_role_ids_by_track(profile, roles=None):
+    """معرّفات الأدوار المطابقة لكل مسار على حدة: {professional: set, academic: set}."""
+    from accounts.models import ActivityRole
+
+    result = {_TRACK_PROFESSIONAL: set(), _TRACK_ACADEMIC: set()}
+    if profile is None:
+        return result
+
+    if roles is None:
+        roles = ActivityRole.objects.filter(is_active=True).only(
+            "pk", "name", "is_academic", "specialization_id", "profession_id"
+        )
+
+    prof_prep = [_prep_term(t) for t in worker_profession_names(profile, include_related=True) if t]
+    prof_prep = [pt for pt in prof_prep if pt]
+    acad_terms = worker_academic_terms(profile)
+
+    for role in roles:
+        track = role_track(role)
+        prep_r = _prep_role(role.name)
+        if track == _TRACK_PROFESSIONAL:
+            if prof_prep and any(_fast_term_role_match(pt, prep_r) for pt in prof_prep):
+                result[_TRACK_PROFESSIONAL].add(role.pk)
+        elif acad_terms and any(_loose_term_role_match(t, role.name) for t in acad_terms):
+            result[_TRACK_ACADEMIC].add(role.pk)
+    return result
+
+
+def role_ids_with_demand():
+    """معرّفات الوظائف الفرعية التي يوجد عليها طلب فعلي (جهة معتمدة أو إعلان مفتوح)."""
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from accounts.models import InstitutionProfile, ShopProfile
+
+    from .models import Job
+
+    now = timezone.now()
+    shop_ids = set(
+        ShopProfile.objects.filter(
+            user__verification_status="verified", roles__is_active=True
+        ).values_list("roles__id", flat=True)
+    )
+    institution_ids = set(
+        InstitutionProfile.objects.filter(
+            user__verification_status="verified", roles__is_active=True
+        ).values_list("roles__id", flat=True)
+    )
+    job_ids = set(
+        Job.objects.filter(status=Job.Status.OPEN)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+        .exclude(activity_role__isnull=True)
+        .values_list("activity_role_id", flat=True)
+    )
+    return {rid for rid in (shop_ids | institution_ids | job_ids) if rid}
+
+
+def worker_available_roles_by_term(profile, roles=None):
+    """الوظائف الفرعية المتاحة للتوظيف لكل مهنة/تخصص في ملف العامل.
+
+    ترجع قائمة [{term, track, role_ids, matched_role_ids}] حيث role_ids هي
+    الوظائف الفرعية المرتبطة بالمصطلح والتي لديها جهة معتمدة أو إعلان مفتوح.
+    """
+    from accounts.models import ActivityRole
+
+    if profile is None:
+        return []
+
+    if roles is None:
+        roles = list(
+            ActivityRole.objects.filter(is_active=True).only(
+                "pk", "name", "is_academic", "specialization_id", "profession_id"
+            )
+        )
+    demand_ids = role_ids_with_demand()
+
+    result = []
+    seen = set()
+    term_sources = (
+        (_TRACK_PROFESSIONAL, worker_profession_names(profile, include_related=True)),
+        (_TRACK_ACADEMIC, worker_academic_terms(profile)),
+    )
+    for track, terms in term_sources:
+        for term in terms:
+            term = (term or "").strip()
+            key = (track, term)
+            if not term or key in seen:
+                continue
+            seen.add(key)
+            matched_ids = {
+                role.pk
+                for role in roles
+                if role_track(role) == track and _term_matches_role(term, role, track)
+            }
+            result.append({
+                "term": term,
+                "track": track,
+                "matched_role_ids": matched_ids,
+                "role_ids": matched_ids & demand_ids,
+            })
+    return result
+
+
 def worker_matching_role_ids(profile, roles=None):
     """معرّفات كل الوظائف الفرعية المفعّلة المطابقة لمهن/تخصصات العامل.
 
@@ -284,7 +454,8 @@ def worker_interest_by_roles(roles):
         "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
     ).filter(user__role=User.Roles.WORKER)
     for worker in workers:
-        matched = worker_matching_role_ids(worker, roles=roles)
+        matched_by_track = worker_matching_role_ids_by_track(worker, roles=roles)
+        matched = matched_by_track[_TRACK_PROFESSIONAL] | matched_by_track[_TRACK_ACADEMIC]
         if not matched:
             continue
         total_users += 1
@@ -419,8 +590,13 @@ def get_jobs_for_worker(user, limit=None):
     if user.is_authenticated:
         seek_activity_ids = set(user.direct_job_requests.values_list("activity_id", flat=True))
 
+    from django.db.models import Q
+    from django.utils import timezone
+
+    now = timezone.now()
     jobs = (
         Job.objects.filter(status__in=[Job.Status.OPEN, Job.Status.SUSPENDED])
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
         .select_related("profession_required", "activity", "activity_role", "shop_owner")
         .order_by("-created_at")
     )
@@ -476,18 +652,27 @@ def seek_match_for_employer(seek_request, employer_user):
     req_target_inst_id = getattr(seek_request, "target_institution_id", None)
     req_target_inst_type_id = getattr(seek_request, "target_institution_type_id", None)
 
+    # مسار الطلب: مهنة أو تخصص. إن كانت البيانات القديمة بلا مسار صحيح نستنتجه من الدور.
+    req_track = getattr(seek_request, "seek_track", None) or _TRACK_PROFESSIONAL
+    if req_role is not None and role_track(req_role) != req_track:
+        req_track = role_track(req_role)
+
+    seeker_profile = getattr(getattr(seek_request, "user", None), "worker_profile", None)
+    role_matches = bool(req_role) and worker_matches_role(seeker_profile, req_role, req_track)
+    match_reason = (
+        "تخصص الباحث يناسب الدور" if req_track == _TRACK_ACADEMIC
+        else "مهنة الباحث تناسب الدور"
+    )
+
     # إذا كان الطلب موجهاً لنوع مؤسسة تعليمية محددة: يصل لجميع مؤسسات هذا النوع
     if req_target_inst_type_id:
         if institution is not None and getattr(institution, "institution_type_id", None) == req_target_inst_type_id:
             score = 180
             reasons = ["موجه لنوع مؤسستك"]
-            # تطابق التخصص مع الدور يرفع الترتيب فقط — ولا يمنع وصول الطلب
-            if req_role and getattr(req_role, "name", ""):
-                seeker_profile = getattr(getattr(seek_request, "user", None), "worker_profile", None)
-                seeker_terms = worker_profession_names(seeker_profile) + worker_academic_terms(seeker_profile)
-                if any(_loose_term_role_match(t, req_role.name) for t in seeker_terms):
-                    score += 30
-                    reasons.append("تخصص الباحث يناسب الدور")
+            # تطابق المصطلح الصحيح مع الدور يرفع الترتيب فقط — ولا يمنع وصول الطلب
+            if role_matches:
+                score += 30
+                reasons.append(match_reason)
             req_city = (getattr(seek_request, "city", "") or "").strip()
             inst_city = (getattr(employer_user, "city", "") or "").strip()
             if req_city and inst_city and normalize_ar(req_city) == normalize_ar(inst_city):
@@ -501,6 +686,8 @@ def seek_match_for_employer(seek_request, employer_user):
         if shop is not None and shop.pk == req_target_shop_id:
             score = 200
             reasons = ["موجه لمحلك مباشرة"]
+            if role_matches:
+                reasons.append(match_reason)
             req_city = (getattr(seek_request, "city", "") or "").strip()
             shop_city = (getattr(employer_user, "city", "") or "").strip()
             if req_city and shop_city and normalize_ar(req_city) == normalize_ar(shop_city):
@@ -513,6 +700,8 @@ def seek_match_for_employer(seek_request, employer_user):
         if institution is not None and institution.pk == req_target_inst_id:
             score = 200
             reasons = ["موجه لمؤسستك مباشرة"]
+            if role_matches:
+                reasons.append(match_reason)
             req_city = (getattr(seek_request, "city", "") or "").strip()
             inst_city = (getattr(employer_user, "city", "") or "").strip()
             if req_city and inst_city and normalize_ar(req_city) == normalize_ar(inst_city):
@@ -536,27 +725,38 @@ def seek_match_for_employer(seek_request, employer_user):
         if req_city and shop_city and normalize_ar(req_city) == normalize_ar(shop_city) and score > 0:
             score += 20
             reasons.append("نفس مدينتك")
-        # مهنة الباحث مقابل الدور المطلوب (معلومة إضافية للترتيب)
-        if score > 0 and req_role and getattr(req_role, "name", ""):
-            seeker_profile = getattr(getattr(seek_request, "user", None), "worker_profile", None)
-            seeker_terms = worker_profession_names(seeker_profile) + worker_academic_terms(seeker_profile)
-            if any(_loose_term_role_match(t, req_role.name) for t in seeker_terms):
-                score += 30
-                reasons.append("ملف الباحث يطابق الدور")
+        if score > 0 and role_matches:
+            score += 30
+            reasons.append(match_reason)
 
     if institution is not None:
-        # المؤسسات تستقبل فقط طلبات من تنتمي مهنته/تخصصه لأدوار نوع مؤسستها
+        # المؤسسات تستقبل فقط الطلبات المطابقة لدورها في المسار نفسه (مهنة/تخصص)
         if req_role and getattr(req_role, "name", ""):
-            seeker_profile = getattr(getattr(seek_request, "user", None), "worker_profile", None)
-            seeker_terms = worker_profession_names(seeker_profile) + worker_academic_terms(seeker_profile)
-            if any(_loose_term_role_match(t, req_role.name) for t in seeker_terms):
+            if role_matches:
                 score += 100
-                reasons.append("ملف الباحث يطابق أدوار مؤسستك")
+                reasons.append(
+                    "تخصص الباحث يطابق أدوار مؤسستك" if req_track == _TRACK_ACADEMIC
+                    else "مهنة الباحث تطابق أدوار مؤسستك"
+                )
             else:
-                return 0, False, ["مهنة الباحث/تخصصه ليست من أدوار مؤسستك"]
+                return 0, False, ["مهنة/تخصص الباحث لا يطابق أدوار مؤسستك"]
 
     is_match = score >= 100
     return score, is_match, reasons
+
+
+def purge_expired_seek_requests():
+    """حذف طلبات التوظيف المباشرة المنتهية إذا كان الحذف التلقائي مفعّلاً."""
+    from accounts.models import PlatformSettings
+    from django.utils import timezone
+    from .models import DirectJobSeekRequest
+
+    if not PlatformSettings.get_settings().direct_seek_auto_delete:
+        return 0
+    deleted, _ = DirectJobSeekRequest.objects.filter(
+        expires_at__isnull=False, expires_at__lt=timezone.now()
+    ).delete()
+    return deleted
 
 
 def get_seek_inbox_for_employer(user):
@@ -564,10 +764,14 @@ def get_seek_inbox_for_employer(user):
     صندوق وارد صاحب العمل: طلبات الباحثين (قيد المعالجة/تم التواصل)
     التي تستهدفه — مرتبة بالأكثر ملاءمة ثم الأحدث.
     """
+    from django.db.models import Q
+    from django.utils import timezone
     from .models import DirectJobSeekRequest
 
+    now = timezone.now()
     reqs = (
         DirectJobSeekRequest.objects.filter(status__in=["pending", "contacted"])
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
         .select_related(
             "user", "user__worker_profile",
             "activity", "activity_role",
@@ -586,16 +790,17 @@ def get_seek_inbox_for_employer(user):
 
 
 # ---------- 5) انتماء عامل لنشاط تجاري أو نوع مؤسسة (دليل العمال) ----------
-def worker_belongs_to_roles(profile, role_names):
+def worker_belongs_to_roles(profile, role_names, track=None):
     """هل تنتمي مهنة العامل أو تخصصه صراحةً لإحدى الوظائف الفرعية؟
 
     مطابقة صارمة مع دعم المهن المرتبطة (أي عمل).
+    عند تمرير track: تُستخدم مصطلحات ذلك المسار فقط (مهنة أو تخصص).
     - بلا أدوار مفعّلة (نشاط/نوع بلا تعريف) => الجميع ينتمي (لا تقييد).
     """
     if not role_names:
         return False
-    profs = worker_profession_names(profile, include_related=True)
-    specs = worker_academic_terms(profile)
+    profs = worker_profession_names(profile, include_related=True) if track != _TRACK_ACADEMIC else []
+    specs = worker_academic_terms(profile) if track != _TRACK_PROFESSIONAL else []
     if not profs and not specs:
         return False
     prep_terms = [_prep_term(t) for t in profs if t]
@@ -609,17 +814,47 @@ def worker_belongs_to_roles(profile, role_names):
     return False
 
 
+def worker_belongs_to_role_objects(profile, roles):
+    """أعلام انتماء العامل لمجموعة أدوار: {professional: bool, academic: bool}.
+
+    يُصنّف كل دور حسب مساره الحقيقي (مهنة/تخصص) ويمنع الخلط بينهما.
+    """
+    flags = {_TRACK_PROFESSIONAL: False, _TRACK_ACADEMIC: False}
+    if profile is None or not roles:
+        return flags
+
+    prof_prep = [_prep_term(t) for t in worker_profession_names(profile, include_related=True) if t]
+    prof_prep = [pt for pt in prof_prep if pt]
+    acad_terms = worker_academic_terms(profile)
+
+    for role in roles:
+        track = role_track(role)
+        if flags[track]:
+            continue
+        if track == _TRACK_PROFESSIONAL:
+            prep_r = _prep_role(role.name)
+            flags[track] = bool(prof_prep) and any(
+                _fast_term_role_match(pt, prep_r) for pt in prof_prep
+            )
+        else:
+            flags[track] = bool(acad_terms) and any(
+                _loose_term_role_match(t, role.name) for t in acad_terms
+            )
+    return flags
+
+
 def worker_belongs_to_activity(profile, activity):
-    """هل ينتمي العامل لنشاط تجاري؟ أي: مهنته أو تخصصه من أدوار النشاط صراحةً.
+    """هل ينتمي العامل لنشاط تجاري عبر المسار الصحيح (مهنة/تخصص) لأي من أدواره؟
 
     - بلا نشاط (مؤسسة بلا نوع) أو نشاط بلا أدوار مفعلة => الجميع ينتمي (لا تقييد).
     """
     if activity is None:
         return True
-    roles = [r.name for r in activity.all_active_roles()]
+    roles = list(activity.all_active_roles())
     if not roles:
         return False
-    return worker_belongs_to_roles(profile, roles)
+    flags = worker_belongs_to_role_objects(profile, roles)
+    return flags[_TRACK_PROFESSIONAL] or flags[_TRACK_ACADEMIC]
 
 
 def institution_role_names(institution_type):
@@ -688,12 +923,16 @@ def get_activities_for_worker(user):
         act_roles = roles_map.get(act.pk, [])
         total = len(act_roles)
         for r in act_roles:
-            is_hit = False
-            if prep_terms:
-                prep_r = _prep_role(r.name)
-                is_hit = any(_fast_term_role_match(pt, prep_r) for pt in prep_terms)
-            if not is_hit and acad_terms:
-                is_hit = any(_loose_term_role_match(t, r.name) for t in acad_terms)
+            track = role_track(r)
+            prep_r = _prep_role(r.name)
+            if track == _TRACK_PROFESSIONAL:
+                is_hit = bool(prep_terms) and any(
+                    _fast_term_role_match(pt, prep_r) for pt in prep_terms
+                )
+            else:
+                is_hit = bool(acad_terms) and any(
+                    _loose_term_role_match(t, r.name) for t in acad_terms
+                )
             if is_hit:
                 matched.append(r.name)
                 matched_roles_objs.append(r)
@@ -733,12 +972,16 @@ def get_institution_types_for_worker(user):
         it_roles = roles_map.get(it.pk, [])
         total = len(it_roles)
         for r in it_roles:
-            is_hit = False
-            if prep_terms:
-                prep_r = _prep_role(r.name)
-                is_hit = any(_fast_term_role_match(pt, prep_r) for pt in prep_terms)
-            if not is_hit and acad_terms:
-                is_hit = any(_loose_term_role_match(t, r.name) for t in acad_terms)
+            track = role_track(r)
+            prep_r = _prep_role(r.name)
+            if track == _TRACK_PROFESSIONAL:
+                is_hit = bool(prep_terms) and any(
+                    _fast_term_role_match(pt, prep_r) for pt in prep_terms
+                )
+            else:
+                is_hit = bool(acad_terms) and any(
+                    _loose_term_role_match(t, r.name) for t in acad_terms
+                )
             if is_hit:
                 matched.append(r.name)
                 matched_roles_objs.append(r)

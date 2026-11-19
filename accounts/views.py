@@ -42,6 +42,7 @@ from .models import (
     InstitutionType,
     Profession,
     ProfessionCategory,
+    ShopActivity,
     ShopProfile,
     Specialization,
     User,
@@ -129,8 +130,6 @@ def _register_worker(request, worker_type_fixed):
                 with transaction.atomic():
                     user = form.save(commit=False)
                     user.role = User.Roles.WORKER
-                    user.free_jobs_quota = 1
-                    user.free_posts_quota = 0
                     # اسم المستخدم يُولّد تلقائياً من رقم الهاتف (أرقام فقط)
                     user.username = username_digits
                     user.full_name = cd.get("full_name", "")
@@ -177,6 +176,8 @@ def _register_worker(request, worker_type_fixed):
                         cv_file=cd.get("cv_file"),
                     )
                     _profile = WorkerProfile.objects.create(**profile_kwargs)
+                    # تطبيق الفترة التجريبية حسب فئة الحساب (مهني / أكاديمي) من إعدادات الإدارة
+                    user.start_free_trial(worker_type)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
@@ -433,8 +434,6 @@ def register_shop(request):
                     user = User(
                         username=username_digits,
                         role=User.Roles.SHOP_OWNER,
-                        free_jobs_quota=0,
-                        free_posts_quota=3,
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
@@ -457,6 +456,7 @@ def register_shop(request):
                         shop_image=cd.get("shop_image"),
                         commercial_reg_no=cd.get("commercial_reg_no", ""),
                     )
+                    user.start_free_trial()
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_shop.html", {"form": form})
@@ -493,8 +493,6 @@ def register_institution(request):
                     user = User(
                         username=username_digits,
                         role=User.Roles.INSTITUTION,
-                        free_jobs_quota=0,
-                        free_posts_quota=3,
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
@@ -519,6 +517,7 @@ def register_institution(request):
                         id_image=cd.get("id_image"),
                         institution_image=cd.get("institution_image"),
                     )
+                    user.start_free_trial()
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_institution.html", {"form": form})
@@ -751,6 +750,7 @@ def _seek_role_summary(inbox):
         role = getattr(req, "activity_role", None)
         activity = getattr(req, "activity", None)
         name = role.name if role else (activity.name if activity else "وظائف عامة")
+        name = f"{req.track_label}: {name}"
         summary[name] = summary.get(name, 0) + 1
     return [{"name": name, "count": count} for name, count in summary.items()]
 
@@ -771,7 +771,7 @@ def dashboard(request):
         matched_activities = [a for a in annotated_activities if a["is_matched"]][:6]
         annotated_jobs = get_jobs_for_worker(request.user)
         matched_jobs = [r for r in annotated_jobs if r["is_match"]][:5]
-        seek_reqs = request.user.direct_job_requests.select_related("activity", "activity_role")[:5]
+        seek_reqs = request.user.direct_job_requests.select_related("activity", "activity_role", "target_shop", "target_institution", "target_institution_type")[:5]
         my_apps = request.user.job_applications.select_related("job")[:5]
         return render(
             request,
@@ -899,8 +899,11 @@ def worker_list(request):
     - لأصحاب المحلات: يعرض المهنيين افتراضياً باسم «المهنيين».
     - تصفية وبحث متقدم وسلس مع دعم التبديل بين التبويبات.
     """
-    from jobs.services import institution_role_names, worker_belongs_to_activity, worker_belongs_to_roles
-    from django.db.models import Q
+    from jobs.services import (
+        worker_academic_terms,
+        worker_belongs_to_role_objects,
+        worker_profession_names,
+    )
     from accounts.models import Profession
 
     is_admin = request.user.is_superuser or request.user.is_staff
@@ -919,13 +922,25 @@ def worker_list(request):
         selected_type = default_type
     else:
         selected_type = worker_type_param.strip()
+    if selected_type not in (
+        WorkerProfile.WorkerType.PROFESSIONAL,
+        WorkerProfile.WorkerType.ACADEMIC,
+        "all",
+    ):
+        selected_type = default_type
 
     q_text = (request.GET.get("profession", "") or request.GET.get("q", "")).strip()
     city = request.GET.get("city", "").strip()
     role_filter = request.GET.get("role", "").strip()
 
+    from django.db.models import Q
     from jobs.models import DirectJobSeekRequest
-    seeking_user_ids = DirectJobSeekRequest.objects.filter(status__in=["pending","contacted"]).values_list("user_id", flat=True)
+    now = timezone.now()
+    seeking_user_ids = DirectJobSeekRequest.objects.filter(
+        status__in=["pending", "contacted"],
+    ).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gte=now)
+    ).values_list("user_id", flat=True)
     workers_qs = WorkerProfile.objects.select_related(
         "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
     ).filter(user__role=User.Roles.WORKER, user_id__in=seeking_user_ids)
@@ -948,66 +963,99 @@ def worker_list(request):
     if city:
         workers_qs = workers_qs.filter(user__city__icontains=city)
 
-    # النطاق الصارم: صاحب المحل يرى فقط المنتمين لأدوار نشاطه،
-    # والمؤسسة ترى فقط المنتمين لأدوار نوع مؤسستها
+    # النطاق الصارم مع فصل المسارين:
+    # - تبويب المهنيين = مطابقة المهنة فقط
+    # - تبويب الأكاديميين = مطابقة التخصص فقط
+    # حتى لو كان الحساب أكاديمياً وله مهنة، يظهر في المهنيين بمهنته فقط.
     activity = None
     employer_scope_name = ""
-    employer_role_names = []
+    scoped_roles = []
     if is_admin:
         scoped_workers = list(workers_qs)
+        for worker in scoped_workers:
+            worker.prof_match = bool(worker_profession_names(worker, include_related=False))
+            worker.acad_match = bool(worker_academic_terms(worker))
     else:
         try:
             shop = request.user.shop_profile
         except Exception:
             shop = None
 
-        if shop is not None and getattr(shop, "activity_id", None):
-            from accounts.models import ShopActivity
-
-            activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
-            if activity is not None:
-                employer_scope_name = activity.name
-                employer_role_names = [r.name for r in activity.roles.filter(is_active=True)]
-            scoped_workers = [w for w in workers_qs if worker_belongs_to_activity(w, activity)]
+        if shop is not None:
+            linked_roles = shop.roles.filter(is_active=True)
+            if not linked_roles.exists() and getattr(shop, "activity_id", None):
+                linked_roles = shop.activity.all_active_roles()
+            scoped_roles = list(linked_roles)
+            if shop.activity_id:
+                activity = shop.activity
+                employer_scope_name = activity.name if activity else ""
         else:
             try:
                 institution = request.user.institution_profile
             except Exception:
                 institution = None
-            inst_type = institution.institution_type if institution else None
-            if inst_type is not None:
-                employer_scope_name = inst_type.name
-                employer_role_names = institution_role_names(inst_type)
-            if employer_role_names:
-                scoped_workers = [w for w in workers_qs if worker_belongs_to_roles(w, employer_role_names)]
-            else:
-                scoped_workers = []
+            if institution is not None:
+                linked_roles = institution.roles.filter(is_active=True)
+                if not linked_roles.exists() and institution.institution_type_id:
+                    linked_roles = institution.institution_type.all_active_roles()
+                scoped_roles = list(linked_roles)
+                if institution.institution_type_id:
+                    employer_scope_name = institution.institution_type.name
+
+        scoped_workers = []
+        for worker in workers_qs:
+            flags = worker_belongs_to_role_objects(worker, scoped_roles)
+            worker.prof_match = flags["professional"]
+            worker.acad_match = flags["academic"]
+            if worker.prof_match or worker.acad_match:
+                scoped_workers.append(worker)
 
     counts = {
         "all": len(scoped_workers),
-        "professional": sum(1 for w in scoped_workers if w.worker_type == WorkerProfile.WorkerType.PROFESSIONAL),
-        "academic": sum(1 for w in scoped_workers if w.worker_type == WorkerProfile.WorkerType.ACADEMIC),
+        "professional": sum(1 for w in scoped_workers if w.prof_match),
+        "academic": sum(1 for w in scoped_workers if w.acad_match),
     }
 
     # تصفية حسب نوع الكادر المختار
     if role_filter:
-        scoped_workers = [w for w in scoped_workers if role_filter.lower() in (getattr(w, "profession", None) and w.profession.name or "").lower() or role_filter.lower() in (getattr(w, "spec_main", None) and w.spec_main.name or "").lower()]
-    if full_access:
-        sub = request.user.get_active_subscription()
-        limit = getattr(sub.plan, "applicant_unlocks_limit", 0) if sub and sub.plan else 0
-        if limit and limit > 0:
-            scoped_workers = scoped_workers[:limit]
-    if selected_type in (WorkerProfile.WorkerType.PROFESSIONAL, WorkerProfile.WorkerType.ACADEMIC):
-        display_workers = [w for w in scoped_workers if w.worker_type == selected_type]
+        rf = role_filter.lower()
+        filtered_workers = []
+        for worker in scoped_workers:
+            names = worker_profession_names(worker, include_related=False) + worker_academic_terms(worker)
+            if any(rf in str(name).lower() for name in names if name):
+                filtered_workers.append(worker)
+        scoped_workers = filtered_workers
+
+    if selected_type == WorkerProfile.WorkerType.PROFESSIONAL:
+        display_workers = [w for w in scoped_workers if w.prof_match]
+    elif selected_type == WorkerProfile.WorkerType.ACADEMIC:
+        display_workers = [w for w in scoped_workers if w.acad_match]
     else:
         display_workers = scoped_workers
 
+    for worker in display_workers:
+        worker.display_track = selected_type
+
     if is_admin:
         page_title = "دليل الكوادر (المهنيين والأكاديميين)"
-    elif is_institution_viewer:
+    elif selected_type == WorkerProfile.WorkerType.ACADEMIC:
         page_title = "الأكاديميين"
-    else:
+    elif selected_type == WorkerProfile.WorkerType.PROFESSIONAL:
         page_title = "المهنيين"
+    else:
+        page_title = "دليل الكوادر (المهنيين والأكاديميين)"
+
+    unlock_stats = (
+        request.user.get_directory_unlock_stats()
+        if (request.user.is_employer() or is_admin)
+        else None
+    )
+    unlocked_worker_ids = set()
+    if request.user.is_employer():
+        from .models import DirectoryUnlock
+        unlocked_worker_ids = set(
+            DirectoryUnlock.objects.filter(employer=request.user).values_list("worker_id", flat=True)
+        )
 
     return render(
         request, "accounts/worker_list.html",
@@ -1016,6 +1064,8 @@ def worker_list(request):
             "worker_type": selected_type,
             "counts": counts,
             "full_access": request.user.has_full_directory_access(),
+            "unlock_stats": unlock_stats,
+            "unlocked_worker_ids": unlocked_worker_ids,
             "subscription_info": request.user.get_subscription_details(),
             "employer_activity": activity,
             "employer_scope_name": employer_scope_name,
@@ -1044,6 +1094,18 @@ def profile_detail(request, username):
             messages.warning(
                 request,
                 "بيانات الكوادر وتفاصيل التواصل متاحة لأصحاب العمل المشتركين فقط — يرجى تفعيل إحدى باقات الاشتراك.",
+            )
+            return redirect("jobs:subscription_plans")
+        # فتح الملف يُحسب مرة واحدة فقط من رصيد الباقة/التجربة
+        if not request.user.unlock_worker(profile_user):
+            stats = request.user.get_directory_unlock_stats()
+            extra = ""
+            if not stats.get("unlimited"):
+                extra = f" (المتاح حالياً: {stats.get('remaining', 0)} ملف)"
+            messages.warning(
+                request,
+                "لقد استنفدت رصيد فتح ملفات الكوادر المتاح لك" + extra
+                + " — يرجى ترقية باقتك لفتح ملفات إضافية.",
             )
             return redirect("jobs:subscription_plans")
 

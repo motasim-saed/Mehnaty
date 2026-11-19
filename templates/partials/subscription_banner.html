@@ -30,7 +30,9 @@
       {% elif subscription_info.state == 'free_mode' %}
         ✓ كل الخدمات مجانية
       {% else %}
-        {% if user.is_worker %}
+        {% if not subscription_info.is_trial_time_active %}
+          انتهت الفترة التجريبية — اشترك للمتابعة
+        {% elif user.is_worker %}
           انتهت الطلبات المجانية — اشترك للمتابعة
         {% else %}
           انتهت الإعلانات المجانية — اشترك لنشر الوظائف

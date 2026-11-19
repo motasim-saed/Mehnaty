@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from accounts.decorators import role_required
 
@@ -136,6 +139,13 @@ def job_create(request):
                     if normalize_ar(p.name) == role_norm:
                         job.profession_required = p
                         break
+
+            # حدود الباقة: مدة بقاء الإعلان + الحد الأقصى للمتقدمين
+            validity_days = request.user.get_job_ad_validity_days()
+            job.expires_at = (
+                timezone.now() + timedelta(days=validity_days) if validity_days > 0 else None
+            )
+            job.max_applicants = request.user.get_max_job_applicants()
 
             job.save()
             request.user.use_job_post_quota()

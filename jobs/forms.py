@@ -92,10 +92,13 @@ class JobForm(forms.ModelForm):
         self.owner_institution = None
         self.owner_institution_type = None
         self.teaching_map = {}
-        # الحد الأقصى للمتقدمين تحدده الإدارة فقط — لا يظهر في فورم صاحب العمل
+        # الحد الأقصى للمتقدمين تحدده الإدارة/الباقة فقط — لا يظهر في فورم صاحب العمل
         if not self.instance.pk:
             try:
-                self.instance.max_applicants = PlatformSettings.get_settings().default_max_job_applicants
+                if user is not None and getattr(user, "is_authenticated", False):
+                    self.instance.max_applicants = user.get_max_job_applicants()
+                else:
+                    self.instance.max_applicants = PlatformSettings.get_settings().default_max_job_applicants
             except Exception:
                 self.instance.max_applicants = 5
         # الزر المختار في شاشة المؤسسة: موظفين (افتراضي) أو معلمين

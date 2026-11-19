@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% block title %}طلبات التوظيف المباشرة — مِهنَتي{% endblock %}
+{% block title %}طلبات الباحثين المتاحة — مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
-    <h2>طلبات التوظيف المباشرة</h2>
-    <p>طلبات موجهة لنشاطك أو نوع مؤسستك — ليست تقديمات على وظائف منشورة. لعرض التقديمات على وظائفك استخدم <a href="{% url 'jobs:employer_applicants' %}">صفحة المتقدمين</a>.</p>
+    <h2>طلبات الباحثين المتاحة</h2>
+    <p>طلبات باحثين متاحة لنشاطك أو نوع مؤسستك — ليست تقديمات على وظائف منشورة. لعرض التقديمات على وظائفك استخدم <a href="{% url 'jobs:employer_applicants' %}">صفحة المتقدمين</a>.</p>
   </div>
   <div class="flex-gap">
     <span class="chip blue">{{ total }} طلب</span>
@@ -32,8 +32,13 @@
           <div class="list-card-meta"><span class="chip green"> {{ item.reasons|join:"• " }}</span></div>
         {% endif %}
         <div class="list-card-meta">
-          <span class="chip">{{ r.activity.icon }} {% firstof r.activity_role.name r.activity.name "وظائف عامة" %}</span>
-          {% if r.city %}<span class="chip"> {{ r.city }}</span>{% endif %}
+          <span class="chip">{{ r.activity.icon }} {% firstof r.activity.name r.target_institution_type.name "وظائف عامة" %}</span>
+          <span class="chip {% if r.seek_track == 'academic' %}blue{% else %}amber{% endif %}">
+            {% if r.seek_track == 'academic' %}🎓 تخصص{% else %}💼 مهنة{% endif %}:
+            {% firstof r.matched_term_display r.activity_role.name "—" %}
+          </span>
+           {% if r.city %}<span class="chip"> {{ r.city }}</span>{% endif %}
+           {% if r.days_remaining is not None %}<span class="chip amber">⏳ {{ r.days_remaining }} يوم</span>{% endif %}
           {% if r.qualification_or_skills %}<span class="chip"> {{ r.qualification_or_skills }}</span>{% endif %}
           <span class="chip"> {{ r.created_at|date:"Y/m/d" }}</span>
         </div>

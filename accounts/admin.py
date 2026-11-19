@@ -15,6 +15,7 @@ from .models import (
     CraftWorkerSubscription,
     CraftWorkerUser,
     College,
+    DirectoryUnlock,
     InstitutionProfile,
     InstitutionSubscription,
     InstitutionType,
@@ -84,7 +85,7 @@ def thumb(url):
 # ================= إعدادات المنصة =================
 @admin.register(PlatformSettings)
 class PlatformSettingsAdmin(admin.ModelAdmin):
-    list_display = ("site_name", "free_mode_status", "default_free_days", "support_phone")
+    list_display = ("site_name", "free_mode_status", "default_free_days", "default_job_ad_validity_days", "support_phone")
     list_per_page = 20
 
     fieldsets = (
@@ -92,7 +93,7 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             "fields": ("free_mode_enabled", "site_name"),
             "description": "تفعيل هذا الخيار يجعل المنصة مجانية 100% لجميع المستخدمين بدون أي قيود.",
         }),
-        ("الفترة التجريبية للحسابات الجديدة", {
+        ("الفترة التجريبية العامة (الاحتياطية)", {
             "fields": (
                 "default_free_days",
                 "default_free_job_requests",
@@ -100,10 +101,46 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
                 "default_free_applicant_unlocks",
                 "max_shop_selections",
             ),
+            "description": "تُستخدم هذه القيم عند ترك الحقول المخصصة لكل فئة فارغة.",
         }),
-        ("حدود التقديم على الوظائف", {
-            "fields": ("default_max_job_applicants",),
-            "description": "العدد الافتراضي لطلبات التقديم على كل وظيفة جديدة — يتوقف استقبال الطلبات تلقائياً عند اكتماله (0 = غير محدود). يمكن للإدارة تعديل العدد لكل وظيفة على حدة من قسم إعلانات الوظائف.",
+        ("تخصيص التجربة للمهنيين والحرفيين", {
+            "fields": (
+                "trial_days_professional",
+                "trial_job_requests_professional",
+            ),
+            "description": "تحكم مستقل بمدة التجربة وعدد طلبات الوظائف المجانية للمهنيين الجدد.",
+        }),
+        ("تخصيص التجربة للأكاديميين والمتعلمين", {
+            "fields": (
+                "trial_days_academic",
+                "trial_job_requests_academic",
+            ),
+            "description": "تحكم مستقل بمدة التجربة وعدد طلبات الوظائف المجانية للأكاديميين الجدد.",
+        }),
+        ("تخصيص التجربة لأصحاب المحلات", {
+            "fields": (
+                "trial_days_shop",
+                "trial_job_posts_shop",
+                "trial_applicant_unlocks_shop",
+            ),
+            "description": "مدة التجربة، عدد الإعلانات المجانية، وعدد ملفات الكوادر التي يمكن فتحها مجاناً.",
+        }),
+        ("تخصيص التجربة للمؤسسات التعليمية", {
+            "fields": (
+                "trial_days_institution",
+                "trial_job_posts_institution",
+                "trial_applicant_unlocks_institution",
+            ),
+            "description": "مدة التجربة، عدد الإعلانات المجانية، وعدد ملفات الكوادر التي يمكن فتحها مجاناً.",
+        }),
+        ("صلاحية الإعلانات وطلبات التوظيف", {
+            "fields": (
+                "default_max_job_applicants",
+                "default_job_ad_validity_days",
+                "direct_seek_validity_days",
+                "direct_seek_auto_delete",
+            ),
+            "description": "المدة العامة لبقاء إعلان الوظيفة وطلب التوظيف المباشر، وحد المتقدمين الافتراضي. يمكن تخصيص كل باقة من شاشة الباقات.",
         }),
         ("الدعم والسداد", {
             "fields": ("support_phone", "support_whatsapp", "subscription_terms_note"),
@@ -126,8 +163,10 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
 @admin.register(SubscriptionPlan)
 class SubscriptionPlanAdmin(admin.ModelAdmin):
     list_display = (
-        "name", "target_role", "duration_days", "price",
-        "is_free", "job_requests_limit", "job_posts_limit", "applicant_unlocks_limit", "is_active", "order",
+        "name", "target_role", "duration_days", "price", "is_free",
+        "job_requests_limit", "job_posts_limit", "applicant_unlocks_limit",
+        "job_ad_validity_days", "max_job_applicants", "direct_seek_validity_days",
+        "is_active", "order",
     )
     list_filter = ("target_role", "is_free", "is_active")
     search_fields = ("name", "badge", "features")
@@ -136,10 +175,30 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "plan":
-            if isinstance(self, (CraftWorkerSubscriptionAdmin, AcademicWorkerSubscriptionAdmin)):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[SubscriptionPlan.TargetRole.ALL, SubscriptionPlan.TargetRole.WORKER])
-            elif isinstance(self, (ShopSubscriptionAdmin, InstitutionSubscriptionAdmin)):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[SubscriptionPlan.TargetRole.ALL, SubscriptionPlan.TargetRole.EMPLOYER])
+            if isinstance(self, CraftWorkerSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.WORKER,
+                    SubscriptionPlan.TargetRole.PROFESSIONAL,
+                ])
+            elif isinstance(self, AcademicWorkerSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.WORKER,
+                    SubscriptionPlan.TargetRole.ACADEMIC,
+                ])
+            elif isinstance(self, ShopSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.EMPLOYER,
+                    SubscriptionPlan.TargetRole.SHOP_OWNER,
+                ])
+            elif isinstance(self, InstitutionSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.EMPLOYER,
+                    SubscriptionPlan.TargetRole.INSTITUTION,
+                ])
         elif db_field.name == "user":
             if isinstance(self, CraftWorkerSubscriptionAdmin):
                 kwargs["queryset"] = User.objects.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional")
@@ -155,14 +214,19 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
     fieldsets = (
         ("المعلومات الأساسية", {
             "fields": ("name", "badge", "target_role", "duration_days", "price", "is_free", "is_active", "order"),
+            "description": "مدة الاشتراك تُحدد لكل باقة على حدة. اختر الفئة المستهدفة بدقة (مهني/أكاديمي/محل/مؤسسة) لضمان وصول الباقة لأصحابها فقط.",
         }),
-        ("حدود باقة الكوادر (خاصة بالمهنيين والأكاديميين)", {
+        ("حدود باقة الكوادر (المهنيين والأكاديميين)", {
             "fields": ("job_requests_limit",),
             "description": "كم طلب توظيف يحق للعامل تقديمه خلال فترة الباقة (0 = غير محدود).",
         }),
-        ("حدود باقة المنشآت (خاصة بأصحاب المحلات والمؤسسات)", {
+        ("حدود باقة المنشآت (المحلات والمؤسسات)", {
             "fields": ("job_posts_limit", "applicant_unlocks_limit"),
-            "description": "كم إعلان وظيفة يحق لصاحب العمل نشره، وكم كادراً يحق له فتح بياناتهم (0 = غير محدود).",
+            "description": "كم إعلان وظيفة يحق لصاحب العمل نشره، وكم ملف كادر يحق له فتحه من دليل الكوادر (0 = غير محدود).",
+        }),
+        ("مدة الإعلانات والطلبات وحدود المتقدمين", {
+            "fields": ("job_ad_validity_days", "max_job_applicants", "direct_seek_validity_days"),
+            "description": "اترك أي حقل فارغاً لاستخدام الإعداد العام. القيمة 0 تعني: مدة دائمة أو متقدمون غير محدودين.",
         }),
         ("مزايا الباقة", {
             "fields": ("features",),
@@ -209,6 +273,50 @@ def mark_subscriptions_as_expired(modeladmin, request, queryset):
     modeladmin.message_user(request, f"تم تحويل {count} اشتراك إلى منتهي الصلاحية.")
 
 
+@admin.action(description="♻️ تصفير عدادات الاستهلاك (طلبات/إعلانات/ملفات مفتوحة)")
+def reset_subscription_usage(modeladmin, request, queryset):
+    updated = queryset.update(job_requests_used=0, job_posts_used=0, applicant_unlocks_used=0)
+    modeladmin.message_user(request, f"تم تصفير عدادات {updated} اشتراك بنجاح.")
+
+
+@admin.action(description="📅 تمديد الاشتراك حسب مدة الباقة نفسها")
+def extend_by_plan_duration(modeladmin, request, queryset):
+    from datetime import timedelta
+
+    count = 0
+    now = timezone.now()
+    for sub in queryset.select_related("plan"):
+        days = sub.plan.duration_days if sub.plan and sub.plan.duration_days else 30
+        base_date = sub.end_date if sub.end_date and sub.end_date > now else now
+        sub.end_date = base_date + timedelta(days=days)
+        sub.status = UserSubscription.Status.ACTIVE
+        sub.save()
+        count += 1
+    modeladmin.message_user(request, f"تم تمديد {count} اشتراك حسب مدة باقته.")
+
+
+@admin.action(description="🔄 ضبط تاريخ الانتهاء من مدة الباقة الحالية")
+def set_end_date_from_plan(modeladmin, request, queryset):
+    from datetime import timedelta
+
+    count = 0
+    for sub in queryset.select_related("plan"):
+        if not sub.plan or not sub.plan.duration_days:
+            continue
+        sub.end_date = sub.start_date + timedelta(days=sub.plan.duration_days)
+        sub.status = UserSubscription.Status.ACTIVE
+        sub.save()
+        count += 1
+    modeladmin.message_user(request, f"تم ضبط تاريخ الانتهاء لعدد {count} اشتراك حسب مدة الباقة.")
+
+
+@admin.action(description="✅ إعادة فتح ملفات الكوادر المفتوحة (تصفير سجل الفتح)")
+def reset_directory_unlocks(modeladmin, request, queryset):
+    users = list(queryset.values_list("id", flat=True))
+    deleted, _ = DirectoryUnlock.objects.filter(employer_id__in=users).delete()
+    modeladmin.message_user(request, f"تم تصفير سجل فتح الملفات لعدد {len(users)} حساب ({deleted} سجل).")
+
+
 # ================= إدارات الاشتراكات المنفصلة =================
 class BaseSubscriptionAdmin(admin.ModelAdmin):
     list_display = (
@@ -219,15 +327,52 @@ class BaseSubscriptionAdmin(admin.ModelAdmin):
         "start_date",
         "end_date",
         "remaining_days_display",
+        "usage_summary",
         "is_paid",
     )
+    list_select_related = ("user", "plan")
     list_filter = ("status", "plan", "is_paid", "start_date", "end_date")
     search_fields = ("user__username", "user__full_name", "user__phone", "notes")
     raw_id_fields = ("user",)
     list_editable = ("plan", "status", "is_paid")
-    actions = [extend_subscriptions_30_days, mark_subscriptions_as_active, mark_subscriptions_as_expired]
+    actions = [
+        extend_subscriptions_30_days,
+        extend_by_plan_duration,
+        set_end_date_from_plan,
+        mark_subscriptions_as_active,
+        mark_subscriptions_as_expired,
+        reset_subscription_usage,
+    ]
     date_hierarchy = "start_date"
     list_per_page = 25
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "plan":
+            if isinstance(self, CraftWorkerSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.WORKER,
+                    SubscriptionPlan.TargetRole.PROFESSIONAL,
+                ])
+            elif isinstance(self, AcademicWorkerSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.WORKER,
+                    SubscriptionPlan.TargetRole.ACADEMIC,
+                ])
+            elif isinstance(self, ShopSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.EMPLOYER,
+                    SubscriptionPlan.TargetRole.SHOP_OWNER,
+                ])
+            elif isinstance(self, InstitutionSubscriptionAdmin):
+                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
+                    SubscriptionPlan.TargetRole.ALL,
+                    SubscriptionPlan.TargetRole.EMPLOYER,
+                    SubscriptionPlan.TargetRole.INSTITUTION,
+                ])
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(description="المستخدم")
     def user_display(self, obj):
@@ -253,6 +398,19 @@ class BaseSubscriptionAdmin(admin.ModelAdmin):
         if rem == 0:
             return format_html('<span style="color:#dc2626; font-weight:700;">منتهي</span>')
         return f"{rem} يوم"
+
+    @admin.display(description="الاستهلاك")
+    def usage_summary(self, obj):
+        if not obj.plan:
+            return "—"
+        parts = []
+        if obj.plan.job_requests_limit:
+            parts.append(f"طلبات {obj.job_requests_used}/{obj.plan.job_requests_limit}")
+        if obj.plan.job_posts_limit:
+            parts.append(f"إعلانات {obj.job_posts_used}/{obj.plan.job_posts_limit}")
+        if obj.plan.applicant_unlocks_limit:
+            parts.append(f"ملفات {obj.applicant_unlocks_used}/{obj.plan.applicant_unlocks_limit}")
+        return " • ".join(parts) if parts else "غير محدود"
 
 
 @admin.register(CraftWorkerSubscription)
@@ -336,7 +494,10 @@ class InstitutionProfileInline(admin.StackedInline):
 class UserSubscriptionInline(admin.TabularInline):
     model = UserSubscription
     extra = 0
-    fields = ("plan", "status", "start_date", "end_date", "is_paid", "notes")
+    fields = (
+        "plan", "status", "start_date", "end_date", "is_paid",
+        "job_requests_used", "job_posts_used", "applicant_unlocks_used", "notes",
+    )
     show_change_link = True
     verbose_name = "اشتراك للمستخدم"
     verbose_name_plural = "سجل اشتراكات المستخدم (يمكن تغيير أو تفعيل باقة من هنا)"
@@ -348,13 +509,26 @@ class UserSubscriptionInline(admin.TabularInline):
                 try:
                     user = User.objects.get(pk=obj_id)
                     if user.is_worker():
-                        kwargs["queryset"] = SubscriptionPlan.objects.filter(
-                            target_role__in=[SubscriptionPlan.TargetRole.ALL, SubscriptionPlan.TargetRole.WORKER]
-                        )
+                        allowed = [
+                            SubscriptionPlan.TargetRole.ALL,
+                            SubscriptionPlan.TargetRole.WORKER,
+                        ]
+                        profile = getattr(user, "worker_profile", None)
+                        if getattr(profile, "worker_type", None) == "academic":
+                            allowed.append(SubscriptionPlan.TargetRole.ACADEMIC)
+                        else:
+                            allowed.append(SubscriptionPlan.TargetRole.PROFESSIONAL)
+                        kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=allowed)
                     elif user.is_employer():
-                        kwargs["queryset"] = SubscriptionPlan.objects.filter(
-                            target_role__in=[SubscriptionPlan.TargetRole.ALL, SubscriptionPlan.TargetRole.EMPLOYER]
-                        )
+                        allowed = [
+                            SubscriptionPlan.TargetRole.ALL,
+                            SubscriptionPlan.TargetRole.EMPLOYER,
+                        ]
+                        if user.is_institution():
+                            allowed.append(SubscriptionPlan.TargetRole.INSTITUTION)
+                        else:
+                            allowed.append(SubscriptionPlan.TargetRole.SHOP_OWNER)
+                        kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=allowed)
                 except Exception:
                     pass
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
@@ -373,7 +547,7 @@ class UserAdmin(BaseUserAdmin):
     def role_display(self, obj):
         return obj.get_role_display()
     search_fields = ("username", "full_name", "phone", "email")
-    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
+    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks]
     date_hierarchy = "date_joined"
     list_per_page = 30
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
@@ -381,7 +555,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
         ("الرصيد والاشتراكات", {
-            "fields": ("free_jobs_quota", "free_posts_quota", "is_subscribed", "subscription_expires_at"),
+            "fields": ("free_jobs_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at"),
         }),
         ("التوثيق والتحقق (فريق الدعم)", {
             "fields": (
@@ -424,14 +598,14 @@ def _worker_kind_display(obj):
 
 # قاعدة مشتركة لإدارات الفرز (نفس فورم المستخدم الأصلية)
 class _FilteredUserAdminBase(BaseUserAdmin):
-    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected]
+    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks]
     date_hierarchy = "date_joined"
     list_per_page = 30
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
         ("الرصيد والاشتراكات", {
-            "fields": ("free_jobs_quota", "free_posts_quota", "is_subscribed", "subscription_expires_at"),
+            "fields": ("free_jobs_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at"),
         }),
         ("التوثيق والتحقق (فريق الدعم)", {
             "fields": (
@@ -860,6 +1034,24 @@ class InstitutionTypeAdmin(admin.ModelAdmin):
     @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
         return obj.roles.count()
+
+
+@admin.register(DirectoryUnlock)
+class DirectoryUnlockAdmin(admin.ModelAdmin):
+    """سجل ملفات الكوادر التي فتحها أصحاب العمل — لمراقبة الاستهلاك وإعادة الفتح."""
+
+    list_display = ("employer", "worker", "created_at")
+    list_filter = ("created_at",)
+    search_fields = (
+        "employer__username", "employer__full_name", "employer__shop_profile__shop_name",
+        "employer__institution_profile__institution_name",
+        "worker__username", "worker__full_name", "worker__phone",
+    )
+    date_hierarchy = "created_at"
+    list_per_page = 40
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(InstitutionProfile)

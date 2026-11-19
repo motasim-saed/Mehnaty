@@ -6,11 +6,14 @@
   4. إرسال الطلب — الطلب الأول مجاني، ثم بالاشتراكات
 """
 import logging
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 
 from accounts.decorators import role_required
 from accounts.models import (
@@ -39,71 +42,187 @@ def seek_job_step1(request):
     has_quota = request.user.has_job_quota()
     subscription_info = request.user.get_subscription_details()
 
-    from .services import worker_academic_terms, worker_matching_role_ids, worker_profession_names
+    from .services import (
+        role_track,
+        worker_academic_terms,
+        worker_matching_role_ids_by_track,
+        worker_profession_names,
+        worker_terms_for_track,
+    )
 
     worker_profile = getattr(request.user, "worker_profile", None)
     user_city = (request.user.city or "").strip()
-    matching_role_ids = worker_matching_role_ids(worker_profile)
 
-    # المحلات المعتمدة المرتبطة بوظائف فرعية مطابقة لملف المستخدم فقط
-    shop_cards = []
-    if matching_role_ids:
+    # فصل تام بين المسارين: المهنة والتخصص
+    prof_terms = worker_profession_names(worker_profile, include_related=True)
+    acad_terms = worker_academic_terms(worker_profile)
+    available_tracks = []
+    if prof_terms:
+        available_tracks.append({"key": "professional", "label": "حسب مهنتي", "icon": "💼"})
+    if acad_terms:
+        available_tracks.append({"key": "academic", "label": "حسب تخصصي", "icon": "🎓"})
+
+    default_track = "academic" if (worker_profile and worker_profile.is_academic()) else "professional"
+    available_tracks.sort(key=lambda t: 0 if t["key"] == default_track else 1)
+    requested_track = (request.GET.get("track") or "").strip()
+    available_keys = [t["key"] for t in available_tracks]
+    if requested_track in available_keys:
+        selected_track = requested_track
+    elif default_track in available_keys:
+        selected_track = default_track
+    elif available_keys:
+        selected_track = available_keys[0]
+    else:
+        selected_track = default_track
+
+    all_roles = list(ActivityRole.objects.filter(is_active=True).only(
+        "pk", "name", "is_academic", "specialization_id", "profession_id"
+    ))
+    matched_by_track = worker_matching_role_ids_by_track(worker_profile, roles=all_roles)
+    all_matched_ids = matched_by_track["professional"] | matched_by_track["academic"]
+
+    shop_cards_by_track = {"professional": [], "academic": []}
+    institution_cards_by_track = {"professional": [], "academic": []}
+
+    if all_matched_ids:
         shops = (
             ShopProfile.objects.filter(
                 user__verification_status="verified",
-                roles__id__in=matching_role_ids,
+                roles__id__in=all_matched_ids,
                 roles__is_active=True,
+                user__posted_jobs__isnull=False,
             )
             .select_related("user", "activity")
             .prefetch_related("roles")
             .distinct()
         )
         for shop in shops:
-            roles = [r for r in shop.roles.all() if r.is_active and r.pk in matching_role_ids]
-            if not roles:
-                continue
-            shop_cards.append({"shop": shop, "roles": roles})
-        shop_cards.sort(
-            key=lambda entry: (
-                0 if user_city and (entry["shop"].user.city or "").strip() == user_city else 1,
-                entry["shop"].shop_name,
-            )
-        )
+            roles_by_track = {"professional": [], "academic": []}
+            for role in shop.roles.all():
+                if not role.is_active:
+                    continue
+                track = role_track(role)
+                if role.pk in matched_by_track[track]:
+                    roles_by_track[track].append(role)
+            for track, roles in roles_by_track.items():
+                if roles:
+                    shop_cards_by_track[track].append({"shop": shop, "roles": roles})
 
-    # المؤسسات التعليمية المعتمدة المرتبطة بوظائف فرعية مطابقة فقط
-    institution_cards = []
-    if matching_role_ids:
         institutions = (
             InstitutionProfile.objects.filter(
                 user__verification_status="verified",
-                roles__id__in=matching_role_ids,
+                roles__id__in=all_matched_ids,
                 roles__is_active=True,
+                user__posted_jobs__isnull=False,
             )
             .select_related("user", "institution_type")
             .prefetch_related("roles")
             .distinct()
         )
         for institution in institutions:
-            roles = [
-                r for r in institution.roles.all() if r.is_active and r.pk in matching_role_ids
-            ]
-            if not roles:
-                continue
-            institution_cards.append({"institution": institution, "roles": roles})
-        institution_cards.sort(
-            key=lambda entry: (
-                0
-                if user_city and (entry["institution"].user.city or "").strip() == user_city
-                else 1,
-                entry["institution"].institution_name,
-            )
+            roles_by_track = {"professional": [], "academic": []}
+            for role in institution.roles.all():
+                if not role.is_active:
+                    continue
+                track = role_track(role)
+                if role.pk in matched_by_track[track]:
+                    roles_by_track[track].append(role)
+            for track, roles in roles_by_track.items():
+                if roles:
+                    institution_cards_by_track[track].append({
+                        "institution": institution,
+                        "roles": roles,
+                    })
+
+    def _build_groups(cards, kind):
+        """دمج البطاقات المتشابهة: بطاقة واحدة لكل (فئة الجهة + الوظيفة الفرعية).
+
+        مثال: مدرستان تحتاجان «حارس» => بطاقة «مدرسة — حارس» واحدة فقط.
+        """
+        groups = {}
+        for entry in cards:
+            employer = entry.get("shop") or entry.get("institution")
+            if kind == "shop":
+                category = getattr(employer, "activity", None)
+            else:
+                category = getattr(employer, "institution_type", None)
+            for role in entry["roles"]:
+                if category is None:
+                    category = getattr(role, "activity", None) or getattr(role, "institution_type", None)
+                if category is None:
+                    continue
+                key = (category.pk, role.pk)
+                group = groups.get(key)
+                if group is None:
+                    group = {
+                        "kind": kind,
+                        "category_id": category.pk,
+                        "label": category.name or ("محل تجاري" if kind == "shop" else "مؤسسة تعليمية"),
+                        "icon": getattr(category, "icon", "") or ("🏪" if kind == "shop" else "🏫"),
+                        "role_name": role.name,
+                        "role_id": role.pk,
+                        "value": f"{category.pk}:{role.pk}",
+                        "cities": [],
+                        "employers_count": 0,
+                    }
+                    groups[key] = group
+                city = (getattr(getattr(employer, "user", None), "city", "") or "").strip()
+                if city and city not in group["cities"]:
+                    group["cities"].append(city)
+                group["employers_count"] += 1
+
+        result = list(groups.values())
+        for group in result:
+            cities = group["cities"]
+            if not cities:
+                group["cities_display"] = ""
+            elif len(cities) == 1:
+                group["cities_display"] = cities[0]
+            else:
+                group["cities_display"] = "عدة مدن"
+            group["city_match"] = 0 if (user_city and user_city in cities) else 1
+        result.sort(key=lambda g: (g["city_match"], g["label"], g["role_name"]))
+        return result
+
+    shop_groups_by_track = {
+        key: _build_groups(shop_cards_by_track[key], "shop")
+        for key in ("professional", "academic")
+    }
+    institution_groups_by_track = {
+        key: _build_groups(institution_cards_by_track[key], "institution")
+        for key in ("professional", "academic")
+    }
+
+    for tab in available_tracks:
+        key = tab["key"]
+        tab["count"] = (
+            len(shop_groups_by_track[key]) + len(institution_groups_by_track[key])
         )
+
+    shop_cards = shop_groups_by_track[selected_track]
+    institution_cards = institution_groups_by_track[selected_track]
+
+    other_track = None
+    for tab in available_tracks:
+        if tab["key"] != selected_track and tab["count"]:
+            other_track = tab
+            break
 
     settings = PlatformSettings.get_settings()
     badge = request.user.get_subscription_badge()
     max_selections = settings.max_shop_selections
+    worker_terms = worker_terms_for_track(worker_profile, selected_track)
 
-    worker_terms = worker_profession_names(worker_profile) + worker_academic_terms(worker_profile)
+    if selected_track == "academic":
+        track_label = "التخصص"
+        notes_label = "💬 رسالة خاصة بطلبك حسب التخصص (اختياري)"
+        notes_placeholder = "اكتب ملاحظاتك بخصوص تخصصك وخبرتك الأكاديمية..."
+        section_label = "تخصصك"
+    else:
+        track_label = "المهنة"
+        notes_label = "💬 رسالة خاصة بطلبك حسب المهنة (اختياري)"
+        notes_placeholder = "اكتب ملاحظاتك بخصوص مهنتك وخبرتك العملية..."
+        section_label = "مهنتك"
 
     return render(request, "jobs/seek_step1.html", {
         "shop_cards": shop_cards,
@@ -115,6 +234,13 @@ def seek_job_step1(request):
         "has_quota": has_quota,
         "subscription_info": subscription_info,
         "employers_total": len(shop_cards) + len(institution_cards),
+        "selected_track": selected_track,
+        "track_label": track_label,
+        "section_label": section_label,
+        "notes_label": notes_label,
+        "notes_placeholder": notes_placeholder,
+        "available_tracks": available_tracks,
+        "other_track": other_track,
     })
 
 
@@ -166,6 +292,22 @@ def seek_job_submit(request):
 
     shop_role_pairs = _parse_pairs("shop_role_pairs")
     institution_role_pairs = _parse_pairs("institution_role_pairs")
+    # أزواج (فئة النشاط : وظيفة فرعية) — بطاقة واحدة لكل فئة ووظيفة
+    activity_role_pairs = _parse_pairs("activity_role_pairs")
+    # أزواج (نوع المؤسسة : وظيفة فرعية) — بطاقة واحدة لكل نوع ووظيفة
+    institution_type_role_pairs = _parse_pairs("institution_type_role_pairs")
+
+    from .services import role_track, worker_matched_term, worker_matches_role
+
+    worker_profile = getattr(request.user, "worker_profile", None)
+    submitted_track = (request.POST.get("track") or "").strip()
+    if submitted_track not in (DirectJobSeekRequest.Track.PROFESSIONAL, DirectJobSeekRequest.Track.ACADEMIC):
+        submitted_track = ""
+
+    def _seek_redirect(track=""):
+        if track:
+            return redirect(f"{reverse('jobs:seek_step1')}?track={track}")
+        return redirect("jobs:seek_step1")
 
     # فحص الرصيد / الاشتراك
     if not request.user.has_job_quota():
@@ -175,13 +317,22 @@ def seek_job_submit(request):
         )
         return redirect("jobs:subscription_plans")
 
+    # مدة بقاء طلب التوظيف المباشر حسب الباقة/الإعدادات العامة
+    seek_days = request.user.get_direct_seek_validity_days()
+    seek_expires_at = timezone.now() + timedelta(days=seek_days) if seek_days > 0 else None
+
     # فحص الحد الأقصى للاختيارات
     settings = PlatformSettings.get_settings()
     max_selections = settings.max_shop_selections
     unique_employers = {("shop", sid) for sid, _ in shop_role_pairs}
     unique_employers.update(("inst", iid) for iid, _ in institution_role_pairs)
+    unique_groups = {("act", aid, rid) for aid, rid in activity_role_pairs}
+    unique_groups.update(("itype", iid, rid) for iid, rid in institution_type_role_pairs)
     total_selections = (
-        len(selected_activity_ids) + len(selected_inst_type_ids) + len(unique_employers)
+        len(selected_activity_ids)
+        + len(selected_inst_type_ids)
+        + len(unique_employers)
+        + len(unique_groups)
     )
 
     if max_selections > 0 and total_selections > max_selections:
@@ -189,7 +340,7 @@ def seek_job_submit(request):
             request,
             f"يمكنك اختيار {max_selections} جهات كحد أقصى — لقد اخترت {total_selections}."
         )
-        return redirect("jobs:seek_step1")
+        return _seek_redirect(submitted_track)
 
     # التحقق من أن الجهات المختارة مفعّلة فعلاً (نسمح بالمطابقات وغير المطابقات
     # حتى يستطيع الأكاديمي إيصال طلبه لأي مؤسسة/نشاط يراه مناسباً).
@@ -218,22 +369,41 @@ def seek_job_submit(request):
         + len(selected_inst_type_ids)
         + len(shop_role_pairs)
         + len(institution_role_pairs)
+        + len(activity_role_pairs)
+        + len(institution_type_role_pairs)
     )
     if total_selections == 0:
-        messages.error(request, "يرجى تحديد محل أو مؤسسة ووظيفة مناسبة واحدة على الأقل.")
-        return redirect("jobs:seek_step1")
+        messages.error(request, "يرجى تحديد فئة ووظيفة مناسبة واحدة على الأقل.")
+        return _seek_redirect(submitted_track)
 
-    worker_profile = getattr(request.user, "worker_profile", None)
-    from .services import (
-        get_matched_institution_role_ids,
-        get_matched_role_ids,
-        worker_matching_role_ids,
-    )
+    # تحديد المسار: إما مهنة أو تخصص — حتى لا يختلط أحدهما بالآخر
+    track = submitted_track
+    inferred_role = None
+    for _, role_id in (
+        shop_role_pairs
+        + institution_role_pairs
+        + activity_role_pairs
+        + institution_type_role_pairs
+    ):
+        inferred_role = ActivityRole.objects.filter(pk=role_id).first()
+        if inferred_role is not None:
+            break
+    if inferred_role is None and selected_activity_ids:
+        inferred_role = ActivityRole.objects.filter(
+            activity_id__in=selected_activity_ids, is_active=True
+        ).first()
+    if inferred_role is None and selected_inst_type_ids:
+        inferred_role = ActivityRole.objects.filter(
+            institution_type_id__in=selected_inst_type_ids, is_active=True
+        ).first()
+    if inferred_role is not None:
+        track = role_track(inferred_role)
+    elif not track:
+        track = "academic" if (worker_profile and worker_profile.is_academic()) else "professional"
 
-    worker_role_ids = worker_matching_role_ids(worker_profile)
+    track_label = "التخصص" if track == "academic" else "المهنة"
 
     created_count = 0
-    activity_names = []
 
     # المحلات المحددة: طلب مباشر لصاحب المحل بوظيفة مرتبطة به ومطابقة لملف المستخدم فقط
     for shop_id, role_id in shop_role_pairs:
@@ -243,24 +413,27 @@ def seek_job_submit(request):
             )
         except ShopProfile.DoesNotExist:
             continue
-        if role_id not in worker_role_ids:
-            continue
         role = shop.roles.filter(pk=role_id, is_active=True).first()
-        if role is None:
+        if role is None or role_track(role) != track:
             continue
+        if not worker_matches_role(worker_profile, role, track):
+            continue
+        matched_term = worker_matched_term(worker_profile, role, track) or role.name
         try:
             DirectJobSeekRequest.objects.create(
                 user=request.user,
                 activity=shop.activity,
                 activity_role=role,
                 target_shop=shop,
+                seek_track=track,
+                matched_term=matched_term,
                 city=city or request.user.city or "",
                 qualification_or_skills=qualification,
                 notes=notes,
                 is_free_quota_used=not request.user.is_subscribed,
+                expires_at=seek_expires_at,
             )
             created_count += 1
-            activity_names.append(f"{shop.shop_name} — {role.name}")
         except Exception:
             logger.exception("تعذر إنشاء طلب وظيفة مباشر للمحل %s", shop_id)
 
@@ -272,51 +445,122 @@ def seek_job_submit(request):
             )
         except InstitutionProfile.DoesNotExist:
             continue
-        if role_id not in worker_role_ids:
-            continue
         role = institution.roles.filter(pk=role_id, is_active=True).first()
-        if role is None:
+        if role is None or role_track(role) != track:
             continue
+        if not worker_matches_role(worker_profile, role, track):
+            continue
+        matched_term = worker_matched_term(worker_profile, role, track) or role.name
         try:
             DirectJobSeekRequest.objects.create(
                 user=request.user,
                 target_institution=institution,
                 target_institution_type=institution.institution_type,
                 activity_role=role,
+                seek_track=track,
+                matched_term=matched_term,
                 city=city or request.user.city or "",
                 qualification_or_skills=qualification,
                 notes=notes,
                 is_free_quota_used=not request.user.is_subscribed,
+                expires_at=seek_expires_at,
             )
             created_count += 1
-            activity_names.append(f"{institution.institution_name} — {role.name}")
         except Exception:
             logger.exception("تعذر إنشاء طلب وظيفة مباشر للمؤسسة %s", inst_id)
+
+    # فئات الأنشطة التجارية: طلب واحد لكل (نشاط + وظيفة فرعية) يصل لكل محلات النشاط
+    for act_id, role_id in activity_role_pairs:
+        try:
+            activity = ShopActivity.objects.get(pk=act_id, is_active=True)
+        except ShopActivity.DoesNotExist:
+            continue
+        role = ActivityRole.objects.filter(pk=role_id, is_active=True).first()
+        if role is None or role_track(role) != track:
+            continue
+        if not worker_matches_role(worker_profile, role, track):
+            continue
+        matched_term = worker_matched_term(worker_profile, role, track) or role.name
+        try:
+            DirectJobSeekRequest.objects.create(
+                user=request.user,
+                activity=activity,
+                activity_role=role,
+                seek_track=track,
+                matched_term=matched_term,
+                city=city or request.user.city or "",
+                qualification_or_skills=qualification,
+                notes=notes,
+                is_free_quota_used=not request.user.is_subscribed,
+                expires_at=seek_expires_at,
+            )
+            created_count += 1
+        except Exception:
+            logger.exception("تعذر إنشاء طلب وظيفة مباشر لفئة النشاط %s", act_id)
+
+    # أنواع المؤسسات التعليمية: طلب واحد لكل (نوع مؤسسة + وظيفة فرعية)
+    for it_id, role_id in institution_type_role_pairs:
+        try:
+            inst_type = InstitutionType.objects.get(pk=it_id, is_active=True)
+        except InstitutionType.DoesNotExist:
+            continue
+        role = inst_type.all_active_roles().filter(pk=role_id).first()
+        if role is None or role_track(role) != track:
+            continue
+        if not worker_matches_role(worker_profile, role, track):
+            continue
+        matched_term = worker_matched_term(worker_profile, role, track) or role.name
+        try:
+            DirectJobSeekRequest.objects.create(
+                user=request.user,
+                target_institution_type=inst_type,
+                activity_role=role,
+                seek_track=track,
+                matched_term=matched_term,
+                city=city or request.user.city or "",
+                qualification_or_skills=qualification,
+                notes=notes,
+                is_free_quota_used=not request.user.is_subscribed,
+                expires_at=seek_expires_at,
+            )
+            created_count += 1
+        except Exception:
+            logger.exception("تعذر إنشاء طلب وظيفة مباشر لنوع المؤسسة %s", it_id)
+
     for act_id in selected_activity_ids:
         try:
             activity = ShopActivity.objects.get(pk=act_id, is_active=True)
             role_id = request.POST.get(f"role_id_{act_id}")
             activity_role = activity.all_active_roles().filter(pk=role_id).first() if role_id else None
-            if worker_profile is not None:
-                matched_role_ids = get_matched_role_ids(worker_profile, activity)
-                if not matched_role_ids:
-                    continue
-                if activity_role is None or activity_role.pk not in matched_role_ids:
-                    activity_role = ActivityRole.objects.filter(pk=matched_role_ids[0]).first()
-            elif activity_role is None:
-                activity_role = activity.all_active_roles().first()
+            if (
+                activity_role is None
+                or role_track(activity_role) != track
+                or not worker_matches_role(worker_profile, activity_role, track)
+            ):
+                activity_role = next(
+                    (
+                        role for role in activity.all_active_roles()
+                        if role_track(role) == track and worker_matches_role(worker_profile, role, track)
+                    ),
+                    None,
+                )
+            if activity_role is None:
+                continue
+            matched_term = worker_matched_term(worker_profile, activity_role, track) or activity_role.name
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
                 activity=activity,
                 activity_role=activity_role,
+                seek_track=track,
+                matched_term=matched_term,
                 city=city or request.user.city or "",
                 qualification_or_skills=qualification,
                 notes=notes,
                 is_free_quota_used=not request.user.is_subscribed,
+                expires_at=seek_expires_at,
             )
             created_count += 1
-            activity_names.append(activity.name)
         except Exception:
             logger.exception("تعذر إنشاء طلب وظيفة مباشر للنشاط %s", act_id)
             continue
@@ -327,40 +571,49 @@ def seek_job_submit(request):
             inst_type = InstitutionType.objects.get(pk=it_id, is_active=True)
             role_id = request.POST.get(f"role_id_inst_{it_id}")
             activity_role = inst_type.all_active_roles().filter(pk=role_id).first() if role_id else None
-            if worker_profile is not None:
-                matched_role_ids = get_matched_institution_role_ids(worker_profile, inst_type)
-                if not matched_role_ids:
-                    continue
-                if activity_role is None or activity_role.pk not in matched_role_ids:
-                    activity_role = ActivityRole.objects.filter(pk=matched_role_ids[0]).first()
-            elif activity_role is None:
-                activity_role = inst_type.all_active_roles().first()
+            if (
+                activity_role is None
+                or role_track(activity_role) != track
+                or not worker_matches_role(worker_profile, activity_role, track)
+            ):
+                activity_role = next(
+                    (
+                        role for role in inst_type.all_active_roles()
+                        if role_track(role) == track and worker_matches_role(worker_profile, role, track)
+                    ),
+                    None,
+                )
+            if activity_role is None:
+                continue
+            matched_term = worker_matched_term(worker_profile, activity_role, track) or activity_role.name
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
                 target_institution_type=inst_type,
                 activity_role=activity_role,
+                seek_track=track,
+                matched_term=matched_term,
                 city=city or request.user.city or "",
                 qualification_or_skills=qualification,
                 notes=notes,
                 is_free_quota_used=not request.user.is_subscribed,
+                expires_at=seek_expires_at,
             )
             created_count += 1
-            activity_names.append(inst_type.name)
         except Exception:
             logger.exception("تعذر إنشاء طلب وظيفة مباشر لنوع المؤسسة %s", it_id)
             continue
 
     # خصم من الرصيد مرة واحدة للعملية كاملة
     if created_count == 0:
-        messages.error(request, "لم يتم إنشاء أي طلب — تأكد من اختيار وظيفة تناسب ملفك الشخصي.")
-        return redirect("jobs:seek_step1")
+        messages.error(request, "لم يتم إنشاء أي طلب — تأكد من اختيار وظيفة تناسب ملفك الشخصي في المسار المحدد.")
+        return _seek_redirect(track)
     request.user.use_job_quota()
 
     messages.success(
         request,
-        f"تم نشر طلب وظيفتك بنجاح لـ {created_count} جهة ({'، '.join(activity_names)})!"
-        "سيصل لجميع المحلات والجهات المعتمدة في مدينتك."
+        f"تم نشر طلبك حسب {track_label} بنجاح لـ {created_count} جهة."
+        " أصبح طلبك متاحاً للجهات المعتمدة المطابقة في مدينتك دون كشف أسمائها."
     )
     return redirect("jobs:my_seek_requests")
 
@@ -368,7 +621,10 @@ def seek_job_submit(request):
 @login_required
 @role_required("worker")
 def my_seek_requests(request):
-    """عرض طلبات الوظيفة المباشرة الخاصة بالعامل + التقديمات على الوظائف المعلنة."""
+    """عرض طلبات العامل المتاحة (غير المباشرة) + تقديماته على الوظائف المعلنة."""
+    from .services import purge_expired_seek_requests, worker_available_roles_by_term
+
+    purge_expired_seek_requests()
     reqs = list(
         request.user.direct_job_requests.select_related(
             "activity", "activity_role", "target_shop", "target_institution", "target_institution_type"
@@ -386,6 +642,33 @@ def my_seek_requests(request):
     )
 
     user_city = request.user.city or ""
+    seek_summary = {}
+    summary_order = []
+    seek_recipients = {}
+
+    def _summary_entry(track, term):
+        key = (track, term)
+        item = seek_summary.get(key)
+        if item is None:
+            item = {
+                "track": track,
+                "track_label": "تخصص" if track == DirectJobSeekRequest.Track.ACADEMIC else "مهنة",
+                "term": term,
+                "roles_count": 0,
+                "requests": 0,
+                "shop_ids": set(),
+                "institution_ids": set(),
+                "request_role_ids": set(),
+            }
+            seek_summary[key] = item
+            summary_order.append(key)
+        return item
+
+    # بطاقة لكل مهنة/تخصص: عدد الوظائف الفرعية المتاحة للتوظيف
+    profile = getattr(request.user, "worker_profile", None)
+    for entry in worker_available_roles_by_term(profile):
+        item = _summary_entry(entry["track"], entry["term"])
+        item["roles_count"] = len(entry["role_ids"])
     for r in reqs:
         target_city = r.city or user_city
         r.display_city = target_city
@@ -395,6 +678,7 @@ def my_seek_requests(request):
             shop_qs = ShopProfile.objects.filter(
                 activity=r.activity,
                 user__verification_status="verified",
+                user__posted_jobs__isnull=False,
             ).select_related("user")
             if target_city:
                 city_shops = shop_qs.filter(user__city=target_city)
@@ -410,6 +694,7 @@ def my_seek_requests(request):
             inst_qs = InstitutionProfile.objects.filter(
                 institution_type=r.target_institution_type,
                 user__verification_status="verified",
+                user__posted_jobs__isnull=False,
             ).select_related("user")
             if target_city:
                 city_insts = inst_qs.filter(user__city=target_city)
@@ -419,6 +704,59 @@ def my_seek_requests(request):
         else:
             r.matching_institutions = []
 
+        # العدّاد فقط داخل الطلب: كم جهة مطابقة وصلها، دون عرض أسماء أو فرز.
+        r.recipient_count = len(r.matching_shops) + len(r.matching_institutions)
+
+        # جهات فريدة على مستوى الشاشة كلها: بطاقة واحدة لكل جهة مهما تكرر الطلب.
+        for shop in r.matching_shops:
+            key = ("shop", shop.pk)
+            card = seek_recipients.get(key)
+            if card is None:
+                card = {
+                    "icon": "🏪",
+                    "kind": "shop",
+                    "label": (shop.activity.name if getattr(shop, "activity", None) else "") or "محل تجاري",
+                    "city": shop.user.city or "",
+                    "requests": 0,
+                }
+                seek_recipients[key] = card
+            card["requests"] += 1
+        for inst in r.matching_institutions:
+            key = ("institution", inst.pk)
+            card = seek_recipients.get(key)
+            if card is None:
+                inst_type = getattr(inst, "institution_type", None)
+                card = {
+                    "icon": "🏫",
+                    "kind": "institution",
+                    "label": (inst_type.name if inst_type else "") or "مؤسسة تعليمية",
+                    "city": inst.user.city or "",
+                    "requests": 0,
+                }
+                seek_recipients[key] = card
+            card["requests"] += 1
+
+        # ملخص حسب المهنة/التخصص: عدد الطلبات والجهات التي وصلها الطلب
+        term = (r.matched_term_display or "").strip() or "وظيفة عامة"
+        item = _summary_entry(r.seek_track, term)
+        item["requests"] += 1
+        if r.activity_role_id:
+            item["request_role_ids"].add(r.activity_role_id)
+        item["shop_ids"].update(shop.pk for shop in r.matching_shops)
+        item["institution_ids"].update(inst.pk for inst in r.matching_institutions)
+
+    seek_summary_list = []
+    for key in summary_order:
+        item = seek_summary[key]
+        requested_roles = len(item.pop("request_role_ids"))
+        if requested_roles > item["roles_count"]:
+            item["roles_count"] = requested_roles
+        item["shops_count"] = len(item.pop("shop_ids"))
+        item["institutions_count"] = len(item.pop("institution_ids"))
+        item["recipients"] = item["shops_count"] + item["institutions_count"]
+        if item["roles_count"] or item["requests"] or item["recipients"]:
+            seek_summary_list.append(item)
+
     badge = request.user.get_subscription_badge()
     subscription_info = request.user.get_subscription_details()
 
@@ -426,6 +764,10 @@ def my_seek_requests(request):
         request, "jobs/my_seek_requests.html", {
             "reqs": reqs,
             "apps": apps,
+            "seek_summary": seek_summary_list,
+            "seek_shops": [c for c in seek_recipients.values() if c["kind"] == "shop"],
+            "seek_institutions": [c for c in seek_recipients.values() if c["kind"] == "institution"],
+            "seek_entities_total": len(seek_recipients),
             "badge": badge,
             "subscription_info": subscription_info,
         }
@@ -436,24 +778,30 @@ def my_seek_requests(request):
 @role_required(["shop_owner", "institution"])
 def seek_inbox(request):
     """صندوق وارد صاحب العمل: طلبات الباحثين التي تستهدف نشاطه — يقبل أو يرفض بعد مراجعة البروفايل."""
+    from .services import purge_expired_seek_requests
+
+    purge_expired_seek_requests()
     from accounts.models import ShopProfile, InstitutionProfile
     sp = getattr(request.user, "shop_profile", None)
     ip = getattr(request.user, "institution_profile", None)
-    roles = []
+    role_ids = set()
     if sp:
         role_qs = sp.roles.filter(is_active=True)
         if not role_qs.exists() and getattr(sp, "activity_id", None):
             role_qs = sp.activity.all_active_roles()
-        roles = [r.name for r in role_qs]
+        role_ids = set(role_qs.values_list("pk", flat=True))
     elif ip:
         role_qs = ip.roles.filter(is_active=True)
         if not role_qs.exists() and getattr(ip, "institution_type_id", None):
             role_qs = ip.institution_type.all_active_roles()
-        roles = [r.name for r in role_qs]
-    has_roles = bool(roles)
+        role_ids = set(role_qs.values_list("pk", flat=True))
+    has_roles = bool(role_ids)
     inbox = get_seek_inbox_for_employer(request.user) if has_roles else []
     if has_roles:
-        inbox = [it for it in inbox if (it["request"].activity_role and it["request"].activity_role.name in roles)]
+        inbox = [
+            it for it in inbox
+            if it["request"].activity_role_id and it["request"].activity_role_id in role_ids
+        ]
     return render(request, "jobs/seek_inbox.html", {"inbox": inbox, "total": len(inbox), "has_roles": has_roles})
 
 
@@ -505,18 +853,22 @@ def subscription_plans(request):
     settings = PlatformSettings.get_settings()
     plans = SubscriptionPlan.objects.filter(is_active=True)
 
-    worker_plans = plans.filter(
+    worker_plans = list(plans.filter(
         target_role__in=["all", "worker", "professional", "academic"]
-    ).order_by("order", "price")
+    ).order_by("order", "price"))
 
-    employer_plans = plans.filter(
+    employer_plans = list(plans.filter(
         target_role__in=["all", "employer", "shop_owner", "institution"]
-    ).order_by("order", "price")
+    ).order_by("order", "price"))
 
     subscription_info = None
     user_category = None
     if request.user.is_authenticated:
         subscription_info = request.user.get_subscription_details()
+        # إخفاء الباقات غير المخصصة لفئة المستخدم الدقيقة (مهني/أكاديمي/محل/مؤسسة)
+        if not (request.user.is_staff or request.user.is_superuser):
+            worker_plans = [p for p in worker_plans if p.matches_user(request.user)]
+            employer_plans = [p for p in employer_plans if p.matches_user(request.user)]
         if request.user.is_worker():
             user_category = "worker"
         else:
@@ -559,6 +911,7 @@ def api_get_shops_for_activity(request, activity_id):
     shops = ShopProfile.objects.filter(
         activity_id=activity_id,
         user__verification_status="verified",
+        user__posted_jobs__isnull=False,
     ).select_related("user").values(
         "id", "shop_name", "user__city", "address", "user__full_name"
     )
@@ -577,11 +930,15 @@ def api_get_shops_for_activity(request, activity_id):
 @login_required
 @role_required(["shop_owner", "institution"])
 def seek_inbox_grouped(request):
+    from .services import purge_expired_seek_requests
+
+    purge_expired_seek_requests()
     inbox = get_seek_inbox_for_employer(request.user)
     groups = {}
     for item in inbox:
         r = item["request"]
-        key = r.activity_role.name if r.activity_role else (r.activity.name if r.activity else "عام")
+        role_name = r.activity_role.name if r.activity_role else (r.activity.name if r.activity else "عام")
+        key = f"{r.track_label}: {role_name}"
         groups.setdefault(key, []).append(item)
     grouped = [{"role": k, "count": len(v), "items": v} for k, v in groups.items()]
     info = request.user.get_subscription_details()

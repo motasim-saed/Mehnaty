@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{% if is_institution_viewer %}الأكاديميين — مِهنَتي{% else %}المهنيين — مِهنَتي{% endif %}{% endblock %}
+{% block title %}{% if worker_type == 'academic' %}الأكاديميين{% elif worker_type == 'professional' %}المهنيين{% else %}دليل الكوادر{% endif %} — مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="worker-directory-wrapper">
@@ -10,10 +10,12 @@
       <h1 class="directory-header-title">
         {% if user.is_staff or user.is_superuser %}
           دليل الكوادر الشامل (المهنيين والأكاديميين)
-        {% elif is_institution_viewer %}
+        {% elif worker_type == 'academic' %}
           دليل الأكاديميين
-        {% else %}
+        {% elif worker_type == 'professional' %}
           دليل المهنيين
+        {% else %}
+          دليل الكوادر (المهنيين والأكاديميين)
         {% endif %}
       </h1>
       <p class="directory-header-desc">
@@ -49,6 +51,23 @@
       <a href="{% url 'jobs:subscription_plans' %}" class="link-bold" style="text-decoration: underline; margin-right: auto;">
         اشترك الآن في الباقات ←
       </a>
+    </div>
+  {% endif %}
+
+  {% if unlock_stats and subscription_info.has_directory_access %}
+    <div class="alert {% if unlock_stats.unlimited or unlock_stats.remaining > 0 %}alert-success{% else %}alert-warning{% endif %}" style="margin-bottom: 1.5rem;">
+      <span>🔓</span>
+      <div>
+        {% if unlock_stats.unlimited %}
+          <strong>لديك صلاحية فتح ملفات الكوادر بلا حدود</strong> ضمن باقتك الحالية.
+        {% elif unlock_stats.remaining > 0 %}
+          <strong>يمكنك فتح {{ unlock_stats.remaining }} ملف كادر إضافي</strong>
+          {% if unlock_stats.used %}— استخدمت {{ unlock_stats.used }} من أصل {{ unlock_stats.limit }}{% endif %}.
+        {% else %}
+          <strong>لقد استنفدت رصيد فتح ملفات الكوادر.</strong>
+          <a href="{% url 'jobs:subscription_plans' %}" style="text-decoration: underline;">ترقية الباقة ←</a>
+        {% endif %}
+      </div>
     </div>
   {% endif %}
 
@@ -143,7 +162,7 @@
   {% if workers %}
     <div class="workers-cards-grid">
       {% for w in workers %}
-        <article class="worker-card-item {% if w.worker_type == 'academic' %}type-academic{% else %}type-professional{% endif %}">
+        <article class="worker-card-item {% if w.display_track == 'academic' %}type-academic{% else %}type-professional{% endif %}">
           
           <div>
             {# رأس البطاقة: الصورة/الحرف الأول + الاسم + نوع الحساب #}
@@ -159,7 +178,7 @@
                     </a>
                   {% else %}
                     <a href="{% url 'accounts:profile_detail' w.user.username %}" style="color:var(--slate-700);">
-                      {% if w.worker_type == 'academic' %}
+                      {% if w.display_track == 'academic' %}
                           أكاديمي معتمد
                       {% else %}
                           مهني موثق
@@ -167,55 +186,59 @@
                     </a>
                   {% endif %}
                 </h3>
-                <span class="badge-role-pill {% if w.worker_type == 'academic' %}badge-role-academic{% else %}badge-role-professional{% endif %}">
-                  {% if w.worker_type == 'academic' %}أكاديمي{% else %}مهني{% endif %}
+                <span class="badge-role-pill {% if w.display_track == 'academic' %}badge-role-academic{% else %}badge-role-professional{% endif %}">
+                  {% if w.display_track == 'academic' %}أكاديمي{% elif w.display_track == 'professional' %}مهني{% elif w.acad_match and w.prof_match %}أكاديمي + مهني{% elif w.acad_match %}أكاديمي{% else %}مهني{% endif %}
                 </span>
               </div>
             </div>
 
             {# تفاصيل الكادر / المهنة والتخصص والمدينة #}
             <div class="worker-card-details">
-              {% if w.worker_type == 'academic' %}
-                {# التخصص ظاهر للجميع لبناء الثقة والمصداقية #}
-                {% if w.spec_main or w.specialization %}
-                  <div class="worker-detail-row">
-                    <!-- <span class="ico">📚</span> -->
-                    <span class="worker-tag-bubble">
-                      {{ w.spec_main.name }}
-                      {% if subscription_info.has_directory_access and w.spec_second %} / {{ w.spec_second.name }}{% endif %}
-                    </span>
-                  </div>
-                {% endif %}
+              {% if w.display_track == 'academic' or w.display_track == 'all' %}
+                {% if w.acad_match %}
+                  {# التخصص ظاهر للجميع لبناء الثقة والمصداقية #}
+                  {% if w.spec_main %}
+                    <div class="worker-detail-row">
+                      {% if w.display_track == 'all' %}<span style="font-size:.72rem;color:var(--slate-400);font-weight:700;">التخصص:</span>{% endif %}
+                      <span class="worker-tag-bubble">
+                        {{ w.spec_main.name }}
+                        {% if subscription_info.has_directory_access and w.spec_second %} / {{ w.spec_second.name }}{% endif %}
+                      </span>
+                    </div>
+                  {% endif %}
 
-                {# الجامعة والبيانات الإضافية للمشتركين فقط #}
-                {% if subscription_info.has_directory_access and w.university %}
-                  <div class="worker-detail-row">
-                    <!-- <span class="ico">🏛️</span> -->
-                    <span style="color: var(--slate-600); font-size: 0.84rem;">
-                      {{ w.university }}{% if w.is_studying %} (مازلت أدرس){% elif w.graduation_year %} ({{ w.graduation_year }}){% endif %}
-                    </span>
-                  </div>
+                  {# الجامعة والبيانات الإضافية للمشتركين فقط #}
+                  {% if subscription_info.has_directory_access and w.university %}
+                    <div class="worker-detail-row">
+                      <span style="color: var(--slate-600); font-size: 0.84rem;">
+                        {{ w.university }}{% if w.is_studying %} (مازلت أدرس){% elif w.graduation_year %} ({{ w.graduation_year }}){% endif %}
+                      </span>
+                    </div>
+                  {% endif %}
                 {% endif %}
-              {% else %}
-                {# المهنة ظاهرة للجميع لبناء الثقة والمصداقية #}
-                {% if w.profession %}
-                  <div class="worker-detail-row">
-                    <!-- <span class="ico">💼</span> -->
-                    <span class="worker-tag-bubble">
-                      {{ w.profession.name }}
-                      {% if subscription_info.has_directory_access and w.profession_2 %} + {{ w.profession_2.name }}{% endif %}
-                      {% if subscription_info.has_directory_access and w.profession_3 %} + {{ w.profession_3.name }}{% endif %}
-                    </span>
-                  </div>
-                {% endif %}
+              {% endif %}
 
-                {% if subscription_info.has_directory_access and w.experience_years %}
-                  <div class="worker-detail-row">
-                    <!-- <span class="ico">⭐</span> -->
-                    <span style="color: var(--slate-600); font-size: 0.84rem;">
-                      {{ w.experience_years }} سنوات خبرة
-                    </span>
-                  </div>
+              {% if w.display_track == 'professional' or w.display_track == 'all' %}
+                {% if w.prof_match %}
+                  {# المهنة ظاهرة للجميع لبناء الثقة والمصداقية #}
+                  {% if w.profession %}
+                    <div class="worker-detail-row">
+                      {% if w.display_track == 'all' %}<span style="font-size:.72rem;color:var(--slate-400);font-weight:700;">المهنة:</span>{% endif %}
+                      <span class="worker-tag-bubble">
+                        {{ w.profession.name }}
+                        {% if subscription_info.has_directory_access and w.profession_2 %} + {{ w.profession_2.name }}{% endif %}
+                        {% if subscription_info.has_directory_access and w.profession_3 %} + {{ w.profession_3.name }}{% endif %}
+                      </span>
+                    </div>
+                  {% endif %}
+
+                  {% if subscription_info.has_directory_access and w.experience_years %}
+                    <div class="worker-detail-row">
+                      <span style="color: var(--slate-600); font-size: 0.84rem;">
+                        {{ w.experience_years }} سنوات خبرة
+                      </span>
+                    </div>
+                  {% endif %}
                 {% endif %}
               {% endif %}
 
@@ -247,7 +270,7 @@
                 <span>عرض الملف الشخصي</span>
                 <span>←</span>
               </a>
-              {% if w.cv_file %}
+              {% if w.cv_file and unlock_stats.unlimited or w.cv_file and w.user_id in unlocked_worker_ids %}
                 <a href="{{ w.cv_file.url }}" target="_blank" class="btn-action-cv" title="تحميل السيرة الذاتية">
                   <span>📄 السيرة الذاتية</span>
                 </a>
@@ -274,7 +297,7 @@
         {% if q or city %}
           لم يتم العثور على كوادر تطابق بحثك الحالي "{{ q|default:city }}". جرّب البحث بكلمات عامة أو تصفية مدينة أخرى.
         {% else %}
-          لا يوجد {% if is_institution_viewer %}أكاديميون أو معلمين{% else %}مهنيون{% endif %} مسجلون ضمن هذا القسم حالياً.
+          لا يوجد {% if worker_type == 'academic' %}أكاديميون أو معلمون{% elif worker_type == 'professional' %}مهنيون{% else %}كوادر{% endif %} مسجلون ضمن هذا القسم حالياً.
         {% endif %}
       </p>
       {% if q or city %}

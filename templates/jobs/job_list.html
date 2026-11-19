@@ -71,10 +71,11 @@
       {% for job in jobs %}
         <article class="admin-job-card">
           <div class="admin-job-card-top">
-            <h2 class="admin-job-title">
-              <a href="{% url 'jobs:job_detail' job.pk %}">{{ job.title }}</a>
+               <h2 class="admin-job-title">
+                 <a href="{% url 'jobs:job_detail' job.pk %}">{{ job.title }}</a>
+                 {% if job.days_remaining is not None %}<span class="chip amber">⏳ {{ job.days_remaining }} يوم</span>{% endif %}
             </h2>
-            <span class="status-pill {{ job.status }}">{{ job.get_status_display }}</span>
+            <span class="status-pill {{ job.status }}">{{ job.effective_status_display }}</span>
           </div>
 
           <div class="admin-job-employer">
@@ -292,7 +293,7 @@
         <article class="emp-card">
           <div class="emp-card-top">
             <h2 class="emp-card-title"><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></h2>
-            <span class="jl-status-chip {% if j.status == 'open' %}chip-open{% elif j.status == 'done' %}chip-done{% else %}chip-closed{% endif %}">{{ j.get_status_display }}</span>
+            <span class="jl-status-chip {% if j.is_expired or j.status != 'open' %}chip-closed{% elif j.status == 'open' %}chip-open{% else %}chip-closed{% endif %}">{{ j.effective_status_display }}</span>
           </div>
           <div class="emp-tags">
             {% if j.activity %}<span class="emp-tag">{{ j.activity.icon|default:"🏢" }} {{ j.activity.name }}</span>{% endif %}

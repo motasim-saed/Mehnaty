@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -45,8 +47,78 @@ class PlatformSettings(models.Model):
     default_max_job_applicants = models.PositiveIntegerField(
         default=5,
         verbose_name="الحد الأقصى الافتراضي لطلبات التقديم على الوظيفة",
-        help_text="العدد الافتراضي للمتقدمين قبل إغلاق/تعليق التقديم على الوظيفة تلقائياً.",
+        help_text="العدد الافتراضي للمتقدمين قبل إغلاق/تعليق التقديم على الوظيفة تلقائياً (0 = غير محدود).",
     )
+
+    # ---------- الفترة التجريبية لكل فئة على حدة ----------
+    trial_days_professional = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة التجربة للمهنيين/الحرفيين (يوم)",
+        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
+    )
+    trial_days_academic = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة التجربة للأكاديميين/المتعلمين (يوم)",
+        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
+    )
+    trial_days_shop = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة التجربة لأصحاب المحلات (يوم)",
+        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
+    )
+    trial_days_institution = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة التجربة للمؤسسات التعليمية (يوم)",
+        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
+    )
+    trial_job_requests_professional = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="طلبات الوظائف المجانية للمهني الجديد",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
+    )
+    trial_job_requests_academic = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="طلبات الوظائف المجانية للأكاديمي الجديد",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
+    )
+    trial_job_posts_shop = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="إعلانات الوظائف المجانية للمحل الجديد",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
+    )
+    trial_job_posts_institution = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="إعلانات الوظائف المجانية للمؤسسة الجديدة",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
+    )
+    trial_applicant_unlocks_shop = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="عدد ملفات الكوادر التي يفتحها المحل الجديد مجاناً",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة. هذا العدد خاص بفتح ملفات الأشخاص في دليل الكوادر.",
+    )
+    trial_applicant_unlocks_institution = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="عدد ملفات الكوادر التي تفتحها المؤسسة الجديدة مجاناً",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة. هذا العدد خاص بفتح ملفات الأشخاص في دليل الكوادر.",
+    )
+
+    # ---------- صلاحية إعلانات الوظائف وطلبات التوظيف ----------
+    default_job_ad_validity_days = models.PositiveIntegerField(
+        default=30,
+        verbose_name="مدة بقاء إعلان الوظيفة ساريًا (يوم)",
+        help_text="بعد انتهاء المدة يتوقف استقبال الطلبات على الإعلان تلقائياً. القيمة 0 تعني إعلان دائم بلا انتهاء.",
+    )
+    direct_seek_validity_days = models.PositiveIntegerField(
+        default=15,
+        verbose_name="مدة بقاء طلب التوظيف المباشر ساريًا (يوم)",
+        help_text="بعد انتهاء المدة يصبح الطلب غير مرئي لأصحاب العمل. القيمة 0 تعني بلا حد زمني.",
+    )
+    direct_seek_auto_delete = models.BooleanField(
+        default=True,
+        verbose_name="حذف طلبات التوظيف المنتهية تلقائياً",
+        help_text="عند التفعيل تُحذف الطلبات المنتهية من قاعدة البيانات نهائياً عند أول فحص دوري.",
+    )
+
     subscription_terms_note = models.TextField(
         blank=True,
         default="الطلب الأول مجاني دائماً لكافة المستخدمين. للاستفادة من طلبات إضافية يرجى تفعيل إحدى باقات الاشتراك.",
@@ -75,6 +147,54 @@ class PlatformSettings(models.Model):
         cache.delete("platform_settings")
         return self
 
+    def _resolve_override(self, value, fallback):
+        """استخدام القيمة المخصصة للفئة إن وُجدت، وإلا القيمة العامة."""
+        return fallback if value is None else value
+
+    def resolve_trial(self, role, worker_type=None):
+        """إرجاع إعدادات الفترة التجريبية المناسبة لدور المستخدم وفئته.
+
+        يدعم الفصل الكامل بين: المهني، الأكاديمي، صاحب المحل، والمؤسسة.
+        القيم الراجعة: عدد الأيام + حصة الطلبات/الإعلانات + عدد فتح الملفات.
+        """
+        if role == "worker":
+            if worker_type == "academic":
+                return {
+                    "days": self._resolve_override(self.trial_days_academic, self.default_free_days),
+                    "job_requests": self._resolve_override(
+                        self.trial_job_requests_academic, self.default_free_job_requests
+                    ),
+                    "job_posts": 0,
+                    "unlocks": 0,
+                }
+            return {
+                "days": self._resolve_override(self.trial_days_professional, self.default_free_days),
+                "job_requests": self._resolve_override(
+                    self.trial_job_requests_professional, self.default_free_job_requests
+                ),
+                "job_posts": 0,
+                "unlocks": 0,
+            }
+        if role == "institution":
+            return {
+                "days": self._resolve_override(self.trial_days_institution, self.default_free_days),
+                "job_requests": 0,
+                "job_posts": self._resolve_override(
+                    self.trial_job_posts_institution, self.default_free_job_posts
+                ),
+                "unlocks": self._resolve_override(
+                    self.trial_applicant_unlocks_institution, self.default_free_applicant_unlocks
+                ),
+            }
+        return {
+            "days": self._resolve_override(self.trial_days_shop, self.default_free_days),
+            "job_requests": 0,
+            "job_posts": self._resolve_override(self.trial_job_posts_shop, self.default_free_job_posts),
+            "unlocks": self._resolve_override(
+                self.trial_applicant_unlocks_shop, self.default_free_applicant_unlocks
+            ),
+        }
+
     @property
     def clean_whatsapp_number(self):
         num = (self.support_whatsapp or self.support_phone or "").strip()
@@ -101,6 +221,10 @@ class SubscriptionPlan(models.Model):
         ALL = "all", "لجميع الفئات"
         WORKER = "worker", "المهنيين والأكاديميين (الأفراد)"
         EMPLOYER = "employer", "المحلات والمؤسسات (أصحاب العمل)"
+        PROFESSIONAL = "professional", "المهنيين والحرفيين فقط"
+        ACADEMIC = "academic", "الأكاديميين والمتعلمين فقط"
+        SHOP_OWNER = "shop_owner", "أصحاب المحلات فقط"
+        INSTITUTION = "institution", "المؤسسات التعليمية فقط"
 
     name = models.CharField(max_length=150, verbose_name="اسم الباقة")
     badge = models.CharField(max_length=50, blank=True, default="", verbose_name="شارة الباقة (مثلاً: الأكثر طلباً)")
@@ -123,8 +247,23 @@ class SubscriptionPlan(models.Model):
     )
     applicant_unlocks_limit = models.PositiveIntegerField(
         default=20,
-        verbose_name="حد فتح أرقام المتقدمين والاتصال بهم (0 = غير محدود)",
-        help_text="كم متقدم يمكن لصاحب العمل رؤية أرقام هواتفهم والتواصل معهم (خاص بالمنشآت).",
+        verbose_name="حد فتح ملفات الكوادر والأشخاص (0 = غير محدود)",
+        help_text="كم ملف شخص في دليل المهنيين/الأكاديميين يمكن لصاحب العمل فتحه والتواصل معه خلال الباقة.",
+    )
+    job_ad_validity_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة بقاء إعلان الوظيفة ساريًا (يوم)",
+        help_text="اتركه فارغاً لاستخدام المدة العامة. 0 = إعلان دائم بلا انتهاء.",
+    )
+    max_job_applicants = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="حد المتقدمين لكل إعلان وظيفة",
+        help_text="اتركه فارغاً لاستخدام الحد العام. 0 = غير محدود.",
+    )
+    direct_seek_validity_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="مدة بقاء طلب التوظيف المباشر ساريًا (يوم)",
+        help_text="اتركه فارغاً لاستخدام المدة العامة. 0 = بلا حد زمني.",
     )
 
     features = models.TextField(
@@ -149,6 +288,44 @@ class SubscriptionPlan(models.Model):
         if not self.features:
             return []
         return [f.strip() for f in self.features.splitlines() if f.strip()]
+
+    def matches_user(self, user):
+        """هل هذه الباقة تصلح لهذا المستخدم حسب دوره وفئته الدقيقة؟"""
+        if self.target_role == self.TargetRole.ALL:
+            return True
+        if user.is_worker():
+            if self.target_role == self.TargetRole.WORKER:
+                return True
+            profile = getattr(user, "worker_profile", None)
+            worker_type = getattr(profile, "worker_type", None)
+            if self.target_role == self.TargetRole.PROFESSIONAL:
+                return worker_type == "professional"
+            if self.target_role == self.TargetRole.ACADEMIC:
+                return worker_type == "academic"
+            return False
+        if user.is_shop_owner():
+            return self.target_role in (self.TargetRole.EMPLOYER, self.TargetRole.SHOP_OWNER)
+        if user.is_institution():
+            return self.target_role in (self.TargetRole.EMPLOYER, self.TargetRole.INSTITUTION)
+        return False
+
+    def resolve_job_ad_validity_days(self):
+        settings = PlatformSettings.get_settings()
+        if self.job_ad_validity_days is None:
+            return settings.default_job_ad_validity_days
+        return self.job_ad_validity_days
+
+    def resolve_max_job_applicants(self):
+        settings = PlatformSettings.get_settings()
+        if self.max_job_applicants is None:
+            return settings.default_max_job_applicants
+        return self.max_job_applicants
+
+    def resolve_direct_seek_validity_days(self):
+        settings = PlatformSettings.get_settings()
+        if self.direct_seek_validity_days is None:
+            return settings.direct_seek_validity_days
+        return self.direct_seek_validity_days
 
 
 class UserSubscription(models.Model):
@@ -196,10 +373,10 @@ class UserSubscription(models.Model):
     def clean(self):
         super().clean()
         if hasattr(self, "user") and hasattr(self, "plan") and self.user and self.plan:
-            if self.user.is_worker() and self.plan.target_role == SubscriptionPlan.TargetRole.EMPLOYER:
-                raise ValidationError({"plan": "هذه الباقة مخصصة لأصحاب المحلات والمؤسسات ولا يمكن تعيينها لكادر/مهني/أكاديمي."})
-            if self.user.is_employer() and self.plan.target_role == SubscriptionPlan.TargetRole.WORKER:
-                raise ValidationError({"plan": "هذه الباقة مخصصة للمهنيين والأكاديميين ولا يمكن تعيينها لصاحب محل أو مؤسسة."})
+            if not self.plan.matches_user(self.user):
+                raise ValidationError(
+                    {"plan": "هذه الباقة غير مخصصة لفئة هذا المستخدم — يرجى اختيار باقة تناسب دوره (مهني/أكاديمي/محل/مؤسسة)."}
+                )
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -272,6 +449,11 @@ class User(AbstractUser):
     free_posts_quota = models.PositiveIntegerField(
         default=3,
         verbose_name="رصيد إعلانات الوظائف المجانية لأصحاب العمل",
+    )
+    free_unlocks_quota = models.PositiveIntegerField(
+        default=0,
+        verbose_name="رصيد فتح ملفات الكوادر المجاني لأصحاب العمل",
+        help_text="كم ملف شخص في دليل الكوادر يمكن فتحه خلال الفترة التجريبية قبل الحاجة لاشتراك.",
     )
     free_trial_expires_at = models.DateTimeField(
         null=True,
@@ -384,6 +566,40 @@ class User(AbstractUser):
             self.save(update_fields=["is_subscribed"])
         return False
 
+    def is_trial_period_active(self):
+        """هل الفترة التجريبية الزمنية ما زالت سارية؟
+
+        - تاريخ فارغ = لا حد زمني (حسابات قديمة أو إعداد 0).
+        - تاريخ مستقبلي = سارية.
+        - تاريخ ماضٍ = انتهت.
+        """
+        return self.free_trial_expires_at is None or self.free_trial_expires_at >= timezone.now()
+
+    def start_free_trial(self, worker_type=None):
+        """تطبيق الفترة التجريبية على الحساب حسب فئته الدقيقة من إعدادات الإدارة."""
+        settings = PlatformSettings.get_settings()
+        if worker_type is None:
+            profile = getattr(self, "worker_profile", None)
+            worker_type = getattr(profile, "worker_type", None)
+        trial = settings.resolve_trial(self.role, worker_type)
+
+        if self.is_worker():
+            self.free_jobs_quota = trial["job_requests"]
+            self.free_posts_quota = 0
+        else:
+            self.free_jobs_quota = 0
+            self.free_posts_quota = trial["job_posts"]
+            self.free_unlocks_quota = trial["unlocks"]
+
+        days = trial["days"] or 0
+        self.free_trial_expires_at = (
+            timezone.now() + timedelta(days=days) if days > 0 else None
+        )
+        self.save(update_fields=[
+            "free_jobs_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at",
+        ])
+        return trial
+
     def has_job_quota(self):
         """فحص هل يحق للعامل طلب أو التقديم على وظيفة (وضع مجاني، اشتراك ساري، أو رصيد مجاني)."""
         if self.is_superuser or self.is_staff:
@@ -400,7 +616,8 @@ class User(AbstractUser):
             return sub.job_requests_used < sub.plan.job_requests_limit
         if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
             return True
-        return self.free_jobs_quota > 0
+        # الرصيد المجاني لا يُستخدم بعد انتهاء مدة التجربة
+        return self.is_trial_period_active() and self.free_jobs_quota > 0
 
     def use_job_quota(self):
         """خصم طلب واحد من الرصيد أو تسجيله في الاشتراك."""
@@ -418,7 +635,7 @@ class User(AbstractUser):
             return True
         if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
             return True
-        if self.free_jobs_quota > 0:
+        if self.is_trial_period_active() and self.free_jobs_quota > 0:
             self.free_jobs_quota -= 1
             self.save(update_fields=["free_jobs_quota"])
             return True
@@ -438,9 +655,7 @@ class User(AbstractUser):
             if not sub.plan or sub.plan.job_posts_limit == 0:
                 return True
             return sub.job_posts_used < sub.plan.job_posts_limit
-        if self.free_posts_quota > 0:
-            return True
-        return False
+        return self.is_trial_period_active() and self.free_posts_quota > 0
 
     def use_job_post_quota(self):
         """خصم إعلان وظيفة واحد من رصيد صاحب العمل."""
@@ -456,14 +671,14 @@ class User(AbstractUser):
             sub.job_posts_used += 1
             sub.save(update_fields=["job_posts_used"])
             return True
-        if self.free_posts_quota > 0:
+        if self.is_trial_period_active() and self.free_posts_quota > 0:
             self.free_posts_quota -= 1
             self.save(update_fields=["free_posts_quota"])
             return True
         return False
 
     def has_full_directory_access(self):
-        """وصول كامل لدليل العمال (فتح الملفات والتفاصيل): مشترك، فترة مجانية، أو وضع مجاني."""
+        """وصول لدليل العمال (استعراض القائمة): مشترك، فترة تجريبية سارية، أو وضع مجاني."""
         if self.is_superuser or self.is_staff:
             return True
         settings = PlatformSettings.get_settings()
@@ -475,10 +690,95 @@ class User(AbstractUser):
             return True
         if self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
             return True
-        # الباقة التجريبية (الرصيد المجاني) تُعتبر اشتراكاً فعّالاً حتى نفاد الرصيد المخصص للفئة
+        # الباقة التجريبية (الرصيد المجاني) تُعتبر فعّالة فقط ضمن مدتها الزمنية
+        if not self.is_trial_period_active():
+            return False
         if self.is_worker():
             return self.free_jobs_quota > 0
-        return self.free_posts_quota > 0
+        return self.free_posts_quota > 0 or self.free_unlocks_quota > 0
+
+    # ---------- فتح ملفات الأشخاص في دليل الكوادر ----------
+    def get_directory_unlock_stats(self):
+        """إحصائيات فتح ملفات الكوادر: الحد، المستخدم، والمتبقي حسب الباقة أو التجربة."""
+        settings = PlatformSettings.get_settings()
+        if self.is_superuser or self.is_staff or settings.free_mode_enabled:
+            return {"limit": 0, "used": 0, "remaining": None, "unlimited": True}
+
+        sub = self.get_active_subscription()
+        if sub is not None:
+            if not sub.plan or sub.plan.applicant_unlocks_limit == 0:
+                return {"limit": 0, "used": sub.applicant_unlocks_used, "remaining": None, "unlimited": True}
+            limit = sub.plan.applicant_unlocks_limit
+            used = sub.applicant_unlocks_used
+            return {
+                "limit": limit,
+                "used": used,
+                "remaining": max(0, limit - used),
+                "unlimited": False,
+            }
+
+        if self.is_trial_period_active() and self.is_employer():
+            remaining = self.free_unlocks_quota
+            return {
+                "limit": remaining,
+                "used": 0,
+                "remaining": remaining,
+                "unlimited": False,
+            }
+        return {"limit": 0, "used": 0, "remaining": 0, "unlimited": False}
+
+    def has_unlocked_worker(self, worker):
+        if not worker or worker.pk == self.pk:
+            return False
+        return DirectoryUnlock.objects.filter(employer=self, worker=worker).exists()
+
+    def can_unlock_worker(self, worker):
+        if self.is_superuser or self.is_staff:
+            return True
+        if PlatformSettings.get_settings().free_mode_enabled:
+            return True
+        if self.has_unlocked_worker(worker):
+            return True
+        stats = self.get_directory_unlock_stats()
+        return bool(stats.get("unlimited") or (stats.get("remaining") or 0) > 0)
+
+    def unlock_worker(self, worker):
+        """فتح ملف كادر: يسجل الفتح مرة واحدة ويخصم من رصيد الباقة أو التجربة."""
+        if self.is_superuser or self.is_staff or PlatformSettings.get_settings().free_mode_enabled:
+            return True
+        if self.has_unlocked_worker(worker):
+            return True
+        if not self.can_unlock_worker(worker):
+            return False
+
+        DirectoryUnlock.objects.create(employer=self, worker=worker)
+        sub = self.get_active_subscription()
+        if sub is not None and sub.plan and sub.plan.applicant_unlocks_limit > 0:
+            sub.applicant_unlocks_used += 1
+            sub.save(update_fields=["applicant_unlocks_used"])
+        elif self.is_trial_period_active() and self.free_unlocks_quota > 0:
+            self.free_unlocks_quota -= 1
+            self.save(update_fields=["free_unlocks_quota"])
+        return True
+
+    # ---------- إعدادات الصلاحية المرتبطة بالباقة ----------
+    def get_job_ad_validity_days(self):
+        sub = self.get_active_subscription()
+        if sub is not None and sub.plan is not None:
+            return sub.plan.resolve_job_ad_validity_days()
+        return PlatformSettings.get_settings().default_job_ad_validity_days
+
+    def get_max_job_applicants(self):
+        sub = self.get_active_subscription()
+        if sub is not None and sub.plan is not None:
+            return sub.plan.resolve_max_job_applicants()
+        return PlatformSettings.get_settings().default_max_job_applicants
+
+    def get_direct_seek_validity_days(self):
+        sub = self.get_active_subscription()
+        if sub is not None and sub.plan is not None:
+            return sub.plan.resolve_direct_seek_validity_days()
+        return PlatformSettings.get_settings().direct_seek_validity_days
 
     def get_subscription_badge(self):
         """شارة الاشتراك لعرضها في لوحة التحكم."""
@@ -490,13 +790,18 @@ class User(AbstractUser):
             days = sub.remaining_days()
             plan_name = sub.plan.name if sub.plan else "اشتراك نشط"
             return {"text": f"{plan_name} ({days} يوم متبقي)", "class": "badge-pro", "is_active": True, "sub": sub}
+        trial_active = self.is_trial_period_active()
         if self.is_worker():
-            if self.free_jobs_quota > 0:
+            if trial_active and self.free_jobs_quota > 0:
                 return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح)", "class": "badge-trial", "is_active": True}
+            if not trial_active:
+                return {"text": "انتهت الفترة التجريبية — اشترك الآن", "class": "badge-expired", "is_active": False}
             return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
         else:
-            if self.free_posts_quota > 0:
-                return {"text": f"رصيد إعلانات مجاني ({self.free_posts_quota} متاح)", "class": "badge-trial", "is_active": True}
+            if trial_active and (self.free_posts_quota > 0 or self.free_unlocks_quota > 0):
+                return {"text": f"فترة تجريبية فعالة ({self.free_posts_quota} إعلان / {self.free_unlocks_quota} ملف)", "class": "badge-trial", "is_active": True}
+            if not trial_active:
+                return {"text": "انتهت الفترة التجريبية — اشترك الآن", "class": "badge-expired", "is_active": False}
             return {"text": "انتهت الإعلانات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
 
     def get_subscription_details(self):
@@ -515,17 +820,18 @@ class User(AbstractUser):
         )
         has_package = sub is not None or legacy_package
 
+        trial_time_active = self.free_trial_expires_at is None or self.free_trial_expires_at >= now
         if self.is_worker():
-            has_role_trial = self.free_jobs_quota > 0
+            has_role_trial = trial_time_active and self.free_jobs_quota > 0
             role_type_label = "حساب كادر / باحث عن عمل"
         elif self.is_shop_owner():
-            has_role_trial = self.free_posts_quota > 0
+            has_role_trial = trial_time_active and (self.free_posts_quota > 0 or self.free_unlocks_quota > 0)
             role_type_label = "حساب صاحب محل"
         elif self.is_institution():
-            has_role_trial = self.free_posts_quota > 0
+            has_role_trial = trial_time_active and (self.free_posts_quota > 0 or self.free_unlocks_quota > 0)
             role_type_label = "حساب مؤسسة"
         else:
-            has_role_trial = (self.free_jobs_quota > 0 or self.free_posts_quota > 0)
+            has_role_trial = trial_time_active and (self.free_jobs_quota > 0 or self.free_posts_quota > 0)
             role_type_label = "حساب مستخدم"
 
         is_trial = bool(
@@ -592,13 +898,19 @@ class User(AbstractUser):
             else:
                 plan_job_posts_remaining = "unlimited"
 
+        unlock_stats = self.get_directory_unlock_stats() if self.is_employer() else {
+            "limit": 0, "used": 0, "remaining": 0, "unlimited": False,
+        }
+
         return {
             "is_active": is_active,
             "has_quota": has_quota,
             "is_free_mode": is_free_mode,
             "has_package": has_package,
             "is_trial": is_trial,
+            "is_trial_time_active": trial_time_active,
             "has_directory_access": has_directory_access,
+            "unlock_stats": unlock_stats,
             "state": state,
             "account_type": account_type,
             "plan_name": plan_name,
@@ -1403,6 +1715,34 @@ class InstitutionProfile(models.Model):
                     continue
         super().save(*args, **kwargs)
 
+
+
+class DirectoryUnlock(models.Model):
+    """سجل فتح صاحب عمل (محل/مؤسسة) لملف كادر في دليل المهنيين والأكاديميين.
+
+    يضمن أن كل ملف يُفتح مرة واحدة فقط ويُحسب مرة واحدة في رصيد الباقة أو التجربة.
+    """
+
+    employer = models.ForeignKey(
+        User, on_delete=models.CASCADE,
+        related_name="directory_unlocks", verbose_name="صاحب العمل",
+    )
+    worker = models.ForeignKey(
+        User, on_delete=models.CASCADE,
+        related_name="profile_unlocked_by", verbose_name="الكادر المفتوح ملفه",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الفتح")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "فتح ملف كادر"
+        verbose_name_plural = "ملفات الكوادر المفتوحة"
+        constraints = [
+            models.UniqueConstraint(fields=["employer", "worker"], name="unique_directory_unlock"),
+        ]
+
+    def __str__(self):
+        return f"{self.employer.display_name} ← {self.worker.display_name}"
 
 
 class Rating(models.Model):

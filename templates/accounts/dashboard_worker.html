@@ -154,8 +154,8 @@
     <a href="{% url 'jobs:seek_step1' %}" class="wdash-action wdash-action-blue" id="action-seek">
       <span class="wdash-action-bar"></span>
       <div class="wdash-action-icon">📤</div>
-      <h3 class="wdash-action-title">طلب وظيفة مباشر</h3>
-      <p class="wdash-action-desc">انشر طلبك للأنشطة والمؤسسات المعتمدة فوراً</p>
+      <h3 class="wdash-action-title">طلب وظيفة متاح</h3>
+      <p class="wdash-action-desc">انشر طلبك ليكون متاحاً للجهات المطابقة فوراً</p>
       <span class="wdash-action-cta">نشر طلب جديد ←</span>
     </a>
     <a href="{% url 'jobs:job_list' %}" class="wdash-action wdash-action-green" id="action-jobs">
@@ -169,7 +169,7 @@
       <span class="wdash-action-bar"></span>
       <div class="wdash-action-icon">📋</div>
       <h3 class="wdash-action-title">متابعة طلباتي</h3>
-      <p class="wdash-action-desc">تابع حالة التقديمات وردود أصحاب العمل</p>
+      <p class="wdash-action-desc">طلباتك المتاحة وتقديماتك وردود أصحاب العمل</p>
       <span class="wdash-action-cta">عرض طلباتي ←</span>
     </a>
   </div>
@@ -236,8 +236,8 @@
       <div class="wdash-empty-state">
         <div class="wdash-empty-icon">💼</div>
         <h4>لا توجد وظائف مطابقة لتخصصك حالياً</h4>
-        <p>لا تنتظر! انشر طلبك مباشرةً ليصل لجميع المحلات والمؤسسات في مجالك</p>
-        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة مباشر ←</a>
+        <p>لا تنتظر! انشر طلبك ليكون متاحاً لجميع المحلات والمؤسسات في مجالك</p>
+        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة متاح ←</a>
       </div>
     {% endif %}
   </div> -->
@@ -267,15 +267,15 @@
   <div class="wdash-two-col">
     <div class="wdash-panel">
       <div class="wdash-panel-head">
-        <h3 class="wdash-panel-title">📤 طلباتي المنشورة</h3>
+        <h3 class="wdash-panel-title">📢 طلباتي المتاحة</h3>
         <a href="{% url 'jobs:my_seek_requests' %}" class="wdash-sec-link">الكل ({{ seek_total }}) ←</a>
       </div>
       {% if seek_reqs %}
         {% for r in seek_reqs %}
           <div class="wdash-row-item">
             <div class="wdash-row-item-main">
-              <h4 class="wdash-row-item-title">{{ r.activity.icon }} {% firstof r.activity_role.name r.activity.name "وظائف عامة" %}</h4>
-              <p class="wdash-row-item-sub">📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"d/m/Y" }}</p>
+              <h4 class="wdash-row-item-title">{{ r.category_icon }} {{ r.matched_term_display|default:"وظائف عامة" }}</h4>
+              <p class="wdash-row-item-sub">{{ r.category_label }} • 📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"d/m/Y" }}</p>
             </div>
             <span class="wdash-status-pill {% if r.status == 'hired' %}status-hired{% elif r.status == 'pending' %}status-pending{% elif r.status == 'rejected' %}status-rejected{% else %}status-other{% endif %}">
               {{ r.get_status_display }}
@@ -284,8 +284,8 @@
         {% endfor %}
       {% else %}
         <div class="wdash-empty-msg">
-          لم تنشر أي طلب بعد
-          <a href="{% url 'jobs:seek_step1' %}">+ نشر أول طلب وظيفة</a>
+          لم تنشر أي طلب متاح بعد
+          <a href="{% url 'jobs:seek_step1' %}">+ نشر أول طلب متاح</a>
         </div>
       {% endif %}
     </div>
