@@ -90,7 +90,7 @@
 
       {# قائمة المؤسسات (لو الدور أكاديمي) #}
       {% if institutions %}
-        <h3 class="seek-section-title"> المؤسسات التعليمية المتاحة ({{ institutions|length }})</h3>
+        <h3 class="seek-section-title"> المؤسسات التعليمية  ({{ institutions|length }})</h3>
         <div class="seek-shops-grid">
           {% for inst in institutions %}
             <label class="seek-shop-card seek-shop-card-academic" for="inst_{{ inst.pk }}" data-inst-id="{{ inst.pk }}">
@@ -119,17 +119,17 @@
       {# حقول إضافية (مدينة + مؤهل + ملاحظات) #}
       <div class="seek-extra-fields">
         <div class="seek-field-group">
-          <label for="seek_city"> المدينة المستهدفة</label>
+          <label for="seek_city"> المدينة </label>
           <input type="text" name="city" id="seek_city" value="{{ user.city }}" placeholder="مثال: صنعاء" class="form-control">
         </div>
 
         <div class="seek-field-group">
-          <label for="seek_qual"> المؤهل / الخبرة (اختياري)</label>
+          <label for="seek_qual">   الخبرة (اختياري)</label>
           <input type="text" name="qualification" id="seek_qual" placeholder="مثال: بكالوريوس محاسبة / 5 سنوات خبرة" class="form-control">
         </div>
 
         <div class="seek-field-group">
-          <label for="seek_notes"> ملاحظات أو رسالة (اختياري)</label>
+          <label for="seek_notes"> ملاحظات   (اختياري)</label>
           <textarea name="notes" id="seek_notes" rows="2" placeholder="أي معلومة تريد إيصالها لصاحب العمل..." class="form-control"></textarea>
         </div>
       </div>

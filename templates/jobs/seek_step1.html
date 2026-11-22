@@ -35,7 +35,7 @@
       {% endfor %}
     </div>
     <p style="font-size:.78rem;color:var(--slate-500);margin:0 0 1.2rem;">
-      كل مسار (تخصص / مهنة) طلب مستقل بملاحظاته، ويُخصم من رصيد طلباتك عند النشر.
+      كل مسار (تخصص / مهنة) طلب مستقل بملاحظاته، .
     </p>
   {% endif %}
 
@@ -54,13 +54,13 @@
     </div>
 
     <p style="font-size:.78rem;color:var(--slate-500);margin:0 0 .9rem;line-height:1.6;">
-      🔒 تظهر هنا <strong>الفئات فقط</strong> (نوع النشاط أو نوع المؤسسة) دون أسماء المحلات أو المؤسسات، لأن الطلب متاح وليس طلباً مباشراً.
+      🔒 تظهر هنا <strong>الفئات فقط</strong>  دون أسماء المحلات أو المؤسسات، لأن الطلب متاح وليس طلباً مباشراً.
     </p>
 
     {# المحلات المرتبطة بوظائف فرعية مطابقة لملف العامل #}
     {% if shop_cards %}
       <h3 class="seek-section-heading">
-        <span>🏪 محلات لديها وظائف تناسب {{ section_label }}</span>
+        <span> محلات لديها وظائف تناسب {{ section_label }}</span>
         <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ shop_cards|length }} فئة</span>
       </h3>
       <div class="seek-cards-grid">
@@ -79,7 +79,7 @@
               </div>
               <div class="choice-meta-row">
                 {% if group.employers_count > 1 %}
-                  <span class="choice-meta-pill">🏪 {{ group.employers_count }} محلات</span>
+                  <span class="choice-meta-pill"> {{ group.employers_count }} محلات</span>
                 {% endif %}
                 {% if group.cities_display %}
                   <span class="choice-meta-pill">📍 {{ group.cities_display }}</span>
@@ -155,9 +155,9 @@
         </div>
 
         <div class="seek-field-item">
-          <label for="id_qual">🎓 الخبرة أو المؤهل</label>
+          <label for="id_qual">🎓 الخبرة  </label>
           <input type="text" name="qualification" id="id_qual" class="seek-input" 
-                 placeholder="خبرة 4 سنوات / بكالوريوس">
+                 placeholder="خبرة 2 سنوات / ">
         </div>
 
         <div class="seek-field-item full-width">

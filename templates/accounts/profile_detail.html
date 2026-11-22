@@ -45,9 +45,9 @@
             <h1 class="cv-candidate-name">
               {% if not full_access and request.user != profile_user %}
                 {% if wp.worker_type == 'academic' %}
-                🎓 كادر أكاديمي معتمد #{{ profile_user.pk }}
+                🎓  أكاديمي معتمد #{{ profile_user.pk }}
                 {% else %}
-                🛠️ كادر مهني موثق #{{ profile_user.pk }}
+                🛠️  مهني موثق #{{ profile_user.pk }}
                 {% endif %}
               {% else %}
                 {{ profile_user.display_name }}
@@ -64,7 +64,7 @@
               {% endif %}
 
               <span class="status-badge status-role">
-                {% if wp.worker_type == 'academic' %}كادر أكاديمي جامعي{% else %}كادر مهني / فني{% endif %}
+                {% if wp.worker_type == 'academic' %} أكاديمي {% else %} مهني  {% endif %}
               </span>
             </div>
           </div>
@@ -76,7 +76,7 @@
               <span>{{ wp.get_degree_display|default:"مؤهل جامعي" }} في <strong>{{ wp.spec_main.name|default:"تخصص أكاديمي" }}</strong>{% if wp.is_studying %} — مازلت أدرس{% endif %}</span>
             {% else %}
               <i class="fa-solid fa-user-gear title-ico"></i>
-              <span>مهني معتمد وموثق</span>
+              <span>مهني  </span>
             {% endif %}
           </div>
 
@@ -125,7 +125,7 @@
       <div class="locked-info-col">
         <h3>بيانات التواصل المباشر والسيرة الذاتية الكاملة متاحة لأصحاب العمل المشتركين</h3>
         <p>
-          الكادر متواجد في محافظة <strong>{{ profile_user.city }}</strong> وتخصصه <strong>{{ wp.spec_main.name|default:"كادر مهنتي" }}</strong>.
+         الشخص  متواجد في محافظة <strong>{{ profile_user.city }}</strong> وتخصصه <strong>{{ wp.spec_main.name|default:" مهنتي" }}</strong>.
           للاتصال الهاتفي المباشر والمراسلة عبر واتساب يرجى تفعيل اشتراكك في باقات أصحاب العمل.
         </p>
         <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-unlock-sub">
@@ -246,7 +246,7 @@
           {% else %}
           <div class="cv-bio-paragraph bio-generated">
             {% if wp.worker_type == 'academic' %}
-            كادر أكاديمي متخصص في <strong>{{ wp.spec_main.name|default:"المجال التخصصي" }}</strong>
+             أكاديمي متخصص في <strong>{{ wp.spec_main.name|default:"المجال التخصصي" }}</strong>
             {% if wp.university %}{% if wp.is_studying %}يدرس في جامعة{% else %}خريج جامعة{% endif %} <strong>{{ wp.university }}</strong>{% endif %}
             {% if wp.degree %}بمؤهل <strong>{{ wp.get_degree_display }}</strong>{% endif %}.
             يتمتع بكفاءة عالية واستعداد تام للمساهمة في بيئات العمل الأكاديمية والمهنية وتلبية احتياجات المؤسسات وأصحاب العمل بكفاءة وانضباط.
@@ -380,7 +380,7 @@
           </div>
           {% else %}
           <div class="cv-empty-box">
-            <p>لم يقم الكادر بإضافة مهارات بعد.</p>
+            <p>لم يقم  بإضافة مهارات بعد.</p>
           </div>
           {% endif %}
         </div>
@@ -495,7 +495,7 @@
           <span class="info-val">{{ sp.activity_name }}</span>
         </div>
         <div class="info-box">
-          <span class="info-lbl">المحافظة / المدينة</span>
+          <span class="info-lbl">المحافظة  </span>
           <span class="info-val">{{ profile_user.city|default:"غير محدد" }}</span>
         </div>
         {% if sp.commercial_reg_no %}
@@ -571,7 +571,7 @@
           <span class="info-val">{{ ip.type_name }}</span>
         </div>
         <div class="info-box">
-          <span class="info-lbl">المدير / المسؤول</span>
+          <span class="info-lbl">المدير  </span>
           <span class="info-val">{{ ip.manager_name|default:profile_user.full_name }}</span>
         </div>
         <div class="info-box">

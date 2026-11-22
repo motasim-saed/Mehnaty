@@ -9,7 +9,7 @@
   {# زر العودة الأنيق #}
   <a href="{% url 'jobs:job_list' %}" class="jd-back-link">
     <span>←</span>
-    <span>العودة إلى قائمة الوظائف</span>
+    <span>العودة إلى  الوظائف</span>
   </a>
 
   {# بطاقة الترويسة الرئيسية #}
@@ -27,7 +27,7 @@
           {% if user.role == 'worker' and not full_access %}
             <span class="jd-hero-meta-item">
               <span>🏢</span>
-              <span>منشأة معتمدة [محجوب للمشتركين]</span>
+              <span>منشأة  [محجوب للمشتركين]</span>
             </span>
           {% else %}
             {% if job.shop_owner.shop_profile %}
@@ -196,7 +196,7 @@
         <div class="jd-spec-item">
           <div class="jd-spec-icon">💰</div>
           <div class="jd-spec-details">
-            <span class="jd-spec-label">الأجر اليومي / المقابل</span>
+            <span class="jd-spec-label">الأجر اليومي  </span>
             <span class="jd-spec-val">
               {% if job.salary_offer %}
                 {{ job.salary_offer|floatformat:0 }} ريال
@@ -285,7 +285,7 @@
     {% elif job.is_applications_full or job.status == 'suspended' %}
       <div class="jd-applied-card" style="background:#fef2f2; border-color:#fecaca;">
         <div class="jd-applied-icon" style="background:#fee2e2; color:#b91c1c;">🔒</div>
-        <h3 style="color:#991b1b;">تم إيقاف التقديم مؤقتاً لاكتمال عدد المتقدمين</h3>
+        <h3 style="color:#991b1b;">تم إيقاف التقديم  لاكتمال عدد المتقدمين</h3>
         <p style="color:#7f1d1d; max-width:550px; margin:0 auto 1.2rem;">
           استقبلت هذه الوظيفة الحد الأقصى المحدد من طلبات التقديم (<strong>{{ job.applications.count }} من {{ job.max_applicants }} طلبات</strong>) وهي حالياً قيد المراجعة والمفاضلة من قبل صاحب العمل.
         </p>

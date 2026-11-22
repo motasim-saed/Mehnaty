@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{% if worker_type == 'academic' %}الأكاديميين{% elif worker_type == 'professional' %}المهنيين{% else %}دليل الكوادر{% endif %} — مِهنَتي{% endblock %}
+{% block title %}{% if worker_type == 'academic' %}الأكاديميين{% elif worker_type == 'professional' %}المهنيين{% else %} دليل {% endif %} — مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="worker-directory-wrapper">
@@ -59,12 +59,12 @@
       <span>🔓</span>
       <div>
         {% if unlock_stats.unlimited %}
-          <strong>لديك صلاحية فتح ملفات الكوادر بلا حدود</strong> ضمن باقتك الحالية.
+          <strong>لديك صلاحية فتح ملفات الاشخاص  بلا حدود</strong> ضمن باقتك الحالية.
         {% elif unlock_stats.remaining > 0 %}
-          <strong>يمكنك فتح {{ unlock_stats.remaining }} ملف كادر إضافي</strong>
+          <strong>يمكنك فتح {{ unlock_stats.remaining }} ملف اشخاص  إضافي</strong>
           {% if unlock_stats.used %}— استخدمت {{ unlock_stats.used }} من أصل {{ unlock_stats.limit }}{% endif %}.
         {% else %}
-          <strong>لقد استنفدت رصيد فتح ملفات الكوادر.</strong>
+          <strong>لقد استنفدت رصيد فتح ملفات الاشخاص .</strong>
           <a href="{% url 'jobs:subscription_plans' %}" style="text-decoration: underline;">ترقية الباقة ←</a>
         {% endif %}
       </div>
@@ -105,11 +105,7 @@
            الأكاديميين
           <span class="tab-pill-count">{{ counts.academic }}</span>
         </a>
-        <a href="?worker_type=all{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
-           class="tab-pill-btn {% if worker_type == 'all' %}active{% endif %}">
-           الكل
-          <span class="tab-pill-count">{{ counts.all }}</span>
-        </a>
+        
       {% endif %}
     </div>
 
@@ -179,9 +175,9 @@
                   {% else %}
                     <a href="{% url 'accounts:profile_detail' w.user.username %}" style="color:var(--slate-700);">
                       {% if w.display_track == 'academic' %}
-                          أكاديمي معتمد
+                          أكاديمي 
                       {% else %}
-                          مهني موثق
+                          مهني 
                       {% endif %}
                     </a>
                   {% endif %}
@@ -295,9 +291,9 @@
       </h3>
       <p class="directory-empty-desc">
         {% if q or city %}
-          لم يتم العثور على كوادر تطابق بحثك الحالي "{{ q|default:city }}". جرّب البحث بكلمات عامة أو تصفية مدينة أخرى.
+          لم يتم العثور على مستخدمين  تطابق بحثك الحالي "{{ q|default:city }}". جرّب البحث بكلمات عامة أو تصفية مدينة أخرى.
         {% else %}
-          لا يوجد {% if worker_type == 'academic' %}أكاديميون أو معلمون{% elif worker_type == 'professional' %}مهنيون{% else %}كوادر{% endif %} مسجلون ضمن هذا القسم حالياً.
+          لا يوجد {% if worker_type == 'academic' %}أكاديميون  {% elif worker_type == 'professional' %}مهنيون{% else %}{% endif %} مسجلون ضمن هذا القسم حالياً.
         {% endif %}
       </p>
       {% if q or city %}

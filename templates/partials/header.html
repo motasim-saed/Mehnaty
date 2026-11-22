@@ -28,10 +28,10 @@
             </div>
             {% if user.is_staff or user.is_superuser %}
               <a href="{% url 'admin:index' %}" class="user-menu-item user-menu-item-admin" hx-boost="false">
-                <i class="fa-solid fa-shield-halved"></i> لوحة الإدارة
+                <i class="fa-solid fa-shield-halved"></i>  الإدارة
               </a>
               <a href="{% url 'admin_dashboard' %}" class="user-menu-item">
-                <i class="fa-solid fa-chart-pie"></i> لوحة الإحصائيات
+                <i class="fa-solid fa-chart-pie"></i>  الإحصائيات
               </a>
             {% else %}
               <a href="{% url 'accounts:dashboard' %}" class="user-menu-item"> لوحة التحكم</a>
@@ -107,10 +107,10 @@
             <div class="user-menu-drop">
               {% if user.is_staff or user.is_superuser %}
                 <a href="{% url 'admin:index' %}" class="user-menu-item user-menu-item-admin" hx-boost="false">
-                  <i class="fa-solid fa-shield-halved"></i> لوحة الإدارة
+                  <i class="fa-solid fa-shield-halved"></i>  الإدارة
                 </a>
                 <a href="{% url 'admin_dashboard' %}" class="user-menu-item">
-                  <i class="fa-solid fa-chart-pie"></i> لوحة الإحصائيات
+                  <i class="fa-solid fa-chart-pie"></i>  الإحصائيات
                 </a>
               {% else %}
                 <a href="{% url 'accounts:dashboard' %}" class="user-menu-item"> لوحة التحكم</a>

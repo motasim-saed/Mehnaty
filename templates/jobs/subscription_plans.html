@@ -86,7 +86,7 @@
   <header class="plans-page-head">
     {% if user.is_authenticated %}
       {% if user_category == 'worker' %}
-        <h1>باقات الأشخاص والكوادر</h1>
+        <h1> باقات الأشخاص  </h1>
         <p>باقات مخصصة لحسابك للتقديم على الوظائف ونشر طلبات التوظيف</p>
       {% else %}
         <h1>باقات المحلات والمؤسسات</h1>
@@ -102,7 +102,7 @@
   {% if not user.is_authenticated %}
     <nav class="plans-nav-tabs">
       <a href="?tab=worker" class="plans-tab-btn {% if active_tab == 'worker' %}active{% endif %}">
-        <span>باقات الأشخاص والكوادر</span>
+        <span>باقات الأشخاص </span>
         <span class="tab-count-badge">{{ worker_plans|length }} باقات</span>
       </a>
       <a href="?tab=employer" class="plans-tab-btn {% if active_tab == 'employer' %}active{% endif %}">

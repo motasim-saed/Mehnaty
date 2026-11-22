@@ -188,11 +188,11 @@
   <!-- ③ Tabs -->
   <div class="msr-tabs">
     <button class="msr-tab {% if active_tab != 'apps' %}active{% endif %}" onclick="switchTab('seek', this)">
-      📢 طلبات متاحة
+       طلبات متاحة
       <span class="msr-tab-count">{{ seek_cards|length }}</span>
     </button>
     <button class="msr-tab {% if active_tab == 'apps' %}active{% endif %}" onclick="switchTab('apps', this)">
-      📨 تقديماتي على الوظائف
+       تقديماتي على الوظائف
       <span class="msr-tab-count">{{ apps|length }}</span>
     </button>
   </div>
@@ -240,7 +240,7 @@
                     </div>
                   {% else %}
                     <div class="msr-reach-main">
-                      طلبك نشط ومعتمد — بانتظار توفر جهات مطابقة في مدينتك
+                      طلبك نشط ومعتمد — بانتظار توفر جهات مطابقة  
                     </div>
                     <div class="msr-reach-breakdown" style="color:var(--slate-500);font-weight:600;">
                       يصل طلبك تلقائياً وبشكل فوري لأي محل أو مؤسسة تطابق {{ g.track_label }}ك فور تسجيلهم.
