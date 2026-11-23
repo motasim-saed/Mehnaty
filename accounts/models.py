@@ -290,6 +290,43 @@ class PlatformSettings(models.Model):
         return self.support_phone or self.support_whatsapp or ""
 
 
+class PaymentWallet(models.Model):
+    """محافظ الدفع الإلكترونية — يديرها الأدمن وتظهر للمستخدم عند الاشتراك."""
+
+    name = models.CharField(max_length=150, verbose_name="اسم المحفظة")
+    icon = models.CharField(
+        max_length=50, blank=True, default="💳",
+        verbose_name="أيقونة أو إيموجي",
+        help_text="مثال: 💰 أو 📱 أو رابط صورة صغيرة",
+    )
+    account_number = models.CharField(
+        max_length=100, verbose_name="رقم الحساب / المحفظة",
+        help_text="الرقم الذي سيظهر للمستخدم للتحويل إليه.",
+    )
+    account_name = models.CharField(
+        max_length=200, blank=True, default="",
+        verbose_name="اسم صاحب الحساب",
+        help_text="اسم صاحب المحفظة كما يظهر في التطبيق (اختياري).",
+    )
+    payment_note = models.TextField(
+        blank=True, default="",
+        verbose_name="ملاحظة كيفية التسديد",
+        help_text="تعليمات الدفع التي تظهر للمستخدم بعد اختيار هذه المحفظة. مثال: قم بالتحويل ثم أرسل إيصال الدفع عبر الواتساب.",
+    )
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة وظاهرة للمستخدمين")
+    order = models.PositiveIntegerField(default=0, verbose_name="ترتيب العرض")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "name"]
+        verbose_name = "محفظة دفع"
+        verbose_name_plural = "محافظ الدفع الإلكترونية"
+
+    def __str__(self):
+        status = "✅" if self.is_active else "❌"
+        return f"{status} {self.icon} {self.name} — {self.account_number}"
+
+
 class SubscriptionPlan(models.Model):
     """باقات الاشتراكات — يحدد الأدمن السعر وعدد الأيام والحدود والمزايا."""
 

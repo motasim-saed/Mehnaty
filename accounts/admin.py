@@ -9,6 +9,7 @@ from django.utils.html import format_html
 from .models import (
 
     HelpText,
+    PaymentWallet,
     AcademicWorkerSubscription,
     AcademicWorkerUser,
     ActivityRole,
@@ -175,6 +176,37 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
         if self.model.objects.exists():
             return False
         return super().has_add_permission(request)
+
+
+# ================= محافظ الدفع =================
+@admin.register(PaymentWallet)
+class PaymentWalletAdmin(admin.ModelAdmin):
+    list_display = ("icon_display", "name", "account_number", "account_name", "is_active", "order")
+    list_filter = ("is_active",)
+    search_fields = ("name", "account_number", "account_name")
+    list_editable = ("is_active", "order")
+    list_per_page = 25
+    ordering = ("order", "name")
+
+    fieldsets = (
+        ("بيانات المحفظة", {
+            "fields": ("name", "icon", "account_number", "account_name"),
+        }),
+        ("تعليمات الدفع", {
+            "fields": ("payment_note",),
+            "description": "اكتب التعليمات التي ستظهر للمستخدم بعد اختيار هذه المحفظة للدفع.",
+        }),
+        ("الحالة والترتيب", {
+            "fields": ("is_active", "order"),
+        }),
+    )
+
+    def icon_display(self, obj):
+        return format_html(
+            '<span style="font-size:1.5rem;">{}</span>',
+            obj.icon or "💳"
+        )
+    icon_display.short_description = "الأيقونة"
 
 
 # ================= الباقات =================

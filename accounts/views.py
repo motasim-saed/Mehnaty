@@ -1511,12 +1511,62 @@ def subscription_counters(request):
 @staff_member_required
 def admin_dashboard(request):
     import uuid
-    from .models import Profession, Specialization, InstitutionType, ShopActivity, ActivityRole, User, WorkerProfile, ShopProfile, InstitutionProfile
+    from .models import Profession, Specialization, InstitutionType, ShopActivity, ActivityRole, User, WorkerProfile, ShopProfile, InstitutionProfile, PaymentWallet
     from jobs.models import Job, Application, DirectJobSeekRequest
 
     if request.method == "POST":
         action = request.POST.get("action")
-        if action == "add_profession":
+        if action == "add_wallet":
+            w_name = (request.POST.get("name") or "").strip()
+            w_icon = (request.POST.get("icon") or "💳").strip()
+            w_number = (request.POST.get("account_number") or "").strip()
+            w_account_name = (request.POST.get("account_name") or "").strip()
+            w_note = (request.POST.get("payment_note") or "").strip()
+
+            if not w_name:
+                messages.error(request, "يرجى كتابة اسم المحفظة.")
+            elif not w_number:
+                messages.error(request, "يرجى إدخال رقم الحساب / المحفظة.")
+            elif PaymentWallet.objects.filter(name__iexact=w_name, account_number=w_number).exists():
+                messages.error(request, f"المحفظة «{w_name}» بنفس الرقم موجودة مسبقاً!")
+            else:
+                PaymentWallet.objects.create(
+                    name=w_name,
+                    icon=w_icon,
+                    account_number=w_number,
+                    account_name=w_account_name,
+                    payment_note=w_note,
+                    is_active=True,
+                )
+                cache.delete("admin_dashboard_metrics")
+                messages.success(request, f"تمت إضافة محفظة الدفع «{w_name}» بنجاح!")
+            return redirect("admin_dashboard")
+
+        elif action == "delete_wallet":
+            wallet_id = request.POST.get("wallet_id")
+            try:
+                wallet = PaymentWallet.objects.get(pk=wallet_id)
+                wallet_name = wallet.name
+                wallet.delete()
+                cache.delete("admin_dashboard_metrics")
+                messages.success(request, f"تم حذف محفظة «{wallet_name}» بنجاح.")
+            except PaymentWallet.DoesNotExist:
+                messages.error(request, "المحفظة غير موجودة.")
+            return redirect("admin_dashboard")
+
+        elif action == "toggle_wallet":
+            wallet_id = request.POST.get("wallet_id")
+            try:
+                wallet = PaymentWallet.objects.get(pk=wallet_id)
+                wallet.is_active = not wallet.is_active
+                wallet.save(update_fields=["is_active"])
+                status_text = "تفعيل" if wallet.is_active else "تعطيل"
+                messages.success(request, f"تم {status_text} محفظة «{wallet.name}».")
+            except PaymentWallet.DoesNotExist:
+                messages.error(request, "المحفظة غير موجودة.")
+            return redirect("admin_dashboard")
+
+        elif action == "add_profession":
             name = (request.POST.get("name") or "").strip()
             icon = (request.POST.get("icon") or "").strip()
             is_any_job = request.POST.get("is_any_job") in ("on", "true", "1")
@@ -1622,6 +1672,9 @@ def admin_dashboard(request):
             "sub_jobs_total": sub_jobs_total,
         }
         cache.set(cache_key, context, 60)
+
+    # المحافظ تُجلب خارج الكاش لأنها قابلة للتغيير بشكل متكرر
+    context["wallets"] = PaymentWallet.objects.all().order_by("order", "name")
 
     return render(request, "admin/dashboard.html", context)
 
