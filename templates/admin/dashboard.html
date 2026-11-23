@@ -39,6 +39,12 @@
         <i class="fa-solid fa-graduation-cap"></i>
         <span>➕ إضافة تخصص أكاديمي</span>
       </button>
+
+      <!-- زر إضافة محفظة دفع -->
+      <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddWallet')" style="background: linear-gradient(135deg, #059669, #047857);">
+        <i class="fa-solid fa-wallet"></i>
+        <span>➕ إضافة محفظة دفع</span>
+      </button>
     </div>
   </div>
 
@@ -282,6 +288,84 @@
       </table>
     </div>
   </div>
+
+  <!-- ================= قسم محافظ الدفع الإلكترونية ================= -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2>
+        <span>💳</span>
+        <span>محافظ الدفع الإلكترونية ({{ wallets|length }})</span>
+      </h2>
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddWallet')" style="padding: 0.4rem 0.85rem; border-radius: 8px; font-weight: 700;">
+          <i class="fa-solid fa-plus"></i> إضافة محفظة
+        </button>
+        <a href="{% url 'admin:accounts_paymentwallet_changelist' %}" class="btn-sm-action">
+          <i class="fa-solid fa-sliders"></i> إدارة المحافظ بدجانجو
+        </a>
+      </div>
+    </div>
+
+    <div class="adm-table-responsive">
+      <table class="adm-table">
+        <thead>
+          <tr>
+            <th>الأيقونة</th>
+            <th>اسم المحفظة</th>
+            <th>رقم الحساب</th>
+            <th>اسم صاحب الحساب</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for w in wallets %}
+          <tr>
+            <td style="font-size: 1.5rem; text-align: center;">{{ w.icon }}</td>
+            <td><strong>{{ w.name }}</strong></td>
+            <td style="direction: ltr; font-family: monospace; font-weight: 700;">{{ w.account_number }}</td>
+            <td>{{ w.account_name|default:"—" }}</td>
+            <td>
+              {% if w.is_active %}
+                <span class="adm-badge badge-teal">✅ مفعّلة</span>
+              {% else %}
+                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّلة</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                <a href="{% url 'admin:accounts_paymentwallet_change' w.id %}" class="btn-sm-action" title="تعديل">
+                  <i class="fa-solid fa-pen-to-square"></i> تعديل
+                </a>
+                <form method="post" action="{% url 'admin_dashboard' %}" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_wallet">
+                  <input type="hidden" name="wallet_id" value="{{ w.id }}">
+                  <button type="submit" class="btn-sm-action" style="border:none; cursor:pointer; {% if w.is_active %}color:#dc2626;{% else %}color:#16a34a;{% endif %}" title="{% if w.is_active %}تعطيل{% else %}تفعيل{% endif %}">
+                    {% if w.is_active %}<i class="fa-solid fa-eye-slash"></i> تعطيل{% else %}<i class="fa-solid fa-eye"></i> تفعيل{% endif %}
+                  </button>
+                </form>
+                <form method="post" action="{% url 'admin_dashboard' %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف محفظة «{{ w.name }}»؟');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete_wallet">
+                  <input type="hidden" name="wallet_id" value="{{ w.id }}">
+                  <button type="submit" class="btn-sm-action" style="border:none; cursor:pointer; color:#dc2626;" title="حذف">
+                    <i class="fa-solid fa-trash-can"></i> حذف
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" style="text-align: center; color: #94a3b8; padding: 2rem;">
+            💳 لا توجد محافظ دفع حتى الآن. أضف محفظة ليتمكن المستخدمون من معرفة طريقة الدفع عند الاشتراك.
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
 </div>
 
 <!-- ================= MODAL: إضافة مهنة جديدة ================= -->
@@ -394,6 +478,59 @@
   </div>
 </div>
 
+<!-- ================= MODAL: إضافة محفظة دفع ================= -->
+<div class="adm-modal-backdrop" id="modalAddWallet">
+  <div class="adm-modal">
+    <div class="adm-modal-head">
+      <h3><span>💳</span> <span>إضافة محفظة دفع جديدة</span></h3>
+      <button type="button" class="adm-modal-close" onclick="closeModal('modalAddWallet')">&times;</button>
+    </div>
+    <form method="post" action="{% url 'admin_dashboard' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_wallet">
+      <div class="adm-modal-body">
+        <div class="adm-form-group">
+          <label for="wallet_name">اسم المحفظة <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="wallet_name" name="name" class="form-control" placeholder="مثال: كريمي، جوالي، فلوسك..." required>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="wallet_icon">أيقونة أو إيموجي (اختياري)</label>
+          <input type="text" id="wallet_icon" name="icon" class="form-control" placeholder="💳" value="💳">
+          <div class="emoji-suggestions">
+            <span style="font-size:0.8rem; color:#64748b; align-self:center;">اقتراحات سريعة:</span>
+            <button type="button" class="emoji-btn" onclick="setEmoji('wallet_icon', '💳')">💳</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('wallet_icon', '💰')">💰</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('wallet_icon', '📱')">📱</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('wallet_icon', '🏦')">🏦</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('wallet_icon', '💵')">💵</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('wallet_icon', '🪙')">🪙</button>
+          </div>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="wallet_number">رقم الحساب / المحفظة <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="wallet_number" name="account_number" class="form-control" placeholder="مثال: 777123456" required>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="wallet_account_name">اسم صاحب الحساب (اختياري)</label>
+          <input type="text" id="wallet_account_name" name="account_name" class="form-control" placeholder="مثال: محمد أحمد الشرعبي">
+        </div>
+
+        <div class="adm-form-group">
+          <label for="wallet_note">ملاحظة كيفية التسديد (اختياري)</label>
+          <textarea id="wallet_note" name="payment_note" class="form-control" rows="3" placeholder="مثال: قم بالتحويل إلى الرقم أعلاه ثم أرسل إيصال الدفع عبر الواتساب مع ذكر اسم المستخدم واسم الباقة."></textarea>
+        </div>
+      </div>
+      <div class="adm-modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddWallet')">إلغاء</button>
+        <button type="submit" class="btn btn-primary btn-sm" style="font-weight:700;">حفظ وإضافة المحفظة</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   function openModal(id) {
     var m = document.getElementById(id);
@@ -434,6 +571,7 @@
     if (e.key === 'Escape') {
       closeModal('modalAddProfession');
       closeModal('modalAddSpecialization');
+      closeModal('modalAddWallet');
     }
   });
 

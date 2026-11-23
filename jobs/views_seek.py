@@ -19,6 +19,7 @@ from accounts.decorators import role_required
 from accounts.models import (
     ActivityRole,
     InstitutionProfile,
+    PaymentWallet,
     PlatformSettings,
     ShopActivity,
     ShopProfile,
@@ -932,6 +933,7 @@ def subscription_plans(request):
             "subscription_info": subscription_info,
             "user_category": user_category,
             "active_tab": active_tab,
+            "wallets": PaymentWallet.objects.filter(is_active=True),
         }
     )
 

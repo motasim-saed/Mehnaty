@@ -170,13 +170,22 @@
           </ul>
 
           {% if user.is_authenticated %}
-            <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}" 
-               target="_blank" 
-               rel="noopener" 
-               class="btn-plan-subscribe btn-plan-primary">
-              <span>اشترك الآن</span>
-              <span>←</span>
-            </a>
+            {% if wallets %}
+              <button type="button"
+                      class="btn-plan-subscribe btn-plan-primary"
+                      onclick="openWalletModal('{{ plan.name }}', '{{ plan.price|floatformat:0 }}')">
+                <span>اشترك الآن</span>
+                <span>←</span>
+              </button>
+            {% else %}
+              <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}"
+                 target="_blank"
+                 rel="noopener"
+                 class="btn-plan-subscribe btn-plan-primary">
+                <span>اشترك الآن</span>
+                <span>←</span>
+              </a>
+            {% endif %}
           {% else %}
             <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-outline">
               <span>سجّل حسابك واشترك</span>
@@ -255,13 +264,22 @@
           </ul>
 
           {% if user.is_authenticated %}
-            <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة المنشآت ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}" 
-               target="_blank" 
-               rel="noopener" 
-               class="btn-plan-subscribe btn-plan-primary">
-              <span>اشترك الآن</span>
-              <span>←</span>
-            </a>
+            {% if wallets %}
+              <button type="button"
+                      class="btn-plan-subscribe btn-plan-primary"
+                      onclick="openWalletModal('{{ plan.name }}', '{{ plan.price|floatformat:0 }}')">
+                <span>اشترك الآن</span>
+                <span>←</span>
+              </button>
+            {% else %}
+              <a href="https://wa.me/{{ settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد تفعيل باقة المنشآت ({{ plan.name }} - {{ plan.price|floatformat:0 }} ريال) لحسابي: {{ user.display_name }} ({{ user.username }}){% endfilter %}"
+                 target="_blank"
+                 rel="noopener"
+                 class="btn-plan-subscribe btn-plan-primary">
+                <span>اشترك الآن</span>
+                <span>←</span>
+              </a>
+            {% endif %}
           {% else %}
             <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-outline">
               <span>سجّل حسابك واشترك</span>
@@ -277,6 +295,179 @@
   {% endif %}
 
   {# 4) قسم الدعم والتواصل #}
-  
+
 </div>
+
+{# ================= MODAL: اختيار المحفظة ================= #}
+{% if wallets %}
+<div class="wallet-modal-backdrop" id="walletModal">
+  <div class="wallet-modal">
+    {# ── الخطوة 1: اختيار المحفظة ── #}
+    <div id="walletStep1">
+      <div class="wallet-modal-head">
+        <h3><span>💳</span> <span>اختر محفظة الدفع</span></h3>
+        <button type="button" class="wallet-modal-close" onclick="closeWalletModal()">&times;</button>
+      </div>
+      <div class="wallet-modal-subhead">
+        <span id="walletPlanLabel"></span>
+      </div>
+      <div class="wallet-modal-body">
+        <div class="wallet-list">
+          {% for w in wallets %}
+            <button type="button" class="wallet-option-btn" onclick="showWalletDetails({{ w.id }})">
+              <span class="wallet-option-icon">{{ w.icon }}</span>
+              <span class="wallet-option-name">{{ w.name }}</span>
+              <span class="wallet-option-arrow">←</span>
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {# ── الخطوة 2: تفاصيل المحفظة المختارة ── #}
+    <div id="walletStep2" style="display:none;">
+      <div class="wallet-modal-head">
+        <button type="button" class="wallet-back-btn" onclick="backToWallets()">
+          <span>→</span> <span>رجوع</span>
+        </button>
+        <h3 id="walletDetailTitle"></h3>
+        <button type="button" class="wallet-modal-close" onclick="closeWalletModal()">&times;</button>
+      </div>
+      <div class="wallet-modal-body">
+        <div class="wallet-detail-card">
+          <div class="wallet-detail-icon" id="walletDetailIcon"></div>
+
+          <div class="wallet-detail-row">
+            <span class="wallet-detail-label">📱 رقم الحساب / المحفظة:</span>
+            <div class="wallet-detail-value-wrap">
+              <span class="wallet-detail-value" id="walletDetailNumber"></span>
+              <button type="button" class="wallet-copy-btn" onclick="copyWalletNumber()" title="نسخ الرقم">
+                <span>📋</span> نسخ
+              </button>
+            </div>
+          </div>
+
+          <div class="wallet-detail-row" id="walletDetailNameRow" style="display:none;">
+            <span class="wallet-detail-label">👤 اسم صاحب الحساب:</span>
+            <span class="wallet-detail-value" id="walletDetailName"></span>
+          </div>
+
+          <div class="wallet-detail-note-box" id="walletDetailNoteBox" style="display:none;">
+            <div class="wallet-note-header">📝 تعليمات الدفع والتسديد:</div>
+            <div class="wallet-note-content" id="walletDetailNote"></div>
+          </div>
+
+          {% if settings.clean_whatsapp_number %}
+          <a id="walletWhatsappLink" href="#" target="_blank" rel="noopener" class="wallet-whatsapp-btn">
+            <span style="font-size:1.2rem;">💬</span>
+            <span>أرسل إيصال الدفع عبر واتساب</span>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // بيانات المحافظ من السيرفر
+  var WALLETS_DATA = {
+    {% for w in wallets %}
+      {{ w.id }}: {
+        name: "{{ w.name }}",
+        icon: "{{ w.icon }}",
+        number: "{{ w.account_number }}",
+        accountName: "{{ w.account_name }}",
+        note: `{{ w.payment_note|linebreaksbr }}`
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  var currentPlanName = '';
+  var currentPlanPrice = '';
+  var whatsappBase = "{{ settings.clean_whatsapp_number|default:'967771511800' }}";
+  var userName = "{{ user.display_name|default:'' }}";
+  var userUsername = "{{ user.username|default:'' }}";
+
+  function openWalletModal(planName, planPrice) {
+    currentPlanName = planName;
+    currentPlanPrice = planPrice;
+    document.getElementById('walletPlanLabel').textContent = '💰 الباقة: ' + planName + ' — ' + planPrice + ' ريال';
+    document.getElementById('walletStep1').style.display = '';
+    document.getElementById('walletStep2').style.display = 'none';
+    document.getElementById('walletModal').style.display = 'flex';
+  }
+
+  function closeWalletModal() {
+    document.getElementById('walletModal').style.display = 'none';
+  }
+
+  function showWalletDetails(walletId) {
+    var w = WALLETS_DATA[walletId];
+    if (!w) return;
+
+    document.getElementById('walletDetailTitle').innerHTML = '<span>' + w.icon + '</span> <span>' + w.name + '</span>';
+    document.getElementById('walletDetailIcon').textContent = w.icon;
+    document.getElementById('walletDetailNumber').textContent = w.number;
+
+    if (w.accountName) {
+      document.getElementById('walletDetailName').textContent = w.accountName;
+      document.getElementById('walletDetailNameRow').style.display = '';
+    } else {
+      document.getElementById('walletDetailNameRow').style.display = 'none';
+    }
+
+    if (w.note && w.note.trim()) {
+      document.getElementById('walletDetailNote').innerHTML = w.note;
+      document.getElementById('walletDetailNoteBox').style.display = '';
+    } else {
+      document.getElementById('walletDetailNoteBox').style.display = 'none';
+    }
+
+    // تحديث رابط الواتساب
+    var waLink = document.getElementById('walletWhatsappLink');
+    if (waLink) {
+      var msg = 'مرحباً منصة مِهنَتي، أريد تفعيل باقة (' + currentPlanName + ' - ' + currentPlanPrice + ' ريال) لحسابي: ' + userName + ' (' + userUsername + '). تم التحويل عبر محفظة: ' + w.name + ' — رقم الحساب: ' + w.number;
+      waLink.href = 'https://wa.me/' + whatsappBase + '?text=' + encodeURIComponent(msg);
+    }
+
+    document.getElementById('walletStep1').style.display = 'none';
+    document.getElementById('walletStep2').style.display = '';
+  }
+
+  function backToWallets() {
+    document.getElementById('walletStep1').style.display = '';
+    document.getElementById('walletStep2').style.display = 'none';
+  }
+
+  function copyWalletNumber() {
+    var num = document.getElementById('walletDetailNumber').textContent;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(num).then(function() {
+        var btn = document.querySelector('.wallet-copy-btn');
+        var orig = btn.innerHTML;
+        btn.innerHTML = '<span>✅</span> تم النسخ!';
+        setTimeout(function() { btn.innerHTML = orig; }, 1500);
+      });
+    } else {
+      // fallback
+      var ta = document.createElement('textarea');
+      ta.value = num;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+  }
+
+  // إغلاق عند الضغط على ESC أو الخلفية
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeWalletModal();
+  });
+  document.getElementById('walletModal').addEventListener('click', function(e) {
+    if (e.target === this) closeWalletModal();
+  });
+</script>
+{% endif %}
+
 {% endblock %}
