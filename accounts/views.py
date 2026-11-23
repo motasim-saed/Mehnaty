@@ -733,6 +733,170 @@ def academic_onboarding_skills(request):
     )
 
 
+@login_required
+def pending_applicants(request):
+    """
+    شاشة إدارة وفرز المتقدمين للتوثيق والاعتماد:
+    مهنيين، أكاديميين، محلات تجارية، ومؤسسات تعليمية،
+    مع استعراض كامل البيانات المرسلة وأزرار القبول والرفض.
+    """
+    from django.db.models import Q
+    from .models import User
+
+    t = request.GET.get("type", "all").strip().lower()
+    if t not in ("professional", "academic", "shop", "institution"):
+        t = "all"
+
+    status_filter = request.GET.get("status", "pending").strip().lower()
+    if status_filter not in ("pending", "verified", "rejected"):
+        status_filter = "all" if status_filter == "all" else "pending"
+
+    q_search = request.GET.get("q", "").strip()
+
+    # القاعدة الأساسية للمستخدمين العاديين (استبعاد حسابات الإدارة)
+    base_all = User.objects.exclude(is_staff=True, is_superuser=True)
+
+    # فلترة الحالة
+    if status_filter == "pending":
+        scoped = base_all.filter(verification_status=User.VerificationStatus.PENDING)
+    elif status_filter == "verified":
+        scoped = base_all.filter(verification_status=User.VerificationStatus.VERIFIED)
+    elif status_filter == "rejected":
+        scoped = base_all.filter(verification_status=User.VerificationStatus.REJECTED)
+    else:
+        scoped = base_all
+
+    # إحصائيات الحالة الشاملة
+    status_counts = {
+        "pending": base_all.filter(verification_status=User.VerificationStatus.PENDING).count(),
+        "verified": base_all.filter(verification_status=User.VerificationStatus.VERIFIED).count(),
+        "rejected": base_all.filter(verification_status=User.VerificationStatus.REJECTED).count(),
+        "all": base_all.count(),
+    }
+
+    # إحصائيات الفئات حسب نطاق الحالة المحدد
+    counts = {
+        "all": scoped.count(),
+        "professional": scoped.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional").count(),
+        "academic": scoped.filter(role=User.Roles.WORKER, worker_profile__worker_type="academic").count(),
+        "shop": scoped.filter(role=User.Roles.SHOP_OWNER).count(),
+        "institution": scoped.filter(role=User.Roles.INSTITUTION).count(),
+    }
+
+    # فلترة الفئة المحددة
+    qs = scoped
+    if t == "professional":
+        qs = qs.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional")
+    elif t == "academic":
+        qs = qs.filter(role=User.Roles.WORKER, worker_profile__worker_type="academic")
+    elif t == "shop":
+        qs = qs.filter(role=User.Roles.SHOP_OWNER)
+    elif t == "institution":
+        qs = qs.filter(role=User.Roles.INSTITUTION)
+
+    # البحث بالاسم أو الهاتف أو المدينة أو المهنة أو النشاط
+    if q_search:
+        qs = qs.filter(
+            Q(username__icontains=q_search)
+            | Q(full_name__icontains=q_search)
+            | Q(phone__icontains=q_search)
+            | Q(whatsapp__icontains=q_search)
+            | Q(city__icontains=q_search)
+            | Q(worker_profile__profession__name__icontains=q_search)
+            | Q(worker_profile__spec_main__name__icontains=q_search)
+            | Q(shop_profile__shop_name__icontains=q_search)
+            | Q(shop_profile__activity__name__icontains=q_search)
+            | Q(institution_profile__institution_name__icontains=q_search)
+            | Q(institution_profile__institution_type__name__icontains=q_search)
+        )
+
+    users = qs.select_related(
+        "worker_profile",
+        "worker_profile__profession",
+        "worker_profile__profession_2",
+        "worker_profile__profession_3",
+        "worker_profile__spec_main",
+        "worker_profile__spec_main__college",
+        "worker_profile__spec_second",
+        "shop_profile",
+        "shop_profile__activity",
+        "institution_profile",
+        "institution_profile__institution_type",
+    ).prefetch_related("worker_profile__skills").order_by("-date_joined")
+
+    return render(
+        request,
+        "accounts/pending_applicants.html",
+        {
+            "users": users,
+            "type": t,
+            "status": status_filter,
+            "q": q_search,
+            "counts": counts,
+            "status_counts": status_counts,
+        },
+    )
+
+
+@login_required
+def review_applicant(request, pk):
+    """
+    اعتماد أو رفض/إرجاع المتقدم مع إمكانية التحديث المباشر عبر AJAX.
+    """
+    from django.http import JsonResponse
+    user = get_object_or_404(User, pk=pk)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action in ("approve", "accept"):
+            user.verification_status = User.VerificationStatus.VERIFIED
+            user.verification_rejection_reason = ""
+            user.verification_issue_field = ""
+            user.verified_at = timezone.now()
+            user.save(update_fields=[
+                "verification_status",
+                "verification_rejection_reason",
+                "verification_issue_field",
+                "verified_at",
+            ])
+            msg = f"تم اعتماد وتوثيق حساب {user.display_name} بنجاح."
+            status_val = "verified"
+            status_label = "موثّق ومعتمد"
+        elif action == "reject":
+            reason = request.POST.get("reason", "").strip() or request.POST.get("rejection_reason", "").strip()
+            issue = request.POST.get("issue", "").strip() or request.POST.get("issue_field", "").strip()
+            user.verification_status = User.VerificationStatus.REJECTED
+            user.verification_rejection_reason = reason
+            user.verification_issue_field = issue
+            user.save(update_fields=[
+                "verification_status",
+                "verification_rejection_reason",
+                "verification_issue_field",
+            ])
+            msg = f"تم إرجاع حساب {user.display_name} لتصحيح البيانات."
+            status_val = "rejected"
+            status_label = "يحتاج تصحيح بيانات"
+        else:
+            msg = "إجراء غير معروف."
+            status_val = user.verification_status
+            status_label = user.get_verification_status_display()
+
+        if request.headers.get("x-requested-with") == "XMLHttpRequest" or request.GET.get("format") == "json":
+            return JsonResponse({
+                "success": True,
+                "status": status_val,
+                "status_label": status_label,
+                "message": msg,
+            })
+
+        messages.success(request, msg)
+
+    referer = request.META.get("HTTP_REFERER")
+    if referer and "pending-applicants" in referer:
+        return redirect(referer)
+    return redirect("accounts:pending_applicants")
+
+
 def help_page(request):
     texts = HelpText.objects.filter(is_active=True)
     return render(request, "accounts/help.html", {"texts": texts})
