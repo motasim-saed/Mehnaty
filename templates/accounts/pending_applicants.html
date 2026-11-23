@@ -1,0 +1,1526 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}المتقدمون للتوثيق والاعتماد — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<style>
+:root {
+  --color-primary: #0284c7;
+  --color-primary-dark: #0369a1;
+  --color-prof: #d97706;
+  --color-acad: #4f46e5;
+  --color-shop: #059669;
+  --color-inst: #0284c7;
+}
+
+.applicants-hub-wrap {
+  max-width: 1200px;
+  margin: 1.5rem auto 3rem;
+  padding: 0 1rem;
+}
+
+/* Hero Header */
+.hub-header {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  color: #fff;
+  border-radius: 18px;
+  padding: 1.8rem 2rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+.hub-header h1 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  margin: 0 0 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.hub-header p {
+  color: #94a3b8;
+  font-size: 0.92rem;
+  margin: 0;
+  line-height: 1.6;
+}
+.hub-header-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.btn-hub-action {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.55rem 1.1rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s;
+}
+.btn-hub-action:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+/* KPI Summary Cards */
+.hub-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.hub-kpi-card {
+  background: #fff;
+  border: 1px solid var(--slate-200);
+  border-radius: 14px;
+  padding: 1.1rem 1.25rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.hub-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0,0,0,0.06);
+}
+.hub-kpi-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+.hub-kpi-num {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.hub-kpi-lbl {
+  font-size: 0.82rem;
+  color: var(--slate-500);
+  margin-top: 0.15rem;
+}
+
+/* Filter Card */
+.hub-filter-box {
+  background: #fff;
+  border: 1px solid var(--slate-200);
+  border-radius: 16px;
+  padding: 1.3rem 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+}
+
+/* Category Tabs */
+.hub-category-tabs {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--slate-100);
+}
+.hub-tab-btn {
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  color: var(--slate-700);
+  padding: 0.6rem 1.1rem;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  transition: all 0.2s ease;
+}
+.hub-tab-btn:hover {
+  background: #fff;
+  border-color: var(--slate-300);
+  color: var(--slate-900);
+}
+.hub-tab-btn.active {
+  background: var(--slate-900);
+  color: #fff;
+  border-color: var(--slate-900);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+.hub-tab-btn.active.tab-prof { background: #b45309; border-color: #b45309; }
+.hub-tab-btn.active.tab-acad { background: #4338ca; border-color: #4338ca; }
+.hub-tab-btn.active.tab-shop { background: #047857; border-color: #047857; }
+.hub-tab-btn.active.tab-inst { background: #0284c7; border-color: #0284c7; }
+
+.hub-tab-badge {
+  background: rgba(0,0,0,0.08);
+  padding: 0.15rem 0.55rem;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.hub-tab-btn.active .hub-tab-badge {
+  background: rgba(255,255,255,0.25);
+  color: #fff;
+}
+
+/* Secondary Filter Bar: Status & Search */
+.hub-subfilter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.hub-status-pills {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.hub-status-pill {
+  padding: 0.4rem 0.85rem;
+  border-radius: 20px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid var(--slate-200);
+  background: #fff;
+  color: var(--slate-600);
+  transition: all 0.15s;
+}
+.hub-status-pill:hover {
+  border-color: var(--slate-300);
+  background: var(--slate-50);
+}
+.hub-status-pill.active {
+  border-color: transparent;
+}
+.hub-status-pill.active.pill-pending { background: #fef3c7; color: #92400e; }
+.hub-status-pill.active.pill-verified { background: #dcfce7; color: #166534; }
+.hub-status-pill.active.pill-rejected { background: #fee2e2; color: #991b1b; }
+.hub-status-pill.active.pill-all { background: var(--slate-800); color: #fff; }
+
+.hub-search-form {
+  position: relative;
+  min-width: 260px;
+  flex: 1;
+  max-width: 380px;
+}
+.hub-search-input {
+  width: 100%;
+  padding: 0.55rem 2.4rem 0.55rem 0.9rem;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.hub-search-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+}
+.hub-search-icon {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--slate-400);
+  pointer-events: none;
+}
+
+/* User Applicant Cards */
+.hub-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.applicant-card {
+  background: #fff;
+  border: 1px solid var(--slate-200);
+  border-radius: 16px;
+  padding: 1.4rem 1.6rem;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.applicant-card:hover {
+  border-color: var(--slate-300);
+  box-shadow: 0 8px 22px rgba(0,0,0,0.05);
+}
+.applicant-card.card-prof { border-right: 5px solid #d97706; }
+.applicant-card.card-acad { border-right: 5px solid #4f46e5; }
+.applicant-card.card-shop { border-right: 5px solid #059669; }
+.applicant-card.card-inst { border-right: 5px solid #0284c7; }
+
+/* Card Top Header */
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.1rem;
+}
+.card-user-info {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.applicant-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid var(--slate-100);
+  background: var(--slate-50);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  flex-shrink: 0;
+}
+.applicant-avatar-ph {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+.card-user-names h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0 0 0.3rem;
+  color: var(--slate-900);
+}
+.card-user-names h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.card-user-names h3 a:hover {
+  color: var(--color-primary);
+}
+.card-user-meta {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Category & Status Badges */
+.badge-category {
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.badge-category.cat-prof { background: #fef3c7; color: #92400e; }
+.badge-category.cat-acad { background: #e0e7ff; color: #3730a3; }
+.badge-category.cat-shop { background: #dcfce7; color: #166534; }
+.badge-category.cat-inst { background: #e0f2fe; color: #075985; }
+
+.badge-status {
+  padding: 0.25rem 0.7rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.badge-status.st-pending { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.badge-status.st-verified { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.badge-status.st-rejected { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+/* Quick Data Pills Grid */
+.card-data-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1.1rem;
+}
+.data-pill {
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  padding: 0.32rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.83rem;
+  color: var(--slate-700);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.data-pill strong {
+  color: var(--slate-900);
+}
+.data-pill.pill-phone {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+  text-decoration: none;
+  font-weight: 700;
+}
+.data-pill.pill-phone:hover {
+  background: #dbeafe;
+}
+.data-pill.pill-whatsapp {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+  text-decoration: none;
+  font-weight: 700;
+}
+.data-pill.pill-whatsapp:hover {
+  background: #d1fae5;
+}
+
+/* Submitted Data Box (البيانات المرسلة من المستخدم) */
+.card-submitted-box {
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.2rem;
+}
+.submitted-box-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--slate-800);
+  margin-bottom: 0.65rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.submitted-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem 1.2rem;
+  font-size: 0.86rem;
+}
+.submitted-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.submitted-lbl {
+  color: var(--slate-500);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.submitted-val {
+  color: var(--slate-900);
+  font-weight: 600;
+  word-break: break-word;
+}
+.submitted-bio-quote {
+  grid-column: 1 / -1;
+  background: #fff;
+  border: 1px dashed var(--slate-300);
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--slate-700);
+  line-height: 1.6;
+}
+
+/* Document & Image Previews Bar */
+.card-docs-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.2rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--slate-200);
+}
+.doc-preview-thumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fff;
+  border: 1px solid var(--slate-200);
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--slate-700);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.doc-preview-thumb:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--slate-50);
+}
+.doc-preview-thumb img {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+/* Card Bottom Actions Bar */
+.card-actions-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  padding-top: 1rem;
+  border-top: 1px solid var(--slate-100);
+}
+.card-actions-right {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.card-actions-left {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Action Buttons */
+.btn-action-approve {
+  background: #16a34a;
+  color: #fff;
+  border: none;
+  padding: 0.55rem 1.25rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);
+}
+.btn-action-approve:hover {
+  background: #15803d;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(22, 163, 74, 0.35);
+}
+.btn-action-reject {
+  background: #fff;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  padding: 0.55rem 1.15rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s;
+}
+.btn-action-reject:hover {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+.btn-action-details {
+  background: var(--slate-100);
+  color: var(--slate-800);
+  border: 1px solid var(--slate-200);
+  padding: 0.55rem 1.1rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s;
+}
+.btn-action-details:hover {
+  background: var(--slate-200);
+  color: var(--slate-900);
+}
+
+/* Modals */
+.hub-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.hub-modal-overlay.open {
+  display: flex;
+}
+.hub-modal-box {
+  background: #fff;
+  border-radius: 20px;
+  max-width: 850px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+  position: relative;
+  animation: modalFadeIn 0.25s ease-out;
+}
+@keyframes modalFadeIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.hub-modal-header {
+  padding: 1.4rem 1.6rem;
+  border-bottom: 1px solid var(--slate-100);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.hub-modal-header h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.hub-modal-close {
+  background: var(--slate-100);
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--slate-500);
+  transition: background 0.2s;
+}
+.hub-modal-close:hover {
+  background: var(--slate-200);
+  color: var(--slate-800);
+}
+.hub-modal-body {
+  padding: 1.6rem;
+}
+.hub-modal-footer {
+  padding: 1.2rem 1.6rem;
+  border-top: 1px solid var(--slate-100);
+  background: var(--slate-50);
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.8rem;
+}
+
+/* Toast Notifications */
+.hub-toast-container {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.hub-toast {
+  background: #1e293b;
+  color: #fff;
+  padding: 0.85rem 1.4rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  animation: toastIn 0.3s ease;
+}
+.hub-toast.toast-success { background: #166534; }
+.hub-toast.toast-error { background: #991b1b; }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Empty State */
+.hub-empty-state {
+  background: #fff;
+  border: 2px dashed var(--slate-200);
+  border-radius: 16px;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+}
+.hub-empty-icon {
+  font-size: 3rem;
+  margin-bottom: 0.8rem;
+}
+.hub-empty-state h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--slate-800);
+  margin: 0 0 0.5rem;
+}
+.hub-empty-state p {
+  color: var(--slate-500);
+  font-size: 0.92rem;
+  margin: 0 auto 1.2rem;
+  max-width: 480px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="applicants-hub-wrap">
+
+  <!-- Header Section -->
+  <div class="hub-header">
+    <div>
+      <h1>
+        <i class="fa-solid fa-users-gear" style="color:#38bdf8;"></i>
+        <span>شاشة المتقدمين والتوثيق المباشر</span>
+      </h1>
+      <p>
+        مراجعة وفحص كامل البيانات والوثائق المرسلة من كل مستخدم مع الفرز والتصنيف الدقيق (مهنيين، أكاديميين، محلات، مؤسسات) وقبول أو رفض الحسابات بضغطة زر.
+      </p>
+    </div>
+    <div class="hub-header-actions">
+      <a href="{% url 'admin_dashboard' %}" class="btn-hub-action">
+        <i class="fa-solid fa-gauge-high"></i>
+        <span>لوحة الإحصائيات</span>
+      </a>
+      <a href="/supermehnaty/" class="btn-hub-action">
+        <i class="fa-solid fa-sliders"></i>
+        <span>لوحة دجانجو (Admin)</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Summary Cards -->
+  <div class="hub-kpi-grid">
+    <div class="hub-kpi-card">
+      <div class="hub-kpi-icon" style="background:#fef3c7; color:#b45309;">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+      </div>
+      <div>
+        <div class="hub-kpi-num" style="color:#b45309;" id="kpi-pending-count">{{ status_counts.pending }}</div>
+        <div class="hub-kpi-lbl">بانتظار المراجعة والاعتماد</div>
+      </div>
+    </div>
+
+    <div class="hub-kpi-card">
+      <div class="hub-kpi-icon" style="background:#fef3c7; color:#d97706;">
+        <i class="fa-solid fa-hammer"></i>
+      </div>
+      <div>
+        <div class="hub-kpi-num" style="color:#d97706;">{{ counts.professional }}</div>
+        <div class="hub-kpi-lbl">مهنيون وحرفيون</div>
+      </div>
+    </div>
+
+    <div class="hub-kpi-card">
+      <div class="hub-kpi-icon" style="background:#e0e7ff; color:#4f46e5;">
+        <i class="fa-solid fa-graduation-cap"></i>
+      </div>
+      <div>
+        <div class="hub-kpi-num" style="color:#4f46e5;">{{ counts.academic }}</div>
+        <div class="hub-kpi-lbl">كوادر أكاديمية</div>
+      </div>
+    </div>
+
+    <div class="hub-kpi-card">
+      <div class="hub-kpi-icon" style="background:#dcfce7; color:#059669;">
+        <i class="fa-solid fa-store"></i>
+      </div>
+      <div>
+        <div class="hub-kpi-num" style="color:#059669;">{{ counts.shop }}</div>
+        <div class="hub-kpi-lbl">محلات تجارية</div>
+      </div>
+    </div>
+
+    <div class="hub-kpi-card">
+      <div class="hub-kpi-icon" style="background:#e0f2fe; color:#0284c7;">
+        <i class="fa-solid fa-school"></i>
+      </div>
+      <div>
+        <div class="hub-kpi-num" style="color:#0284c7;">{{ counts.institution }}</div>
+        <div class="hub-kpi-lbl">مؤسسات تعليمية</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter & Search Section -->
+  <div class="hub-filter-box">
+    <!-- Category Tabs (فرز لكل المستخدمين) -->
+    <div class="hub-category-tabs">
+      <a href="?type=all&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn {% if type == 'all' or not type %}active{% endif %}">
+        <i class="fa-solid fa-layer-group"></i>
+        <span>الكل</span>
+        <span class="hub-tab-badge">{{ counts.all }}</span>
+      </a>
+
+      <a href="?type=professional&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-prof {% if type == 'professional' %}active{% endif %}">
+        <i class="fa-solid fa-hammer"></i>
+        <span>مهنيون</span>
+        <span class="hub-tab-badge">{{ counts.professional }}</span>
+      </a>
+
+      <a href="?type=academic&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-acad {% if type == 'academic' %}active{% endif %}">
+        <i class="fa-solid fa-graduation-cap"></i>
+        <span>أكاديميون</span>
+        <span class="hub-tab-badge">{{ counts.academic }}</span>
+      </a>
+
+      <a href="?type=shop&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-shop {% if type == 'shop' %}active{% endif %}">
+        <i class="fa-solid fa-store"></i>
+        <span>محلات تجارية</span>
+        <span class="hub-tab-badge">{{ counts.shop }}</span>
+      </a>
+
+      <a href="?type=institution&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-inst {% if type == 'institution' %}active{% endif %}">
+        <i class="fa-solid fa-school"></i>
+        <span>مؤسسات تعليمية</span>
+        <span class="hub-tab-badge">{{ counts.institution }}</span>
+      </a>
+    </div>
+
+    <!-- Secondary Bar: Status Pills & Search -->
+    <div class="hub-subfilter-bar">
+      <div class="hub-status-pills">
+        <span style="font-size:0.83rem; font-weight:700; color:var(--slate-500); align-self:center; margin-left:0.3rem;">الحالة:</span>
+        <a href="?type={{ type }}&status=pending{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-pending {% if status == 'pending' %}active{% endif %}">
+          ⏳ قيد الانتظار ({{ status_counts.pending }})
+        </a>
+        <a href="?type={{ type }}&status=verified{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-verified {% if status == 'verified' %}active{% endif %}">
+          ✓ معتمد وموثق ({{ status_counts.verified }})
+        </a>
+        <a href="?type={{ type }}&status=rejected{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-rejected {% if status == 'rejected' %}active{% endif %}">
+          ✗ يحتاج تصحيح ({{ status_counts.rejected }})
+        </a>
+        <a href="?type={{ type }}&status=all{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-all {% if status == 'all' %}active{% endif %}">
+          الجميع ({{ status_counts.all }})
+        </a>
+      </div>
+
+      <form method="get" class="hub-search-form" onsubmit="return true;">
+        <input type="hidden" name="type" value="{{ type }}">
+        <input type="hidden" name="status" value="{{ status }}">
+        <i class="fa-solid fa-magnifying-glass hub-search-icon"></i>
+        <input type="text" name="q" id="clientSearchInput" value="{{ q }}" class="hub-search-input" placeholder="بحث بالاسم، المهنة، التخصص، الهاتف، المدينة..." autocomplete="off">
+      </form>
+    </div>
+  </div>
+
+  <!-- User Applicant Cards List -->
+  {% if users %}
+    <div class="hub-cards-list" id="applicantsList">
+      {% for u in users %}
+        {% with wp=u.worker_profile sp=u.shop_profile ip=u.institution_profile %}
+        <article class="applicant-card {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}card-acad{% else %}card-prof{% endif %}{% elif u.role == 'shop_owner' %}card-shop{% elif u.role == 'institution' %}card-inst{% endif %}" id="card-user-{{ u.id }}" data-search="{{ u.display_name }} {{ u.username }} {{ u.phone }} {{ u.city }} {% if wp %}{{ wp.spec_main.name }} {{ wp.profession.name }}{% endif %} {% if sp %}{{ sp.shop_name }} {{ sp.activity.name }}{% endif %} {% if ip %}{{ ip.institution_name }} {{ ip.institution_type.name }}{% endif %}">
+          
+          <!-- Card Top Info -->
+          <div class="card-top">
+            <div class="card-user-info">
+              {% if wp and wp.profile_picture %}
+                <img src="{{ wp.profile_picture.url }}" alt="{{ u.display_name }}" class="applicant-avatar">
+              {% elif sp and sp.shop_image %}
+                <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="applicant-avatar">
+              {% elif ip and ip.institution_image %}
+                <img src="{{ ip.institution_image.url }}" alt="{{ ip.institution_name }}" class="applicant-avatar">
+              {% else %}
+                <div class="applicant-avatar-ph {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}cat-acad{% else %}cat-prof{% endif %}{% elif u.role == 'shop_owner' %}cat-shop{% else %}cat-inst{% endif %}">
+                  {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}🎓{% else %}🛠️{% endif %}{% elif u.role == 'shop_owner' %}🏪{% else %}🏫{% endif %}
+                </div>
+              {% endif %}
+
+              <div class="card-user-names">
+                <h3>
+                  <a href="{% url 'accounts:profile_detail' u.username %}" target="_blank">
+                    {{ u.display_name }}
+                  </a>
+                  <span style="font-size:0.82rem; color:var(--slate-400); font-weight:600;">(@{{ u.username }})</span>
+                </h3>
+
+                <div class="card-user-meta">
+                  <!-- Category Badge -->
+                  {% if u.role == 'worker' %}
+                    {% if wp.worker_type == 'academic' %}
+                      <span class="badge-category cat-acad"><i class="fa-solid fa-graduation-cap"></i> كادر أكاديمي</span>
+                    {% else %}
+                      <span class="badge-category cat-prof"><i class="fa-solid fa-hammer"></i> كادر مهني وحرفي</span>
+                    {% endif %}
+                  {% elif u.role == 'shop_owner' %}
+                    <span class="badge-category cat-shop"><i class="fa-solid fa-store"></i> محل تجاري</span>
+                  {% elif u.role == 'institution' %}
+                    <span class="badge-category cat-inst"><i class="fa-solid fa-school"></i> مؤسسة تعليمية</span>
+                  {% endif %}
+
+                  <!-- Verification Status Badge -->
+                  <span class="badge-status {% if u.verification_status == 'verified' %}st-verified{% elif u.verification_status == 'rejected' %}st-rejected{% else %}st-pending{% endif %}" id="badge-status-{{ u.id }}">
+                    {{ u.get_verification_status_display }}
+                  </span>
+
+                  <!-- Join Date -->
+                  <span style="font-size:0.8rem; color:var(--slate-500);">
+                    <i class="fa-regular fa-calendar-days"></i> {{ u.date_joined|date:"Y/m/d" }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Header Quick Action -->
+            <button type="button" class="btn-action-details" onclick="openUserDetailsModal({{ u.id }})">
+              <i class="fa-solid fa-address-card"></i>
+              <span>عرض الملف الكامل</span>
+            </button>
+          </div>
+
+          <!-- Quick Data Pills Bar -->
+          <div class="card-data-pills">
+            {% if u.phone %}
+              <a href="tel:{{ u.phone }}" class="data-pill pill-phone" title="اتصال هاتفي مباشر">
+                <i class="fa-solid fa-phone"></i>
+                <span>{{ u.phone }}</span>
+              </a>
+            {% endif %}
+
+            {% if u.whatsapp or u.phone %}
+              <a href="https://wa.me/{{ u.whatsapp|default:u.phone|cut:' '|cut:'+'|cut:'-' }}" target="_blank" class="data-pill pill-whatsapp" title="محادثة واتساب مباشرة">
+                <i class="fa-brands fa-whatsapp"></i>
+                <span>واتساب</span>
+              </a>
+            {% endif %}
+
+            {% if u.city %}
+              <span class="data-pill">
+                <i class="fa-solid fa-location-dot" style="color:#ef4444;"></i>
+                <span>{{ u.city }}{% if wp and wp.district %} — {{ wp.district }}{% endif %}</span>
+              </span>
+            {% endif %}
+
+            {% if wp and wp.national_id %}
+              <span class="data-pill">
+                <i class="fa-regular fa-id-card"></i>
+                <span>الهوية: <strong>{{ wp.national_id }}</strong></span>
+              </span>
+            {% endif %}
+
+            {% if wp and wp.gender %}
+              <span class="data-pill">
+                <span>الجنس: <strong>{{ wp.get_gender_display }}</strong></span>
+              </span>
+            {% endif %}
+
+            {% if wp and wp.age %}
+              <span class="data-pill">
+                <span>العمر: <strong>{{ wp.age }} سنة</strong></span>
+              </span>
+            {% endif %}
+
+            {% if wp and wp.daily_rate %}
+              <span class="data-pill" style="background:#fefce8; border-color:#fef08a; color:#854d0e;">
+                <i class="fa-solid fa-coins"></i>
+                <span>الأجر المتوقع: <strong>{{ wp.daily_rate }} ريال</strong></span>
+              </span>
+            {% endif %}
+
+            {% if sp and sp.commercial_reg_no %}
+              <span class="data-pill">
+                <i class="fa-solid fa-file-contract"></i>
+                <span>السجل: <strong>{{ sp.commercial_reg_no }}</strong></span>
+              </span>
+            {% endif %}
+
+            {% if ip and ip.commercial_reg_no %}
+              <span class="data-pill">
+                <i class="fa-solid fa-certificate"></i>
+                <span>الترخيص: <strong>{{ ip.commercial_reg_no }}</strong></span>
+              </span>
+            {% endif %}
+          </div>
+
+          <!-- Submitted Data Box (البيانات المرسلة من المستخدم) -->
+          <div class="card-submitted-box">
+            <div class="submitted-box-title">
+              <i class="fa-solid fa-clipboard-list" style="color:var(--color-primary);"></i>
+              <span>البيانات التفصيلية المرسلة من المستخدم:</span>
+            </div>
+
+            <div class="submitted-fields-grid">
+              <!-- للمهنيين -->
+              {% if u.role == 'worker' and wp.worker_type != 'academic' %}
+                <div class="submitted-row">
+                  <span class="submitted-lbl">المهنة الأساسية:</span>
+                  <span class="submitted-val"><strong>{{ wp.profession.name|default:"—" }}</strong></span>
+                </div>
+                {% if wp.profession_2 or wp.profession_3 %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">مهن أخرى:</span>
+                    <span class="submitted-val">
+                      {{ wp.profession_2.name }}{% if wp.profession_3 %}، {{ wp.profession_3.name }}{% endif %}
+                    </span>
+                  </div>
+                {% endif %}
+                <div class="submitted-row">
+                  <span class="submitted-lbl">سنوات الخبرة:</span>
+                  <span class="submitted-val">{{ wp.experience_years }} سنوات</span>
+                </div>
+                {% if wp.skills.all %}
+                  <div class="submitted-row" style="grid-column: 1 / -1;">
+                    <span class="submitted-lbl">المهارات المسجلة:</span>
+                    <span class="submitted-val">
+                      {% for sk in wp.skills.all %}
+                        <span style="display:inline-block; background:#e2e8f0; padding:0.15rem 0.5rem; border-radius:6px; font-size:0.8rem; margin:0.15rem;">{{ sk.name }}</span>
+                      {% endfor %}
+                    </span>
+                  </div>
+                {% endif %}
+                {% if wp.how_heard %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">طريقة المعرفة:</span>
+                    <span class="submitted-val">{{ wp.get_how_heard_display }}</span>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              <!-- للأكاديميين -->
+              {% if u.role == 'worker' and wp.worker_type == 'academic' %}
+                <div class="submitted-row">
+                  <span class="submitted-lbl">المؤهل / المرحلة:</span>
+                  <span class="submitted-val"><strong>{{ wp.get_degree_display|default:"بكالوريوس" }}</strong></span>
+                </div>
+                <div class="submitted-row">
+                  <span class="submitted-lbl">التخصص الأساسي:</span>
+                  <span class="submitted-val"><strong>{{ wp.spec_main.name|default:"—" }}</strong></span>
+                </div>
+                {% if wp.spec_second %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">تخصص إضافي:</span>
+                    <span class="submitted-val">{{ wp.spec_second.name }}</span>
+                  </div>
+                {% endif %}
+                {% if wp.spec_main and wp.spec_main.college %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">الكلية:</span>
+                    <span class="submitted-val">{{ wp.spec_main.college.name }}</span>
+                  </div>
+                {% endif %}
+                {% if wp.university %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">الجامعة:</span>
+                    <span class="submitted-val">{{ wp.university }}</span>
+                  </div>
+                {% endif %}
+                {% if wp.graduation_year %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">سنة التخرج:</span>
+                    <span class="submitted-val">{{ wp.graduation_year }}</span>
+                  </div>
+                {% endif %}
+                <div class="submitted-row">
+                  <span class="submitted-lbl">حالة الدراسة:</span>
+                  <span class="submitted-val">{% if wp.is_studying %}ما زال يدرس 📖{% else %}متخرج 🎓{% endif %}</span>
+                </div>
+                {% if wp.skills.all %}
+                  <div class="submitted-row" style="grid-column: 1 / -1;">
+                    <span class="submitted-lbl">المهارات والقدرات:</span>
+                    <span class="submitted-val">
+                      {% for sk in wp.skills.all %}
+                        <span style="display:inline-block; background:#e0e7ff; color:#3730a3; padding:0.15rem 0.5rem; border-radius:6px; font-size:0.8rem; margin:0.15rem;">{{ sk.name }}</span>
+                      {% endfor %}
+                    </span>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              <!-- للمحلات -->
+              {% if u.role == 'shop_owner' and sp %}
+                <div class="submitted-row">
+                  <span class="submitted-lbl">اسم المحل:</span>
+                  <span class="submitted-val"><strong>{{ sp.shop_name }}</strong></span>
+                </div>
+                <div class="submitted-row">
+                  <span class="submitted-lbl">النشاط التجاري:</span>
+                  <span class="submitted-val"><strong>{{ sp.activity.name|default:sp.activity_type|default:"—" }}</strong></span>
+                </div>
+                {% if sp.commercial_reg_no %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">رقم السجل التجاري:</span>
+                    <span class="submitted-val">{{ sp.commercial_reg_no }}</span>
+                  </div>
+                {% endif %}
+                {% if sp.address %}
+                  <div class="submitted-row" style="grid-column: 1 / -1;">
+                    <span class="submitted-lbl">العنوان بالتفصيل:</span>
+                    <span class="submitted-val">{{ sp.address }}</span>
+                  </div>
+                {% endif %}
+                {% if sp.description %}
+                  <div class="submitted-row" style="grid-column: 1 / -1;">
+                    <span class="submitted-lbl">وصف المحل:</span>
+                    <span class="submitted-val">{{ sp.description }}</span>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              <!-- للمؤسسات -->
+              {% if u.role == 'institution' and ip %}
+                <div class="submitted-row">
+                  <span class="submitted-lbl">اسم المؤسسة:</span>
+                  <span class="submitted-val"><strong>{{ ip.institution_name }}</strong></span>
+                </div>
+                <div class="submitted-row">
+                  <span class="submitted-lbl">نوع المؤسسة:</span>
+                  <span class="submitted-val"><strong>{{ ip.institution_type.name|default:"—" }}</strong></span>
+                </div>
+                {% if ip.manager_name %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">اسم المسؤول:</span>
+                    <span class="submitted-val">{{ ip.manager_name }}</span>
+                  </div>
+                {% endif %}
+                {% if ip.institution_phone %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">هاتف المؤسسة:</span>
+                    <span class="submitted-val">{{ ip.institution_phone }}</span>
+                  </div>
+                {% endif %}
+                {% if ip.commercial_reg_no %}
+                  <div class="submitted-row">
+                    <span class="submitted-lbl">رقم الترخيص:</span>
+                    <span class="submitted-val">{{ ip.commercial_reg_no }}</span>
+                  </div>
+                {% endif %}
+                {% if ip.address %}
+                  <div class="submitted-row" style="grid-column: 1 / -1;">
+                    <span class="submitted-lbl">العنوان:</span>
+                    <span class="submitted-val">{{ ip.address }}</span>
+                  </div>
+                {% endif %}
+                {% if ip.description %}
+                  <div class="submitted-row" style="grid-column: 1 / -1;">
+                    <span class="submitted-lbl">نبذة المؤسسة:</span>
+                    <span class="submitted-val">{{ ip.description }}</span>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              <!-- النبذة / الملاحظات -->
+              {% if wp and wp.bio %}
+                <div class="submitted-bio-quote">
+                  <strong>النبذة التعريفية:</strong> “{{ wp.bio }}”
+                </div>
+              {% endif %}
+
+              {% if wp and wp.notes %}
+                <div class="submitted-bio-quote" style="background:#fffbeb; border-color:#fde68a;">
+                  <strong>ملاحظات إضافية:</strong> {{ wp.notes }}
+                </div>
+              {% endif %}
+
+              {% if sp and sp.notes %}
+                <div class="submitted-bio-quote" style="background:#fffbeb; border-color:#fde68a;">
+                  <strong>ملاحظات المحل:</strong> {{ sp.notes }}
+                </div>
+              {% endif %}
+
+              {% if ip and ip.notes %}
+                <div class="submitted-bio-quote" style="background:#fffbeb; border-color:#fde68a;">
+                  <strong>ملاحظات المؤسسة:</strong> {{ ip.notes }}
+                </div>
+              {% endif %}
+
+              {% if u.verification_rejection_reason %}
+                <div class="submitted-bio-quote" style="background:#fef2f2; border-color:#fecaca; color:#991b1b;">
+                  <strong>سبب طلب التعديل الحالي:</strong> {{ u.verification_rejection_reason }}
+                  {% if u.verification_issue_field %}(موضع الخلل: {{ u.get_verification_issue_field_display }}){% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Documents & Images Preview Bar -->
+          <div class="card-docs-bar">
+            <span style="font-size:0.83rem; font-weight:700; color:var(--slate-500);">الوثائق والمرفقات:</span>
+
+            {% if wp and wp.id_image %}
+              <a href="{{ wp.id_image.url }}" target="_blank" class="doc-preview-thumb">
+                <img src="{{ wp.id_image.url }}" alt="صورة البطاقة">
+                <span><i class="fa-regular fa-image"></i> صورة البطاقة الشخصية</span>
+              </a>
+            {% endif %}
+
+            {% if sp and sp.id_image %}
+              <a href="{{ sp.id_image.url }}" target="_blank" class="doc-preview-thumb">
+                <img src="{{ sp.id_image.url }}" alt="بطاقة المالك">
+                <span><i class="fa-regular fa-image"></i> بطاقة صاحب المحل</span>
+              </a>
+            {% endif %}
+
+            {% if ip and ip.id_image %}
+              <a href="{{ ip.id_image.url }}" target="_blank" class="doc-preview-thumb">
+                <img src="{{ ip.id_image.url }}" alt="بطاقة المسؤول">
+                <span><i class="fa-regular fa-image"></i> بطاقة المسؤول</span>
+              </a>
+            {% endif %}
+
+            {% if sp and sp.shop_image %}
+              <a href="{{ sp.shop_image.url }}" target="_blank" class="doc-preview-thumb">
+                <img src="{{ sp.shop_image.url }}" alt="صورة المحل">
+                <span><i class="fa-solid fa-store"></i> صورة واجهة المحل</span>
+              </a>
+            {% endif %}
+
+            {% if ip and ip.institution_image %}
+              <a href="{{ ip.institution_image.url }}" target="_blank" class="doc-preview-thumb">
+                <img src="{{ ip.institution_image.url }}" alt="صورة المؤسسة">
+                <span><i class="fa-solid fa-school"></i> صورة مبنى المؤسسة</span>
+              </a>
+            {% endif %}
+
+            {% if wp and wp.cv_file %}
+              <a href="{{ wp.cv_file.url }}" target="_blank" class="doc-preview-thumb" style="background:#eff6ff; border-color:#bfdbfe; color:#1e40af;">
+                <i class="fa-solid fa-file-pdf" style="color:#ef4444; font-size:1.1rem;"></i>
+                <span>السيرة الذاتية (CV PDF) ← فتح</span>
+              </a>
+            {% endif %}
+
+            {% if not wp.id_image and not sp.id_image and not ip.id_image and not wp.cv_file and not sp.shop_image and not ip.institution_image %}
+              <span style="font-size:0.8rem; color:var(--slate-400);">لا توجد وثائق مصورة مرفقة.</span>
+            {% endif %}
+          </div>
+
+          <!-- Bottom Actions Bar (ازرار القبول او الرفض وكل شي) -->
+          <div class="card-actions-bar">
+            <!-- Left Side Actions: Accept / Reject -->
+            <div class="card-actions-right">
+              <button type="button" class="btn-action-approve" onclick="handleDecisionAjax({{ u.id }}, 'approve')">
+                <i class="fa-solid fa-check"></i>
+                <span>اعتماد وتوثيق</span>
+              </button>
+
+              <button type="button" class="btn-action-reject" onclick="openRejectModal({{ u.id }}, '{{ u.display_name|escapejs }}')">
+                <i class="fa-solid fa-xmark"></i>
+                <span>إرجاع للتعديل / رفض</span>
+              </button>
+            </div>
+
+            <!-- Right Side Actions: Links & Modals -->
+            <div class="card-actions-left">
+              <button type="button" class="btn-action-details" onclick="openUserDetailsModal({{ u.id }})">
+                <i class="fa-solid fa-eye"></i>
+                <span>كامل التفاصيل</span>
+              </button>
+
+              <a href="/supermehnaty/accounts/user/{{ u.id }}/change/" target="_blank" class="btn-action-details" style="text-decoration:none;">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>تعديل دجانجو</span>
+              </a>
+            </div>
+          </div>
+
+        </article>
+        {% endwith %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <!-- Empty State -->
+    <div class="hub-empty-state">
+      <div class="hub-empty-icon">🎉</div>
+      <h3>لا يوجد متقدمون في هذا الفرز حالياً</h3>
+      <p>
+        {% if status == 'pending' %}
+          رائع! تم تدقيق واعتماد جميع المتقدمين المتاحين في هذه الفئة.
+        {% else %}
+          لم يتم العثور على أي حسابات تطابق خيارات الفلترة المحددة.
+        {% endif %}
+      </p>
+      <div>
+        <a href="?type=all&status=all" class="btn-action-details" style="text-decoration:none; display:inline-flex;">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span>عرض جميع الحسابات المسجلة</span>
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
+</div>
+
+<!-- Modal: User Full Independent Details (عرض بيانات كل مستخدم على حدة كامل) -->
+<div class="hub-modal-overlay" id="userDetailsModal">
+  <div class="hub-modal-box">
+    <div class="hub-modal-header">
+      <h2>
+        <i class="fa-solid fa-id-card-clip" style="color:var(--color-primary);"></i>
+        <span id="modalUserName">الملف الكامل للمتقدم</span>
+      </h2>
+      <button type="button" class="hub-modal-close" onclick="closeUserDetailsModal()">&times;</button>
+    </div>
+    <div class="hub-modal-body" id="modalUserContent">
+      <!-- Injected dynamically via JS from the card data -->
+    </div>
+    <div class="hub-modal-footer">
+      <div id="modalFooterActions" style="display:flex; gap:0.6rem;"></div>
+      <button type="button" class="btn-action-details" onclick="closeUserDetailsModal()">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Rejection / Issue Selection (نافذة موضع الخلل وسبب الرفض) -->
+<div class="hub-modal-overlay" id="rejectModal">
+  <div class="hub-modal-box" style="max-width: 500px;">
+    <div class="hub-modal-header">
+      <h2>
+        <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i>
+        <span>إرجاع الحساب للتعديل</span>
+      </h2>
+      <button type="button" class="hub-modal-close" onclick="closeRejectModal()">&times;</button>
+    </div>
+    <form id="rejectForm" onsubmit="submitRejectAjax(event)">
+      {% csrf_token %}
+      <input type="hidden" name="user_id" id="rejectUserId" value="">
+      <div class="hub-modal-body">
+        <p id="rejectModalPrompt" style="margin:0 0 1rem; font-size:0.92rem; color:var(--slate-600);"></p>
+
+        <div style="margin-bottom:1rem;">
+          <label style="display:block; font-size:0.86rem; font-weight:700; color:var(--slate-700); margin-bottom:0.35rem;">
+            موضع الخلل المحدد:
+          </label>
+          <select name="issue" id="rejectIssueSelect" style="width:100%; padding:0.6rem; border:1px solid var(--slate-300); border-radius:8px; font-size:0.88rem; outline:none;">
+            <option value="">-- اختر موضع الخلل --</option>
+            <option value="id_image">صورة البطاقة الشخصية (غير واضحة أو ناقصة)</option>
+            <option value="location">الموقع والعنوان الجغرافي</option>
+            <option value="info">البيانات الشخصية / الاسم غير مطابق</option>
+            <option value="license">السجل التجاري / الترخيص</option>
+            <option value="other">ملاحظة أخرى</option>
+          </select>
+        </div>
+
+        <div>
+          <label style="display:block; font-size:0.86rem; font-weight:700; color:var(--slate-700); margin-bottom:0.35rem;">
+            رسالة التوجيه للمستخدم (سبب الرفض والتصحيح المطلوبة):
+          </label>
+          <textarea name="reason" id="rejectReasonText" rows="3" style="width:100%; padding:0.65rem; border:1px solid var(--slate-300); border-radius:8px; font-size:0.88rem; outline:none;" placeholder="اكتب للمستخدم ما يجب عليه تصحيحه ليعتمد حسابه فوراً..."></textarea>
+        </div>
+      </div>
+      <div class="hub-modal-footer">
+        <button type="button" class="btn-action-details" onclick="closeRejectModal()">إلغاء</button>
+        <button type="submit" class="btn-action-reject" style="background:#dc2626; color:#fff; border:none;">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>تأكيد الإرجاع</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast Notifications Container -->
+<div class="hub-toast-container" id="hubToastContainer"></div>
+
+<script>
+// Live Search Filtering (Client-side instant filter)
+document.getElementById('clientSearchInput').addEventListener('input', function(e) {
+  const term = e.target.value.trim().toLowerCase();
+  const cards = document.querySelectorAll('.applicant-card');
+  cards.forEach(card => {
+    const text = (card.getAttribute('data-search') || '').toLowerCase();
+    if (!term || text.includes(term)) {
+      card.style.display = '';
+    } else {
+      card.style.display = 'none';
+    }
+  });
+});
+
+// Toast Helper
+function showToast(message, type = 'success') {
+  const container = document.getElementById('hubToastContainer');
+  const toast = document.createElement('div');
+  toast.className = `hub-toast toast-${type}`;
+  toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i><span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s';
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// AJAX Accept / Approve Action
+function handleDecisionAjax(userId, action) {
+  const card = document.getElementById(`card-user-${userId}`);
+  const statusBadge = document.getElementById(`badge-status-${userId}`);
+
+  const formData = new FormData();
+  formData.append('action', action);
+  formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+  fetch(`/accounts/pending-applicants/${userId}/review/`, {
+    method: 'POST',
+    body: formData,
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      showToast(data.message, 'success');
+      if (statusBadge) {
+        statusBadge.textContent = data.status_label;
+        statusBadge.className = 'badge-status st-verified';
+      }
+      if (card) {
+        card.style.transition = 'background-color 0.4s';
+        card.style.backgroundColor = '#f0fdf4';
+        setTimeout(() => { card.style.backgroundColor = ''; }, 1200);
+      }
+      // Decrement pending count if needed
+      const kpi = document.getElementById('kpi-pending-count');
+      if (kpi && parseInt(kpi.textContent) > 0) {
+        kpi.textContent = parseInt(kpi.textContent) - 1;
+      }
+    } else {
+      showToast('تعذر تنفيذ الإجراء.', 'error');
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    // Fallback normal form submission if network error
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/accounts/pending-applicants/${userId}/review/`;
+    const csrf = document.createElement('input');
+    csrf.type = 'hidden';
+    csrf.name = 'csrfmiddlewaretoken';
+    csrf.value = '{{ csrf_token }}';
+    form.appendChild(csrf);
+    const act = document.createElement('input');
+    act.type = 'hidden';
+    act.name = 'action';
+    act.value = action;
+    form.appendChild(act);
+    document.body.appendChild(form);
+    form.submit();
+  });
+}
+
+// Reject Modal Handlers
+function openRejectModal(userId, userName) {
+  document.getElementById('rejectUserId').value = userId;
+  document.getElementById('rejectModalPrompt').innerHTML = `أنت بصدد رفض أو طلب تعديل بيانات المتقدم: <strong>${userName}</strong>`;
+  document.getElementById('rejectModal').classList.add('open');
+}
+function closeRejectModal() {
+  document.getElementById('rejectModal').classList.remove('open');
+}
+
+function submitRejectAjax(e) {
+  e.preventDefault();
+  const userId = document.getElementById('rejectUserId').value;
+  const issue = document.getElementById('rejectIssueSelect').value;
+  const reason = document.getElementById('rejectReasonText').value;
+  const card = document.getElementById(`card-user-${userId}`);
+  const statusBadge = document.getElementById(`badge-status-${userId}`);
+
+  const formData = new FormData();
+  formData.append('action', 'reject');
+  formData.append('issue', issue);
+  formData.append('reason', reason);
+  formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+  fetch(`/accounts/pending-applicants/${userId}/review/`, {
+    method: 'POST',
+    body: formData,
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    closeRejectModal();
+    if (data.success) {
+      showToast(data.message, 'error');
+      if (statusBadge) {
+        statusBadge.textContent = data.status_label;
+        statusBadge.className = 'badge-status st-rejected';
+      }
+      if (card) {
+        card.style.transition = 'background-color 0.4s';
+        card.style.backgroundColor = '#fef2f2';
+        setTimeout(() => { card.style.backgroundColor = ''; }, 1200);
+      }
+      // Decrement pending count if needed
+      const kpi = document.getElementById('kpi-pending-count');
+      if (kpi && parseInt(kpi.textContent) > 0) {
+        kpi.textContent = parseInt(kpi.textContent) - 1;
+      }
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    document.getElementById('rejectForm').submit();
+  });
+}
+
+// User Full Independent Details Modal
+function openUserDetailsModal(userId) {
+  const card = document.getElementById(`card-user-${userId}`);
+  if (!card) return;
+
+  const names = card.querySelector('.card-user-names h3 a').textContent.trim();
+  document.getElementById('modalUserName').textContent = `الملف الكامل: ${names}`;
+
+  // Clone parts from the card
+  const pills = card.querySelector('.card-data-pills').cloneNode(true);
+  const submittedBox = card.querySelector('.card-submitted-box').cloneNode(true);
+  const docs = card.querySelector('.card-docs-bar').cloneNode(true);
+
+  const container = document.getElementById('modalUserContent');
+  container.innerHTML = '';
+  container.appendChild(pills);
+  container.appendChild(submittedBox);
+  container.appendChild(docs);
+
+  // Footer Actions inside modal
+  const footerActions = document.getElementById('modalFooterActions');
+  footerActions.innerHTML = `
+    <button type="button" class="btn-action-approve" onclick="handleDecisionAjax(${userId}, 'approve'); closeUserDetailsModal();">
+      <i class="fa-solid fa-check"></i> اعتماد الحساب
+    </button>
+    <button type="button" class="btn-action-reject" onclick="closeUserDetailsModal(); openRejectModal(${userId}, '${names}');">
+      <i class="fa-solid fa-xmark"></i> إرجاع للتعديل
+    </button>
+  `;
+
+  document.getElementById('userDetailsModal').classList.add('open');
+}
+
+function closeUserDetailsModal() {
+  document.getElementById('userDetailsModal').classList.remove('open');
+}
+
+// Close modals when clicking outside
+window.addEventListener('click', function(e) {
+  if (e.target.classList.contains('hub-modal-overlay')) {
+    e.target.classList.remove('open');
+  }
+});
+</script>
+{% endblock %}

@@ -86,8 +86,8 @@
         {% endif %}
       </div>
     </div>
-    {% if job.days_remaining is not None %}
-      <div style="margin-top:8px;color:#b45309;">⏳ ينتهي خلال {{ job.days_remaining }} يوم</div>
+    {% if job.expires_at %}
+      <div style="margin-top:8px;color:#b45309;" data-expires-at="{{ job.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ job.days_remaining }} يوم</div>
     {% endif %}
   </header>
 

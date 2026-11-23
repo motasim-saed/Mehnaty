@@ -69,11 +69,11 @@
   {% if jobs %}
     <div class="admin-jobs-grid">
       {% for job in jobs %}
-        <article class="admin-job-card">
+        <article class="admin-job-card" data-job-id="{{ job.pk }}" data-live-job>
           <div class="admin-job-card-top">
                <h2 class="admin-job-title">
                  <a href="{% url 'jobs:job_detail' job.pk %}">{{ job.title }}</a>
-                 {% if job.days_remaining is not None %}<span class="chip amber">⏳ {{ job.days_remaining }} يوم</span>{% endif %}
+                 {% if job.expires_at %}<span class="chip amber" data-expires-at="{{ job.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ job.days_remaining }} يوم</span>{% endif %}
             </h2>
             <span class="status-pill {{ job.status }}">{{ job.effective_status_display }}</span>
           </div>
@@ -109,8 +109,11 @@
               <span class="admin-job-tag">🛠️ {{ job.profession_required.name }}</span>
             {% endif %}
             <span class="admin-job-tag apps-badge {% if job.apps_count > 0 %}has-apps{% endif %}">
-              👥 {{ job.apps_count }} متقدم
+              👥 <span data-live-applicants>{{ job.apps_count }}</span> متقدم
             </span>
+            {% if job.max_applicants %}
+              <span class="admin-job-tag">🪑 متبقي <span data-live-slots>{{ job.remaining_applications_slots }}</span> مقعد</span>
+            {% endif %}
           </div>
 
           <div class="admin-job-card-foot">
@@ -159,11 +162,11 @@
     <div class="jl-grid">
       {% for r in annotated %}
         {% if full_access %}
-          <article class="jl-card {% if r.is_seek_matched %}is-seek-match{% endif %}">
+          <article class="jl-card {% if r.is_seek_matched %}is-seek-match{% endif %}" data-job-id="{{ r.job.pk }}" data-live-job>
             <div class="jl-card-top">
               <h2 class="jl-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.title }}</a></h2>
               <span class="jl-status-chip {% if r.job.is_applications_full or r.job.status == 'suspended' %}chip-closed{% elif r.job.status == 'open' %}chip-open{% elif r.job.status == 'done' %}chip-done{% else %}chip-closed{% endif %}">
-                {% if r.job.is_applications_full or r.job.status == 'suspended' %}🔒 معلقة (اكتملت الطلبات){% else %}{{ r.job.get_status_display }}{% endif %}
+                <span data-live-status>{% if r.job.is_applications_full or r.job.status == 'suspended' %}🔒 معلقة (اكتملت الطلبات){% else %}{{ r.job.get_status_display }}{% endif %}</span>
               </span>
             </div>
             <div class="jl-employer">
@@ -182,10 +185,13 @@
               {% elif r.is_match %}<span class="jl-tag match">✓ مطابق لتخصصك</span>{% endif %}
               {% if r.job.activity %}<span class="jl-tag">{{ r.job.activity.icon|default:"🏢" }} {{ r.job.activity.name }}</span>{% endif %}
               {% if r.job.activity_role %}<span class="jl-tag">👷 {{ r.job.activity_role.name }}</span>{% endif %}
+              {% if r.job.expires_at %}
+                <span class="jl-tag tag-expiry" data-expires-at="{{ r.job.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ r.job.days_remaining }} يوم</span>
+              {% endif %}
               {% if r.job.is_applications_full or r.job.status == 'suspended' %}
                 <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
               {% else %}
-                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }}{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
+                <span class="jl-tag tag-count">📥 استقبلت <span data-live-applicants>{{ r.job.applications.count }}</span>{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
               {% endif %}
               {% if r.job.housing %}<span class="jl-tag">🏠 يشمل سكن</span>{% endif %}
               {% if r.job.meals %}<span class="jl-tag">🍽️ يشمل تغذية</span>{% endif %}

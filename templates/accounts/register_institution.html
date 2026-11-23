@@ -18,6 +18,27 @@
       <div class="alert alert-error">{{ form.non_field_errors }}</div>
     {% endif %}
 
+    {# ===== كيف تعرفت على المنصة ===== #}
+    {% if form.how_heard %}
+    <section class="form-section">
+      <div class="section-title-wrap">
+        <h3>{{ form.how_heard.label }}</h3>
+      </div>
+      <div class="selection-grid heard-grid">
+        {% for radio in form.how_heard %}
+          <label class="select-option-card">
+            {{ radio.tag }}
+            <span class="option-content">
+              <span class="option-check-circle"></span>
+              <span class="option-title">{{ radio.choice_label }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      {% if form.how_heard.errors %}<div class="field-error">{{ form.how_heard.errors }}</div>{% endif %}
+    </section>
+    {% endif %}
+
     {# ===== 1) بيانات المدير / المسؤول ===== #}
     <section class="form-section">
       <div class="section-title-wrap"><h3>بيانات المسؤول</h3></div>
@@ -154,6 +175,40 @@
           {{ form.institution_image }}
           {% if form.institution_image.help_text %}<small class="helptext">{{ form.institution_image.help_text }}</small>{% endif %}
           {% if form.institution_image.errors %}<div class="field-error">{{ form.institution_image.errors }}</div>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    {# ===== وسيلة النشر / التسجيل بواسطة شخص ===== #}
+    <section class="form-section referral-section" style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 1.25rem; margin-bottom: 2rem;">
+      <div class="section-title-wrap">
+        <h3 style="color: #0f766e; display: flex; align-items: center; gap: 0.5rem;">
+          <span>🎁</span>
+          <span>التسجيل بواسطة شخص / وسيلة نشر (اختياري)</span>
+        </h3>
+        <p class="sec-hint" style="color: #64748b; font-size: 0.88rem; margin-top: 0.35rem;">
+          إذا قمت بالتسجيل بدعوة من شخص أو عبر وسيلة نشر، أدخل رقمه واسمه لدعمه في الفوز بباقة اشتراك مجانية!
+        </p>
+      </div>
+
+      <div class="form-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1rem;">
+        <div class="form-group">
+          <label for="{{ form.referrer_phone.id_for_label }}" style="font-weight: 600;">
+            <i class="fa-solid fa-phone" style="color:#0f766e; margin-left:4px;"></i>
+            {{ form.referrer_phone.label }}
+          </label>
+          {{ form.referrer_phone }}
+          {% if form.referrer_phone.help_text %}<small class="helptext">{{ form.referrer_phone.help_text }}</small>{% endif %}
+          {% if form.referrer_phone.errors %}<div class="field-error">{{ form.referrer_phone.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.referrer_name.id_for_label }}" style="font-weight: 600;">
+            <i class="fa-solid fa-user-tag" style="color:#0f766e; margin-left:4px;"></i>
+            {{ form.referrer_name.label }}
+          </label>
+          {{ form.referrer_name }}
+          {% if form.referrer_name.errors %}<div class="field-error">{{ form.referrer_name.errors }}</div>{% endif %}
         </div>
       </div>
     </section>

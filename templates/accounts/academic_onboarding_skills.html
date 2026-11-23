@@ -1,7 +1,29 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}اختيار المهارات والقدرات - مِهنَتي{% endblock %}
+{% block title %}اختيار المهارات والقدرات - مِهنَتي
+<script>
+(function(){
+  const params=new URLSearchParams(location.search);
+  if(params.get('wizard')!=='1') return;
+  const grid=document.getElementById('skillsGrid');
+  if(!grid) return;
+  const items=Array.from(grid.children);
+  let i=0;
+  function show(){ items.forEach((el,idx)=>{ el.style.display=idx===i?'':'none'; }); }
+  show();
+  const bar=document.querySelector('.bottom-action-bar .action-buttons-wrap');
+  if(bar){
+    const prev=document.createElement('button'); prev.type='button'; prev.textContent='السابق'; prev.className='btn-action-back';
+    const next=document.createElement('button'); next.type='button'; next.textContent='التالي'; next.className='btn-action-back';
+    prev.onclick=()=>{ if(i>0){i--;show();} };
+    next.onclick=()=>{ if(i<items.length-1){i++;show();} };
+    bar.prepend(prev); bar.appendChild(next);
+  }
+})();
+</script>
+
+{% endblock %}
 
 {% block content %}
 <div class="onboard-container">
@@ -61,6 +83,8 @@
         <div class="skill-chip-body">
           <span class="skill-icon">{{ s.icon|default:"⚡" }}</span>
           <span class="skill-name">{{ s.name }}</span>
+          {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
+          {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
 {% if s.specializations.all %}
 <span class="skill-spec-tag">{{ s.specializations.all|join:", " }}</span>
           {% endif %}

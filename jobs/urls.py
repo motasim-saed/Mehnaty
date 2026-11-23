@@ -36,6 +36,7 @@ urlpatterns = [
     # — API —
     path("api/roles/<int:activity_id>/", views_seek.api_get_roles, name="api_get_roles"),
     path("api/shops/<int:activity_id>/", views_seek.api_get_shops_for_activity, name="api_get_shops"),
+    path("api/live-status/", views.live_job_status, name="live_job_status"),
     path("api/", include(router.urls)),
 ]
 

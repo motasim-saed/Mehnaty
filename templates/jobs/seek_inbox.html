@@ -38,7 +38,7 @@
             {% firstof r.matched_term_display r.activity_role.name "—" %}
           </span>
            {% if r.city %}<span class="chip"> {{ r.city }}</span>{% endif %}
-           {% if r.days_remaining is not None %}<span class="chip amber">⏳ {{ r.days_remaining }} يوم</span>{% endif %}
+           {% if r.expires_at %}<span class="chip amber" data-expires-at="{{ r.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ r.days_remaining }} يوم</span>{% endif %}
           {% if r.qualification_or_skills %}<span class="chip"> {{ r.qualification_or_skills }}</span>{% endif %}
           <span class="chip"> {{ r.created_at|date:"Y/m/d" }}</span>
         </div>

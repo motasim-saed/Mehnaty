@@ -1,0 +1,649 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}نظام النشر والإحالات والمكافآت — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<style>
+  .ref-filter-bar {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.8rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .ref-search-form {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex: 1;
+    min-width: 260px;
+    max-width: 480px;
+  }
+  .ref-search-input {
+    width: 100%;
+    padding: 0.55rem 0.9rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 0.92rem;
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    padding: 0.35rem 0.85rem;
+    border-radius: 20px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    transition: all 0.2s ease;
+  }
+  .filter-chip:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .filter-chip.active {
+    background: #0f766e;
+    color: #fff;
+    border-color: #0f766e;
+  }
+  .referrer-card {
+    background: #fff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.4rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .referrer-card.target-completed {
+    border-color: #10b981;
+    background: #f0fdf4;
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
+  }
+  .ref-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .ref-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+  .ref-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: #f0fdfa;
+    border: 1.5px solid #99f6e4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: #0f766e;
+    font-weight: bold;
+  }
+  .referrer-card.target-completed .ref-avatar {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+  }
+  .ref-progress-wrap {
+    margin: 1.2rem 0;
+  }
+  .ref-progress-bar {
+    height: 12px;
+    background: #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+  }
+  .ref-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0f766e, #14b8a6);
+    border-radius: 8px;
+    transition: width 0.4s ease;
+  }
+  .referrer-card.target-completed .ref-progress-fill {
+    background: linear-gradient(90deg, #10b981, #059669);
+  }
+  .ref-metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1.2rem;
+  }
+  .ref-metric-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.65rem 0.85rem;
+    text-align: center;
+  }
+  .ref-metric-val {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .ref-metric-lbl {
+    font-size: 0.78rem;
+    color: #64748b;
+    margin-top: 0.2rem;
+  }
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(15, 23, 42, 0.65);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.8rem;
+    width: 100%;
+    max-width: 520px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  }
+  .details-toggle-btn {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+  }
+  .details-toggle-btn:hover { background: #e2e8f0; }
+  .details-panel {
+    display: none;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px dashed #cbd5e1;
+  }
+  .details-panel.open { display: block; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+
+  <!-- Hero Section -->
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1>
+          <span>🎁</span>
+          <span>إدارة وسيلة النشر ونظام الإحالات والمكافآت</span>
+        </h1>
+        <p>نظام التحفيز على نشر المنصة: يتم فرز التسجيلات تلقائياً حسب رقم هاتف الناشر، مع متابعة العداد، منح باقات الاشتراك، وإمكانية تصفير العداد أو حذف السجلات بسهولة تامة.</p>
+      </div>
+    </div>
+
+    <div class="adm-hero-actions">
+      <!-- العودة للوحة العامة -->
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background: rgba(255,255,255,0.15); color:#fff;">
+        <i class="fa-solid fa-gauge"></i>
+        <span>لوحة الإدارة السريعة</span>
+      </a>
+
+      <!-- الانتقال لشاشة انتشار المنصة -->
+      <a href="{% url 'admin_discovery_stats' %}" class="btn-adm" style="background: #0d9488; color:#fff;">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>📈 شاشة انتشار المنصة</span>
+      </a>
+
+      <!-- تعديل حد التسجيلات المطلوب -->
+      <button type="button" class="btn-adm" style="background:#f59e0b; color:#fff;" onclick="openModal('modalTarget')">
+        <i class="fa-solid fa-bullseye"></i>
+        <span>الهدف المطلوب: {{ target_count }} تسجيلات (تعديل)</span>
+      </button>
+
+      <!-- إدارة دجانجو للسجلات -->
+      <a href="{% url 'admin:accounts_referralrecord_changelist' %}" class="btn-adm" style="background: rgba(255,255,255,0.1); color:#fff;">
+        <i class="fa-solid fa-sliders"></i>
+        <span>إدارة السجلات بدجانجو</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter & Search Bar -->
+  <div class="ref-filter-bar">
+    <form method="get" class="ref-search-form">
+      <input type="text" name="q" value="{{ q }}" placeholder="🔍 ابحث برقم الهاتف أو اسم الناشر أو المستخدم..." class="ref-search-input">
+      {% if status_filter != 'all' %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+      <button type="submit" class="btn btn-sm btn-primary" style="padding: 0.55rem 1rem; border-radius: 10px; font-weight:700;">بحث</button>
+      {% if q %}
+        <a href="?status={{ status_filter }}" class="btn btn-sm" style="background:#e2e8f0; color:#475569; padding: 0.55rem 0.85rem; border-radius: 10px; font-weight:700; text-decoration:none;">إلغاء</a>
+      {% endif %}
+    </form>
+
+    <div class="filter-group">
+      <span style="font-weight: 700; color:#334155; font-size: 0.92rem;"><i class="fa-solid fa-filter" style="color:#0f766e;"></i> الفرز:</span>
+      <a href="?q={{ q }}&status=all" class="filter-chip {% if status_filter == 'all' %}active{% endif %}">الكل ({{ total_unique_referrers }})</a>
+      <a href="?q={{ q }}&status=target_reached" class="filter-chip {% if status_filter == 'target_reached' %}active{% endif %}" style="{% if qualified_count > 0 %}color:#059669; font-weight:800;{% endif %}">
+        🎯 اكتمل العدد ({{ qualified_count }})
+      </a>
+      <a href="?q={{ q }}&status=active" class="filter-chip {% if status_filter == 'active' %}active{% endif %}">⏳ قيد الجمع</a>
+      <a href="?q={{ q }}&status=rewarded" class="filter-chip {% if status_filter == 'rewarded' %}active{% endif %}">✅ تمت مكافأتهم</a>
+    </div>
+  </div>
+
+  <!-- KPIs Grid -->
+  <div class="adm-grid">
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي الناشرين / المروّجين</span>
+        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-bullhorn"></i></div>
+      </div>
+      <div class="num">{{ total_unique_referrers }}</div>
+      <div class="sub-lbl">شخص قاموا بنشر المنصة ودعوة آخرين</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي المسجلين عبر وسيلة النشر</span>
+        <div class="card-icon" style="background:#cffafe; color:#0e7490;"><i class="fa-solid fa-user-plus"></i></div>
+      </div>
+      <div class="num">{{ total_referred_users }}</div>
+      <div class="sub-lbl">مستخدم جديد جاء عن طريق إحالات</div>
+    </div>
+
+    <div class="adm-card" style="{% if qualified_count > 0 %}border: 2px solid #10b981; background: #f0fdf4;{% endif %}">
+      <div class="card-head">
+        <span class="lbl">المؤهلون للمكافأة الآن 🎯</span>
+        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-award"></i></div>
+      </div>
+      <div class="num" style="color: #059669;">{{ qualified_count }}</div>
+      <div class="sub-lbl">أكملوا {{ target_count }} تسجيلات أو أكثر وجاهزون للجائزة</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">الجوائز وتصفيرات العداد السابقة</span>
+        <div class="card-icon" style="background:#fef3c7; color:#b45309;"><i class="fa-solid fa-gift"></i></div>
+      </div>
+      <div class="num">{{ total_rewards_given }}</div>
+      <div class="sub-lbl">تسجيلات تمت مكافأتها وتصفير عدادها</div>
+    </div>
+  </div>
+
+  <!-- تنبيه بوجود مؤهلين للمكافأة -->
+  {% if qualified_count > 0 %}
+  <div style="background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 14px; padding: 1.1rem 1.4rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 0.85rem;">
+      <span style="font-size: 1.8rem; color: #059669;"><i class="fa-solid fa-champagne-glasses"></i></span>
+      <div>
+        <strong style="color: #065f46; font-size: 1.05rem;">تهانينا! يوجد {{ qualified_count }} ناشر أكملوا العدد المطلوب ({{ target_count }} تسجيلات)!</strong>
+        <div style="color: #047857; font-size: 0.88rem;">يمكنك التواصل معهم عبر واتساب، منحهم باقة الاشتراك المطلوبة، ثم الضغط على «تهيئة العداد» لتصفيره لبدء دورة جديدة.</div>
+      </div>
+    </div>
+    <a href="?status=target_reached" class="btn btn-sm" style="background: #059669; color: #fff; border: none; padding: 0.5rem 1.2rem; border-radius: 8px; font-weight: 700; text-decoration: none;">
+      <i class="fa-solid fa-trophy"></i> عرض المؤهلين للجائزة فوراً
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- قائمة الناشرين المفروزة حسب الرقم -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2>
+        <span>📱</span>
+        <span>الناشرون والمروّجون (مفروزين حسب رقم الهاتف)</span>
+      </h2>
+      <span style="color:#64748b; font-size:0.9rem;">العدد المطلوب للباقة: <strong>{{ target_count }} تسجيلات</strong></span>
+    </div>
+
+    {% for item in referrers %}
+    <div class="referrer-card {% if item.target_reached %}target-completed{% endif %}">
+      <!-- رأس كارد الناشر -->
+      <div class="ref-card-header">
+        <div class="ref-identity">
+          <div class="ref-avatar">
+            {% if item.target_reached %}🏆{% else %}📢{% endif %}
+          </div>
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+              <strong style="font-size: 1.15rem; color:#0f172a;">{{ item.name }}</strong>
+              <span dir="ltr" style="font-family: monospace; font-size: 1.05rem; font-weight: 700; color:#0f766e; background:#f0fdfa; padding: 0.2rem 0.6rem; border-radius: 8px; border:1px solid #ccfbf1;">
+                {{ item.phone }}
+              </span>
+              {% if item.target_reached %}
+                <span class="adm-badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:800; font-size:0.85rem;">
+                  🎯 اكتمل العدد المطلوب! جاهز للجائزة
+                </span>
+              {% endif %}
+            </div>
+
+            <div style="font-size: 0.85rem; color:#64748b; margin-top: 0.35rem;">
+              {% if item.user_match %}
+                <span style="color:#0f766e; font-weight:600;">
+                  <i class="fa-solid fa-circle-check"></i> مستخدم مسجل بالمنصة: {{ item.user_match.display_name }} ({{ item.user_match.get_role_display }})
+                  {% if item.user_match.is_subscribed %}
+                    — <span style="color:#2563eb;">مشترك حالياً</span>
+                  {% else %}
+                    — <span style="color:#64748b;">غير مشترك</span>
+                  {% endif %}
+                </span>
+              {% else %}
+                <span style="color:#94a3b8;"><i class="fa-regular fa-circle"></i> لم يسجل حساباً في المنصة بعد (ناشر خارجي)</span>
+              {% endif %}
+              <span style="margin: 0 0.4rem;">•</span>
+              <span>آخر تسجيل: {{ item.last_registered_at|date:"Y-m-d" }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- أزرار الإجراءات للناشر -->
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <!-- زر واتساب مباشر -->
+          <a href="https://wa.me/{% if not item.phone|slice:':3' == '967' %}967{% endif %}{{ item.phone }}?text={{ 'مرحباً ' }}{{ item.name|urlencode }}{{ '، نود تهنئتك على مشاركتك في نشر منصة مِهنَتي!'|urlencode }}" target="_blank" class="btn btn-sm" style="background:#25d366; color:#fff; border:none; padding:0.45rem 0.85rem; border-radius:8px; font-weight:700; text-decoration:none;" title="محادثة واتساب">
+            <i class="fa-brands fa-whatsapp"></i> واتساب
+          </a>
+
+          <!-- زر اتصال مباشر -->
+          <a href="tel:{{ item.phone }}" class="btn btn-sm" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:0.45rem 0.85rem; border-radius:8px; font-weight:700; text-decoration:none;">
+            <i class="fa-solid fa-phone"></i> اتصال
+          </a>
+
+          <!-- زر تهيئة العداد / منح المكافأة -->
+          <button type="button" class="btn btn-sm" style="background:#0f766e; color:#fff; border:none; padding:0.45rem 1rem; border-radius:8px; font-weight:700; cursor:pointer;" onclick="openResetModal('{{ item.phone }}', '{{ item.name }}', {{ item.active_count }}, {% if item.user_match %}true{% else %}false{% endif %})">
+            <i class="fa-solid fa-arrows-rotate"></i> تهيئة العداد ومنح المكافأة
+          </button>
+
+          <!-- زر حذف الناشر بالكامل -->
+          <form method="post" style="display:inline;" onsubmit="return confirm('تحذير: هل أنت متأكد من حذف الناشر ({{ item.phone }}) وجميع سجلاته البالغ عددها {{ item.total_count }} سجل؟');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_referrer">
+            <input type="hidden" name="referrer_phone" value="{{ item.phone }}">
+            <button type="submit" class="btn btn-sm" style="background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; padding:0.45rem 0.75rem; border-radius:8px; cursor:pointer;" title="حذف الناشر وجميع سجلاته">
+              <i class="fa-solid fa-trash"></i> حذف
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- مقاييس الأرقام للناشر -->
+      <div class="ref-metrics-row" style="margin-top: 1rem;">
+        <div class="ref-metric-box" style="{% if item.target_reached %}background:#dcfce7; border-color:#86efac;{% endif %}">
+          <div class="ref-metric-val" style="{% if item.target_reached %}color:#15803d;{% else %}color:#0f766e;{% endif %}">
+            {{ item.active_count }} / {{ target_count }}
+          </div>
+          <div class="ref-metric-lbl">العداد النشط الحالي</div>
+        </div>
+
+        <div class="ref-metric-box">
+          <div class="ref-metric-val">{{ item.total_count }}</div>
+          <div class="ref-metric-lbl">إجمالي كل الأوقات</div>
+        </div>
+
+        <div class="ref-metric-box">
+          <div class="ref-metric-val" style="color: #2563eb;">{{ item.rewarded_count }}</div>
+          <div class="ref-metric-lbl">المكافآت السابقة</div>
+        </div>
+
+        <div class="ref-metric-box">
+          <div class="ref-metric-val">{{ item.progress_pct }}%</div>
+          <div class="ref-metric-lbl">نسبة إنجاز الهدف</div>
+        </div>
+      </div>
+
+      <!-- شريط التقدم نحو الهدف -->
+      <div class="ref-progress-wrap">
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.4rem;">
+          <span style="color: #0f766e;">
+            {% if item.target_reached %}
+              🎉 تم إكمال الهدف ({{ item.active_count }} من أصل {{ target_count }} مطلوب)!
+            {% else %}
+              متبقي {{ target_count|add:"-"|add:item.active_count }} تسجيلات للحصول على باقة الاشتراك
+            {% endif %}
+          </span>
+          <span style="color: #64748b;">{{ item.active_count }} تسجيل نشط</span>
+        </div>
+        <div class="ref-progress-bar">
+          <div class="ref-progress-fill" style="width: {{ item.progress_pct }}%;"></div>
+        </div>
+      </div>
+
+      <!-- زر إظهار تفاصيل المسجلين -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.85rem;">
+        <button type="button" class="details-toggle-btn" onclick="toggleDetails('details-{{ forloop.counter }}')">
+          <i class="fa-solid fa-list-check"></i> عرض المسجلين بواسطة هذا الشخص ({{ item.records|length }})
+        </button>
+
+        {% if item.target_reached %}
+          <span style="color: #059669; font-weight: 700; font-size: 0.88rem;">
+            <i class="fa-solid fa-circle-check"></i> جاهز لمنحه الجائزة وتهيئة العداد
+          </span>
+        {% endif %}
+      </div>
+
+      <!-- جدول تفاصيل المسجلين بواسطة هذا الناشر -->
+      <div id="details-{{ forloop.counter }}" class="details-panel">
+        <div class="adm-table-responsive">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>المستخدم المسجل</th>
+                <th>رقم الهاتف</th>
+                <th>نوع الحساب</th>
+                <th>تاريخ التسجيل</th>
+                <th>حالة التوثيق</th>
+                <th>حالة العداد</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rec in item.records %}
+              <tr>
+                <td>
+                  <strong>{{ rec.referred_user.display_name }}</strong>
+                  <div style="font-size: 0.75rem; color: #94a3b8;">@{{ rec.referred_user.username }}</div>
+                </td>
+                <td dir="ltr" style="text-align: right; font-family: monospace;">
+                  {{ rec.referred_user.phone|default:rec.referred_user.username }}
+                </td>
+                <td>
+                  {% if rec.referred_user.is_worker %}
+                    <span class="adm-badge badge-teal">👷 {{ rec.referred_user.get_role_display }}</span>
+                  {% elif rec.referred_user.is_shop_owner %}
+                    <span class="adm-badge badge-amber">🏪 صاحب محل</span>
+                  {% elif rec.referred_user.is_institution %}
+                    <span class="adm-badge badge-emerald">🏫 مؤسسة تعليمية</span>
+                  {% else %}
+                    <span class="adm-badge badge-slate">مستخدم</span>
+                  {% endif %}
+                </td>
+                <td style="color:#64748b; font-size:0.85rem;">
+                  {{ rec.created_at|date:"Y-m-d H:i" }}
+                </td>
+                <td>
+                  {% if rec.referred_user.verification_status == 'verified' %}
+                    <span class="adm-badge badge-emerald">موثّق</span>
+                  {% elif rec.referred_user.verification_status == 'pending' %}
+                    <span class="adm-badge badge-amber">قيد المراجعة</span>
+                  {% else %}
+                    <span class="adm-badge badge-slate">{{ rec.referred_user.get_verification_status_display }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if rec.is_counter_reset %}
+                    <span class="adm-badge" style="background:#e2e8f0; color:#475569;">
+                      ✅ احتسبت المكافأة ({{ rec.reward_notes|default:"مكافأ" }})
+                    </span>
+                  {% else %}
+                    <span class="adm-badge badge-emerald">
+                      🟢 نشط في العداد
+                    </span>
+                  {% endif %}
+                </td>
+                <td>
+                  <!-- زر حذف السجل الفردي -->
+                  <form method="post" style="display:inline;" onsubmit="return confirm('هل تريد حذف هذا السجل المحدد؟');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_record">
+                    <input type="hidden" name="record_id" value="{{ rec.id }}">
+                    <button type="submit" class="btn-sm-action" style="background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; cursor:pointer;" title="حذف هذا السجل فقط">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="7" style="text-align: center; color: #94a3b8;">لا توجد تفاصيل تسجيلات</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:3rem 1.5rem; text-align:center;">
+      <div style="font-size:3rem; margin-bottom:1rem;">📢</div>
+      <h3 style="color:#0f172a; margin-bottom:0.5rem;">لا توجد إحالات أو ناشرون مسجلون حتى الآن</h3>
+      <p style="color:#64748b; max-width:500px; margin:0 auto;">
+        عندما يقوم أي شخص بدعوة أصدقائه أو نشر المنصة ويدخل المستخدمون رقمه واسمه في صفحة إنشاء الحساب، ستظهر بياناتهم ومقاييسهم هنا تلقائياً مفروزة حسب رقم الهاتف.
+      </p>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<!-- Modal: تهيئة العداد ومنح المكافأة -->
+<div id="modalResetCounter" class="modal-overlay">
+  <div class="modal-box">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="margin: 0; font-size: 1.2rem; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+        <span>🎯</span> <span>تهيئة العداد ومنح المكافأة للناشر</span>
+      </h3>
+      <button type="button" onclick="closeModal('modalResetCounter')" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#94a3b8;">&times;</button>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="reset_counter">
+      <input type="hidden" name="referrer_phone" id="resetModalPhone">
+
+      <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 1rem; margin-bottom: 1.2rem;">
+        <div style="font-size: 0.95rem; font-weight: 700; color: #166534;" id="resetModalInfo">
+          الناشر: جاري التحميل...
+        </div>
+        <div style="font-size: 0.85rem; color: #15803d; margin-top: 0.35rem;">
+          سيتم تصفير العداد النشط لهذا الناشر وتوثيق المكافأة، مما يتيح له البدء من جديد لجمع تسجيلات لدورة مكافأة أخرى.
+        </div>
+      </div>
+
+      <!-- منح باقة اشتراك لحسابه مباشرة إذا كان مسجلاً بالمنصة -->
+      <div id="resetModalPlanWrap" style="margin-bottom: 1rem;">
+        <label style="display: block; font-weight: 700; margin-bottom: 0.35rem; color: #334155;">
+          🎁 تفعيل باقة اشتراك لحسابه في المنصة (اختياري)
+        </label>
+        <select name="plan_id" style="width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem;">
+          <option value="">— لا تقم بتفعيل باقة تلقائياً (منح يدوي أو خارجي) —</option>
+          {% for plan in available_plans %}
+            <option value="{{ plan.id }}">{{ plan.name }} ({{ plan.duration_days }} يوم - {{ plan.price }} ريال)</option>
+          {% endfor %}
+        </select>
+        <small style="color:#64748b; font-size:0.8rem; display:block; margin-top:0.25rem;">
+          إذا كان الناشر مسجلاً بالمنصة، سيتم تفعيل هذه الباقة لحسابه وتمديد اشتراكه تلقائياً!
+        </small>
+      </div>
+
+      <div style="margin-bottom: 1.25rem;">
+        <label style="display: block; font-weight: 700; margin-bottom: 0.35rem; color: #334155;">
+          ملاحظة المكافأة / اسم الجائزة
+        </label>
+        <input type="text" name="reward_notes" placeholder="مثال: تم منح باقة المهني الذهبية لمدة شهر" style="width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem;">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeModal('modalResetCounter')" style="padding: 0.6rem 1.2rem; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; cursor: pointer;">إلغاء</button>
+        <button type="submit" class="btn btn-primary" style="background:#0f766e; padding: 0.6rem 1.4rem; border-radius: 10px; font-weight: 700;">تأكيد وتهيئة العداد</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: تعديل الهدف المطلوب للحصول على المكافأة -->
+<div id="modalTarget" class="modal-overlay">
+  <div class="modal-box">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="margin: 0; font-size: 1.2rem; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+        <span>🎯</span> <span>تعديل العدد المطلوب للحصول على باقة الاشتراك</span>
+      </h3>
+      <button type="button" onclick="closeModal('modalTarget')" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#94a3b8;">&times;</button>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_target">
+
+      <div style="margin-bottom: 1.25rem;">
+        <label style="display: block; font-weight: 700; margin-bottom: 0.35rem; color: #334155;">
+          كم مستخدم يجب أن يسجل برقم الناشر ليحصل على باقة اشتراك مجانية؟
+        </label>
+        <input type="number" name="target_count" value="{{ target_count }}" min="1" max="100" required style="width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 1.1rem; font-weight:bold;">
+        <small style="color:#64748b; font-size:0.85rem; display:block; margin-top:0.35rem;">
+          العدد الحالي هو {{ target_count }} تسجيلات. عند تغيير هذا الرقم ستتحدث أشرطة التقدم والمؤشرات لجميع الناشرين فوراً.
+        </small>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeModal('modalTarget')" style="padding: 0.6rem 1.2rem; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; cursor: pointer;">إلغاء</button>
+        <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.4rem; border-radius: 10px; font-weight: 700;">حفظ الهدف الجديد</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  }
+  function closeModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  }
+  function openResetModal(phone, name, count, isUser) {
+    document.getElementById('resetModalPhone').value = phone;
+    document.getElementById('resetModalInfo').textContent = 'الناشر: ' + name + ' (' + phone + ') — عدد التسجيلات النشطة الحالية: ' + count;
+    openModal('modalResetCounter');
+  }
+  function toggleDetails(id) {
+    var el = document.getElementById(id);
+    if (el) {
+      el.classList.toggle('open');
+    }
+  }
+  window.addEventListener('click', function(e) {
+    if (e.target.classList.contains('modal-overlay')) {
+      e.target.classList.remove('active');
+    }
+  });
+</script>
+{% endblock %}
+

@@ -6,8 +6,10 @@ from .models import (
     InstitutionProfile,
     InstitutionType,
     College,
+    PlatformDiscoverySource,
     Profession,
     ProfessionCategory,
+    ReferralRecord,
     ShopActivity,
     ShopActivityCategory,
     Skill,
@@ -153,9 +155,25 @@ class BaseWorkerRegisterForm(forms.ModelForm):
     """الحقول المشتركة بين المهني والأكاديمي."""
 
     how_heard = forms.ChoiceField(
-        choices=WorkerProfile.HeardSource.choices,
+        choices=(),
         label="كيف تعرفت على المنصة؟ *",
         widget=forms.RadioSelect,
+        required=False,
+    )
+
+    referrer_phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label="رقم هاتف الناشر / المروّج (اختياري)",
+        widget=forms.TextInput(attrs={"placeholder": "77XXXXXXXX", "inputmode": "tel", "dir": "ltr"}),
+        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه ليحصل على باقة اشتراك مجانية.",
+    )
+
+    referrer_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label="اسم الشخص الذي رشحك (اختياري)",
+        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص أو المروّج"}),
     )
 
     gender = forms.ChoiceField(
@@ -233,6 +251,19 @@ class BaseWorkerRegisterForm(forms.ModelForm):
         help_text="إن لم تجد مهنتك في القائمة: اختر «مهنة أخرى» واكتب اسم مهنتك هنا.",
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            sources = PlatformDiscoverySource.objects.filter(is_active=True).order_by("order", "id")
+            if sources.exists():
+                self.fields["how_heard"].choices = [
+                    (str(s.pk), f"{s.icon} {s.name}".strip() if s.icon else s.name) for s in sources
+                ]
+            else:
+                self.fields["how_heard"].choices = WorkerProfile.HeardSource.choices
+        except Exception:
+            self.fields["how_heard"].choices = WorkerProfile.HeardSource.choices
+
     class Meta:
         model = User
         fields = ("full_name", "phone", "whatsapp", "city")
@@ -293,6 +324,14 @@ class BaseWorkerRegisterForm(forms.ModelForm):
 
         if cleaned.get("phone") and not cleaned.get("whatsapp"):
             cleaned["whatsapp"] = cleaned["phone"]
+
+        ref_phone = cleaned.get("referrer_phone")
+        phone = cleaned.get("phone")
+        if ref_phone and phone:
+            ref_digits = re.sub(r"\D", "", ref_phone)
+            phone_digits = re.sub(r"\D", "", phone)
+            if ref_digits and ref_digits == phone_digits:
+                self.add_error("referrer_phone", "لا يمكنك إدخال رقم هاتفك الشخصي كناشر.")
 
         return cleaned
 
@@ -509,6 +548,28 @@ def get_worker_form(worker_type):
 class ShopRegisterForm(forms.Form):
     """فورم تسجيل صاحب المحل — يدعم تحديد الموقع بالـ GPS، لصق رابط الخرائط، أو العنوان المكتوب."""
 
+    how_heard = forms.ChoiceField(
+        choices=(),
+        required=False,
+        label="كيف تعرفت على المنصة؟",
+        widget=forms.RadioSelect,
+    )
+
+    referrer_phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label="رقم هاتف الناشر / المروّج (اختياري)",
+        widget=forms.TextInput(attrs={"placeholder": "77XXXXXXXX", "inputmode": "tel", "dir": "ltr"}),
+        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه ليحصل على باقة اشتراك مجانية.",
+    )
+
+    referrer_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label="اسم الشخص الذي رشحك (اختياري)",
+        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص أو المروّج"}),
+    )
+
     full_name = forms.CharField(
         max_length=150, label="الاسم *",
         widget=forms.TextInput(attrs={"placeholder": "مثال:   معـتصم سعيــد ", "autocomplete": "name"}),
@@ -595,6 +656,19 @@ class ShopRegisterForm(forms.Form):
         widget=forms.TextInput(attrs={"placeholder": "اختياري", "dir": "ltr"}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            sources = PlatformDiscoverySource.objects.filter(is_active=True).order_by("order", "id")
+            if sources.exists():
+                self.fields["how_heard"].choices = [
+                    (str(s.pk), f"{s.icon} {s.name}".strip() if s.icon else s.name) for s in sources
+                ]
+            else:
+                self.fields["how_heard"].choices = WorkerProfile.HeardSource.choices
+        except Exception:
+            self.fields["how_heard"].choices = WorkerProfile.HeardSource.choices
+
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم الهاتف")
 
@@ -637,6 +711,14 @@ class ShopRegisterForm(forms.Form):
 
         if cleaned.get("phone") and not cleaned.get("whatsapp"):
             cleaned["whatsapp"] = cleaned["phone"]
+
+        ref_phone = cleaned.get("referrer_phone")
+        phone = cleaned.get("phone")
+        if ref_phone and phone:
+            ref_digits = re.sub(r"\D", "", ref_phone)
+            phone_digits = re.sub(r"\D", "", phone)
+            if ref_digits and ref_digits == phone_digits:
+                self.add_error("referrer_phone", "لا يمكنك إدخال رقم هاتفك الشخصي كناشر.")
         # استخراج الإحداثيات من رابط الخرائط إن وُجد ولم تُحدد مسبقاً
         maps_link = (cleaned.get("maps_link") or "").strip()
         lat = cleaned.get("latitude")
@@ -670,6 +752,28 @@ class ShopRegisterForm(forms.Form):
 
 class InstitutionRegisterForm(forms.Form):
     """فورم تسجيل صاحب المؤسسة التعليمية (مدرسة، معهد، جامعة، أكاديمية، مركز تدريب...)."""
+
+    how_heard = forms.ChoiceField(
+        choices=(),
+        required=False,
+        label="كيف تعرفت على المنصة؟",
+        widget=forms.RadioSelect,
+    )
+
+    referrer_phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label="رقم هاتف الناشر / المروّج (اختياري)",
+        widget=forms.TextInput(attrs={"placeholder": "77XXXXXXXX", "inputmode": "tel", "dir": "ltr"}),
+        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه ليحصل على باقة اشتراك مجانية.",
+    )
+
+    referrer_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label="اسم الشخص الذي رشحك (اختياري)",
+        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص أو المروّج"}),
+    )
 
     # --- 1) بيانات المدير / المسؤول ---
 
@@ -760,6 +864,19 @@ class InstitutionRegisterForm(forms.Form):
         help_text="صورة لواجهة المنشأة أو الشعار .",
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            sources = PlatformDiscoverySource.objects.filter(is_active=True).order_by("order", "id")
+            if sources.exists():
+                self.fields["how_heard"].choices = [
+                    (str(s.pk), f"{s.icon} {s.name}".strip() if s.icon else s.name) for s in sources
+                ]
+            else:
+                self.fields["how_heard"].choices = WorkerProfile.HeardSource.choices
+        except Exception:
+            self.fields["how_heard"].choices = WorkerProfile.HeardSource.choices
+
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم جوال المدير")
 
@@ -802,6 +919,14 @@ class InstitutionRegisterForm(forms.Form):
 
         if cleaned.get("phone") and not cleaned.get("whatsapp"):
             cleaned["whatsapp"] = cleaned["phone"]
+
+        ref_phone = cleaned.get("referrer_phone")
+        phone = cleaned.get("phone")
+        if ref_phone and phone:
+            ref_digits = re.sub(r"\D", "", ref_phone)
+            phone_digits = re.sub(r"\D", "", phone)
+            if ref_digits and ref_digits == phone_digits:
+                self.add_error("referrer_phone", "لا يمكنك إدخال رقم هاتفك الشخصي كناشر.")
         # استخراج الإحداثيات من رابط الخرائط إن وُجد ولم تُحدد مسبقاً
         maps_link = (cleaned.get("maps_link") or "").strip()
         lat = cleaned.get("latitude")

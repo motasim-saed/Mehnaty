@@ -1,0 +1,492 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}إحصائيات انتشار المنصة — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<style>
+  .discovery-filter-bar {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.8rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    padding: 0.35rem 0.85rem;
+    border-radius: 20px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    transition: all 0.2s ease;
+  }
+  .filter-chip:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .filter-chip.active {
+    background: #0f766e;
+    color: #fff;
+    border-color: #0f766e;
+  }
+  .channel-card {
+    background: #fff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.25rem;
+    position: relative;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .channel-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+  }
+  .channel-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.85rem;
+  }
+  .channel-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .channel-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #f0fdfa;
+    border: 1px solid #ccfbf1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+  }
+  .channel-card-num {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .channel-progress {
+    height: 10px;
+    background: #e2e8f0;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 0.8rem 0;
+  }
+  .channel-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0f766e, #14b8a6);
+    border-radius: 6px;
+    transition: width 0.5s ease;
+  }
+  .channel-breakdown {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: #64748b;
+    border-top: 1px dashed #e2e8f0;
+    padding-top: 0.6rem;
+    margin-top: 0.6rem;
+  }
+  .channel-actions {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid #f1f5f9;
+  }
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(15, 23, 42, 0.6);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.8rem;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+
+  <!-- Hero Section -->
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1>
+          <span>📈</span>
+          <span>شاشة إحصائيات انتشار المنصة</span>
+        </h1>
+        <p>تتبع مصادر وقنوات وصول المستخدمين («كيف تعرفت على المنصة») لتحليل نمو المنصة وفعالية قنوات النشر والتسويق بدقة متناهية.</p>
+      </div>
+    </div>
+
+    <div class="adm-hero-actions">
+      <!-- زر العودة للوحة العامة -->
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background: rgba(255,255,255,0.15); color:#fff;">
+        <i class="fa-solid fa-gauge"></i>
+        <span>لوحة الإدارة السريعة</span>
+      </a>
+
+      <!-- زر الانتقال لنظام النشر والمكافآت -->
+      <a href="{% url 'admin_referrals' %}" class="btn-adm" style="background: #f59e0b; color:#fff;">
+        <i class="fa-solid fa-gift"></i>
+        <span>🎁 شاشة نظام النشر والإحالات</span>
+      </a>
+
+      <!-- زر إضافة وسيلة جديدة -->
+      <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddSource')">
+        <i class="fa-solid fa-plus-circle"></i>
+        <span>➕ إضافة وسيلة انتشار جديدة</span>
+      </button>
+
+      <!-- زر لوحة دجانجو -->
+      <a href="{% url 'admin:accounts_platformdiscoverysource_changelist' %}" class="btn-adm" style="background: rgba(255,255,255,0.1); color:#fff;">
+        <i class="fa-solid fa-sliders"></i>
+        <span>إدارة القنوات بدجانجو</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="discovery-filter-bar">
+    <div class="filter-group">
+      <span style="font-weight: 700; color:#334155; font-size: 0.92rem;"><i class="fa-regular fa-calendar" style="color:#0f766e;"></i> الفترة الزمنية:</span>
+      <a href="?period=all&role={{ role_filter }}" class="filter-chip {% if period == 'all' %}active{% endif %}">كل الأوقات</a>
+      <a href="?period=month&role={{ role_filter }}" class="filter-chip {% if period == 'month' %}active{% endif %}">آخر 30 يوماً</a>
+      <a href="?period=week&role={{ role_filter }}" class="filter-chip {% if period == 'week' %}active{% endif %}">آخر 7 أيام</a>
+      <a href="?period=today&role={{ role_filter }}" class="filter-chip {% if period == 'today' %}active{% endif %}">اليوم</a>
+    </div>
+
+    <div class="filter-group">
+      <span style="font-weight: 700; color:#334155; font-size: 0.92rem;"><i class="fa-solid fa-user-group" style="color:#0f766e;"></i> نوع المستخدم:</span>
+      <a href="?period={{ period }}&role=all" class="filter-chip {% if role_filter == 'all' %}active{% endif %}">الكل</a>
+      <a href="?period={{ period }}&role=worker" class="filter-chip {% if role_filter == 'worker' %}active{% endif %}">العمال والكوادر</a>
+      <a href="?period={{ period }}&role=shop_owner" class="filter-chip {% if role_filter == 'shop_owner' %}active{% endif %}">المحلات</a>
+      <a href="?period={{ period }}&role=institution" class="filter-chip {% if role_filter == 'institution' %}active{% endif %}">المؤسسات</a>
+    </div>
+  </div>
+
+  <!-- Key Performance Indicators (KPIs) -->
+  <div class="adm-grid">
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي المستخدمين في الفترة</span>
+        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-users"></i></div>
+      </div>
+      <div class="num">{{ total_users }}</div>
+      <div class="sub-lbl">{{ total_with_source }} حددوا وسيلة التعرف</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">نسبة توثيق مصدر الوصول</span>
+        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-chart-pie"></i></div>
+      </div>
+      <div class="num">
+        {% if total_users > 0 %}
+          {% widthratio total_with_source total_users 100 %}%
+        {% else %}
+          0%
+        {% endif %}
+      </div>
+      <div class="sub-lbl">{{ unspecified_count }} مستخدم بدون تحديد مصدر</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">القناة الأكثر انتشاراً</span>
+        <div class="card-icon" style="background:#fef3c7; color:#b45309;"><i class="fa-solid fa-trophy"></i></div>
+      </div>
+      <div class="num" style="font-size: 1.45rem;">
+        {% if sources_stats and sources_stats.0.count > 0 %}
+          {{ sources_stats.0.source.icon }} {{ sources_stats.0.source.name }}
+        {% else %}
+          لا توجد بيانات
+        {% endif %}
+      </div>
+      <div class="sub-lbl">
+        {% if sources_stats and sources_stats.0.count > 0 %}
+          جلب {{ sources_stats.0.count }} مستخدم ({{ sources_stats.0.percentage }}%)
+        {% else %}
+          بانتظار تسجيلات جديدة
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">عدد قنوات الانتشار المتاحة</span>
+        <div class="card-icon" style="background:#ede9fe; color:#6d28d9;"><i class="fa-solid fa-sitemap"></i></div>
+      </div>
+      <div class="num">{{ sources|length }}</div>
+      <div class="sub-lbl">تظهر تلقائياً في خيارات إنشاء الحساب</div>
+    </div>
+  </div>
+
+  <!-- Cards Grid: كل وسيلة تعرف على المنصة -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2>
+        <span>📊</span>
+        <span>توزيع المستخدمين حسب قنوات الانتشار</span>
+      </h2>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddSource')">
+        <i class="fa-solid fa-plus"></i> إضافة وسيلة جديدة
+      </button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem;">
+      {% for item in sources_stats %}
+      <div class="channel-card">
+        <div class="channel-card-top">
+          <div class="channel-title-wrap">
+            <div class="channel-icon">{{ item.source.icon|default:"🌐" }}</div>
+            <div>
+              <strong style="font-size: 1.05rem; color:#0f172a;">{{ item.source.name }}</strong>
+              <div style="font-size: 0.78rem; color:#94a3b8;">
+                {% if item.source.is_active %}
+                  <span style="color:#059669;">● مفعّلة في صفحة التسجيل</span>
+                {% else %}
+                  <span style="color:#dc2626;">○ معطّلة حالياً</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          <div class="channel-card-num">{{ item.count }}</div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700;">
+          <span style="color: #0f766e;">{{ item.percentage }}% من الإجمالي</span>
+          <span style="color: #64748b;">{{ item.count }} مستخدم</span>
+        </div>
+
+        <div class="channel-progress">
+          <div class="channel-progress-fill" style="width: {{ item.percentage }}%;"></div>
+        </div>
+
+        <div class="channel-breakdown">
+          <span>🛠️ {{ item.workers_count }} عمال</span>
+          <span>🏪 {{ item.shops_count }} محلات</span>
+          <span>🏫 {{ item.institutions_count }} مؤسسات</span>
+        </div>
+
+        <div class="channel-actions">
+          <form method="post" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_source">
+            <input type="hidden" name="source_id" value="{{ item.source.id }}">
+            <button type="submit" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer;">
+              {% if item.source.is_active %}
+                <i class="fa-solid fa-pause" style="color:#d97706;"></i> تعطيل
+              {% else %}
+                <i class="fa-solid fa-play" style="color:#059669;"></i> تفعيل
+              {% endif %}
+            </button>
+          </form>
+
+          <a href="{% url 'admin:accounts_platformdiscoverysource_change' item.source.id %}" class="btn-sm-action" title="تعديل في لوحة الإدارة">
+            <i class="fa-solid fa-pen-to-square"></i> تعديل
+          </a>
+
+          <form method="post" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذه الوسيلة؟');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_source">
+            <input type="hidden" name="source_id" value="{{ item.source.id }}">
+            <button type="submit" class="btn-sm-action" style="background:#fff1f2; border:1px solid #fecdd3; color:#e11d48; cursor:pointer;">
+              <i class="fa-solid fa-trash"></i> حذف
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+
+      <!-- كارد غير محدد / أخرى -->
+      <div class="channel-card" style="background: #f8fafc;">
+        <div class="channel-card-top">
+          <div class="channel-title-wrap">
+            <div class="channel-icon" style="background:#e2e8f0;">❓</div>
+            <div>
+              <strong style="font-size: 1.05rem; color:#475569;">غير محدد / تسجيلات قديمة</strong>
+              <div style="font-size: 0.78rem; color:#94a3b8;">مستخدمون بدون تحديد وسيلة</div>
+            </div>
+          </div>
+          <div class="channel-card-num" style="color: #64748b;">{{ unspecified_count }}</div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700;">
+          <span style="color: #64748b;">{{ unspecified_pct }}% من الإجمالي</span>
+          <span style="color: #64748b;">{{ unspecified_count }} مستخدم</span>
+        </div>
+
+        <div class="channel-progress">
+          <div class="channel-progress-fill" style="width: {{ unspecified_pct }}%; background: #94a3b8;"></div>
+        </div>
+
+        <div class="channel-breakdown">
+          <span style="color:#94a3b8;">لم يتم تسجيل قناة انتشار لهم عند إنشاء الحساب</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- جدول آخر التسجيلات ومصادرها -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2>
+        <span>👥</span>
+        <span>آخر المسجلين في المنصة ومصدر وصولهم</span>
+      </h2>
+    </div>
+
+    <div class="adm-table-responsive">
+      <table class="adm-table">
+        <thead>
+          <tr>
+            <th>المستخدم</th>
+            <th>نوع الحساب</th>
+            <th>رقم الجوال</th>
+            <th>وسيلة التعرف على المنصة</th>
+            <th>تاريخ التسجيل</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in recent_users %}
+          <tr>
+            <td>
+              <strong>{{ u.display_name }}</strong>
+              <div style="font-size: 0.75rem; color: #94a3b8;">@{{ u.username }}</div>
+            </td>
+            <td>
+              {% if u.is_worker %}
+                <span class="adm-badge badge-teal">👷 {{ u.get_role_display }}</span>
+              {% elif u.is_shop_owner %}
+                <span class="adm-badge badge-amber">🏪 صاحب محل</span>
+              {% elif u.is_institution %}
+                <span class="adm-badge badge-emerald">🏫 مؤسسة تعليمية</span>
+              {% else %}
+                <span class="adm-badge badge-slate">مستخدم</span>
+              {% endif %}
+            </td>
+            <td dir="ltr" style="text-align: right; font-family: monospace;">
+              {{ u.phone|default:u.username }}
+            </td>
+            <td>
+              {% if u.discovery_source %}
+                <span class="adm-badge" style="background:#f0fdfa; color:#0f766e; border:1px solid #ccfbf1; font-weight:700;">
+                  {{ u.discovery_source.icon|default:"🌐" }} {{ u.discovery_source.name }}
+                </span>
+              {% elif u.worker_profile.how_heard %}
+                <span class="adm-badge" style="background:#f1f5f9; color:#475569;">
+                  {{ u.worker_profile.get_how_heard_display|default:u.worker_profile.how_heard }}
+                </span>
+              {% else %}
+                <span style="color:#94a3b8; font-size:0.85rem;">— غير مسجل</span>
+              {% endif %}
+            </td>
+            <td style="color:#64748b; font-size:0.85rem;">
+              {{ u.date_joined|date:"Y-m-d H:i" }}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" style="text-align: center; color: #94a3b8; padding: 2rem;">
+              لا توجد تسجيلات مطابقة للفترة المحددة
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal: إضافة وسيلة انتشار جديدة -->
+<div id="modalAddSource" class="modal-overlay">
+  <div class="modal-box">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="margin: 0; font-size: 1.2rem; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+        <span>➕</span> <span>إضافة وسيلة تعرف على المنصة</span>
+      </h3>
+      <button type="button" onclick="closeModal('modalAddSource')" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#94a3b8;">&times;</button>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_source">
+
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; font-weight: 700; margin-bottom: 0.35rem; color: #334155;">اسم الوسيلة / القناة *</label>
+        <input type="text" name="name" required placeholder="مثال: إعلانات تيك توك" style="width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem;">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <label style="display: block; font-weight: 700; margin-bottom: 0.35rem; color: #334155;">الأيقونة / الرمز</label>
+          <input type="text" name="icon" placeholder="مثال: 📱 أو 📢" style="width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem;">
+        </div>
+        <div>
+          <label style="display: block; font-weight: 700; margin-bottom: 0.35rem; color: #334155;">ترتيب الظهور</label>
+          <input type="number" name="order" value="10" min="0" style="width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem;">
+        </div>
+      </div>
+
+      <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 1.25rem;">
+        ستظهر هذه الوسيلة فوراً في جميع صفحات إنشاء الحسابات (عمال، أصحاب محلات، مؤسسات) كخيار يمكن للمستخدمين تحديده.
+      </p>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeModal('modalAddSource')" style="padding: 0.6rem 1.2rem; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; cursor: pointer;">إلغاء</button>
+        <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.4rem; border-radius: 10px; font-weight: 700;">حفظ الوسيلة</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  }
+  function closeModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  }
+  window.addEventListener('click', function(e) {
+    if (e.target.classList.contains('modal-overlay')) {
+      e.target.classList.remove('active');
+    }
+  });
+</script>
+{% endblock %}
+

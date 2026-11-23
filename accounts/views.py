@@ -40,12 +40,17 @@ from .models import (
     HelpText,
     InstitutionProfile,
     InstitutionType,
+    PlatformDiscoverySource,
+    PlatformSettings,
     Profession,
     ProfessionCategory,
+    ReferralRecord,
     ShopActivity,
     ShopProfile,
     Specialization,
+    SubscriptionPlan,
     User,
+    UserSubscription,
     WorkerProfile,
 )
 
@@ -89,6 +94,40 @@ def home(request):
             }
         cache.set("home_stats", stats, 3600) # كاش لمدة ساعة كاملة
     return render(request, "home.html", {"stats": stats})
+
+
+# ---------- معالجة الإحالة وقنوات الانتشار ----------
+def _process_referral_and_discovery(user, cd, source=None):
+    """ربط وسيلة التعرف على المنصة وتسجيل الإحالة إن وُجدت."""
+    from django.db.models import Q
+
+    if not source:
+        how_heard_val = str(cd.get("how_heard") or "").strip()
+        if how_heard_val:
+            if how_heard_val.isdigit():
+                source = PlatformDiscoverySource.objects.filter(pk=int(how_heard_val)).first()
+            if not source:
+                source = PlatformDiscoverySource.objects.filter(
+                    Q(name__iexact=how_heard_val) | Q(name__icontains=how_heard_val)
+                ).first()
+
+    if source and user.discovery_source_id != source.pk:
+        user.discovery_source = source
+        user.save(update_fields=["discovery_source"])
+
+    ref_phone = str(cd.get("referrer_phone") or "").strip()
+    ref_name = str(cd.get("referrer_name") or "").strip()
+    if ref_phone:
+        digits = re.sub(r"\D", "", ref_phone)
+        user_phone_digits = re.sub(r"\D", "", str(user.phone or user.username or ""))
+        if len(digits) >= 6 and digits != user_phone_digits:
+            ReferralRecord.objects.get_or_create(
+                referred_user=user,
+                defaults={
+                    "referrer_phone": digits,
+                    "referrer_name": ref_name,
+                },
+            )
 
 
 # ---------- التسجيل ----------
@@ -140,6 +179,18 @@ def _register_worker(request, worker_type_fixed):
                     # الدخول عبر رمز التحقق المرسل للجوال — لا كلمة مرور
                     user.set_unusable_password()
                     user.is_active = False # يُفعَّل بعد التحقق من الرمز
+                    how_heard_raw = str(cd.get("how_heard") or "").strip()
+                    disc_source = None
+                    if how_heard_raw.isdigit():
+                        disc_source = PlatformDiscoverySource.objects.filter(pk=int(how_heard_raw)).first()
+                    if not disc_source and how_heard_raw:
+                        from django.db.models import Q
+                        disc_source = PlatformDiscoverySource.objects.filter(
+                            Q(name__iexact=how_heard_raw) | Q(name__icontains=how_heard_raw)
+                        ).first()
+
+                    if disc_source:
+                        user.discovery_source = disc_source
                     user.save()
                     profile_kwargs = dict(
                         user=user,
@@ -149,7 +200,8 @@ def _register_worker(request, worker_type_fixed):
                         national_id=cd["national_id"],
                         id_image=cd["id_image"],
                         profile_picture=cd.get("profile_picture"),
-                        how_heard=cd["how_heard"],
+                        how_heard=disc_source.name[:50] if disc_source else how_heard_raw[:50],
+                        discovery_source=disc_source,
                         district=cd.get("district", ""),
                         age=cd.get("age") or None,
                         notes=cd.get("notes", ""),
@@ -173,11 +225,14 @@ def _register_worker(request, worker_type_fixed):
                             university=cd.get("university", ""),
                             is_studying=is_studying,
                             graduation_year=None if is_studying else cd.get("graduation_year"),
-                        cv_file=cd.get("cv_file"),
-                    )
+                            cv_file=cd.get("cv_file"),
+                        )
                     _profile = WorkerProfile.objects.create(**profile_kwargs)
+                    _process_referral_and_discovery(user, cd, source=disc_source)
                     # تطبيق الفترة التجريبية حسب فئة الحساب (مهني / أكاديمي) من إعدادات الإدارة
                     user.start_free_trial(worker_type)
+                    # منح الباقة الافتراضية التي يحددها الأدمن لهذه الفئة (إن وُجدت)
+                    user.apply_default_plan(worker_type)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
@@ -457,6 +512,8 @@ def register_shop(request):
                         commercial_reg_no=cd.get("commercial_reg_no", ""),
                     )
                     user.start_free_trial()
+                    user.apply_default_plan()
+                    _process_referral_and_discovery(user, cd)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_shop.html", {"form": form})
@@ -518,6 +575,8 @@ def register_institution(request):
                         institution_image=cd.get("institution_image"),
                     )
                     user.start_free_trial()
+                    user.apply_default_plan()
+                    _process_referral_and_discovery(user, cd)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_institution.html", {"form": form})
@@ -733,6 +792,171 @@ def academic_onboarding_skills(request):
     )
 
 
+
+@login_required
+@login_required
+def pending_applicants(request):
+    """
+    شاشة إدارة وفرز المتقدمين للتوثيق والاعتماد:
+    مهنيين، أكاديميين، محلات تجارية، ومؤسسات تعليمية،
+    مع استعراض كامل البيانات المرسلة وأزرار القبول والرفض.
+    """
+    from django.db.models import Q
+    from .models import User
+
+    t = request.GET.get("type", "all").strip().lower()
+    if t not in ("professional", "academic", "shop", "institution"):
+        t = "all"
+
+    status_filter = request.GET.get("status", "pending").strip().lower()
+    if status_filter not in ("pending", "verified", "rejected"):
+        status_filter = "all" if status_filter == "all" else "pending"
+
+    q_search = request.GET.get("q", "").strip()
+
+    # القاعدة الأساسية للمستخدمين العاديين (استبعاد حسابات الإدارة)
+    base_all = User.objects.exclude(is_staff=True, is_superuser=True)
+
+    # فلترة الحالة
+    if status_filter == "pending":
+        scoped = base_all.filter(verification_status=User.VerificationStatus.PENDING)
+    elif status_filter == "verified":
+        scoped = base_all.filter(verification_status=User.VerificationStatus.VERIFIED)
+    elif status_filter == "rejected":
+        scoped = base_all.filter(verification_status=User.VerificationStatus.REJECTED)
+    else:
+        scoped = base_all
+
+    # إحصائيات الحالة الشاملة
+    status_counts = {
+        "pending": base_all.filter(verification_status=User.VerificationStatus.PENDING).count(),
+        "verified": base_all.filter(verification_status=User.VerificationStatus.VERIFIED).count(),
+        "rejected": base_all.filter(verification_status=User.VerificationStatus.REJECTED).count(),
+        "all": base_all.count(),
+    }
+
+    # إحصائيات الفئات حسب نطاق الحالة المحدد
+    counts = {
+        "all": scoped.count(),
+        "professional": scoped.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional").count(),
+        "academic": scoped.filter(role=User.Roles.WORKER, worker_profile__worker_type="academic").count(),
+        "shop": scoped.filter(role=User.Roles.SHOP_OWNER).count(),
+        "institution": scoped.filter(role=User.Roles.INSTITUTION).count(),
+    }
+
+    # فلترة الفئة المحددة
+    qs = scoped
+    if t == "professional":
+        qs = qs.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional")
+    elif t == "academic":
+        qs = qs.filter(role=User.Roles.WORKER, worker_profile__worker_type="academic")
+    elif t == "shop":
+        qs = qs.filter(role=User.Roles.SHOP_OWNER)
+    elif t == "institution":
+        qs = qs.filter(role=User.Roles.INSTITUTION)
+
+    # البحث بالاسم أو الهاتف أو المدينة أو المهنة أو النشاط
+    if q_search:
+        qs = qs.filter(
+            Q(username__icontains=q_search)
+            | Q(full_name__icontains=q_search)
+            | Q(phone__icontains=q_search)
+            | Q(whatsapp__icontains=q_search)
+            | Q(city__icontains=q_search)
+            | Q(worker_profile__profession__name__icontains=q_search)
+            | Q(worker_profile__spec_main__name__icontains=q_search)
+            | Q(shop_profile__shop_name__icontains=q_search)
+            | Q(shop_profile__activity__name__icontains=q_search)
+            | Q(institution_profile__institution_name__icontains=q_search)
+            | Q(institution_profile__institution_type__name__icontains=q_search)
+        )
+
+    users = qs.select_related(
+        "worker_profile",
+        "worker_profile__profession",
+        "worker_profile__profession_2",
+        "worker_profile__profession_3",
+        "worker_profile__spec_main",
+        "worker_profile__spec_main__college",
+        "worker_profile__spec_second",
+        "shop_profile",
+        "shop_profile__activity",
+        "institution_profile",
+        "institution_profile__institution_type",
+    ).prefetch_related("worker_profile__skills").order_by("-date_joined")
+
+    return render(
+        request,
+        "accounts/pending_applicants.html",
+        {
+            "users": users,
+            "type": t,
+            "status": status_filter,
+            "q": q_search,
+            "counts": counts,
+            "status_counts": status_counts,
+        },
+    )
+
+
+@login_required
+def review_applicant(request, pk):
+    """
+    اعتماد أو رفض/إرجاع المتقدم مع إمكانية التحديث المباشر عبر AJAX.
+    """
+    from django.http import JsonResponse
+    user = get_object_or_404(User, pk=pk)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action in ("approve", "accept"):
+            user.verification_status = User.VerificationStatus.VERIFIED
+            user.verification_rejection_reason = ""
+            user.verification_issue_field = ""
+            user.verified_at = timezone.now()
+            user.save(update_fields=[
+                "verification_status",
+                "verification_rejection_reason",
+                "verification_issue_field",
+                "verified_at",
+            ])
+            msg = f"تم اعتماد وتوثيق حساب {user.display_name} بنجاح."
+            status_val = "verified"
+            status_label = "موثّق ومعتمد"
+        elif action == "reject":
+            reason = request.POST.get("reason", "").strip() or request.POST.get("rejection_reason", "").strip()
+            issue = request.POST.get("issue", "").strip() or request.POST.get("issue_field", "").strip()
+            user.verification_status = User.VerificationStatus.REJECTED
+            user.verification_rejection_reason = reason
+            user.verification_issue_field = issue
+            user.save(update_fields=[
+                "verification_status",
+                "verification_rejection_reason",
+                "verification_issue_field",
+            ])
+            msg = f"تم إرجاع حساب {user.display_name} لتصحيح البيانات."
+            status_val = "rejected"
+            status_label = "يحتاج تصحيح بيانات"
+        else:
+            msg = "إجراء غير معروف."
+            status_val = user.verification_status
+            status_label = user.get_verification_status_display()
+
+        if request.headers.get("x-requested-with") == "XMLHttpRequest" or request.GET.get("format") == "json":
+            return JsonResponse({
+                "success": True,
+                "status": status_val,
+                "status_label": status_label,
+                "message": msg,
+            })
+
+        messages.success(request, msg)
+
+    referer = request.META.get("HTTP_REFERER")
+    if referer and "pending-applicants" in referer:
+        return redirect(referer)
+    return redirect("accounts:pending_applicants")
+
 def help_page(request):
     texts = HelpText.objects.filter(is_active=True)
     return render(request, "accounts/help.html", {"texts": texts})
@@ -767,6 +991,11 @@ def dashboard(request):
 
         profile = getattr(request.user, "worker_profile", None)
         badge = request.user.get_subscription_badge()
+        has_new_skills = False
+        if profile and getattr(profile, "worker_type", None) == "academic":
+            from accounts.models import Skill
+            selected = set(profile.skills.values_list("pk", flat=True))
+            has_new_skills = Skill.objects.filter(is_active=True).exclude(pk__in=selected).exists()
         annotated_activities = get_activities_for_worker(request.user)
         matched_activities = [a for a in annotated_activities if a["is_matched"]][:6]
         annotated_jobs = get_jobs_for_worker(request.user)
@@ -789,8 +1018,9 @@ def dashboard(request):
                 "seek_total": request.user.direct_job_requests.count(),
                 "my_apps": my_apps,
                 "apps_total": request.user.job_applications.count(),
-                "has_quota": request.user.has_job_quota(),
+                "has_quota": request.user.has_job_application_quota(),
                 "subscription_info": request.user.get_subscription_details(),
+                "has_new_skills": has_new_skills,
             },
         )
     elif request.user.role == User.Roles.INSTITUTION:
@@ -1261,6 +1491,23 @@ def fix_verification(request):
     )
 
 
+@login_required
+def subscription_counters(request):
+    """واجهة JSON لعدادات الباقة الحية — تُستخدم للتحديث اللحظي بدون إعادة تحميل."""
+    from django.http import JsonResponse
+
+    info = request.user.get_subscription_details()
+    return JsonResponse({
+        "ok": True,
+        "state": info.get("state"),
+        "account_type": info.get("account_type"),
+        "plan_name": info.get("plan_name"),
+        "remaining_days": info.get("remaining_days"),
+        "is_active": info.get("is_active"),
+        "counters": request.user.get_live_counters(info=info),
+    })
+
+
 @staff_member_required
 def admin_dashboard(request):
     import uuid
@@ -1402,3 +1649,316 @@ def rate_user(request, username):
     else:
         form = RatingForm()
     return render(request, "accounts/rate_user.html", {"form": form, "target": target})
+
+
+# ==============================================================================
+#                 إحصائيات انتشار المنصة (كيف تعرفت على المنصة)
+# ==============================================================================
+@staff_member_required
+def discovery_stats_view(request):
+    """
+    شاشة إحصائيات انتشار المنصة:
+    عرض أعداد ونسب المستخدمين المسجلين حسب كل وسيلة تعرف على المنصة مع تفاصيل ورسوم بيانية.
+    """
+    from django.db.models import Q
+    from datetime import timedelta
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add_source":
+            name = (request.POST.get("name") or "").strip()
+            icon = (request.POST.get("icon") or "🌐").strip()
+            order = int(request.POST.get("order") or 0)
+            if not name:
+                messages.error(request, "يرجى إدخال اسم الوسيلة.")
+            elif PlatformDiscoverySource.objects.filter(name__iexact=name).exists():
+                messages.error(request, f"الوسيلة «{name}» موجودة بالفعل.")
+            else:
+                PlatformDiscoverySource.objects.create(name=name, icon=icon, order=order, is_active=True)
+                messages.success(request, f"تمت إضافة الوسيلة «{name}» بنجاح.")
+            return redirect("accounts:admin_discovery_stats")
+        elif action == "toggle_source":
+            source_id = request.POST.get("source_id")
+            source = get_object_or_404(PlatformDiscoverySource, pk=source_id)
+            source.is_active = not source.is_active
+            source.save(update_fields=["is_active"])
+            status_text = "تفعيل" if source.is_active else "تعطيل"
+            messages.success(request, f"تم {status_text} الوسيلة «{source.name}» بنجاح.")
+            return redirect("accounts:admin_discovery_stats")
+        elif action == "delete_source":
+            source_id = request.POST.get("source_id")
+            source = get_object_or_404(PlatformDiscoverySource, pk=source_id)
+            source_name = source.name
+            source.delete()
+            messages.success(request, f"تم حذف الوسيلة «{source_name}» بنجاح.")
+            return redirect("accounts:admin_discovery_stats")
+
+    # Filters
+    period = request.GET.get("period", "all")
+    role_filter = request.GET.get("role", "all")
+    now = timezone.now()
+
+    users_qs = User.objects.all()
+
+    if period == "today":
+        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        users_qs = users_qs.filter(date_joined__gte=start_of_day)
+    elif period == "week":
+        users_qs = users_qs.filter(date_joined__gte=now - timedelta(days=7))
+    elif period == "month":
+        users_qs = users_qs.filter(date_joined__gte=now - timedelta(days=30))
+
+    if role_filter in (User.Roles.WORKER, User.Roles.SHOP_OWNER, User.Roles.INSTITUTION):
+        users_qs = users_qs.filter(role=role_filter)
+
+    total_filtered_users = users_qs.count()
+
+    sources = list(PlatformDiscoverySource.objects.all().order_by("order", "id"))
+    sources_stats = []
+    total_with_source = 0
+
+    for s in sources:
+        s_users = users_qs.filter(discovery_source=s)
+        cnt = s_users.count()
+        total_with_source += cnt
+        workers_cnt = s_users.filter(role=User.Roles.WORKER).count()
+        shops_cnt = s_users.filter(role=User.Roles.SHOP_OWNER).count()
+        insts_cnt = s_users.filter(role=User.Roles.INSTITUTION).count()
+        pct = round((cnt / total_filtered_users * 100), 1) if total_filtered_users > 0 else 0
+        sources_stats.append({
+            "source": s,
+            "count": cnt,
+            "percentage": pct,
+            "workers_count": workers_cnt,
+            "shops_count": shops_cnt,
+            "institutions_count": insts_cnt,
+        })
+
+    # Users without a registered discovery source
+    unspecified_count = users_qs.filter(discovery_source__isnull=True).count()
+    unspecified_pct = round((unspecified_count / total_filtered_users * 100), 1) if total_filtered_users > 0 else 0
+
+    sources_stats.sort(key=lambda x: x["count"], reverse=True)
+
+    recent_users = users_qs.select_related(
+        "discovery_source", "worker_profile", "shop_profile", "institution_profile"
+    ).order_by("-date_joined")[:30]
+
+    context = {
+        "total_users": total_filtered_users,
+        "total_with_source": total_with_source,
+        "unspecified_count": unspecified_count,
+        "unspecified_pct": unspecified_pct,
+        "sources_stats": sources_stats,
+        "sources": sources,
+        "period": period,
+        "role_filter": role_filter,
+        "recent_users": recent_users,
+    }
+    return render(request, "admin/discovery_stats.html", context)
+
+
+# ==============================================================================
+#                 نظام النشر والإحالات والمكافآت (Referral Program)
+# ==============================================================================
+@staff_member_required
+def referrals_dashboard_view(request):
+    """
+    شاشة إدارة نظام النشر والإحالات:
+    - فرز التسجيلات حسب رقم هاتف الناشر
+    - إظهار العداد لكل شخص
+    - إمكانية تهيئة العداد (تصفيره) بعد منحه الجائزة / باقة الاشتراك
+    - إمكانية الحذف لسجل فردي أو للناشر بالكامل
+    """
+    from django.db.models import Q
+    from collections import defaultdict
+    from datetime import timedelta
+
+    settings = PlatformSettings.get_settings()
+    target_count = settings.referral_reward_target or 5
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "update_target":
+            try:
+                new_target = int(request.POST.get("target_count") or 5)
+                if new_target > 0:
+                    settings.referral_reward_target = new_target
+                    settings.save(update_fields=["referral_reward_target"])
+                    target_count = new_target
+                    messages.success(request, f"تم تحديث العدد المطلوب للحصول على باقة الاشتراك إلى {new_target} تسجيلات.")
+            except ValueError:
+                messages.error(request, "يرجى إدخال رقم صحيح.")
+            return redirect("accounts:admin_referrals")
+
+        elif action == "reset_counter":
+            # تهيئة العداد بعد منحه الجائزة
+            referrer_phone = (request.POST.get("referrer_phone") or "").strip()
+            reward_notes = (request.POST.get("reward_notes") or "").strip()
+            plan_id = request.POST.get("plan_id")
+
+            if not referrer_phone:
+                messages.error(request, "رقم هاتف الناشر غير محدد.")
+                return redirect("accounts:admin_referrals")
+
+            active_records = ReferralRecord.objects.filter(
+                referrer_phone=referrer_phone, is_counter_reset=False
+            )
+            count = active_records.count()
+            now = timezone.now()
+
+            with transaction.atomic():
+                active_records.update(
+                    is_counter_reset=True,
+                    reward_granted=True,
+                    reward_granted_at=now,
+                    reward_notes=reward_notes or "تم تسليم الجائزة وتصفير العداد",
+                )
+
+                granted_sub_msg = ""
+                if plan_id:
+                    plan = SubscriptionPlan.objects.filter(pk=plan_id).first()
+                    digits = re.sub(r"\D", "", referrer_phone)
+                    referrer_user = User.objects.filter(
+                        Q(username=digits) | Q(phone__endswith=digits[-9:] if len(digits) >= 9 else digits)
+                    ).first()
+                    if plan and referrer_user:
+                        end_date = now + timedelta(days=plan.duration_days)
+                        UserSubscription.objects.create(
+                            user=referrer_user,
+                            plan=plan,
+                            start_date=now,
+                            end_date=end_date,
+                            status=UserSubscription.Status.ACTIVE,
+                            is_paid=True,
+                            notes=f"مكافأة نظام النشر (دعوة {count} مستخدمين)",
+                        )
+                        referrer_user.is_subscribed = True
+                        referrer_user.subscription_expires_at = end_date
+                        referrer_user.save(update_fields=["is_subscribed", "subscription_expires_at"])
+                        granted_sub_msg = f" وتم تفعيل باقة «{plan.name}» لحسابه بنجاح!"
+
+            messages.success(
+                request,
+                f"تمت تهيئة العداد بنجاح للناشر ({referrer_phone}) بعد توثيق {count} تسجيلات{granted_sub_msg}."
+            )
+            return redirect("accounts:admin_referrals")
+
+        elif action == "delete_referrer":
+            referrer_phone = (request.POST.get("referrer_phone") or "").strip()
+            if referrer_phone:
+                deleted_cnt, _ = ReferralRecord.objects.filter(referrer_phone=referrer_phone).delete()
+                messages.success(request, f"تم حذف جميع سجلات الناشر ({referrer_phone}) وعددهم {deleted_cnt} سجل.")
+            return redirect("accounts:admin_referrals")
+
+        elif action == "delete_record":
+            record_id = request.POST.get("record_id")
+            rec = get_object_or_404(ReferralRecord, pk=record_id)
+            ref_phone = rec.referrer_phone
+            rec.delete()
+            messages.success(request, "تم حذف سجل الإحالة بنجاح.")
+            return redirect("accounts:admin_referrals")
+
+    q = (request.GET.get("q") or "").strip()
+    status_filter = request.GET.get("status", "all")
+
+    all_records = ReferralRecord.objects.select_related(
+        "referred_user",
+        "referred_user__worker_profile",
+        "referred_user__shop_profile",
+        "referred_user__institution_profile",
+    ).order_by("-created_at")
+
+    if q:
+        all_records = all_records.filter(
+            Q(referrer_phone__icontains=q) |
+            Q(referrer_name__icontains=q) |
+            Q(referred_user__full_name__icontains=q) |
+            Q(referred_user__phone__icontains=q)
+        )
+
+    grouped = defaultdict(lambda: {
+        "phone": "",
+        "name": "",
+        "active_count": 0,
+        "rewarded_count": 0,
+        "total_count": 0,
+        "last_registered_at": None,
+        "records": [],
+    })
+
+    for rec in all_records:
+        phone = rec.referrer_phone
+        data = grouped[phone]
+        data["phone"] = phone
+        if rec.referrer_name and not data["name"]:
+            data["name"] = rec.referrer_name
+        data["total_count"] += 1
+        if not rec.is_counter_reset:
+            data["active_count"] += 1
+        else:
+            data["rewarded_count"] += 1
+        if not data["last_registered_at"] or rec.created_at > data["last_registered_at"]:
+            data["last_registered_at"] = rec.created_at
+        data["records"].append(rec)
+
+    referrers_list = []
+    total_unique_referrers = len(grouped)
+    total_referred_users = sum(g["total_count"] for g in grouped.values())
+    qualified_count = 0
+    total_rewards_given = 0
+
+    for phone, g in grouped.items():
+        digits = re.sub(r"\D", "", phone)
+        user_match = None
+        if digits:
+            user_match = User.objects.filter(
+                Q(username=digits) | Q(phone__endswith=digits[-9:] if len(digits) >= 9 else digits)
+            ).first()
+
+        target_reached = g["active_count"] >= target_count
+        if target_reached:
+            qualified_count += 1
+        total_rewards_given += g["rewarded_count"]
+
+        pct = min(100, int((g["active_count"] / target_count) * 100)) if target_count > 0 else 100
+
+        item = {
+            "phone": phone,
+            "name": g["name"] or (user_match.display_name if user_match else "بدون اسم"),
+            "active_count": g["active_count"],
+            "rewarded_count": g["rewarded_count"],
+            "total_count": g["total_count"],
+            "last_registered_at": g["last_registered_at"],
+            "target_reached": target_reached,
+            "progress_pct": pct,
+            "user_match": user_match,
+            "records": g["records"],
+        }
+
+        if status_filter == "target_reached" and not target_reached:
+            continue
+        if status_filter == "active" and (g["active_count"] == 0 or target_reached):
+            continue
+        if status_filter == "rewarded" and g["rewarded_count"] == 0:
+            continue
+
+        referrers_list.append(item)
+
+    referrers_list.sort(key=lambda x: (x["target_reached"], x["active_count"], x["total_count"]), reverse=True)
+    available_plans = SubscriptionPlan.objects.all().order_by("price")
+
+    context = {
+        "referrers": referrers_list,
+        "total_unique_referrers": total_unique_referrers,
+        "total_referred_users": total_referred_users,
+        "qualified_count": qualified_count,
+        "total_rewards_given": total_rewards_given,
+        "target_count": target_count,
+        "q": q,
+        "status_filter": status_filter,
+        "available_plans": available_plans,
+    }
+    return render(request, "admin/referrals_dashboard.html", context)
+

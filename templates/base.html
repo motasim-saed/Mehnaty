@@ -25,7 +25,7 @@
   <script src="{% static 'js/htmx.min.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
-<body{% if not debug %} hx-boost="true"{% endif %} hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body{% if not debug %} hx-boost="true"{% endif %} hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' data-live-status-url="{% url 'jobs:live_job_status' %}">
   <div class="htmx-indicator-bar" id="htmx-indicator"></div>
 
   {# الهيدر العلوي #}
@@ -159,6 +159,10 @@
 
   <script src="{% static 'js/base.js' %}?v=7.7" defer></script>
   <script src="{% static 'js/toast.js' %}?v=7.5" defer></script>
+  {% if user.is_authenticated %}
+  <script src="{% static 'js/live_counters.js' %}?v=1.0" defer></script>
+  <script src="{% static 'js/live_status.js' %}?v=1.0" defer></script>
+  {% endif %}
   {% block extra_js %}{% endblock %}
 
 </body>

@@ -114,10 +114,10 @@
 }
 </style>
 <div class="wdash">
-  {% if user.is_worker and user.worker_profile.worker_type == 'academic' and not user.worker_profile.skills.all %}
+  {% if user.is_worker and user.worker_profile.worker_type == 'academic' and has_new_skills %}
   <div class="wdash-upgrade-banner">
     <div class="wdash-upgrade-text"><strong>أكمل بياناتك</strong><span>أضف المهن والمهارات لتوثيق حسابك ووصولك للوظائف.</span></div>
-    <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding' %}">أكمل الآن</a>
+    <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding_skills' %}">أكمل المهارات الآن</a>
   </div>
   {% endif %}
 

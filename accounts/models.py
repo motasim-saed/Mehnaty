@@ -24,8 +24,13 @@ class PlatformSettings(models.Model):
     )
     default_free_job_requests = models.PositiveIntegerField(
         default=1,
-        verbose_name="عدد طلبات الوظائف المجانية للعمال/المتعلمين الجدد",
-        help_text="كم طلب وظيفة مجاني متاح للمستخدم الجديد (الطلب الأول مجاني = 1).",
+        verbose_name="عدد الوظائف المجانية لفتح/التقديم للعمال/المتعلمين الجدد",
+        help_text="كم وظيفة متاحة يمكن للعامل الجديد فتحها والتقديم عليها مجاناً.",
+    )
+    default_free_seek_requests = models.PositiveIntegerField(
+        default=1,
+        verbose_name="عدد طلبات التوظيف المباشرة المجانية للعمال/المتعلمين الجدد",
+        help_text="كم طلب توظيف مباشر مجاني يمكن للعامل الجديد إنشاؤه.",
     )
     default_free_job_posts = models.PositiveIntegerField(
         default=3,
@@ -48,6 +53,49 @@ class PlatformSettings(models.Model):
         default=5,
         verbose_name="الحد الأقصى الافتراضي لطلبات التقديم على الوظيفة",
         help_text="العدد الافتراضي للمتقدمين قبل إغلاق/تعليق التقديم على الوظيفة تلقائياً (0 = غير محدود).",
+    )
+    referral_reward_target = models.PositiveIntegerField(
+        default=5,
+        verbose_name="عدد التسجيلات المطلوبة للحصول على باقة اشتراك (نظام النشر)",
+        help_text="كم مستخدم يجب أن يسجل برقم الناشر ليكون مؤهلاً للحصول على باقة اشتراك مجانية.",
+    )
+
+    # ---------- الباقة الافتراضية عند إنشاء الحساب (يحددها الأدمن لكل فئة) ----------
+    default_plan_professional = models.ForeignKey(
+        "SubscriptionPlan",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="الباقة الافتراضية للمهنيين والحرفيين",
+        help_text="تُمنح تلقائياً لكل حساب مهني جديد عند التسجيل (عدد الوظائف المتاحة يحدده الأدمن في الباقة).",
+    )
+    default_plan_academic = models.ForeignKey(
+        "SubscriptionPlan",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="الباقة الافتراضية للأكاديميين والمتعلمين",
+        help_text="تُمنح تلقائياً لكل حساب أكاديمي جديد عند التسجيل (عدد الوظائف المتاحة يحدده الأدمن في الباقة).",
+    )
+    default_plan_shop = models.ForeignKey(
+        "SubscriptionPlan",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="الباقة الافتراضية لأصحاب المحلات",
+        help_text="تُمنح تلقائياً لكل محل جديد عند التسجيل (عدد الوظائف وفتح الكوادر يحدده الأدمن في الباقة).",
+    )
+    default_plan_institution = models.ForeignKey(
+        "SubscriptionPlan",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="الباقة الافتراضية للمؤسسات التعليمية",
+        help_text="تُمنح تلقائياً لكل مؤسسة جديدة عند التسجيل (عدد الوظائف وفتح الكوادر يحدده الأدمن في الباقة).",
     )
 
     # ---------- الفترة التجريبية لكل فئة على حدة ----------
@@ -73,12 +121,22 @@ class PlatformSettings(models.Model):
     )
     trial_job_requests_professional = models.PositiveIntegerField(
         null=True, blank=True,
-        verbose_name="طلبات الوظائف المجانية للمهني الجديد",
+        verbose_name="الوظائف المجانية لفتح/التقديم للمهني الجديد",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
+    )
+    trial_seek_requests_professional = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="طلبات التوظيف المباشرة المجانية للمهني الجديد",
         help_text="اتركه فارغاً لاستخدام القيمة العامة.",
     )
     trial_job_requests_academic = models.PositiveIntegerField(
         null=True, blank=True,
-        verbose_name="طلبات الوظائف المجانية للأكاديمي الجديد",
+        verbose_name="الوظائف المجانية لفتح/التقديم للأكاديمي الجديد",
+        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
+    )
+    trial_seek_requests_academic = models.PositiveIntegerField(
+        null=True, blank=True,
+        verbose_name="طلبات التوظيف المباشرة المجانية للأكاديمي الجديد",
         help_text="اتركه فارغاً لاستخدام القيمة العامة.",
     )
     trial_job_posts_shop = models.PositiveIntegerField(
@@ -164,6 +222,9 @@ class PlatformSettings(models.Model):
                     "job_requests": self._resolve_override(
                         self.trial_job_requests_academic, self.default_free_job_requests
                     ),
+                    "seek_requests": self._resolve_override(
+                        self.trial_seek_requests_academic, self.default_free_seek_requests
+                    ),
                     "job_posts": 0,
                     "unlocks": 0,
                 }
@@ -172,6 +233,9 @@ class PlatformSettings(models.Model):
                 "job_requests": self._resolve_override(
                     self.trial_job_requests_professional, self.default_free_job_requests
                 ),
+                "seek_requests": self._resolve_override(
+                    self.trial_seek_requests_professional, self.default_free_seek_requests
+                ),
                 "job_posts": 0,
                 "unlocks": 0,
             }
@@ -179,6 +243,7 @@ class PlatformSettings(models.Model):
             return {
                 "days": self._resolve_override(self.trial_days_institution, self.default_free_days),
                 "job_requests": 0,
+                "seek_requests": 0,
                 "job_posts": self._resolve_override(
                     self.trial_job_posts_institution, self.default_free_job_posts
                 ),
@@ -189,11 +254,22 @@ class PlatformSettings(models.Model):
         return {
             "days": self._resolve_override(self.trial_days_shop, self.default_free_days),
             "job_requests": 0,
+            "seek_requests": 0,
             "job_posts": self._resolve_override(self.trial_job_posts_shop, self.default_free_job_posts),
             "unlocks": self._resolve_override(
                 self.trial_applicant_unlocks_shop, self.default_free_applicant_unlocks
             ),
         }
+
+    def resolve_default_plan(self, role, worker_type=None):
+        """إرجاع الباقة الافتراضية المناسبة لفئة الحساب التي يحددها الأدمن."""
+        if role == "worker":
+            if worker_type == "academic":
+                return self.default_plan_academic
+            return self.default_plan_professional
+        if role == "institution":
+            return self.default_plan_institution
+        return self.default_plan_shop
 
     @property
     def clean_whatsapp_number(self):
@@ -237,8 +313,13 @@ class SubscriptionPlan(models.Model):
 
     job_requests_limit = models.PositiveIntegerField(
         default=10,
-        verbose_name="حد طلبات الوظائف المتاحة (0 = غير محدود)",
-        help_text="كم طلب وظيفة مسموح للعامل تقديمه خلال فترة الباقة (خاص بالكوادر).",
+        verbose_name="حد فتح/التقديم على الوظائف المتاحة (0 = غير محدود)",
+        help_text="كم وظيفة متاحة يستطيع العامل فتحها والتقديم عليها خلال فترة الباقة (خاص بالكوادر).",
+    )
+    direct_seek_limit = models.PositiveIntegerField(
+        default=10,
+        verbose_name="حد إنشاء طلبات التوظيف المباشرة (0 = غير محدود)",
+        help_text="كم طلب توظيف مباشر يستطيع العامل إنشاؤه خلال فترة الباقة (خاص بالكوادر).",
     )
     job_posts_limit = models.PositiveIntegerField(
         default=5,
@@ -289,15 +370,16 @@ class SubscriptionPlan(models.Model):
             return []
         return [f.strip() for f in self.features.splitlines() if f.strip()]
 
-    def matches_user(self, user):
+    def matches_user(self, user, worker_type=None):
         """هل هذه الباقة تصلح لهذا المستخدم حسب دوره وفئته الدقيقة؟"""
         if self.target_role == self.TargetRole.ALL:
             return True
         if user.is_worker():
             if self.target_role == self.TargetRole.WORKER:
                 return True
-            profile = getattr(user, "worker_profile", None)
-            worker_type = getattr(profile, "worker_type", None)
+            if worker_type is None:
+                profile = getattr(user, "worker_profile", None)
+                worker_type = getattr(profile, "worker_type", None)
             if self.target_role == self.TargetRole.PROFESSIONAL:
                 return worker_type == "professional"
             if self.target_role == self.TargetRole.ACADEMIC:
@@ -346,7 +428,8 @@ class UserSubscription(models.Model):
     end_date = models.DateTimeField(verbose_name="تاريخ انتهاء الاشتراك")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE, verbose_name="حالة الاشتراك")
 
-    job_requests_used = models.PositiveIntegerField(default=0, verbose_name="الطلبات المستهلكة")
+    job_requests_used = models.PositiveIntegerField(default=0, verbose_name="الوظائف المفتوحة/المتقدمة عليها المستهلكة")
+    direct_seek_used = models.PositiveIntegerField(default=0, verbose_name="طلبات التوظيف المباشرة المستهلكة")
     job_posts_used = models.PositiveIntegerField(default=0, verbose_name="الوظائف المنشورة المستهلكة")
     applicant_unlocks_used = models.PositiveIntegerField(default=0, verbose_name="أرقام المتقدمين المفتوحة")
 
@@ -389,6 +472,23 @@ class UserSubscription(models.Model):
         elif not u.subscriptions.filter(status=self.Status.ACTIVE, end_date__gte=timezone.now()).exists():
             u.is_subscribed = False
             u.save(update_fields=["is_subscribed"])
+
+
+class PlatformDiscoverySource(models.Model):
+    """جدول وسائل التعرف على المنصة (قنوات الانتشار) — يديرها الأدمن وتظهر في صفحة إنشاء الحساب."""
+    name = models.CharField(max_length=120, unique=True, verbose_name="اسم الوسيلة / القناة")
+    icon = models.CharField(max_length=50, blank=True, default="🌐", verbose_name="الأيقونة أو الرمز")
+    order = models.PositiveIntegerField(default=0, verbose_name="ترتيب الظهور")
+    is_active = models.BooleanField(default=True, verbose_name="مفعّلة")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإضافة")
+
+    class Meta:
+        verbose_name = "وسيلة التعرف على المنصة"
+        verbose_name_plural = "وسائل التعرف على المنصة (الانتشار)"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return f"{self.icon} {self.name}".strip()
 
 
 class User(AbstractUser):
@@ -443,8 +543,13 @@ class User(AbstractUser):
     # نظام الرصيد وفترات التجربة المجانية والاشتراكات
     free_jobs_quota = models.PositiveIntegerField(
         default=1,
-        verbose_name="رصيد طلبات الوظائف المجانية المتبقية",
-        help_text="الطلب الأول مجاني دائماً، والطلبات الإضافية بعد نفاد الرصيد تتطلب اشتراكاً.",
+        verbose_name="رصيد الوظائف المجانية المتبقية لفتح/التقديم",
+        help_text="عدد الوظائف المتاحة التي يمكن فتحها والتقديم عليها مجاناً خلال الفترة التجريبية.",
+    )
+    free_seek_quota = models.PositiveIntegerField(
+        default=1,
+        verbose_name="رصيد طلبات التوظيف المباشرة المجانية المتبقية",
+        help_text="عدد طلبات التوظيف المباشرة المجانية المتاحة خلال الفترة التجريبية.",
     )
     free_posts_quota = models.PositiveIntegerField(
         default=3,
@@ -469,6 +574,14 @@ class User(AbstractUser):
         blank=True,
         verbose_name="تاريخ انتهاء الاشتراك",
     )
+    discovery_source = models.ForeignKey(
+        PlatformDiscoverySource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="users",
+        verbose_name="كيف تعرفت على المنصة؟",
+    )
 
     def is_worker(self):
         return self.role == self.Roles.WORKER
@@ -490,6 +603,7 @@ class User(AbstractUser):
             self.free_posts_quota = 0
         elif self.role in (self.Roles.SHOP_OWNER, self.Roles.INSTITUTION):
             self.free_jobs_quota = 0
+            self.free_seek_quota = 0
 
     def save(self, *args, **kwargs):
         # فصل وتصفير الأرصدة غير الخاصة بالفئة قبل الحفظ
@@ -504,6 +618,10 @@ class User(AbstractUser):
                 self.free_jobs_quota = 0
                 if update_fields is not None and "free_jobs_quota" not in update_fields:
                     kwargs["update_fields"] = list(update_fields) + ["free_jobs_quota"]
+            if self.free_seek_quota != 0:
+                self.free_seek_quota = 0
+                if update_fields is not None and "free_seek_quota" not in update_fields:
+                    kwargs["update_fields"] = list(update_fields) + ["free_seek_quota"]
         super().save(*args, **kwargs)
 
     def is_verified(self):
@@ -585,9 +703,11 @@ class User(AbstractUser):
 
         if self.is_worker():
             self.free_jobs_quota = trial["job_requests"]
+            self.free_seek_quota = trial["seek_requests"]
             self.free_posts_quota = 0
         else:
             self.free_jobs_quota = 0
+            self.free_seek_quota = 0
             self.free_posts_quota = trial["job_posts"]
             self.free_unlocks_quota = trial["unlocks"]
 
@@ -596,12 +716,120 @@ class User(AbstractUser):
             timezone.now() + timedelta(days=days) if days > 0 else None
         )
         self.save(update_fields=[
-            "free_jobs_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at",
+            "free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota",
+            "free_trial_expires_at",
         ])
         return trial
 
-    def has_job_quota(self):
-        """فحص هل يحق للعامل طلب أو التقديم على وظيفة (وضع مجاني، اشتراك ساري، أو رصيد مجاني)."""
+    def apply_default_plan(self, worker_type=None):
+        """منح الباقة الافتراضية التي يحددها الأدمن لكل فئة عند إنشاء الحساب.
+
+        تُنشئ اشتراكاً فعلياً (UserSubscription) فتُصبح حدود الباقة — التي يضبطها
+        الأدمن — هي المرجع لعدد الوظائف المنشورة، وعدد الكوادر المفتوحة، وعدد
+        الطلبات المتاحة. تُرجع الباقة الممنوحة أو None إن لم تُضبط باقة افتراضية.
+        """
+        if self.is_superuser or self.is_staff:
+            return None
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return None
+        if worker_type is None:
+            profile = getattr(self, "worker_profile", None)
+            worker_type = getattr(profile, "worker_type", None)
+        plan = settings.resolve_default_plan(self.role, worker_type)
+        if plan is None or not plan.is_active:
+            return None
+        if not plan.matches_user(self, worker_type):
+            return None
+        # لا تُمنح الباقة إن كان لدى الحساب اشتراك ساري مسبقاً
+        if self.get_active_subscription() is not None:
+            return None
+        now = timezone.now()
+        end_date = now + timedelta(days=max(1, plan.duration_days))
+        UserSubscription.objects.create(
+            user=self,
+            plan=plan,
+            start_date=now,
+            end_date=end_date,
+            status=UserSubscription.Status.ACTIVE,
+            is_paid=plan.is_free or plan.price == 0,
+            notes="باقة افتراضية تُمنح تلقائياً عند إنشاء الحساب",
+        )
+        return plan
+
+    def get_live_counters(self, info=None):
+        """عدادات حية حسب فئة الحساب تُستخدم للتحديث اللحظي بدون إعادة تحميل.
+
+        تعيد قائمة موحدة لكل الفئات: المهني/الأكاديمي (الطلبات المتاحة)،
+        والمحل/المؤسسة (إعلانات الوظائف + ملفات الكوادر المفتوحة).
+        """
+        if info is None:
+            info = self.get_subscription_details()
+
+        def _counter(key, label, remaining, limit=0, used=0, unlimited=False):
+            return {
+                "key": key,
+                "label": label,
+                "remaining": remaining,
+                "limit": limit,
+                "used": used,
+                "unlimited": unlimited,
+            }
+
+        is_free_mode = bool(info.get("is_free_mode"))
+        sub = info.get("sub")
+        # اشتراك نشط بلا باقة محددة (مخصص) أو باقة قديمة = بلا حدود
+        plan_unlimited = bool(sub and not sub.plan) or bool(info.get("has_package") and sub is None)
+        counters = []
+
+        if self.is_worker():
+            remaining = info.get("plan_job_requests_remaining")
+            if is_free_mode or plan_unlimited or remaining == "unlimited":
+                counters.append(_counter("job_requests", "فتح/التقديم على الوظائف", None, unlimited=True))
+            elif remaining is not None:
+                limit = sub.plan.job_requests_limit if sub and sub.plan else 0
+                used = sub.job_requests_used if sub else 0
+                counters.append(_counter("job_requests", "فتح/التقديم على الوظائف", remaining, limit, used))
+            else:
+                free = info.get("free_jobs_quota", 0) or 0
+                counters.append(_counter("job_requests", "فتح/التقديم على الوظائف", free, free, 0))
+
+            seek_remaining = info.get("plan_direct_seek_remaining")
+            if is_free_mode or plan_unlimited or seek_remaining == "unlimited":
+                counters.append(_counter("direct_seek", "طلبات التوظيف المباشرة", None, unlimited=True))
+            elif seek_remaining is not None:
+                seek_limit = sub.plan.direct_seek_limit if sub and sub.plan else 0
+                seek_used = sub.direct_seek_used if sub else 0
+                counters.append(_counter("direct_seek", "طلبات التوظيف المباشرة", seek_remaining, seek_limit, seek_used))
+            else:
+                free = info.get("free_seek_quota", 0) or 0
+                counters.append(_counter("direct_seek", "طلبات التوظيف المباشرة", free, free, 0))
+            return counters
+
+        remaining = info.get("plan_job_posts_remaining")
+        if is_free_mode or plan_unlimited or remaining == "unlimited":
+            counters.append(_counter("job_posts", "إعلانات الوظائف", None, unlimited=True))
+        elif remaining is not None:
+            limit = sub.plan.job_posts_limit if sub and sub.plan else 0
+            used = sub.job_posts_used if sub else 0
+            counters.append(_counter("job_posts", "إعلانات الوظائف", remaining, limit, used))
+        else:
+            free = info.get("free_posts_quota", 0) or 0
+            counters.append(_counter("job_posts", "إعلانات الوظائف", free, free, 0))
+
+        unlock = info.get("unlock_stats") or {}
+        counters.append(_counter(
+            "unlocks",
+            "ملفات الكوادر",
+            unlock.get("remaining"),
+            unlock.get("limit", 0) or 0,
+            unlock.get("used", 0) or 0,
+            bool(is_free_mode or unlock.get("unlimited")),
+        ))
+        return counters
+
+    def has_job_application_quota(self):
+        """هل يحق للعامل فتح/التقديم على وظيفة متاحة؟"""
         if self.is_superuser or self.is_staff:
             return True
         if not self.is_worker():
@@ -616,11 +844,10 @@ class User(AbstractUser):
             return sub.job_requests_used < sub.plan.job_requests_limit
         if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
             return True
-        # الرصيد المجاني لا يُستخدم بعد انتهاء مدة التجربة
         return self.is_trial_period_active() and self.free_jobs_quota > 0
 
-    def use_job_quota(self):
-        """خصم طلب واحد من الرصيد أو تسجيله في الاشتراك."""
+    def use_job_application_quota(self):
+        """خصم وظيفة واحدة من رصيد الفتح/التقديم أو تسجيلها في الاشتراك."""
         if self.is_superuser or self.is_staff:
             return True
         if not self.is_worker():
@@ -640,6 +867,54 @@ class User(AbstractUser):
             self.save(update_fields=["free_jobs_quota"])
             return True
         return False
+
+    def has_seek_request_quota(self):
+        """هل يحق للعامل إنشاء طلب توظيف مباشر جديد؟"""
+        if self.is_superuser or self.is_staff:
+            return True
+        if not self.is_worker():
+            return False
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        sub = self.get_active_subscription()
+        if sub:
+            if not sub.plan or sub.plan.direct_seek_limit == 0:
+                return True
+            return sub.direct_seek_used < sub.plan.direct_seek_limit
+        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+            return True
+        return self.is_trial_period_active() and self.free_seek_quota > 0
+
+    def use_seek_request_quota(self):
+        """خصم طلب توظيف مباشر واحد من الرصيد أو تسجيله في الاشتراك."""
+        if self.is_superuser or self.is_staff:
+            return True
+        if not self.is_worker():
+            return False
+        settings = PlatformSettings.get_settings()
+        if settings.free_mode_enabled:
+            return True
+        sub = self.get_active_subscription()
+        if sub:
+            sub.direct_seek_used += 1
+            sub.save(update_fields=["direct_seek_used"])
+            return True
+        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+            return True
+        if self.is_trial_period_active() and self.free_seek_quota > 0:
+            self.free_seek_quota -= 1
+            self.save(update_fields=["free_seek_quota"])
+            return True
+        return False
+
+    def has_job_quota(self):
+        """توافق قديم: يقابل رصيد فتح/التقديم على الوظائف."""
+        return self.has_job_application_quota()
+
+    def use_job_quota(self):
+        """توافق قديم: يقابل خصم رصيد فتح/التقديم على الوظائف."""
+        return self.use_job_application_quota()
 
     def can_post_job(self):
         """فحص هل يحق لصاحب العمل نشر وظيفة جديدة."""
@@ -694,7 +969,7 @@ class User(AbstractUser):
         if not self.is_trial_period_active():
             return False
         if self.is_worker():
-            return self.free_jobs_quota > 0
+            return self.free_jobs_quota > 0 or self.free_seek_quota > 0
         return self.free_posts_quota > 0 or self.free_unlocks_quota > 0
 
     # ---------- فتح ملفات الأشخاص في دليل الكوادر ----------
@@ -792,8 +1067,12 @@ class User(AbstractUser):
             return {"text": f"{plan_name} ({days} يوم متبقي)", "class": "badge-pro", "is_active": True, "sub": sub}
         trial_active = self.is_trial_period_active()
         if self.is_worker():
-            if trial_active and self.free_jobs_quota > 0:
-                return {"text": f"الطلب الأول مجاني ({self.free_jobs_quota} متاح)", "class": "badge-trial", "is_active": True}
+            if trial_active and (self.free_jobs_quota > 0 or self.free_seek_quota > 0):
+                return {
+                    "text": f"فترة تجريبية ({self.free_jobs_quota} وظيفة / {self.free_seek_quota} طلب مباشر)",
+                    "class": "badge-trial",
+                    "is_active": True,
+                }
             if not trial_active:
                 return {"text": "انتهت الفترة التجريبية — اشترك الآن", "class": "badge-expired", "is_active": False}
             return {"text": "انتهت الطلبات المجانية — اشترك الآن", "class": "badge-expired", "is_active": False}
@@ -822,7 +1101,7 @@ class User(AbstractUser):
 
         trial_time_active = self.free_trial_expires_at is None or self.free_trial_expires_at >= now
         if self.is_worker():
-            has_role_trial = trial_time_active and self.free_jobs_quota > 0
+            has_role_trial = trial_time_active and (self.free_jobs_quota > 0 or self.free_seek_quota > 0)
             role_type_label = "حساب كادر / باحث عن عمل"
         elif self.is_shop_owner():
             has_role_trial = trial_time_active and (self.free_posts_quota > 0 or self.free_unlocks_quota > 0)
@@ -886,12 +1165,18 @@ class User(AbstractUser):
 
         # حساب الرصيد المتبقي بدقة للاشتراك النشط
         plan_job_requests_remaining = None
+        plan_direct_seek_remaining = None
         plan_job_posts_remaining = None
         if sub and sub.plan:
             if sub.plan.job_requests_limit > 0:
                 plan_job_requests_remaining = max(0, sub.plan.job_requests_limit - sub.job_requests_used)
             else:
                 plan_job_requests_remaining = "unlimited"
+
+            if sub.plan.direct_seek_limit > 0:
+                plan_direct_seek_remaining = max(0, sub.plan.direct_seek_limit - sub.direct_seek_used)
+            else:
+                plan_direct_seek_remaining = "unlimited"
 
             if sub.plan.job_posts_limit > 0:
                 plan_job_posts_remaining = max(0, sub.plan.job_posts_limit - sub.job_posts_used)
@@ -920,8 +1205,10 @@ class User(AbstractUser):
             "remaining_days": remaining_days,
             "sub": sub,
             "free_jobs_quota": self.free_jobs_quota if self.is_worker() else 0,
+            "free_seek_quota": self.free_seek_quota if self.is_worker() else 0,
             "free_posts_quota": self.free_posts_quota if self.is_employer() else 0,
             "plan_job_requests_remaining": plan_job_requests_remaining,
+            "plan_direct_seek_remaining": plan_direct_seek_remaining,
             "plan_job_posts_remaining": plan_job_posts_remaining,
         }
 
@@ -969,6 +1256,43 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.username} ({self.get_role_display()})"
+
+
+class ReferralRecord(models.Model):
+    """
+    سجل الإحالة والترويج:
+    وسيلة نشر تتيح للمستخدمين تسجيل اسم ورقم من رشحهم، والفرز حسب رقم الناشر في الإدارة،
+    مع إمكانية تصفير العداد عند اكتمال العدد المطلوب ومنحه باقة اشتراك أو حذف السجلات.
+    """
+    referrer_phone = models.CharField(max_length=30, db_index=True, verbose_name="رقم هاتف الناشر / المروّج")
+    referrer_name = models.CharField(max_length=150, blank=True, verbose_name="اسم الناشر / المروّج")
+    referred_user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="referral_record", verbose_name="المستخدم المسجل"
+    )
+    is_counter_reset = models.BooleanField(
+        default=False, db_index=True, verbose_name="تم تصفير العداد / احتساب المكافأة"
+    )
+    reward_granted = models.BooleanField(default=False, verbose_name="تم تسليم الجائزة")
+    reward_granted_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ منح الجائزة / التصفير")
+    reward_notes = models.CharField(max_length=255, blank=True, verbose_name="ملاحظات المكافأة (مثل اسم الباقة)")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="تاريخ التسجيل")
+
+    class Meta:
+        verbose_name = "سجل إحالة وترويج"
+        verbose_name_plural = "سجلات الإحالات والترويج"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"إحالة: {self.referrer_phone} ({self.referrer_name or 'بدون اسم'}) ← {self.referred_user.display_name}"
+
+    def get_referrer_user(self):
+        """التحقق مما إذا كان الناشر لديه حساب في منصة مهنتي."""
+        digits = re.sub(r"\D", "", str(self.referrer_phone or ""))
+        if not digits:
+            return None
+        return User.objects.filter(
+            Q(username=digits) | Q(phone__endswith=digits[-9:] if len(digits) >= 9 else digits)
+        ).first()
 
 
 class ShopUserManager(UserManager):
@@ -1217,6 +1541,8 @@ class Skill(models.Model):
     code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز")
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهارة")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
+    question = models.CharField(max_length=255, blank=True, default="", verbose_name="سؤال (اختياري)")
+    options = models.TextField(blank=True, default="", verbose_name="خيارات (كل خيار في سطر)")
     specializations = models.ManyToManyField(Specialization, blank=True, related_name="skills", verbose_name="التخصصات")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1521,7 +1847,15 @@ class WorkerProfile(models.Model):
     national_id = models.CharField(max_length=20, default="", blank=True, verbose_name="رقم البطاقة الشخصية", db_index=True)
     id_image = models.ImageField(upload_to="worker_ids/", blank=True, verbose_name="صورة البطاقة الشخصية")
     profile_picture = models.ImageField(upload_to="worker_photos/", blank=True, verbose_name="الصورة الشخصية")
-    how_heard = models.CharField(max_length=20, choices=HeardSource.choices, default=HeardSource.OTHER, verbose_name="كيف تعرفت على المنصة؟")
+    how_heard = models.CharField(max_length=50, choices=HeardSource.choices, default=HeardSource.OTHER, blank=True, verbose_name="كيف تعرفت على المنصة؟")
+    discovery_source = models.ForeignKey(
+        PlatformDiscoverySource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="worker_profiles",
+        verbose_name="وسيلة التعرف على المنصة",
+    )
 
     # بيانات إضافية مهمة
     district = models.CharField(max_length=100, blank=True, verbose_name="المديرية")

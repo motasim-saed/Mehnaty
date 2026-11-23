@@ -88,7 +88,7 @@ def job_list(request):
                 "jobs": [r["job"] for r in annotated],
                 "matched_count": matched_count,
                 "total_count": matched_count,
-                "full_access": request.user.has_job_quota(),
+                "full_access": request.user.has_job_application_quota(),
                 "subscription_info": subscription_info,
             },
         )
@@ -179,7 +179,7 @@ def job_detail(request, pk):
         profile = getattr(request.user, "worker_profile", None)
         score, is_match, reasons = job_match_for_worker(job, profile, getattr(request.user, "city", "") or "")
         match = {"score": score, "is_match": is_match, "reasons": reasons}
-        full_access = request.user.has_job_quota()
+        full_access = request.user.has_job_application_quota()
 
     can_apply = (
         request.user.is_authenticated
@@ -227,7 +227,7 @@ def job_apply(request, pk):
         return redirect("jobs:job_detail", pk=pk)
 
     # التحقق من توفر رصيد أو اشتراك
-    if not request.user.has_job_quota():
+    if not request.user.has_job_application_quota():
         messages.warning(
             request,
             "لقد استنفدت رصيدك المجاني — يرجى تفعيل اشتراكك في باقات مِهنَتي للتقديم على الوظائف."
@@ -246,8 +246,8 @@ def job_apply(request, pk):
             app.worker = request.user
             app.save()
 
-            # خصم طلب واحد من الرصيد أو تسجيله بالاشتراك
-            request.user.use_job_quota()
+            # خصم وظيفة واحدة من رصيد الفتح/التقديم أو تسجيلها بالاشتراك
+            request.user.use_job_application_quota()
 
             # إذا اكتملت الطلبات، تحويل حالة الوظيفة إلى معلقة تلقائياً
             if job.is_applications_full and job.status == Job.Status.OPEN:
@@ -336,3 +336,48 @@ def application_decision(request, pk, decision):
         messages.info(request, "تم رفض التقديم.")
     app.save()
     return redirect("jobs:received_applications", pk=app.job.pk)
+
+
+@login_required
+def live_job_status(request):
+    """واجهة JSON لحالة الوظائف الحية (المقاعد المتبقية + الصلاحية الزمنية).
+
+    تُستخدم لتحديث عداد كل وظيفة على حدة بدون إعادة تحميل الصفحة.
+    """
+    from django.db.models import Count
+    from django.http import JsonResponse
+
+    raw_ids = (request.GET.get("ids") or "").split(",")
+    id_list = []
+    for raw in raw_ids:
+        raw = raw.strip()
+        if raw.isdigit():
+            id_list.append(int(raw))
+        if len(id_list) >= 100:
+            break
+
+    now = timezone.now()
+    jobs = Job.objects.filter(pk__in=id_list).annotate(_apps=Count("applications"))
+    data = {}
+    for job in jobs:
+        count = getattr(job, "_apps", 0) or 0
+        max_a = job.max_applicants or 0
+        if max_a > 0:
+            remaining = max(0, max_a - count)
+            is_full = count >= max_a
+        else:
+            remaining = None
+            is_full = False
+        is_expired = bool(job.expires_at and job.expires_at < now)
+        data[str(job.pk)] = {
+            "applications_count": count,
+            "max_applicants": max_a,
+            "remaining_slots": remaining,
+            "is_full": is_full,
+            "is_expired": is_expired,
+            "can_receive": job.status == Job.Status.OPEN and not is_full and not is_expired,
+            "status_display": job.effective_status_display,
+            "expires_at": job.expires_at.isoformat() if job.expires_at else None,
+        }
+    return JsonResponse({"ok": True, "jobs": data})
+

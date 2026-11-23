@@ -39,7 +39,7 @@ def seek_job_step1(request):
         messages.warning(request, "حسابك قيد التوثيق — يجب اعتماد حسابك أولاً قبل طلب الوظائف.")
         return redirect("accounts:dashboard")
 
-    has_quota = request.user.has_job_quota()
+    has_quota = request.user.has_seek_request_quota()
     subscription_info = request.user.get_subscription_details()
 
     from .services import (
@@ -325,7 +325,7 @@ def seek_job_submit(request):
         return redirect("jobs:seek_step1")
 
     # فحص الرصيد / الاشتراك
-    if not request.user.has_job_quota():
+    if not request.user.has_seek_request_quota():
         messages.warning(
             request,
             "لقد استنفدت رصيدك المجاني — يرجى الاشتراك في إحدى الباقات للاستمرار في التقديم على الوظائف."
@@ -619,11 +619,11 @@ def seek_job_submit(request):
             logger.exception("تعذر إنشاء طلب وظيفة مباشر لنوع المؤسسة %s", it_id)
             continue
 
-    # خصم من الرصيد مرة واحدة للعملية كاملة
+    # خصم من رصيد طلبات التوظيف مرة واحدة للعملية كاملة
     if created_count == 0:
         messages.error(request, "لم يتم إنشاء أي طلب — تأكد من اختيار وظيفة تناسب ملفك الشخصي في المسار المحدد.")
         return _seek_redirect(track)
-    request.user.use_job_quota()
+    request.user.use_seek_request_quota()
 
     messages.success(
         request,

@@ -21,9 +21,11 @@ from .models import (
     InstitutionType,
     InstitutionUser,
     PendingVerificationUser,
+    PlatformDiscoverySource,
     PlatformSettings,
     Profession,
     ProfessionCategory,
+    ReferralRecord,
     ShopActivity,
     ShopActivityCategory,
     ShopProfile,
@@ -93,10 +95,20 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             "fields": ("free_mode_enabled", "site_name"),
             "description": "تفعيل هذا الخيار يجعل المنصة مجانية 100% لجميع المستخدمين بدون أي قيود.",
         }),
+        ("الباقة الافتراضية عند إنشاء الحساب", {
+            "fields": (
+                "default_plan_professional",
+                "default_plan_academic",
+                "default_plan_shop",
+                "default_plan_institution",
+            ),
+            "description": "اختر الباقة التي تُمنح تلقائياً لكل حساب جديد حسب فئته. الأرقام (عدد الوظائف المنشورة، الكوادر المفتوحة، الطلبات المتاحة) تُؤخذ من الباقة نفسها التي يضبطها الأدمن. اتركها فارغة للاعتماد على الفترة التجريبية.",
+        }),
         ("الفترة التجريبية العامة (الاحتياطية)", {
             "fields": (
                 "default_free_days",
                 "default_free_job_requests",
+                "default_free_seek_requests",
                 "default_free_job_posts",
                 "default_free_applicant_unlocks",
                 "max_shop_selections",
@@ -107,15 +119,17 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             "fields": (
                 "trial_days_professional",
                 "trial_job_requests_professional",
+                "trial_seek_requests_professional",
             ),
-            "description": "تحكم مستقل بمدة التجربة وعدد طلبات الوظائف المجانية للمهنيين الجدد.",
+            "description": "تحكم مستقل بمدة التجربة وعدد الوظائف المجانية لفتح/التقديم وعدد طلبات التوظيف المباشرة للمهنيين الجدد.",
         }),
         ("تخصيص التجربة للأكاديميين والمتعلمين", {
             "fields": (
                 "trial_days_academic",
                 "trial_job_requests_academic",
+                "trial_seek_requests_academic",
             ),
-            "description": "تحكم مستقل بمدة التجربة وعدد طلبات الوظائف المجانية للأكاديميين الجدد.",
+            "description": "تحكم مستقل بمدة التجربة وعدد الوظائف المجانية لفتح/التقديم وعدد طلبات التوظيف المباشرة للأكاديميين الجدد.",
         }),
         ("تخصيص التجربة لأصحاب المحلات", {
             "fields": (
@@ -142,6 +156,10 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             ),
             "description": "المدة العامة لبقاء إعلان الوظيفة وطلب التوظيف المباشر، وحد المتقدمين الافتراضي. يمكن تخصيص كل باقة من شاشة الباقات.",
         }),
+        ("نظام النشر والمكافآت (الإحالات)", {
+            "fields": ("referral_reward_target",),
+            "description": "عدد المستخدمين المطلوب تسجيلهم عبر الناشر ليكون مؤهلاً للحصول على باقة اشتراك مجانية.",
+        }),
         ("الدعم والسداد", {
             "fields": ("support_phone", "support_whatsapp", "subscription_terms_note"),
         }),
@@ -164,7 +182,7 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
 class SubscriptionPlanAdmin(admin.ModelAdmin):
     list_display = (
         "name", "target_role", "duration_days", "price", "is_free",
-        "job_requests_limit", "job_posts_limit", "applicant_unlocks_limit",
+        "job_requests_limit", "direct_seek_limit", "job_posts_limit", "applicant_unlocks_limit",
         "job_ad_validity_days", "max_job_applicants", "direct_seek_validity_days",
         "is_active", "order",
     )
@@ -172,6 +190,9 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
     search_fields = ("name", "badge", "features")
     list_editable = ("is_active", "order")
     list_per_page = 25
+
+    class Media:
+        js = ("admin/js/subscription_plan_role_fields.js",)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "plan":
@@ -217,8 +238,8 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
             "description": "مدة الاشتراك تُحدد لكل باقة على حدة. اختر الفئة المستهدفة بدقة (مهني/أكاديمي/محل/مؤسسة) لضمان وصول الباقة لأصحابها فقط.",
         }),
         ("حدود باقة الكوادر (المهنيين والأكاديميين)", {
-            "fields": ("job_requests_limit",),
-            "description": "كم طلب توظيف يحق للعامل تقديمه خلال فترة الباقة (0 = غير محدود).",
+            "fields": ("job_requests_limit", "direct_seek_limit"),
+            "description": "حقلان مستقلان: الأول لعدد الوظائف المتاحة التي يستطيع العامل فتحها والتقديم عليها لتخصصه أو مهنته، والثاني لعدد طلبات التوظيف المباشرة التي يستطيع إنشاءها خلال فترة الباقة (0 = غير محدود).",
         }),
         ("حدود باقة المنشآت (المحلات والمؤسسات)", {
             "fields": ("job_posts_limit", "applicant_unlocks_limit"),
@@ -226,7 +247,7 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
         }),
         ("مدة الإعلانات والطلبات وحدود المتقدمين", {
             "fields": ("job_ad_validity_days", "max_job_applicants", "direct_seek_validity_days"),
-            "description": "اترك أي حقل فارغاً لاستخدام الإعداد العام. القيمة 0 تعني: مدة دائمة أو متقدمون غير محدودين.",
+            "description": "اترك أي حقل فارغاً لاستخدام الإعداد العام. القيمة 0 تعني: مدة دائمة أو متقدمون غير محدودين. تظهر الحقول المناسبة تلقائياً حسب الفئة المستهدفة.",
         }),
         ("مزايا الباقة", {
             "fields": ("features",),
@@ -275,7 +296,7 @@ def mark_subscriptions_as_expired(modeladmin, request, queryset):
 
 @admin.action(description="♻️ تصفير عدادات الاستهلاك (طلبات/إعلانات/ملفات مفتوحة)")
 def reset_subscription_usage(modeladmin, request, queryset):
-    updated = queryset.update(job_requests_used=0, job_posts_used=0, applicant_unlocks_used=0)
+    updated = queryset.update(job_requests_used=0, direct_seek_used=0, job_posts_used=0, applicant_unlocks_used=0)
     modeladmin.message_user(request, f"تم تصفير عدادات {updated} اشتراك بنجاح.")
 
 
@@ -405,7 +426,9 @@ class BaseSubscriptionAdmin(admin.ModelAdmin):
             return "—"
         parts = []
         if obj.plan.job_requests_limit:
-            parts.append(f"طلبات {obj.job_requests_used}/{obj.plan.job_requests_limit}")
+            parts.append(f"وظائف {obj.job_requests_used}/{obj.plan.job_requests_limit}")
+        if obj.plan.direct_seek_limit:
+            parts.append(f"طلبات مباشرة {obj.direct_seek_used}/{obj.plan.direct_seek_limit}")
         if obj.plan.job_posts_limit:
             parts.append(f"إعلانات {obj.job_posts_used}/{obj.plan.job_posts_limit}")
         if obj.plan.applicant_unlocks_limit:
@@ -496,7 +519,7 @@ class UserSubscriptionInline(admin.TabularInline):
     extra = 0
     fields = (
         "plan", "status", "start_date", "end_date", "is_paid",
-        "job_requests_used", "job_posts_used", "applicant_unlocks_used", "notes",
+        "job_requests_used", "direct_seek_used", "job_posts_used", "applicant_unlocks_used", "notes",
     )
     show_change_link = True
     verbose_name = "اشتراك للمستخدم"
@@ -555,7 +578,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
         ("الرصيد والاشتراكات", {
-            "fields": ("free_jobs_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at"),
+            "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at"),
         }),
         ("التوثيق والتحقق (فريق الدعم)", {
             "fields": (
@@ -605,7 +628,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
         ("الرصيد والاشتراكات", {
-            "fields": ("free_jobs_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at"),
+            "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at"),
         }),
         ("التوثيق والتحقق (فريق الدعم)", {
             "fields": (
@@ -946,11 +969,12 @@ class SpecializationAdmin(admin.ModelAdmin):
 
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "icon", "is_active")
+    list_display = ("name", "code", "icon", "question", "is_active")
     list_filter = ("is_active", "specializations")
-    search_fields = ("name", "code")
+    search_fields = ("name", "code", "question")
     list_editable = ("is_active",)
     filter_horizontal = ("specializations",)
+    fields = ("name", "code", "icon", "question", "options", "specializations", "is_active")
 
 
 class ActivityRoleInline(admin.TabularInline):
@@ -1067,6 +1091,81 @@ class InstitutionProfileAdmin(admin.ModelAdmin):
         if obj.id_image:
             return thumb(obj.id_image.url)
         return "-"
+
+
+@admin.register(PlatformDiscoverySource)
+class PlatformDiscoverySourceAdmin(admin.ModelAdmin):
+    list_display = ("icon_display", "name", "order", "is_active", "users_count", "created_at")
+    list_editable = ("order", "is_active")
+    search_fields = ("name",)
+    list_filter = ("is_active",)
+    ordering = ("order", "id")
+
+    @admin.display(description="الأيقونة")
+    def icon_display(self, obj):
+        return obj.icon or "🌐"
+
+    @admin.display(description="عدد المستخدمين المسجلين")
+    def users_count(self, obj):
+        count = obj.users.count()
+        return format_html(
+            '<a href="/supermehnaty/discovery-stats/" style="font-weight:700; color:#0f766e;">{} مستخدم 📊</a>',
+            count
+        )
+
+
+@admin.register(ReferralRecord)
+class ReferralRecordAdmin(admin.ModelAdmin):
+    list_display = (
+        "referrer_phone", "referrer_name", "referred_user_link",
+        "counter_status_badge", "reward_status_badge", "reward_notes", "created_at"
+    )
+    list_filter = ("is_counter_reset", "reward_granted", "created_at")
+    search_fields = (
+        "referrer_phone", "referrer_name", "referred_user__username",
+        "referred_user__full_name", "referred_user__phone"
+    )
+    date_hierarchy = "created_at"
+    list_per_page = 40
+    actions = ["reset_counter_action", "mark_rewarded_action"]
+
+    @admin.display(description="المستخدم المسجل")
+    def referred_user_link(self, obj):
+        u = obj.referred_user
+        role_label = u.get_role_display()
+        return format_html(
+            '<strong>{}</strong> <span style="color:#64748b; font-size:0.85rem;">({})</span>',
+            u.display_name, role_label
+        )
+
+    @admin.display(description="حالة العداد")
+    def counter_status_badge(self, obj):
+        if obj.is_counter_reset:
+            return badge("تم التصفير / احتسبت المكافأة", bg="#64748b")
+        return badge("عداد نشط", bg="#059669")
+
+    @admin.display(description="تسليم الجائزة")
+    def reward_status_badge(self, obj):
+        if obj.reward_granted:
+            return badge("تم تسليم الجائزة", bg="#2563eb")
+        return badge("قيد الانتظار", bg="#d97706")
+
+    @admin.action(description="تهيئة العداد وتسليم الجائزة للسجلات المحددة")
+    def reset_counter_action(self, request, queryset):
+        cnt = queryset.filter(is_counter_reset=False).update(
+            is_counter_reset=True,
+            reward_granted=True,
+            reward_granted_at=timezone.now(),
+            reward_notes="تمت التهيئة بواسطة الإدارة",
+        )
+        self.message_user(request, f"تمت تهيئة العداد لـ {cnt} سجل بنجاح.")
+
+    @admin.action(description="تحديد السجلات المحددة كـ (تم تسليم الجائزة)")
+    def mark_rewarded_action(self, request, queryset):
+        cnt = queryset.update(reward_granted=True, reward_granted_at=timezone.now())
+        self.message_user(request, f"تم تحديث {cnt} سجل كـ تم تسليم الجائزة.")
+
+
 from django.contrib import admin
 from .models import HelpText
 admin.site.register(HelpText)

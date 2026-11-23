@@ -213,7 +213,7 @@
               <div class="msr-group-header-meta">
                 <span class="msr-card-date">📅 {{ g.created_at|date:"Y/m/d" }}</span>
                 {% if g.expires_at %}
-                  <span class="msr-card-date" style="color:#b45309;font-weight:700;">⏳ ينتهي بعد {{ g.days_remaining }} يوم</span>
+                  <span class="msr-card-date" style="color:#b45309;font-weight:700;" data-expires-at="{{ g.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ g.days_remaining }} يوم</span>
                 {% endif %}
               </div>
             </div>

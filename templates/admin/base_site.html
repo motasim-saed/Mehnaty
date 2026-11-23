@@ -4,10 +4,22 @@
 {% block title %}مِهنَتي | إدارة المنصة{% endblock %}
 
 {% block branding %}
-<h1 id="site-name" style="font-weight:800;">
-    <a href="{% url 'admin:index' %}"> مِهنَتي — إدارة المنصة</a>
-</h1>
-<a href="/supermehnaty/dashboard/" style="margin-right:1rem; color:#fff; font-weight:700;"> لوحة الإحصائيات</a>
+<div style="display:flex; align-items:center; gap:1.2rem; flex-wrap:wrap;">
+  <h1 id="site-name" style="font-weight:800; margin:0;">
+      <a href="{% url 'admin:index' %}"> مِهنَتي — إدارة المنصة</a>
+  </h1>
+  <div style="display:flex; gap:0.75rem; align-items:center;">
+    <a href="/supermehnaty/dashboard/" style="color:#fff; font-weight:700; background:rgba(255,255,255,0.15); padding:0.35rem 0.75rem; border-radius:6px; text-decoration:none;">
+      📊 لوحة الإحصائيات
+    </a>
+    <a href="/supermehnaty/discovery-stats/" style="color:#fff; font-weight:700; background:rgba(255,255,255,0.15); padding:0.35rem 0.75rem; border-radius:6px; text-decoration:none;">
+      📈 انتشار المنصة
+    </a>
+    <a href="/supermehnaty/referrals/" style="color:#fff; font-weight:700; background:#f59e0b; padding:0.35rem 0.75rem; border-radius:6px; text-decoration:none;">
+      🎁 نظام النشر والمكافآت
+    </a>
+  </div>
+</div>
 {% endblock %}
 
 {% block extrastyle %}

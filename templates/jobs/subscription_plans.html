@@ -6,7 +6,7 @@
 
   {# 1) بطاقة حالة الحساب والاشتراك في أعلى الصفحة #}
   {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
-    <section class="user-sub-status-card">
+    <section class="user-sub-status-card" data-live-counters-url="{% url 'accounts:subscription_counters' %}">
       <div class="user-status-main">
         <div class="status-avatar-ico">
           {% if subscription_info.is_active %}⭐{% else %}👤{% endif %}
@@ -30,7 +30,7 @@
       <div class="user-status-quotas">
         {% if user_category == 'worker' %}
           <div class="quota-pill">
-            <span>الطلبات المتاحة:</span>
+            <span>فتح/التقديم على الوظائف:</span>
             <strong>
               {% if subscription_info.sub and subscription_info.sub.plan.job_requests_limit == 0 %}
                 غير محدود ∞
@@ -38,12 +38,30 @@
                 {% if subscription_info.plan_job_requests_remaining == 'unlimited' %}
                   غير محدود ∞
                 {% elif subscription_info.plan_job_requests_remaining is not None %}
-                  {{ subscription_info.plan_job_requests_remaining }} متبقي (من {{ subscription_info.sub.plan.job_requests_limit }})
+                  <span data-counter-value="job_requests">{{ subscription_info.plan_job_requests_remaining }}</span> متبقي (من {{ subscription_info.sub.plan.job_requests_limit }})
                 {% else %}
                   {{ subscription_info.sub.plan.job_requests_limit }}
                 {% endif %}
               {% else %}
-                {{ subscription_info.free_jobs_quota }} متبقي
+                <span data-counter-value="job_requests">{{ subscription_info.free_jobs_quota }}</span> متبقي
+              {% endif %}
+            </strong>
+          </div>
+          <div class="quota-pill">
+            <span>طلبات التوظيف المباشرة:</span>
+            <strong>
+              {% if subscription_info.sub and subscription_info.sub.plan.direct_seek_limit == 0 %}
+                غير محدود ∞
+              {% elif subscription_info.sub %}
+                {% if subscription_info.plan_direct_seek_remaining == 'unlimited' %}
+                  غير محدود ∞
+                {% elif subscription_info.plan_direct_seek_remaining is not None %}
+                  <span data-counter-value="direct_seek">{{ subscription_info.plan_direct_seek_remaining }}</span> متبقي (من {{ subscription_info.sub.plan.direct_seek_limit }})
+                {% else %}
+                  {{ subscription_info.sub.plan.direct_seek_limit }}
+                {% endif %}
+              {% else %}
+                <span data-counter-value="direct_seek">{{ subscription_info.free_seek_quota }}</span> متبقي
               {% endif %}
             </strong>
           </div>
@@ -57,12 +75,22 @@
                 {% if subscription_info.plan_job_posts_remaining == 'unlimited' %}
                   غير محدود ∞
                 {% elif subscription_info.plan_job_posts_remaining is not None %}
-                  {{ subscription_info.plan_job_posts_remaining }} متبقي (من {{ subscription_info.sub.plan.job_posts_limit }})
+                  <span data-counter-value="job_posts">{{ subscription_info.plan_job_posts_remaining }}</span> متبقي (من {{ subscription_info.sub.plan.job_posts_limit }})
                 {% else %}
                   {{ subscription_info.sub.plan.job_posts_limit }}
                 {% endif %}
               {% else %}
-                {{ subscription_info.free_posts_quota }} متبقي
+                <span data-counter-value="job_posts">{{ subscription_info.free_posts_quota }}</span> متبقي
+              {% endif %}
+            </strong>
+          </div>
+          <div class="quota-pill">
+            <span>ملفات الكوادر المتاحة:</span>
+            <strong>
+              {% if subscription_info.unlock_stats.unlimited %}
+                غير محدود ∞
+              {% else %}
+                <span data-counter-value="unlocks">{{ subscription_info.unlock_stats.remaining }}</span> متبقي
               {% endif %}
             </strong>
           </div>
@@ -142,8 +170,12 @@
 
           <div class="plan-quota-summary">
             <div>
-              ⚡ طلبات الوظائف المتاحة:
-              <strong>{% if plan.job_requests_limit == 0 %}غير محدودة (∞){% else %}{{ plan.job_requests_limit }} طلب وظيفة{% endif %}</strong>
+              ⚡ فتح/التقديم على الوظائف المتاحة:
+              <strong>{% if plan.job_requests_limit == 0 %}غير محدود (∞){% else %}{{ plan.job_requests_limit }} وظيفة{% endif %}</strong>
+            </div>
+            <div>
+              📨 طلبات التوظيف المباشرة:
+              <strong>{% if plan.direct_seek_limit == 0 %}غير محدودة (∞){% else %}{{ plan.direct_seek_limit }} طلب{% endif %}</strong>
             </div>
             <div>
               ⏳ صلاحية طلب التوظيف:

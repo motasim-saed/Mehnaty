@@ -33,7 +33,7 @@
 {% if my_jobs %}
   <div class="list">
     {% for j in my_jobs %}
-      <article class="list-card">
+      <article class="list-card" data-job-id="{{ j.pk }}" data-live-job>
         <div class="list-card-top">
           <h3 class="list-card-title"><a href="{% url 'jobs:job_detail' j.pk %}">{{ j.title }}</a></h3>
           <span class="chip {% if j.is_applications_full or j.status == 'suspended' %}red{% elif j.status == 'open' %}green{% else %}blue{% endif %}">
@@ -41,11 +41,14 @@
           </span>
         </div>
         <div class="list-card-meta">
-          <span class="chip">📥 {{ j.applications.count }}{% if j.max_applicants %} من {{ j.max_applicants }}{% endif %} تقديمات</span>
+          <span class="chip">📥 <span data-live-applicants>{{ j.applications.count }}</span>{% if j.max_applicants %} من {{ j.max_applicants }}{% endif %} تقديمات</span>
+          {% if j.expires_at %}
+            <span class="chip amber" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ j.days_remaining }} يوم</span>
+          {% endif %}
           {% if j.is_applications_full %}
             <span class="chip red">⚠️ مغلقة تلقائياً لاكتمال الحد</span>
           {% elif j.max_applicants %}
-            <span class="chip blue">متبقي {{ j.remaining_applications_slots }} مقاعد</span>
+            <span class="chip blue">متبقي <span data-live-slots>{{ j.remaining_applications_slots }}</span> مقاعد</span>
           {% else %}
             <span class="chip blue">مفتوحة للتقديم — غير محدود</span>
           {% endif %}
