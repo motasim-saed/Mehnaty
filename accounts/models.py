@@ -59,6 +59,17 @@ class PlatformSettings(models.Model):
         verbose_name="عدد التسجيلات المطلوبة للحصول على باقة اشتراك (نظام النشر)",
         help_text="كم مستخدم يجب أن يسجل برقم الناشر ليكون مؤهلاً للحصول على باقة اشتراك مجانية.",
     )
+    referral_banner_enabled = models.BooleanField(
+        default=True,
+        verbose_name="تفعيل شريط مكافأة النشر في صفحة الباقات",
+        help_text="إظهار أو إخفاء شريط الترويج ومكافأة النشر في أعلى صفحة باقات الاشتراك.",
+    )
+    referral_banner_text = models.TextField(
+        blank=True,
+        default="قم بدعوة مستخدمين للتسجيل برقم هاتفك لتحصل على باقة اشتراك مجانية كهدية من إدارة المنصة!",
+        verbose_name="نص شريط مكافأة النشر والترويج",
+        help_text="النص الترويجي الذي يظهر للمستخدمين في أعلى صفحة الباقات.",
+    )
 
     # ---------- الباقة الافتراضية عند إنشاء الحساب (يحددها الأدمن لكل فئة) ----------
     default_plan_professional = models.ForeignKey(
@@ -675,7 +686,7 @@ class User(AbstractUser):
 
     def get_active_subscription(self):
         """الحصول على الاشتراك الفعال الساري للمستخدم (الأحدث نهايةً إن وُجد أكثر من واحد)."""
-        return (
+        sub = (
             self.subscriptions.filter(
                 status=UserSubscription.Status.ACTIVE,
                 end_date__gte=timezone.now(),
@@ -683,6 +694,21 @@ class User(AbstractUser):
             .order_by("-end_date")
             .first()
         )
+        if sub is not None:
+            return sub
+        # منح الباقة الافتراضية تلقائياً للحسابات التي لم يسبق لها الحصول على اشتراك
+        if not self.is_superuser and not self.is_staff and not self.subscriptions.exists():
+            plan = self.apply_default_plan()
+            if plan:
+                return (
+                    self.subscriptions.filter(
+                        status=UserSubscription.Status.ACTIVE,
+                        end_date__gte=timezone.now(),
+                    )
+                    .order_by("-end_date")
+                    .first()
+                )
+        return None
 
     def refresh_subscription_status(self):
         """مزامنة حالة الاشتراك مع سجلات الاشتراكات الفعلية عند كل فتح أو حدث.
@@ -779,7 +805,7 @@ class User(AbstractUser):
         if not plan.matches_user(self, worker_type):
             return None
         # لا تُمنح الباقة إن كان لدى الحساب اشتراك ساري مسبقاً
-        if self.get_active_subscription() is not None:
+        if self.subscriptions.filter(status=UserSubscription.Status.ACTIVE, end_date__gte=timezone.now()).exists():
             return None
         now = timezone.now()
         end_date = now + timedelta(days=max(1, plan.duration_days))
@@ -1188,12 +1214,23 @@ class User(AbstractUser):
             if self.free_trial_expires_at and self.free_trial_expires_at >= now:
                 expires_at = self.free_trial_expires_at
                 remaining_days = max(0, (expires_at - now).days + 1)
+            elif self.free_trial_expires_at is None and self.date_joined:
+                trial_cfg = settings.resolve_trial(self.role)
+                trial_days = trial_cfg.get("days", settings.default_free_days) or 5
+                computed_expiry = self.date_joined + timedelta(days=trial_days)
+                if computed_expiry >= now:
+                    expires_at = computed_expiry
+                    remaining_days = max(0, (computed_expiry - now).days + 1)
+                else:
+                    remaining_days = 0
+                    is_active = False
+                    account_type = "بدون اشتراك"
+                    plan_name = "ليس لديك باقة اشتراك"
+                    status_badge = "badge-expired"
+                    state = "free"
         else:
-            account_type = "حساب مجاني"
-            if self.is_worker():
-                plan_name = "انتهت الطلبات المجانية"
-            else:
-                plan_name = "انتهت الإعلانات المجانية"
+            account_type = "بدون اشتراك"
+            plan_name = "ليس لديك باقة اشتراك"
             status_badge = "badge-expired"
             state = "free"
 
@@ -1301,8 +1338,8 @@ class ReferralRecord(models.Model):
     وسيلة نشر تتيح للمستخدمين تسجيل اسم ورقم من رشحهم، والفرز حسب رقم الناشر في الإدارة،
     مع إمكانية تصفير العداد عند اكتمال العدد المطلوب ومنحه باقة اشتراك أو حذف السجلات.
     """
-    referrer_phone = models.CharField(max_length=30, db_index=True, verbose_name="رقم هاتف الناشر / المروّج")
-    referrer_name = models.CharField(max_length=150, blank=True, verbose_name="اسم الناشر / المروّج")
+    referrer_phone = models.CharField(max_length=30, db_index=True, verbose_name="رقم هاتف الناشر  ")
+    referrer_name = models.CharField(max_length=150, blank=True, verbose_name="اسم الناشر  ")
     referred_user = models.OneToOneField(
         User, on_delete=models.CASCADE, related_name="referral_record", verbose_name="المستخدم المسجل"
     )
@@ -1711,6 +1748,27 @@ class ActivityRole(models.Model):
         "Skill", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="activity_roles", verbose_name="المهارة المرتبطة ",
     )
+    professions = models.ManyToManyField(
+        "Profession",
+        blank=True,
+        related_name="linked_roles",
+        verbose_name="المهن المرتبطة (متعدد)",
+        help_text="يمكن ربط الوظيفة الفرعية بأكثر من مهنة، فتصل إعلاناتها لكل أصحاب هذه المهن.",
+    )
+    specializations = models.ManyToManyField(
+        "Specialization",
+        blank=True,
+        related_name="linked_roles",
+        verbose_name="التخصصات المرتبطة (متعدد)",
+        help_text="يمكن ربط الوظيفة الفرعية بأكثر من تخصص أكاديمي، فتصل إعلاناتها لكل الأكاديميين المناسبين.",
+    )
+    skills = models.ManyToManyField(
+        "Skill",
+        blank=True,
+        related_name="linked_roles",
+        verbose_name="المهارات المرتبطة (متعدد)",
+        help_text="يمكن ربط الوظيفة الفرعية بأكثر من مهارة.",
+    )
     is_academic = models.BooleanField(
         default=False,
         verbose_name="وظيفة أكاديمية ",
@@ -1764,28 +1822,74 @@ class ActivityRole(models.Model):
         self.sync_profession_or_specialization()
 
     def sync_profession_or_specialization(self):
-        """مزامنة تلقائية: يضمن وجود مهنة أو تخصص لكل وظيفة فرعية تُضاف، حتى لا يذهب أي إعلان سدى."""
+        """مزامنة تلقائية: يضمن وجود مهنة أو تخصص لكل وظيفة فرعية وربطها به،
+        حتى لا يذهب أي إعلان سدى ويصل لأصحاب المهن/التخصصات المناسبين."""
         role_name = (self.name or "").strip()
         if not role_name:
             return
 
         import uuid
         if self.is_academic:
-            if not Specialization.objects.filter(name__iexact=role_name).exists():
-                Specialization.objects.create(
+            spec = Specialization.objects.filter(name__iexact=role_name).first()
+            if spec is None:
+                spec = Specialization.objects.create(
                     name=role_name,
                     icon=self.icon or "",
                     is_active=True,
                     code=f"spec_{uuid.uuid4().hex[:12]}",
                 )
+            if not self.specialization_id:
+                ActivityRole.objects.filter(pk=self.pk).update(specialization=spec)
+                self.specialization = spec
+            self.specializations.add(spec)
         else:
-            if not Profession.objects.filter(name__iexact=role_name).exists():
-                Profession.objects.create(
+            prof = Profession.objects.filter(name__iexact=role_name).first()
+            if prof is None:
+                prof = Profession.objects.create(
                     name=role_name,
                     icon=self.icon or "",
                     is_active=True,
                     code=f"prof_{uuid.uuid4().hex[:12]}",
                 )
+            if not self.profession_id:
+                ActivityRole.objects.filter(pk=self.pk).update(profession=prof)
+                self.profession = prof
+            self.professions.add(prof)
+
+    def linked_profession_objs(self):
+        """كل المهن المرتبطة: الحقل المفرد القديم + الربط المتعدد، دون تكرار."""
+        items = list(self.professions.all())
+        if self.profession_id and self.profession:
+            if all(p.pk != self.profession_id for p in items):
+                items.insert(0, self.profession)
+        return items
+
+    def linked_specialization_objs(self):
+        """كل التخصصات المرتبطة: الحقل المفرد القديم + الربط المتعدد، دون تكرار."""
+        items = list(self.specializations.all())
+        if self.specialization_id and self.specialization:
+            if all(s.pk != self.specialization_id for s in items):
+                items.insert(0, self.specialization)
+        return items
+
+    def linked_skill_objs(self):
+        """كل المهارات المرتبطة: الحقل المفرد القديم + الربط المتعدد، دون تكرار."""
+        items = list(self.skills.all())
+        if self.skill_id and self.skill:
+            if all(s.pk != self.skill_id for s in items):
+                items.insert(0, self.skill)
+        return items
+
+    @property
+    def has_any_link(self):
+        """هل الوظيفة الفرعية مرتبطة بمهنة أو تخصص أو مهارة واحدة على الأقل؟"""
+        if self.profession_id or self.specialization_id or self.skill_id:
+            return True
+        return bool(
+            self.professions.exists()
+            or self.specializations.exists()
+            or self.skills.exists()
+        )
 
 
 class InstitutionType(models.Model):

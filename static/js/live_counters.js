@@ -37,9 +37,21 @@
     }
 
     var daysEls = document.querySelectorAll('[data-live-field="remaining_days"]');
-    if (typeof data.remaining_days === "number" && data.remaining_days > 0) {
+    if (data.is_active === false) {
       daysEls.forEach(function (el) {
-        el.textContent = data.remaining_days + " يوم متبقي";
+        el.textContent = "انتهت صلاحية باقتك — اشترك للمتابعة";
+      });
+    } else if (typeof data.remaining_days === "number" && data.remaining_days > 0) {
+      daysEls.forEach(function (el) {
+        el.textContent = "⏳ متبقي " + data.remaining_days + " يوم";
+      });
+    } else if (data.state === "subscribed") {
+      daysEls.forEach(function (el) {
+        el.textContent = "✓ باقة نشطة";
+      });
+    } else if (data.state === "free_mode") {
+      daysEls.forEach(function (el) {
+        el.textContent = "✓ كل الخدمات مجانية";
       });
     }
   }

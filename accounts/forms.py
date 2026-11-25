@@ -164,16 +164,16 @@ class BaseWorkerRegisterForm(forms.ModelForm):
     referrer_phone = forms.CharField(
         max_length=20,
         required=False,
-        label="رقم هاتف الناشر / المروّج (اختياري)",
+        label="رقم هاتف الناشر ",
         widget=forms.TextInput(attrs={"placeholder": "77XXXXXXXX", "inputmode": "tel", "dir": "ltr"}),
-        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه ليحصل على باقة اشتراك مجانية.",
+        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه واسمه .",
     )
 
     referrer_name = forms.CharField(
         max_length=150,
         required=False,
-        label="اسم الشخص الذي رشحك (اختياري)",
-        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص أو المروّج"}),
+        label="اسم الشخص الذي ارشدك  ",
+        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص "}),
     )
 
     gender = forms.ChoiceField(
@@ -558,16 +558,16 @@ class ShopRegisterForm(forms.Form):
     referrer_phone = forms.CharField(
         max_length=20,
         required=False,
-        label="رقم هاتف الناشر / المروّج (اختياري)",
+        label="رقم هاتف الناشر ",
         widget=forms.TextInput(attrs={"placeholder": "77XXXXXXXX", "inputmode": "tel", "dir": "ltr"}),
-        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه ليحصل على باقة اشتراك مجانية.",
+        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه واسمه .",
     )
 
     referrer_name = forms.CharField(
         max_length=150,
         required=False,
-        label="اسم الشخص الذي رشحك (اختياري)",
-        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص أو المروّج"}),
+        label="اسم الشخص الذي ارشدك ",
+        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص  "}),
     )
 
     full_name = forms.CharField(
@@ -763,16 +763,16 @@ class InstitutionRegisterForm(forms.Form):
     referrer_phone = forms.CharField(
         max_length=20,
         required=False,
-        label="رقم هاتف الناشر / المروّج (اختياري)",
+        label="رقم هاتف الناشر ",
         widget=forms.TextInput(attrs={"placeholder": "77XXXXXXXX", "inputmode": "tel", "dir": "ltr"}),
-        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه ليحصل على باقة اشتراك مجانية.",
+        help_text="إذا سجلت بدعوة من شخص، أدخل رقمه واسمه.",
     )
 
     referrer_name = forms.CharField(
         max_length=150,
         required=False,
-        label="اسم الشخص الذي رشحك (اختياري)",
-        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص أو المروّج"}),
+        label="اسم الشخص الذي ارشدك ",
+        widget=forms.TextInput(attrs={"placeholder": "اسم الشخص  "}),
     )
 
     # --- 1) بيانات المدير / المسؤول ---

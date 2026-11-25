@@ -41,9 +41,15 @@
       </a>
 
       <!-- زر المتقدمون -->
-      <a href="{% url 'accounts:pending_applicants' %}" class="btn-adm" style="background:#7c3aed; color:#fff;" title="المتقدمون بانتظار الاعتماد">
+      <a href="{% url 'accounts:pending_applicants' %}" class="btn-adm" style="background:#7c3aed; color:#fff;" title="المتقدمون  ">
         <i class="fa-solid fa-user-check"></i>
-        <span>المتقدمون (بانتظار الاعتماد)</span>
+        <span>المتقدمون </span>
+      </a>
+
+      <!-- زر ربط الوظائف الفرعية بالمهن والمهارات والتخصصات -->
+      <a href="{% url 'admin_relations' %}" class="btn-adm" style="background:#0f766e; color:#fff;" title="ربط الوظائف الفرعية بالمهن والمهارات والتخصصات">
+        <i class="fa-solid fa-link"></i>
+        <span>🔗 ربط الوظائف والمهن والمهارات</span>
       </a>
 
       <!-- زر إضافة مهنة جديدة -->

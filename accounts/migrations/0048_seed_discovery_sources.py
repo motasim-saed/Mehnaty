@@ -7,9 +7,9 @@ def seed_sources(apps, schema_editor):
     WorkerProfile = apps.get_model("accounts", "WorkerProfile")
 
     sources_data = [
-        {"name": "وسائل التواصل الاجتماعي", "icon": "📱", "order": 1, "code_match": "social"},
+        {"name": " التواصل الاجتماعي", "icon": "📱", "order": 1, "code_match": "social"},
         {"name": "صديق / قريب", "icon": "👥", "order": 2, "code_match": "friend"},
-        {"name": "إعلان ممول / عابر", "icon": "📢", "order": 3, "code_match": "passing_ad"},
+        {"name": "إعلان  عابر", "icon": "📢", "order": 3, "code_match": "passing_ad"},
         {"name": "بحث في جوجل", "icon": "🔍", "order": 4, "code_match": "google"},
         {"name": "صاحب محل رشّحني", "icon": "🏪", "order": 5, "code_match": "shop_referral"},
         {"name": "طريقة أخرى", "icon": "✨", "order": 6, "code_match": "other"},

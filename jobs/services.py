@@ -476,6 +476,107 @@ def worker_interest_by_roles(roles):
     return entries, total_users
 
 
+def get_available_workers_by_roles(employer_user, roles):
+    """
+    إحصائيات الأشخاص المتاحين للوظائف الفرعية الخاصة بحساب صاحب العمل:
+    - عداد لكل وظيفة فرعية من الوظائف الفرعية الموجودة في حسابه.
+    - لا يُحسب ولا يظهر في العداد إلا الأشخاص المتاحون الذين قاموا بطلب وظيفي مباشر (DirectJobSeekRequest)
+      سارٍ وغير منتهٍ يناسب الوظيفة الفرعية الخاصة بحساب صاحب العمل.
+    - يُحسب عدد الأشخاص الفعليين المتاحين (المستخدمين الفريدين) لكل وظيفة فرعية في حسابه.
+    - تصنيف ذكي يفصل بين الوظائف الأكاديمية/التعليمية والوظائف المهنية/الخدمية.
+    - يعيد (قائمة الوظائف الفرعية مع العداد لكل وظيفة، إجمالي الأشخاص المتاحين، وقاموس التصنيف المنفصل).
+    """
+    from django.utils import timezone
+    from django.db.models import Q
+    from .models import DirectJobSeekRequest
+    from accounts.models import ShopProfile, InstitutionProfile
+
+    roles = list(roles)
+    if not roles or not employer_user:
+        empty_summary = {
+            "entries": [],
+            "total": 0,
+            "academic_roles": [],
+            "professional_roles": [],
+            "academic_total": 0,
+            "professional_total": 0,
+            "has_academic": False,
+            "has_professional": False,
+            "has_both": False,
+        }
+        return [], 0, empty_summary
+
+    now = timezone.now()
+
+    # جلب جميع طلبات التوظيف المباشرة السارية وغير المنتهية للكوادر الموثقة
+    active_seek_reqs = (
+        DirectJobSeekRequest.objects.filter(
+            status__in=["pending", "contacted"]
+        )
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+        .filter(user__verification_status="verified")
+        .select_related(
+            "user", "user__worker_profile",
+            "activity", "activity_role",
+            "target_shop", "target_institution", "target_institution_type"
+        )
+    )
+
+    role_ids = {r.pk for r in roles}
+    role_user_map = {r.pk: set() for r in roles}
+    all_available_users = set()
+
+    for req in active_seek_reqs:
+        score, is_match, _ = seek_match_for_employer(req, employer_user)
+        if not is_match or score < 100:
+            continue
+
+        req_role = req.activity_role
+        user_id = req.user_id
+
+        if req_role and req_role.pk in role_ids:
+            role_user_map[req_role.pk].add(user_id)
+            all_available_users.add(user_id)
+        else:
+            seeker_profile = getattr(req.user, "worker_profile", None)
+            for r in roles:
+                track = role_track(r)
+                if worker_matches_role(seeker_profile, r, track):
+                    role_user_map[r.pk].add(user_id)
+                    all_available_users.add(user_id)
+
+    entries = [
+        {
+            "id": r.pk,
+            "name": r.name,
+            "icon": r.icon,
+            "count": len(role_user_map[r.pk]),
+            "is_academic": bool(r.is_academic or getattr(r, "is_teaching", False)),
+            "is_teaching": getattr(r, "is_teaching", False),
+        }
+        for r in roles
+    ]
+    entries.sort(key=lambda e: (-e["count"], e["name"]))
+
+    academic_roles = [e for e in entries if e["is_academic"]]
+    professional_roles = [e for e in entries if not e["is_academic"]]
+    academic_total = len({uid for r in roles if (r.is_academic or getattr(r, "is_teaching", False)) for uid in role_user_map[r.pk]})
+    professional_total = len({uid for r in roles if not (r.is_academic or getattr(r, "is_teaching", False)) for uid in role_user_map[r.pk]})
+
+    summary = {
+        "entries": entries,
+        "total": len(all_available_users),
+        "academic_roles": academic_roles,
+        "professional_roles": professional_roles,
+        "academic_total": academic_total,
+        "professional_total": professional_total,
+        "has_academic": len(academic_roles) > 0,
+        "has_professional": len(professional_roles) > 0,
+        "has_both": len(academic_roles) > 0 and len(professional_roles) > 0,
+    }
+    return entries, len(all_available_users), summary
+
+
 # ---------- 3) مطابقة وظيفة واحدة مع عامل ----------
 
 # الأسباب والدرجات (الأعلى = أدق)
@@ -490,85 +591,163 @@ _SCORE_CITY_BONUS = 10
 
 def job_match_for_worker(job, profile, worker_city=""):
     """
-    يحسب درجة مطابقة وظيفة لعامل.
-    يرجع (score, is_match, reasons) — وإذا الفئة مستبعدة يرجع (0, False, ['فئة غير مستهدفة']).
+    يحسب درجة مطابقة وظيفة لعامل (مهني أو أكاديمي).
+    يرجع (score, is_match, reasons):
+    - الأكاديمي:
+      1) الوظائف الأكاديمية/التعليمية: تطابق تخصصه الجامعي (الأساسي والإضافي).
+      2) الوظائف الحرفية: إذا كان الأكاديمي مسجلاً لمهنة إضافية في حسابه (مثل سائق، كاشير...)
+         تظهر له فقط الوظائف المطابقة للمهنة التي سجلها واختارها بنفسه.
+      3) الوظائف الحرفية التي لم يسجلها لا تظهر له نهائياً لحماية رصيده.
+    - المهني/الحرفي:
+      تظهر له فقط الوظائف الحرفية المطابقة لمهنته، ولا تظهر له الوظائف الأكاديمية التخصصية.
     """
     reasons = []
 
-    # --- فلترة الفئة المستهدفة أولاً (صارمة) ---
-    target = getattr(job, "target_worker", "all") or "all"
+    if profile is None or not job:
+        return 0, False, ["بيانات غير متوفرة"]
+
     academic = is_academic_worker(profile)
-    if target == "professional" and academic:
-        return 0, False, ["مخصصة لأصحاب المهن والحرف"]
-    if target == "academic" and not academic:
-        return 0, False, ["مخصصة للمتعلمين وحملة المؤهلات"]
-
-    score = 0
-    direct_prof_ids, all_prof_ids = worker_all_profession_ids(profile)
-    direct_names = worker_profession_names(profile, include_related=False)
-    prof_names = worker_profession_names(profile, include_related=True)
-    academic_terms = worker_academic_terms(profile)
-
-    job_prof_id = getattr(job, "profession_required_id", None)
-    job_prof_name = getattr(getattr(job, "profession_required", None), "name", "") or ""
     role = getattr(job, "activity_role", None)
     role_name = (getattr(role, "name", "") or "") if role else ""
-    title = getattr(job, "title", "") or ""
+    target = getattr(job, "target_worker", "all") or "all"
+    job_prof_id = getattr(job, "profession_required_id", None)
+    job_prof_name = getattr(getattr(job, "profession_required", None), "name", "") or ""
 
-    # --- 1) المهنة المطلوبة تطابق إحدى مهن العامل: مقارنة IDs أولاً (أقوى وأسرع إشارة) ---
-    if job_prof_id and job_prof_id in direct_prof_ids:
-        score += _SCORE_PROFESSION_EXACT
-        reasons.append("مهنتك مطلوبة مباشرة")
-    elif job_prof_id and job_prof_id in all_prof_ids:
-        score += 95
-        reasons.append("مهنة مرتبطة بمهنتك (أي عمل)")
-    elif job_prof_name and prof_names:
-        # احتياط نصي
-        if any(_names_equal(job_prof_name, pn) for pn in direct_names):
+    is_academic_job = bool(
+        target == "academic"
+        or (role and (getattr(role, "is_academic", False) or getattr(role, "is_teaching", False)))
+    )
+
+    score = 0
+
+    if academic:
+        # المستخدم أكاديمي
+        if is_academic_job:
+            academic_terms = worker_academic_terms(profile)
+            if not academic_terms:
+                return 0, False, ["لم تحدد تخصصك الأكاديمي بعد"]
+
+            if role_name and any(_loose_term_role_match(t, role_name) for t in academic_terms):
+                score += _SCORE_SPECIALIZATION_EQUALS_ROLE
+                reasons.append("مطابق لتخصصك الأكاديمي")
+            elif not role_name and getattr(job, "title", ""):
+                if any(_names_equal(job.title, t) or _names_overlap(job.title, t) for t in academic_terms):
+                    score += _SCORE_TITLE_MATCH
+                    reasons.append("مطابق لتخصصك الأكاديمي")
+                else:
+                    return 0, False, ["لا تطابق تخصصك الأكاديمي"]
+            else:
+                return 0, False, ["لا تطابق تخصصك الأكاديمي"]
+
+        else:
+            # وظيفة مهنية/حرفية: نسمح بها للأكاديمي فقط إذا سجل هذه المهنة بعينها في حسابه
+            if target == "academic":
+                return 0, False, ["مخصصة للأكاديميين"]
+
+            direct_prof_ids, all_prof_ids = worker_all_profession_ids(profile)
+            direct_names = worker_profession_names(profile, include_related=False)
+            prof_names = worker_profession_names(profile, include_related=True)
+
+            if not prof_names and not direct_prof_ids:
+                return 0, False, ["وظيفة حرفية وأنت لم تسجل هذه المهنة في حسابك"]
+
+            matched_prof = False
+            if job_prof_id and job_prof_id in direct_prof_ids:
+                score += _SCORE_PROFESSION_EXACT
+                reasons.append("مطابق لمهنتك الإضافية المسجلة")
+                matched_prof = True
+            elif job_prof_id and job_prof_id in all_prof_ids:
+                score += 95
+                reasons.append("مهنة مرتبطة بمهنتك المسجلة")
+                matched_prof = True
+
+            if role_name:
+                prep_r = _prep_role(role_name)
+                if any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in direct_names):
+                    score += _SCORE_ROLE_EQUALS_PROFESSION
+                    reasons.append("مطابق لمهنتك الإضافية المسجلة")
+                    matched_prof = True
+                elif any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in prof_names):
+                    score += 85
+                    reasons.append("مهنة مرتبطة بمهنتك المسجلة")
+                    matched_prof = True
+
+            if not matched_prof and job_prof_name:
+                if any(_names_equal(job_prof_name, pn) for pn in direct_names):
+                    score += _SCORE_PROFESSION_EXACT
+                    reasons.append("مطابق لمهنتك الإضافية المسجلة")
+                    matched_prof = True
+                elif any(_names_equal(job_prof_name, pn) for pn in prof_names):
+                    score += 95
+                    reasons.append("مهنة مرتبطة بمهنتك المسجلة")
+                    matched_prof = True
+
+            if not matched_prof and getattr(job, "title", ""):
+                if any(_names_equal(job.title, pn) or _names_overlap(job.title, pn) for pn in prof_names):
+                    score += _SCORE_TITLE_MATCH
+                    reasons.append("مطابق لمهنتك الإضافية المسجلة")
+                    matched_prof = True
+
+            if not matched_prof:
+                return 0, False, ["لا تطابق تخصصك ولا مهنتك المسجلة"]
+
+    else:
+        # المستخدم مهني/حرفي: الوظائف الأكاديمية والتدريسية ممنوعة
+        if is_academic_job or target == "academic":
+            return 0, False, ["وظيفة أكاديمية / تعليمية لا تناسب مسارك المهني"]
+
+        direct_prof_ids, all_prof_ids = worker_all_profession_ids(profile)
+        direct_names = worker_profession_names(profile, include_related=False)
+        prof_names = worker_profession_names(profile, include_related=True)
+
+        if not prof_names and not direct_prof_ids:
+            return 0, False, ["لم تحدد مهنتك بعد"]
+
+        matched_profession = False
+        if job_prof_id and job_prof_id in direct_prof_ids:
             score += _SCORE_PROFESSION_EXACT
             reasons.append("مهنتك مطلوبة مباشرة")
-        elif any(_names_equal(job_prof_name, pn) for pn in prof_names):
+            matched_profession = True
+        elif job_prof_id and job_prof_id in all_prof_ids:
             score += 95
             reasons.append("مهنة مرتبطة بمهنتك (أي عمل)")
-        elif any(_names_stem_equal(job_prof_name, pn) for pn in prof_names):
-            score += _SCORE_STEM_EQUAL
-            reasons.append("مهنتك مطلوبة مباشرة")
-        elif any(_names_overlap(job_prof_name, pn) for pn in prof_names):
-            score += _SCORE_ROLE_OVERLAP
-            reasons.append("قريبة من مهنتك")
+            matched_profession = True
 
-    # --- 2) الدور الشاغر يطابق مهنة العامل (مباشرة أو مرتبطة) ---
-    if role_name and prof_names:
-        prep_r = _prep_role(role_name)
-        if any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in direct_names):
-            score += _SCORE_ROLE_EQUALS_PROFESSION
-            reasons.append("تختص بمهنتك")
-        elif any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in prof_names):
-            score += 85
-            reasons.append("تختص بمهنة مرتبطة بمهنتك")
+        if role_name:
+            prep_r = _prep_role(role_name)
+            if any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in direct_names):
+                score += _SCORE_ROLE_EQUALS_PROFESSION
+                reasons.append("تختص بمهنتك")
+                matched_profession = True
+            elif any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in prof_names):
+                score += 85
+                reasons.append("تختص بمهنة مرتبطة بمهنتك")
+                matched_profession = True
 
-    # --- 3) الدور الشاغر يطابق تخصص الأكاديمي (مطابقة مرنة للتخصص) ---
-    if role_name and academic_terms:
-        if any(_loose_term_role_match(t, role_name) for t in academic_terms):
-            score += _SCORE_SPECIALIZATION_EQUALS_ROLE
-            reasons.append("تطابق تخصصك")
+        if not matched_profession and job_prof_name:
+            if any(_names_equal(job_prof_name, pn) for pn in direct_names):
+                score += _SCORE_PROFESSION_EXACT
+                reasons.append("مهنتك مطلوبة مباشرة")
+                matched_profession = True
+            elif any(_names_equal(job_prof_name, pn) for pn in prof_names):
+                score += 95
+                reasons.append("مهنة مرتبطة بمهنتك (أي عمل)")
+                matched_profession = True
 
-    # --- 4) عنوان الإعلان يذكر المهنة/التخصص ---
-    all_terms = prof_names + academic_terms
-    if title and all_terms and score == 0:
-        if any(_names_equal(title, t) or _names_overlap(title, t) for t in all_terms):
-            score += _SCORE_TITLE_MATCH
-            reasons.append("ذُكرت مهنتك في العنوان")
+        if not matched_profession and getattr(job, "title", ""):
+            if any(_names_equal(job.title, pn) or _names_overlap(job.title, pn) for pn in prof_names):
+                score += _SCORE_TITLE_MATCH
+                reasons.append("ذُكرت مهنتك في العنوان")
+                matched_profession = True
 
-    # --- 5) وظيفة عامة بلا تخصيص (تصل للجميع بدرجة صفر) ---
-    if not job_prof_name and not role_name:
-        reasons.append("وظيفة عامة")
+        if not matched_profession:
+            return 0, False, ["لا تطابق مهنتك"]
 
     is_match = score >= _SCORE_ROLE_OVERLAP
 
-    # --- مكافأة المدينة (لا تصنع مطابقة وحدها) ---
+    # مكافأة المدينة
     job_city = (getattr(job, "city", "") or "").strip()
-    if job_city and worker_city and normalize_ar(job_city) == normalize_ar(worker_city) and score > 0:
+    if job_city and worker_city and normalize_ar(job_city) == normalize_ar(worker_city) and is_match:
         score += _SCORE_CITY_BONUS
         reasons.append("في مدينتك")
 
@@ -578,11 +757,14 @@ def job_match_for_worker(job, profile, worker_city=""):
 def get_jobs_for_worker(user, limit=None):
     """
     كل الوظائف المفتوحة مرتبة: المطابقة لتخصص العامل وللأنشطة التي طلبها أولاً ثم الأحدث.
-    ترجع قائمة قواميس: {job, score, is_match, is_seek_matched, reasons}.
+    ترجع فقط الوظائف المطابقة لتخصص/مهنة العامل لحماية رصيده من الاستهلاك الخاطئ.
     """
     from .models import Job
 
     profile = getattr(user, "worker_profile", None)
+    if profile is None:
+        return []
+
     worker_city = getattr(user, "city", "") or ""
 
     # الأنشطة التجارية التي قدم إليها العامل في طلباته المباشرة
@@ -597,25 +779,17 @@ def get_jobs_for_worker(user, limit=None):
     jobs = (
         Job.objects.filter(status__in=[Job.Status.OPEN, Job.Status.SUSPENDED])
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
-        .select_related("profession_required", "activity", "activity_role", "shop_owner")
+        .select_related("profession_required", "activity", "activity_role", "shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile")
         .order_by("-created_at")
     )
-    if limit:
-        jobs = jobs[:limit]
     annotated = []
     for job in jobs:
-        # إسقاط المستبعد بالفئة (target_worker) نهائياً من قائمة العامل
-        target = getattr(job, "target_worker", "all") or "all"
-        academic = is_academic_worker(profile)
-        if (target == "professional" and academic) or (target == "academic" and not academic):
+        score, is_match, reasons = job_match_for_worker(job, profile, worker_city)
+        if not is_match:
             continue
 
-        score, is_match, reasons = job_match_for_worker(job, profile, worker_city)
-
-        # الشرط الحاسم: الوظيفة يجب أن تطابق مهنة/تخصص العامل أولاً!
-        # وإذا كانت مطابقة لمهنته وتتبع أيضاً نشاطاً قدم إليه في طلباته، نضيف شارة ومكافأة
         is_seek_matched = False
-        if is_match and job.activity_id and job.activity_id in seek_activity_ids:
+        if job.activity_id and job.activity_id in seek_activity_ids:
             is_seek_matched = True
             score += 50
             reasons.append("من الأنشطة التجارية التي طلبتها")
@@ -623,11 +797,13 @@ def get_jobs_for_worker(user, limit=None):
         annotated.append({
             "job": job,
             "score": score,
-            "is_match": is_match,
+            "is_match": True,
             "is_seek_matched": is_seek_matched,
             "reasons": reasons,
         })
     annotated.sort(key=lambda r: (-r["score"], -r["job"].created_at.timestamp()))
+    if limit:
+        annotated = annotated[:limit]
     return annotated
 
 

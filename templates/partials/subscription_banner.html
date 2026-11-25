@@ -1,29 +1,34 @@
 {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
-<div class="user-sub-unified-banner" data-subscription-state="{{ subscription_info.state }}"
+<div class="user-sub-unified-banner" data-subscription-state="{% if not subscription_info.is_active %}free{% else %}{{ subscription_info.state }}{% endif %}"
      data-live-counters-url="{% url 'accounts:subscription_counters' %}">
   <div class="user-sub-banner-info">
     <span class="user-sub-banner-icon">
-      {% if subscription_info.state == 'subscribed' %}⭐
+      {% if not subscription_info.is_active %}⚠️
+      {% elif subscription_info.state == 'subscribed' %}⭐
       {% elif subscription_info.state == 'trial' %}🎁
       {% elif subscription_info.state == 'free_mode' %}🌐
       {% else %}👤{% endif %}
     </span>
-    <span class="user-sub-banner-plan" data-live-field="plan_name">{{ subscription_info.plan_name }}</span>
+    <span class="user-sub-banner-plan" data-live-field="plan_name">
+      {% if not subscription_info.is_active %}
+        ليس لديك باقة اشتراك
+      {% else %}
+        {{ subscription_info.plan_name }}
+      {% endif %}
+    </span>
     <span class="user-sub-banner-meta" data-live-field="remaining_days">
       {% if subscription_info.is_active and subscription_info.remaining_days %}
-        {{ subscription_info.remaining_days }} يوم متبقي
+        ⏳ متبقي {{ subscription_info.remaining_days }} يوم
+      {% elif not subscription_info.is_active %}
+        انتهت صلاحية باقتك — اشترك للمتابعة
       {% elif subscription_info.state == 'subscribed' %}
         ✓ باقة نشطة
       {% elif subscription_info.state == 'free_mode' %}
         ✓ كل الخدمات مجانية
       {% elif subscription_info.state == 'trial' %}
         باقة تجريبية فعالة
-      {% elif not subscription_info.is_trial_time_active %}
-        انتهت الفترة التجريبية — اشترك للمتابعة
-      {% elif user.is_worker %}
-        انتهت الطلبات المجانية — اشترك للمتابعة
       {% else %}
-        انتهت الإعلانات المجانية — اشترك للمتابعة
+        انتهت الباقة — اشترك للمتابعة
       {% endif %}
     </span>
   </div>
@@ -38,7 +43,7 @@
   </div>
 
   <a class="user-sub-banner-link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
-    {% if subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
+    {% if not subscription_info.is_active or subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
   </a>
 </div>
 {% endif %}

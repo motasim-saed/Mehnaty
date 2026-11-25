@@ -1025,20 +1025,20 @@ def dashboard(request):
         )
     elif request.user.role == User.Roles.INSTITUTION:
         # المؤسسة التعليمية ترى وظائفها + طلبات الباحثين الموجهة لها
-        from jobs.services import get_seek_inbox_for_employer, worker_interest_by_roles
+        from jobs.services import get_seek_inbox_for_employer, get_available_workers_by_roles
 
         my_jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()[:5]
         full_inbox = get_seek_inbox_for_employer(request.user)
         full_access = request.user.has_full_directory_access()
         subscription_info = request.user.get_subscription_details()
 
-        role_interest, interested_total = [], 0
+        role_interest, interested_total, role_breakdown = [], 0, {}
         institution = getattr(request.user, "institution_profile", None)
         if institution is not None:
             linked_roles = institution.roles.filter(is_active=True)
             if not linked_roles.exists() and institution.institution_type_id:
                 linked_roles = institution.institution_type.all_active_roles()
-            role_interest, interested_total = worker_interest_by_roles(linked_roles)
+            role_interest, interested_total, role_breakdown = get_available_workers_by_roles(request.user, linked_roles)
 
         return render(
             request,
@@ -1049,6 +1049,7 @@ def dashboard(request):
                 "seek_roles": _seek_role_summary(full_inbox),
                 "role_interest": role_interest,
                 "interested_total": interested_total,
+                "role_breakdown": role_breakdown,
                 "applications_total": Application.objects.filter(job__shop_owner=request.user).count(),
                 "full_access": full_access,
                 "subscription_info": subscription_info,
@@ -1059,7 +1060,7 @@ def dashboard(request):
         from jobs.services import (
             get_seek_inbox_for_employer,
             worker_belongs_to_activity,
-            worker_interest_by_roles,
+            get_available_workers_by_roles,
         )
 
         my_jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()[:5]
@@ -1072,12 +1073,12 @@ def dashboard(request):
         if shop is not None and shop.activity_id:
             shop_activity = ShopActivity.objects.prefetch_related("roles").filter(pk=shop.activity_id).first()
 
-        role_interest, interested_total = [], 0
+        role_interest, interested_total, role_breakdown = [], 0, {}
         if shop is not None:
             linked_roles = shop.roles.filter(is_active=True)
             if not linked_roles.exists() and shop_activity is not None:
                 linked_roles = shop_activity.all_active_roles()
-            role_interest, interested_total = worker_interest_by_roles(linked_roles)
+            role_interest, interested_total, role_breakdown = get_available_workers_by_roles(request.user, linked_roles)
 
         matching_workers = []
         matching_total = 0
@@ -1098,6 +1099,7 @@ def dashboard(request):
                 "seek_roles": _seek_role_summary(full_inbox),
                 "role_interest": role_interest,
                 "interested_total": interested_total,
+                "role_breakdown": role_breakdown,
                 "applications_total": Application.objects.filter(job__shop_owner=request.user).count(),
                 "shop_activity": shop_activity,
                 "matching_workers": matching_workers,
@@ -1678,6 +1680,309 @@ def admin_dashboard(request):
 
     return render(request, "admin/dashboard.html", context)
 
+
+# ==============================================================================
+#        شاشة إدارة الروابط: الوظائف الفرعية ↔ المهن / المهارات / التخصصات
+# ==============================================================================
+@staff_member_required
+def admin_relations(request):
+    """شاشة إدارة الربط متعدد الاتجاهات بين الوظائف الفرعية والمهن والمهارات والتخصصات.
+
+    - تبويب لكل نوع مع فلترة وبحث.
+    - لكل وظيفة فرعية: من ارتبطت به من مهن/تخصصات/مهارات، والعكس.
+    - تحرير الروابط من أي اتجاه، بحيث يمكن ربط العنصر بأكثر من عنصر آخر.
+    - تمييز الوظائف الفرعية غير المرتبطة بأي شيء لضمان وصولها للأشخاص المناسبين.
+    """
+    from collections import defaultdict
+    from urllib.parse import urlencode
+
+    from django.db.models import Q
+    from django.urls import reverse
+
+    from .models import (
+        ActivityRole,
+        InstitutionType,
+        Profession,
+        ShopActivity,
+        Skill,
+        Specialization,
+    )
+
+    tab = request.GET.get("type", "roles")
+    if tab not in {"roles", "professions", "skills", "specializations"}:
+        tab = "roles"
+
+    def back_url(**overrides):
+        params = {"type": overrides.pop("type", tab)}
+        for key in ("q", "link", "activity", "itype"):
+            value = overrides.pop(key, request.GET.get(key))
+            if value:
+                params[key] = value
+        for key, value in overrides.items():
+            if value:
+                params[key] = value
+        return f"{reverse('admin_relations')}?{urlencode(params)}"
+
+    # -------------------- حفظ الروابط --------------------
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        try:
+            if action == "save_role_links":
+                role = ActivityRole.objects.get(pk=request.POST.get("role_id"))
+                prof_ids = [i for i in request.POST.getlist("professions") if i.isdigit()]
+                spec_ids = [i for i in request.POST.getlist("specializations") if i.isdigit()]
+                skill_ids = [i for i in request.POST.getlist("skills") if i.isdigit()]
+
+                role.professions.set(prof_ids)
+                role.specializations.set(spec_ids)
+                role.skills.set(skill_ids)
+
+                first_prof = role.professions.first()
+                first_spec = role.specializations.first()
+                first_skill = role.skills.first()
+                ActivityRole.objects.filter(pk=role.pk).update(
+                    profession_id=first_prof.pk if first_prof else None,
+                    specialization_id=first_spec.pk if first_spec else None,
+                    skill_id=first_skill.pk if first_skill else None,
+                )
+                cache.delete("admin_dashboard_metrics")
+                messages.success(request, f"تم حفظ روابط الوظيفة الفرعية «{role.name}» بنجاح.")
+                return redirect(back_url())
+
+            entity_map = {
+                "save_profession_links": ("profession", "professions", Profession, "المهنة"),
+                "save_specialization_links": ("specialization", "specializations", Specialization, "التخصص"),
+                "save_skill_links": ("skill", "skills", Skill, "المهارة"),
+            }
+            if action in entity_map:
+                fk_name, m2m_name, model, label = entity_map[action]
+                fk_attname = f"{fk_name}_id"
+                obj = model.objects.get(pk=request.POST.get("entity_id"))
+                role_ids = {int(i) for i in request.POST.getlist("roles") if i.isdigit()}
+
+                current_ids = set(
+                    ActivityRole.objects.filter(
+                        Q(**{fk_attname: obj.pk}) | Q(**{f"{m2m_name}__pk": obj.pk})
+                    ).values_list("pk", flat=True)
+                )
+                getattr(obj, "linked_roles").set(role_ids)
+
+                affected = list(
+                    ActivityRole.objects.filter(pk__in=current_ids | role_ids).prefetch_related(m2m_name)
+                )
+                for role in affected:
+                    related = list(getattr(role, m2m_name).all())
+                    setattr(role, fk_attname, related[0].pk if related else None)
+                if affected:
+                    ActivityRole.objects.bulk_update(affected, [fk_name])
+
+                cache.delete("admin_dashboard_metrics")
+                messages.success(request, f"تم حفظ روابط {label} «{obj}» بنجاح.")
+                return redirect(back_url())
+        except (ActivityRole.DoesNotExist, Profession.DoesNotExist, Specialization.DoesNotExist, Skill.DoesNotExist):
+            messages.error(request, "العنصر المطلوب غير موجود، ربما تم حذفه.")
+        except Exception as exc:  # noqa: BLE001
+            messages.error(request, f"تعذر حفظ الروابط: {exc}")
+        return redirect(back_url())
+
+    # -------------------- جلب البيانات وبناء العلاقات --------------------
+    roles = list(
+        ActivityRole.objects.select_related(
+            "activity", "institution_type", "profession", "specialization", "skill",
+        )
+        .prefetch_related("professions", "specializations", "skills")
+        .order_by("name")
+    )
+    professions = list(Profession.objects.select_related("category").order_by("name"))
+    specializations = list(
+        Specialization.objects.select_related("college").prefetch_related("skills").order_by("name")
+    )
+    skills = list(Skill.objects.prefetch_related("specializations").order_by("name"))
+
+    prof_roles = defaultdict(list)
+    spec_roles = defaultdict(list)
+    skill_roles = defaultdict(list)
+    role_rows = []
+    for role in roles:
+        profs = role.linked_profession_objs()
+        specs = role.linked_specialization_objs()
+        role_skills = role.linked_skill_objs()
+        row = {
+            "role": role,
+            "professions": profs,
+            "specializations": specs,
+            "skills": role_skills,
+            "linked": bool(profs or specs or role_skills),
+        }
+        role_rows.append(row)
+        for item in profs:
+            prof_roles[item.pk].append(role)
+        for item in specs:
+            spec_roles[item.pk].append(role)
+        for item in role_skills:
+            skill_roles[item.pk].append(role)
+
+    q = (request.GET.get("q") or "").strip()
+    q_lower = q.lower()
+    link_filter = request.GET.get("link", "all")
+    activity_filter = request.GET.get("activity") or ""
+    itype_filter = request.GET.get("itype") or ""
+
+    def role_matches(row):
+        role = row["role"]
+        if link_filter == "linked" and not row["linked"]:
+            return False
+        if link_filter == "unlinked" and row["linked"]:
+            return False
+        if activity_filter and str(role.activity_id or "") != activity_filter:
+            return False
+        if itype_filter and str(role.institution_type_id or "") != itype_filter:
+            return False
+        if q_lower:
+            haystack = " ".join([
+                role.name or "",
+                role.owner_name() or "",
+                *(p.name for p in row["professions"]),
+                *(s.name for s in row["specializations"]),
+                *(s.name for s in row["skills"]),
+            ]).lower()
+            if q_lower not in haystack:
+                return False
+        return True
+
+    filtered_role_rows = [row for row in role_rows if role_matches(row)]
+
+    def passes_link_filter(linked):
+        if link_filter == "linked":
+            return bool(linked)
+        if link_filter == "unlinked":
+            return not linked
+        return True
+
+    def entity_matches(name, linked_roles, extra_names=()):
+        if q_lower:
+            haystack = " ".join([name or "", *extra_names, *(r.name for r in linked_roles)]).lower()
+            if q_lower not in haystack:
+                return False
+        return True
+
+    profession_rows = []
+    for profession in professions:
+        linked = prof_roles.get(profession.pk, [])
+        if not passes_link_filter(linked):
+            continue
+        if not entity_matches(profession.name, linked, [profession.category.name if profession.category else ""]):
+            continue
+        profession_rows.append({"obj": profession, "roles": linked, "linked": bool(linked)})
+
+    specialization_rows = []
+    for specialization in specializations:
+        linked = spec_roles.get(specialization.pk, [])
+        if not passes_link_filter(linked):
+            continue
+        if not entity_matches(specialization.name, linked, [specialization.college.name if specialization.college else ""]):
+            continue
+        specialization_rows.append({
+            "obj": specialization,
+            "roles": linked,
+            "skills": list(specialization.skills.all()),
+            "linked": bool(linked),
+        })
+
+    skill_rows = []
+    for skill in skills:
+        linked = skill_roles.get(skill.pk, [])
+        if not passes_link_filter(linked):
+            continue
+        if not entity_matches(skill.name, linked):
+            continue
+        skill_rows.append({
+            "obj": skill,
+            "roles": linked,
+            "specializations": list(skill.specializations.all()),
+            "linked": bool(linked),
+        })
+
+    # -------------------- محرر الروابط --------------------
+    edit_id = request.GET.get("edit") or ""
+    edit_role = edit_profession = edit_specialization = edit_skill = None
+    edit_role_selected = {}
+    edit_entity_selected_roles = set()
+
+    if edit_id.isdigit():
+        edit_pk = int(edit_id)
+        if tab == "roles":
+            edit_role = ActivityRole.objects.filter(pk=edit_pk).first()
+            if edit_role:
+                edit_role_selected = {
+                    "professions": {p.pk for p in edit_role.linked_profession_objs()},
+                    "specializations": {s.pk for s in edit_role.linked_specialization_objs()},
+                    "skills": {s.pk for s in edit_role.linked_skill_objs()},
+                }
+        elif tab == "professions":
+            edit_profession = Profession.objects.filter(pk=edit_pk).first()
+            if edit_profession:
+                edit_entity_selected_roles = set(
+                    ActivityRole.objects.filter(
+                        Q(profession_id=edit_profession.pk) | Q(professions__pk=edit_profession.pk)
+                    ).values_list("pk", flat=True)
+                )
+        elif tab == "specializations":
+            edit_specialization = Specialization.objects.filter(pk=edit_pk).first()
+            if edit_specialization:
+                edit_entity_selected_roles = set(
+                    ActivityRole.objects.filter(
+                        Q(specialization_id=edit_specialization.pk) | Q(specializations__pk=edit_specialization.pk)
+                    ).values_list("pk", flat=True)
+                )
+        elif tab == "skills":
+            edit_skill = Skill.objects.filter(pk=edit_pk).first()
+            if edit_skill:
+                edit_entity_selected_roles = set(
+                    ActivityRole.objects.filter(
+                        Q(skill_id=edit_skill.pk) | Q(skills__pk=edit_skill.pk)
+                    ).values_list("pk", flat=True)
+                )
+
+    # -------------------- مؤشرات الملخص --------------------
+    linked_roles_count = sum(1 for row in role_rows if row["linked"])
+    summary = {
+        "roles": len(roles),
+        "roles_linked": linked_roles_count,
+        "roles_unlinked": len(roles) - linked_roles_count,
+        "professions": len(professions),
+        "professions_linked": sum(1 for p in professions if prof_roles.get(p.pk)),
+        "skills": len(skills),
+        "skills_linked": sum(1 for s in skills if skill_roles.get(s.pk)),
+        "specializations": len(specializations),
+        "specializations_linked": sum(1 for s in specializations if spec_roles.get(s.pk)),
+    }
+
+    context = {
+        "tab": tab,
+        "q": q,
+        "link_filter": link_filter,
+        "activity_filter": activity_filter,
+        "itype_filter": itype_filter,
+        "activities": ShopActivity.objects.filter(is_active=True).order_by("name"),
+        "institution_types": InstitutionType.objects.filter(is_active=True).order_by("name"),
+        "role_rows": filtered_role_rows,
+        "profession_rows": profession_rows,
+        "specialization_rows": specialization_rows,
+        "skill_rows": skill_rows,
+        "all_roles": roles,
+        "all_professions": professions,
+        "all_specializations": specializations,
+        "all_skills": skills,
+        "edit_role": edit_role,
+        "edit_profession": edit_profession,
+        "edit_specialization": edit_specialization,
+        "edit_skill": edit_skill,
+        "edit_role_selected": edit_role_selected,
+        "edit_entity_selected_roles": edit_entity_selected_roles,
+        "summary": summary,
+    }
+    return render(request, "admin/relations.html", context)
 
 
 @login_required

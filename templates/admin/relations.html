@@ -1,0 +1,724 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}ربط الوظائف الفرعية والمهن والمهارات — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<style>
+  .rel-toolbar {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.4rem;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04);
+  }
+  .rel-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.1rem;
+  }
+  .rel-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: 12px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-decoration: none;
+    transition: all 0.2s ease;
+  }
+  .rel-tab:hover { background: #eef2f7; color: #0f172a; }
+  .rel-tab.active {
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    border-color: #0f766e;
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(13, 148, 136, 0.25);
+  }
+  .rel-tab .count {
+    background: rgba(15, 23, 42, 0.08);
+    border-radius: 20px;
+    padding: 0.05rem 0.5rem;
+    font-size: 0.75rem;
+  }
+  .rel-tab.active .count { background: rgba(255, 255, 255, 0.22); }
+
+  .rel-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+  }
+  .rel-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 150px; }
+  .rel-field label { font-size: 0.78rem; font-weight: 700; color: #475569; }
+  .rel-field input,
+  .rel-field select {
+    padding: 0.55rem 0.75rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    background: #fff;
+    color: #0f172a;
+    min-width: 160px;
+  }
+  .rel-field input:focus,
+  .rel-field select:focus { outline: none; border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,.12); }
+  .rel-field.grow { flex: 1 1 220px; }
+  .rel-field.grow input { width: 100%; }
+  .rel-btn {
+    padding: 0.58rem 1.1rem;
+    border-radius: 10px;
+    border: none;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .rel-btn.primary { background: #0f766e; color: #fff; }
+  .rel-btn.primary:hover { background: #115e59; }
+  .rel-btn.ghost { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+  .rel-btn.ghost:hover { background: #e2e8f0; }
+
+  .rel-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1.4rem;
+  }
+  .rel-summary-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.03);
+  }
+  .rel-summary-card .lbl { font-size: 0.78rem; color: #64748b; font-weight: 700; }
+  .rel-summary-card .num { font-size: 1.55rem; font-weight: 800; color: #0f172a; line-height: 1.3; }
+  .rel-summary-card .sub { font-size: 0.75rem; color: #94a3b8; }
+  .rel-summary-card.warn { border-color: #fecaca; background: #fff7f7; }
+  .rel-summary-card.warn .num { color: #b91c1c; }
+
+  .rel-pills { display: flex; flex-wrap: wrap; gap: 0.3rem; max-width: 320px; }
+  .rel-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    border-radius: 20px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .rel-pill.prof { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+  .rel-pill.spec { background: #cffafe; border-color: #a5f3fc; color: #155e75; }
+  .rel-pill.skill { background: #ede9fe; border-color: #ddd6fe; color: #5b21b6; }
+  .rel-empty { color: #94a3b8; font-size: 0.8rem; }
+
+  .rel-editor {
+    background: #fff;
+    border: 2px solid #0d9488;
+    border-radius: 16px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 10px 30px rgba(13, 148, 136, 0.12);
+  }
+  .rel-editor-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .rel-editor-head h3 { margin: 0; font-size: 1.15rem; color: #0f172a; }
+  .rel-editor-head p { margin: 0.2rem 0 0; color: #64748b; font-size: 0.82rem; }
+  .rel-check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 0.45rem;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 0.65rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+  }
+  .rel-check {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .rel-check:hover { border-color: #99f6e4; background: #f0fdfa; }
+  .rel-check input { accent-color: #0d9488; width: 15px; height: 15px; flex-shrink: 0; }
+  .rel-check-group { margin-bottom: 1rem; }
+  .rel-check-group > .group-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.4rem;
+    font-weight: 700;
+    color: #334155;
+    font-size: 0.9rem;
+  }
+  .rel-mini-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    border-radius: 7px;
+    font-size: 0.72rem;
+    padding: 0.2rem 0.55rem;
+    cursor: pointer;
+  }
+  .rel-mini-btn:hover { background: #f1f5f9; }
+  .rel-actions-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #f1f5f9;
+  }
+  .rel-table td { vertical-align: top; }
+  .rel-note {
+    background: #f0fdfa;
+    border: 1px solid #ccfbf1;
+    color: #115e59;
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    font-size: 0.84rem;
+    margin-bottom: 1.2rem;
+    line-height: 1.7;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1><span>🔗</span> <span>ربط الوظائف الفرعية بالمهن والمهارات والتخصصات</span></h1>
+        <p>شاشة موحّدة لعرض وفلترة كل الوظائف الفرعية والمهن والمهارات والتخصصات، ومعرفة بمن ارتبط كل عنصر، وربط العنصر بأكثر من عنصر آخر لضمان وصول كل وظيفة للأشخاص المناسبين.</p>
+      </div>
+    </div>
+    <div class="adm-hero-actions">
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm">
+        <i class="fa-solid fa-arrow-right"></i>
+        <span>العودة للوحة الإدارة</span>
+      </a>
+      <a href="{% url 'admin:accounts_activityrole_changelist' %}" class="btn-adm btn-adm-primary">
+        <i class="fa-solid fa-sliders"></i>
+        <span>إدارة الوظائف الفرعية بدجانجو</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="rel-summary">
+    <div class="rel-summary-card">
+      <div class="lbl">الوظائف الفرعية</div>
+      <div class="num">{{ summary.roles }}</div>
+      <div class="sub">{{ summary.roles_linked }} مرتبطة • {{ summary.roles_unlinked }} غير مرتبطة</div>
+    </div>
+    <div class="rel-summary-card {% if summary.roles_unlinked %}warn{% endif %}">
+      <div class="lbl">وظائف بلا أي ربط</div>
+      <div class="num">{{ summary.roles_unlinked }}</div>
+      <div class="sub">تحتاج ربطاً بمهنة/تخصص/مهارة</div>
+    </div>
+    <div class="rel-summary-card">
+      <div class="lbl">المهن</div>
+      <div class="num">{{ summary.professions }}</div>
+      <div class="sub">{{ summary.professions_linked }} مرتبطة بوظائف</div>
+    </div>
+    <div class="rel-summary-card">
+      <div class="lbl">التخصصات</div>
+      <div class="num">{{ summary.specializations }}</div>
+      <div class="sub">{{ summary.specializations_linked }} مرتبطة بوظائف</div>
+    </div>
+    <div class="rel-summary-card">
+      <div class="lbl">المهارات</div>
+      <div class="num">{{ summary.skills }}</div>
+      <div class="sub">{{ summary.skills_linked }} مرتبطة بوظائف</div>
+    </div>
+  </div>
+
+  <div class="rel-toolbar">
+    <div class="rel-tabs">
+      <a class="rel-tab {% if tab == 'roles' %}active{% endif %}"
+         href="?type=roles{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}{% if activity_filter %}&activity={{ activity_filter }}{% endif %}{% if itype_filter %}&itype={{ itype_filter }}{% endif %}">
+        <i class="fa-solid fa-sitemap"></i> الوظائف الفرعية <span class="count">{{ summary.roles }}</span>
+      </a>
+      <a class="rel-tab {% if tab == 'professions' %}active{% endif %}"
+         href="?type=professions{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}">
+        <i class="fa-solid fa-hammer"></i> المهن <span class="count">{{ summary.professions }}</span>
+      </a>
+      <a class="rel-tab {% if tab == 'specializations' %}active{% endif %}"
+         href="?type=specializations{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}">
+        <i class="fa-solid fa-graduation-cap"></i> التخصصات <span class="count">{{ summary.specializations }}</span>
+      </a>
+      <a class="rel-tab {% if tab == 'skills' %}active{% endif %}"
+         href="?type=skills{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}">
+        <i class="fa-solid fa-lightbulb"></i> المهارات <span class="count">{{ summary.skills }}</span>
+      </a>
+    </div>
+
+    <form method="get" class="rel-filter-form">
+      <input type="hidden" name="type" value="{{ tab }}">
+      <div class="rel-field grow">
+        <label for="relQ">بحث</label>
+        <input type="text" id="relQ" name="q" value="{{ q }}" placeholder="اسم الوظيفة / المهنة / التخصص / المهارة...">
+      </div>
+
+      <div class="rel-field">
+        <label for="relLink">حالة الربط</label>
+        <select id="relLink" name="link">
+          <option value="all" {% if link_filter == 'all' %}selected{% endif %}>الكل</option>
+          <option value="linked" {% if link_filter == 'linked' %}selected{% endif %}>مرتبطة فقط</option>
+          <option value="unlinked" {% if link_filter == 'unlinked' %}selected{% endif %}>غير مرتبطة فقط</option>
+        </select>
+      </div>
+
+      {% if tab == 'roles' %}
+      <div class="rel-field">
+        <label for="relActivity">النشاط التجاري</label>
+        <select id="relActivity" name="activity">
+          <option value="">كل الأنشطة</option>
+          {% for a in activities %}
+          <option value="{{ a.id }}" {% if activity_filter == a.id|stringformat:'s' %}selected{% endif %}>{{ a.icon }} {{ a.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rel-field">
+        <label for="relItype">نوع المؤسسة</label>
+        <select id="relItype" name="itype">
+          <option value="">كل المؤسسات</option>
+          {% for t in institution_types %}
+          <option value="{{ t.id }}" {% if itype_filter == t.id|stringformat:'s' %}selected{% endif %}>{{ t.icon }} {{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <button type="submit" class="rel-btn primary"><i class="fa-solid fa-filter"></i> تطبيق الفلترة</button>
+      <a href="?type={{ tab }}" class="rel-btn ghost"><i class="fa-solid fa-rotate-left"></i> مسح</a>
+    </form>
+  </div>
+
+  {% if edit_role or edit_profession or edit_specialization or edit_skill %}
+  <div class="rel-editor" id="relEditor">
+    {% if edit_role %}
+    <div class="rel-editor-head">
+      <div>
+        <h3>🔗 ربط الوظيفة الفرعية «{{ edit_role.icon }} {{ edit_role.name }}»</h3>
+        <p>حدّد كل المهن والتخصصات والمهارات التي تناسب هذه الوظيفة — يمكن اختيار أكثر من عنصر في كل مجموعة.</p>
+      </div>
+      <a href="?type=roles{% if q %}&q={{ q|urlencode }}{% endif %}" class="rel-btn ghost">إغلاق</a>
+    </div>
+    <form method="post" action="{{ request.get_full_path }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_role_links">
+      <input type="hidden" name="role_id" value="{{ edit_role.id }}">
+
+      <div class="rel-check-group">
+        <div class="group-title">
+          <span>🛠️ المهن المرتبطة ({{ all_professions|length }})</span>
+          <span>
+            <button type="button" class="rel-mini-btn" data-check-all="professions">تحديد الكل</button>
+            <button type="button" class="rel-mini-btn" data-check-none="professions">إلغاء الكل</button>
+          </span>
+        </div>
+        <div class="rel-check-grid">
+          {% for p in all_professions %}
+          <label class="rel-check">
+            <input type="checkbox" name="professions" value="{{ p.id }}" data-group="professions"
+                   {% if p.id in edit_role_selected.professions %}checked{% endif %}>
+            <span>{{ p.icon }} {{ p.name }}</span>
+          </label>
+          {% empty %}
+          <span class="rel-empty">لا توجد مهن مسجلة.</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="rel-check-group">
+        <div class="group-title">
+          <span>🎓 التخصصات المرتبطة ({{ all_specializations|length }})</span>
+          <span>
+            <button type="button" class="rel-mini-btn" data-check-all="specializations">تحديد الكل</button>
+            <button type="button" class="rel-mini-btn" data-check-none="specializations">إلغاء الكل</button>
+          </span>
+        </div>
+        <div class="rel-check-grid">
+          {% for s in all_specializations %}
+          <label class="rel-check">
+            <input type="checkbox" name="specializations" value="{{ s.id }}" data-group="specializations"
+                   {% if s.id in edit_role_selected.specializations %}checked{% endif %}>
+            <span>{{ s.icon }} {{ s.name }}</span>
+          </label>
+          {% empty %}
+          <span class="rel-empty">لا توجد تخصصات مسجلة.</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="rel-check-group">
+        <div class="group-title">
+          <span>💡 المهارات المرتبطة ({{ all_skills|length }})</span>
+          <span>
+            <button type="button" class="rel-mini-btn" data-check-all="skills">تحديد الكل</button>
+            <button type="button" class="rel-mini-btn" data-check-none="skills">إلغاء الكل</button>
+          </span>
+        </div>
+        <div class="rel-check-grid">
+          {% for sk in all_skills %}
+          <label class="rel-check">
+            <input type="checkbox" name="skills" value="{{ sk.id }}" data-group="skills"
+                   {% if sk.id in edit_role_selected.skills %}checked{% endif %}>
+            <span>{{ sk.icon }} {{ sk.name }}</span>
+          </label>
+          {% empty %}
+          <span class="rel-empty">لا توجد مهارات مسجلة.</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="rel-actions-row">
+        <a href="?type=roles{% if q %}&q={{ q|urlencode }}{% endif %}" class="rel-btn ghost">إلغاء</a>
+        <button type="submit" class="rel-btn primary"><i class="fa-solid fa-floppy-disk"></i> حفظ الروابط</button>
+      </div>
+    </form>
+
+    {% elif edit_profession or edit_specialization or edit_skill %}
+    {% with entity=edit_profession|default:edit_specialization|default:edit_skill %}
+    <div class="rel-editor-head">
+      <div>
+        <h3>🔗 ربط «{{ entity.icon }} {{ entity.name }}» بالوظائف الفرعية</h3>
+        <p>حدّد كل الوظائف الفرعية التي ترتبط بهذا العنصر — يمكن اختيار أكثر من وظيفة.</p>
+      </div>
+      <a href="?type={{ tab }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}" class="rel-btn ghost">إغلاق</a>
+    </div>
+    <form method="post" action="{{ request.get_full_path }}">
+      {% csrf_token %}
+      {% if edit_profession %}
+      <input type="hidden" name="action" value="save_profession_links">
+      <input type="hidden" name="entity_id" value="{{ edit_profession.id }}">
+      {% elif edit_specialization %}
+      <input type="hidden" name="action" value="save_specialization_links">
+      <input type="hidden" name="entity_id" value="{{ edit_specialization.id }}">
+      {% else %}
+      <input type="hidden" name="action" value="save_skill_links">
+      <input type="hidden" name="entity_id" value="{{ edit_skill.id }}">
+      {% endif %}
+
+      <div class="rel-check-group">
+        <div class="group-title">
+          <span>🧩 الوظائف الفرعية ({{ all_roles|length }})</span>
+          <span>
+            <button type="button" class="rel-mini-btn" data-check-all="roles">تحديد الكل</button>
+            <button type="button" class="rel-mini-btn" data-check-none="roles">إلغاء الكل</button>
+          </span>
+        </div>
+        <div class="rel-check-grid">
+          {% for r in all_roles %}
+          <label class="rel-check">
+            <input type="checkbox" name="roles" value="{{ r.id }}" data-group="roles"
+                   {% if r.id in edit_entity_selected_roles %}checked{% endif %}>
+            <span>{{ r.icon }} {{ r.name }}{% if r.activity %} — {{ r.activity.name }}{% elif r.institution_type %} — {{ r.institution_type.name }}{% endif %}</span>
+          </label>
+          {% empty %}
+          <span class="rel-empty">لا توجد وظائف فرعية مسجلة.</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="rel-actions-row">
+        <a href="?type={{ tab }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}" class="rel-btn ghost">إلغاء</a>
+        <button type="submit" class="rel-btn primary"><i class="fa-solid fa-floppy-disk"></i> حفظ الروابط</button>
+      </div>
+    </form>
+    {% endwith %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="rel-note">
+    💡 <strong>ملاحظة:</strong> يظهر في كل صف ما ارتبط به العنصر فعلياً (سواء عبر الربط المفرد القديم أو الربط المتعدد الجديد).
+    استخدم زر «ربط / تعديل» لتغيير الروابط. الوظائف التي تظهر بشارة «غير مرتبطة» لن تصل لأصحاب المهن أو التخصصات المناسبين، فراجعها وأضف لها ربطاً واحداً على الأقل.
+  </div>
+
+  <div class="adm-section">
+    {% if tab == 'roles' %}
+    <div class="adm-section-header">
+      <h2><span>🧩</span> <span>الوظائف الفرعية ({{ role_rows|length }} من {{ summary.roles }})</span></h2>
+      <a href="?type=roles&link=unlinked" class="btn-sm-action" style="{% if link_filter == 'unlinked' %}background:#fee2e2;color:#b91c1c;{% endif %}">
+        <i class="fa-solid fa-triangle-exclamation"></i> عرض غير المرتبطة فقط
+      </a>
+    </div>
+    <div class="adm-table-responsive">
+      <table class="adm-table rel-table">
+        <thead>
+          <tr>
+            <th>الوظيفة الفرعية</th>
+            <th>الجهة التابعة لها</th>
+            <th>المسار</th>
+            <th>المهن المرتبطة</th>
+            <th>التخصصات المرتبطة</th>
+            <th>المهارات المرتبطة</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in role_rows %}
+          <tr>
+            <td>
+              <strong style="font-size:0.95rem;">{{ row.role.icon }} {{ row.role.name }}</strong>
+              {% if row.role.description %}<div style="font-size:0.75rem;color:#94a3b8;">{{ row.role.description }}</div>{% endif %}
+            </td>
+            <td><span class="rel-pill">{{ row.role.owner_name }}</span></td>
+            <td>
+              {% if row.role.is_academic %}
+              <span class="adm-badge badge-primary">أكاديمي</span>
+              {% else %}
+              <span class="adm-badge badge-amber">مهني</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if row.professions %}
+              <div class="rel-pills">
+                {% for p in row.professions %}<span class="rel-pill prof">{{ p.icon }} {{ p.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">—</span>{% endif %}
+            </td>
+            <td>
+              {% if row.specializations %}
+              <div class="rel-pills">
+                {% for s in row.specializations %}<span class="rel-pill spec">{{ s.icon }} {{ s.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">—</span>{% endif %}
+            </td>
+            <td>
+              {% if row.skills %}
+              <div class="rel-pills">
+                {% for sk in row.skills %}<span class="rel-pill skill">{{ sk.icon }} {{ sk.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">—</span>{% endif %}
+            </td>
+            <td>
+              {% if row.linked %}
+              <span class="adm-badge badge-emerald">✓ مرتبطة</span>
+              {% else %}
+              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="?type=roles&edit={{ row.role.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}{% if activity_filter %}&activity={{ activity_filter }}{% endif %}{% if itype_filter %}&itype={{ itype_filter }}{% endif %}"
+                 class="btn-sm-action" title="ربط / تعديل">
+                <i class="fa-solid fa-link"></i> ربط / تعديل
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد وظائف فرعية مطابقة للفلترة الحالية.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% elif tab == 'professions' %}
+    <div class="adm-section-header">
+      <h2><span>🛠️</span> <span>المهن ({{ profession_rows|length }} من {{ summary.professions }})</span></h2>
+    </div>
+    <div class="adm-table-responsive">
+      <table class="adm-table rel-table">
+        <thead>
+          <tr>
+            <th>المهنة</th>
+            <th>الفئة</th>
+            <th>الوظائف الفرعية المرتبطة بها</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in profession_rows %}
+          <tr>
+            <td><strong style="font-size:0.95rem;">{{ row.obj.icon }} {{ row.obj.name }}</strong></td>
+            <td>{% if row.obj.category %}{{ row.obj.category.name }}{% else %}<span class="rel-empty">—</span>{% endif %}</td>
+            <td>
+              {% if row.roles %}
+              <div class="rel-pills">
+                {% for r in row.roles %}<span class="rel-pill">{{ r.icon }} {{ r.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">لا توجد وظائف مرتبطة</span>{% endif %}
+            </td>
+            <td>
+              {% if row.linked %}
+              <span class="adm-badge badge-emerald">✓ مرتبطة</span>
+              {% else %}
+              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="?type=professions&edit={{ row.obj.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}" class="btn-sm-action">
+                <i class="fa-solid fa-link"></i> ربط / تعديل
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد مهن مطابقة للفلترة الحالية.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% elif tab == 'specializations' %}
+    <div class="adm-section-header">
+      <h2><span>🎓</span> <span>التخصصات ({{ specialization_rows|length }} من {{ summary.specializations }})</span></h2>
+    </div>
+    <div class="adm-table-responsive">
+      <table class="adm-table rel-table">
+        <thead>
+          <tr>
+            <th>التخصص</th>
+            <th>الكلية</th>
+            <th>المهارات المرتبطة</th>
+            <th>الوظائف الفرعية المرتبطة</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in specialization_rows %}
+          <tr>
+            <td><strong style="font-size:0.95rem;">{{ row.obj.icon }} {{ row.obj.name }}</strong></td>
+            <td>{% if row.obj.college %}{{ row.obj.college.name }}{% else %}<span class="rel-empty">—</span>{% endif %}</td>
+            <td>
+              {% if row.skills %}
+              <div class="rel-pills">
+                {% for sk in row.skills %}<span class="rel-pill skill">{{ sk.icon }} {{ sk.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">—</span>{% endif %}
+            </td>
+            <td>
+              {% if row.roles %}
+              <div class="rel-pills">
+                {% for r in row.roles %}<span class="rel-pill">{{ r.icon }} {{ r.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">لا توجد وظائف مرتبطة</span>{% endif %}
+            </td>
+            <td>
+              {% if row.linked %}
+              <span class="adm-badge badge-emerald">✓ مرتبط</span>
+              {% else %}
+              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبط</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="?type=specializations&edit={{ row.obj.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}" class="btn-sm-action">
+                <i class="fa-solid fa-link"></i> ربط / تعديل
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد تخصصات مطابقة للفلترة الحالية.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% else %}
+    <div class="adm-section-header">
+      <h2><span>💡</span> <span>المهارات ({{ skill_rows|length }} من {{ summary.skills }})</span></h2>
+    </div>
+    <div class="adm-table-responsive">
+      <table class="adm-table rel-table">
+        <thead>
+          <tr>
+            <th>المهارة</th>
+            <th>التخصصات المرتبطة</th>
+            <th>الوظائف الفرعية المرتبطة</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in skill_rows %}
+          <tr>
+            <td><strong style="font-size:0.95rem;">{{ row.obj.icon }} {{ row.obj.name }}</strong></td>
+            <td>
+              {% if row.specializations %}
+              <div class="rel-pills">
+                {% for s in row.specializations %}<span class="rel-pill spec">{{ s.icon }} {{ s.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">—</span>{% endif %}
+            </td>
+            <td>
+              {% if row.roles %}
+              <div class="rel-pills">
+                {% for r in row.roles %}<span class="rel-pill">{{ r.icon }} {{ r.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">لا توجد وظائف مرتبطة</span>{% endif %}
+            </td>
+            <td>
+              {% if row.linked %}
+              <span class="adm-badge badge-emerald">✓ مرتبطة</span>
+              {% else %}
+              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="?type=skills&edit={{ row.obj.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}" class="btn-sm-action">
+                <i class="fa-solid fa-link"></i> ربط / تعديل
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد مهارات مطابقة للفلترة الحالية.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-check-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var group = btn.getAttribute('data-check-all');
+      document.querySelectorAll('input[type="checkbox"][data-group="' + group + '"]').forEach(function (cb) {
+        cb.checked = true;
+      });
+    });
+  });
+  document.querySelectorAll('[data-check-none]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var group = btn.getAttribute('data-check-none');
+      document.querySelectorAll('input[type="checkbox"][data-group="' + group + '"]').forEach(function (cb) {
+        cb.checked = false;
+      });
+    });
+  });
+  var editor = document.getElementById('relEditor');
+  if (editor) {
+    editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+</script>
+{% endblock %}

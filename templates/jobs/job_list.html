@@ -152,7 +152,7 @@
   <!-- شريط عنوان + عدد -->
   <div class="jl-stats-bar">
     <h1 class="jl-stats-title">
-      💼 الوظائف المطابقة لتخصصك
+      💼 {% if user.worker_profile.worker_type == 'academic' %}الوظائف المتاحة المطابقة لتخصصك الأكاديمي{% else %}الوظائف المتاحة المطابقة لمهنتك{% endif %}
       <span class="jl-count-bubble">{{ matched_count }}</span>
     </h1>
     <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline btn-sm">📝 نشر طلب مباشر ←</a>
@@ -181,8 +181,14 @@
               </div>
             </div>
             <div class="jl-tags">
-              {% if r.is_seek_matched %}<span class="jl-tag seek">🎯 نشاط طلبته أنت</span>
-              {% elif r.is_match %}<span class="jl-tag match">✓ مطابق لتخصصك</span>{% endif %}
+              {% if r.is_seek_matched %}<span class="jl-tag seek">🎯 نشاط طلبته أنت</span>{% endif %}
+              {% if "مطابق لمهنتك الإضافية المسجلة" in r.reasons %}
+                <span class="jl-tag amber" style="background:#fef3c7; color:#92400e; font-weight:700;">🛠️ مطابق لمهنتك الإضافية</span>
+              {% elif "مطابق لتخصصك الأكاديمي" in r.reasons %}
+                <span class="jl-tag match">🎓 مطابق لتخصصك الأكاديمي</span>
+              {% elif r.is_match %}
+                <span class="jl-tag match">✓ {% if user.worker_profile.worker_type == 'academic' %}مطابق لتخصصك{% else %}مطابق لمهنتك{% endif %}</span>
+              {% endif %}
               {% if r.job.activity %}<span class="jl-tag">{{ r.job.activity.icon|default:"🏢" }} {{ r.job.activity.name }}</span>{% endif %}
               {% if r.job.activity_role %}<span class="jl-tag">👷 {{ r.job.activity_role.name }}</span>{% endif %}
               {% if r.job.expires_at %}
@@ -268,8 +274,8 @@
   {% else %}
     <div class="jl-empty">
       <div class="jl-empty-icon">💼</div>
-      <h3>لا توجد وظائف شاغرة لمهنتك حالياً</h3>
-      <p>سيظهر هنا أي إعلان وظيفي لمهنتك أو تخصصك فور نشره.<br>في غضون ذلك، انشر طلب وظيفة مباشر يصل لجميع المنشآت في مجالك.</p>
+      <h3>لا توجد وظائف شاغرة تناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك الأكاديمي{% else %}مهنتك{% endif %} حالياً</h3>
+      <p>سيظهر هنا أي إعلان وظيفي يناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك الأكاديمي{% else %}مهنتك{% endif %} فور نشره من أصحاب الأعمال.<br>في غضون ذلك، انشر طلب وظيفة مباشر ليصل للمنشآت في مجالك.</p>
       <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary">📝 نشر طلب وظيفة مباشر ←</a>
     </div>
   {% endif %}
@@ -298,6 +304,11 @@
             {% if j.city %}<span class="emp-tag">📍 {{ j.city }}</span>{% endif %}
             {% if j.activity_role %}<span class="emp-tag">👷 {{ j.activity_role.name }}</span>{% endif %}
             <span class="emp-tag">📅 {{ j.created_at|date:"Y/m/d" }}</span>
+            {% if j.expires_at %}
+              <span class="emp-tag tag-expiry" style="color:#b45309; background:#fffbeb; font-weight:700;" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">
+                ⏳ ينتهي بعد {{ j.days_remaining }} يوم
+              </span>
+            {% endif %}
           </div>
           <div class="emp-card-actions">
             <a href="{% url 'jobs:job_detail' j.pk %}" class="btn-emp-detail">عرض التفاصيل ←</a>

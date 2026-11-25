@@ -4,26 +4,54 @@
 {% block content %}
 <div class="plans-wrapper">
 
+  {# 0) شريط مكافأة النشر والترويج بتوجيه الإدارة #}
+  {% if settings.referral_banner_enabled and settings.referral_banner_text %}
+    <section class="plans-promo-reward-banner">
+      <div class="plans-promo-badge-tag">🎁 عرض ترويجي خاص ومكافأة اشتراك</div>
+      <div class="plans-promo-content">
+        <p>{{ settings.referral_banner_text }}</p>
+        {% if user.is_authenticated and user.phone %}
+          <div class="plans-promo-ref-box">
+            <span>رقم هاتفك المعتمد لاحتساب الإحالات: <strong>{{ user.phone }}</strong></span>
+            <small>(اطلب من أصدقائك إدخاله كمرشح عند التسجيل لتحصل على الباقة كهدية)</small>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
   {# 1) بطاقة حالة الحساب والاشتراك في أعلى الصفحة #}
   {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
     <section class="user-sub-status-card" data-live-counters-url="{% url 'accounts:subscription_counters' %}">
       <div class="user-status-main">
         <div class="status-avatar-ico">
-          {% if subscription_info.is_active %}⭐{% else %}👤{% endif %}
+          {% if subscription_info.is_active %}⭐{% else %}⚠️{% endif %}
         </div>
         <div class="user-status-info">
-          <h3>
-            <span>حسابك الحالي:</span>
-            <span class="badge-tier-tag {% if subscription_info.is_active %}badge-tier-active{% else %}badge-tier-free{% endif %}">
-              {{ subscription_info.account_type }}
-            </span>
-          </h3>
-          <p>
-            <strong>نوع الاشتراك:</strong> {{ subscription_info.plan_name }}
-            {% if subscription_info.expires_at %}
-              — <span style="color: var(--slate-700);">ينتهي في: {{ subscription_info.expires_at|date:"Y/m/d" }} (متبقي {{ subscription_info.remaining_days }} يوم)</span>
-            {% endif %}
-          </p>
+          {% if subscription_info.is_active %}
+            <h3>
+              <span>حسابك الحالي:</span>
+              <span class="badge-tier-tag badge-tier-active">
+                {{ subscription_info.account_type }}
+              </span>
+            </h3>
+            <p>
+              <strong>نوع الاشتراك:</strong> {{ subscription_info.plan_name }}
+              {% if subscription_info.remaining_days > 0 or subscription_info.expires_at %}
+                — <span style="color: #15803d; font-weight:700;">{% if subscription_info.expires_at %}ينتهي في: {{ subscription_info.expires_at|date:"Y/m/d" }} — {% endif %}⏳ متبقي {{ subscription_info.remaining_days }} يوم</span>
+              {% endif %}
+            </p>
+          {% else %}
+            <h3>
+              <span>حسابك الحالي:</span>
+              <span class="badge-tier-tag badge-tier-free" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;">
+                ليس لديك باقة اشتراك
+              </span>
+            </h3>
+            <p style="color:#b91c1c; font-weight:700;">
+              انتهت صلاحية اشتراكك — يرجى تفعيل إحدى الباقات أدناه للاستمرار في الاستفادة من خدمات المنصة.
+            </p>
+          {% endif %}
         </div>
       </div>
 
@@ -114,15 +142,15 @@
   <header class="plans-page-head">
     {% if user.is_authenticated %}
       {% if user_category == 'worker' %}
-        <h1> باقات الأشخاص  </h1>
+        <h1>باقة الأكاديمي والمهني</h1>
         <p>باقات مخصصة لحسابك للتقديم على الوظائف ونشر طلبات التوظيف</p>
       {% else %}
-        <h1>باقات المحلات والمؤسسات</h1>
+        <h1>باقة المحل والمؤسسة</h1>
         <p>باقات مخصصة لمنشأتك لنشر إعلانات الوظائف والوصول للكفاءات</p>
       {% endif %}
     {% else %}
       <h1>باقات الاشتراك والأسعار</h1>
-      <p>اختر الباقة المناسبة لطبيعة حسابك واستمتع بكافة المزايا والفرص المميزة</p>
+      <p>اختر الباقة المناسبة لطبيعة حسابك أو استفد من الباقة المجانية كهدية عند إنشاء الحساب</p>
     {% endif %}
   </header>
 
@@ -130,11 +158,11 @@
   {% if not user.is_authenticated %}
     <nav class="plans-nav-tabs">
       <a href="?tab=worker" class="plans-tab-btn {% if active_tab == 'worker' %}active{% endif %}">
-        <span>باقات الأشخاص </span>
+        <span>باقة الأكاديمي والمهني</span>
         <span class="tab-count-badge">{{ worker_plans|length }} باقات</span>
       </a>
       <a href="?tab=employer" class="plans-tab-btn {% if active_tab == 'employer' %}active{% endif %}">
-        <span>باقات المحلات والمؤسسات</span>
+        <span>باقة المحل والمؤسسة</span>
         <span class="tab-count-badge">{{ employer_plans|length }} باقات</span>
       </a>
     </nav>
@@ -142,12 +170,20 @@
 
   {# 3) محتوى الباقات المنفصل #}
 
-  {# باقات المهنيين والأكاديميين (3 باقات) #}
+  {# باقات المهنيين والأكاديميين #}
   {% if active_tab == 'worker' %}
     <div class="plans-cards-grid">
       {% for plan in worker_plans %}
-        <article class="pricing-plan-card {% if plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
-          {% if plan.badge %}
+        <article class="pricing-plan-card {% if plan.is_current_active %}is-current-plan{% elif plan.is_gift %}is-gift-plan{% elif plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
+          {% if plan.is_current_active %}
+            <div class="card-top-ribbon ribbon-current">
+              ✓ باقتك الحالية المشترك بها
+            </div>
+          {% elif plan.is_gift %}
+            <div class="card-top-ribbon ribbon-gift">
+              🎁 هدية مجانية عند إنشاء الحساب
+            </div>
+          {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'اقتصاد' in plan.badge %}ribbon-eco{% endif %}">
               {{ plan.badge }}
             </div>
@@ -155,18 +191,28 @@
 
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
-            <span class="plan-target-label">مخصصة للمهنيين  والأكاديميين</span>
+            {% if plan.is_gift %}
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية ترحيبية فورية عند إنشاء الحساب (مجانية بدون رسوم)</span>
+            {% else %}
+              <span class="plan-target-label">مخصصة للأكاديميين والمهنيين</span>
+            {% endif %}
           </div>
 
           <div class="plan-pricing-box">
             {% if plan.is_free or plan.price == 0 %}
-              <span class="plan-price-num" style="color:#16a34a;">مجانية</span>
+              <span class="plan-price-num" style="color:#16a34a;">مجانية (0 ﷼)</span>
             {% else %}
               <span class="plan-price-num">{{ plan.price|floatformat:0 }}</span>
               <span class="plan-currency">ريال</span>
             {% endif %}
             <span class="plan-period">/ {{ plan.duration_days }} يوم</span>
           </div>
+
+          {% if plan.is_current_active %}
+            <div class="plan-remaining-notice">
+              ⏳ متبقي على انتهاء باقتك: <strong>{{ subscription_info.remaining_days|default:"0" }} يوم</strong>{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
+            </div>
+          {% endif %}
 
           <div class="plan-quota-summary">
             <div>
@@ -201,12 +247,16 @@
             {% endfor %}
           </ul>
 
-          {% if user.is_authenticated %}
+          {% if plan.is_current_active %}
+            <button type="button" class="btn-plan-subscribe btn-plan-current" disabled>
+              <span>✅ أنت مشترك في هذه الباقة حالياً</span>
+            </button>
+          {% elif user.is_authenticated %}
             {% if wallets %}
               <button type="button"
                       class="btn-plan-subscribe btn-plan-primary"
                       onclick="openWalletModal('{{ plan.name }}', '{{ plan.price|floatformat:0 }}')">
-                <span>اشترك الآن</span>
+                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </button>
             {% else %}
@@ -214,14 +264,22 @@
                  target="_blank"
                  rel="noopener"
                  class="btn-plan-subscribe btn-plan-primary">
-                <span>اشترك الآن</span>
+                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </a>
             {% endif %}
           {% else %}
-            <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-outline">
-              <span>سجّل حسابك واشترك</span>
-            </a>
+            {% if plan.is_gift or plan.is_free %}
+              <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
+                <span>🎁 سجّل حسابك واحصل عليها هدية</span>
+                <span>←</span>
+              </a>
+            {% else %}
+              <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-outline">
+                <span>سجّل حسابك واشترك</span>
+                <span>←</span>
+              </a>
+            {% endif %}
           {% endif %}
         </article>
       {% empty %}
@@ -232,12 +290,20 @@
     </div>
   {% endif %}
 
-  {# باقات أصحاب المحلات والمؤسسات التعليمية (3 باقات) #}
+  {# باقات أصحاب المحلات والمؤسسات التعليمية #}
   {% if active_tab == 'employer' %}
     <div class="plans-cards-grid">
       {% for plan in employer_plans %}
-        <article class="pricing-plan-card {% if plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
-          {% if plan.badge %}
+        <article class="pricing-plan-card {% if plan.is_current_active %}is-current-plan{% elif plan.is_gift %}is-gift-plan{% elif plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
+          {% if plan.is_current_active %}
+            <div class="card-top-ribbon ribbon-current">
+              ✓ باقتك الحالية المشترك بها
+            </div>
+          {% elif plan.is_gift %}
+            <div class="card-top-ribbon ribbon-gift">
+              🎁 هدية مجانية عند إنشاء الحساب
+            </div>
+          {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'ناشئ' in plan.badge %}ribbon-eco{% endif %}">
               {{ plan.badge }}
             </div>
@@ -245,18 +311,28 @@
 
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
-            <span class="plan-target-label">مخصصة لأصحاب المحلات، الشركات، والمؤسسات</span>
+            {% if plan.is_gift %}
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية ترحيبية فورية عند إنشاء الحساب (مجانية بدون رسوم)</span>
+            {% else %}
+              <span class="plan-target-label">مخصصة لأصحاب المحلات، الشركات، والمؤسسات</span>
+            {% endif %}
           </div>
 
           <div class="plan-pricing-box">
             {% if plan.is_free or plan.price == 0 %}
-              <span class="plan-price-num" style="color:#16a34a;">مجانية</span>
+              <span class="plan-price-num" style="color:#16a34a;">مجانية (0 ﷼)</span>
             {% else %}
               <span class="plan-price-num">{{ plan.price|floatformat:0 }}</span>
               <span class="plan-currency">ريال</span>
             {% endif %}
             <span class="plan-period">/ {{ plan.duration_days }} يوم</span>
           </div>
+
+          {% if plan.is_current_active %}
+            <div class="plan-remaining-notice">
+              ⏳ متبقي على انتهاء باقتك: <strong>{{ subscription_info.remaining_days|default:"0" }} يوم</strong>{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
+            </div>
+          {% endif %}
 
           <div class="plan-quota-summary">
             <div>
@@ -295,12 +371,16 @@
             {% endfor %}
           </ul>
 
-          {% if user.is_authenticated %}
+          {% if plan.is_current_active %}
+            <button type="button" class="btn-plan-subscribe btn-plan-current" disabled>
+              <span>✅ أنت مشترك في هذه الباقة حالياً</span>
+            </button>
+          {% elif user.is_authenticated %}
             {% if wallets %}
               <button type="button"
                       class="btn-plan-subscribe btn-plan-primary"
                       onclick="openWalletModal('{{ plan.name }}', '{{ plan.price|floatformat:0 }}')">
-                <span>اشترك الآن</span>
+                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </button>
             {% else %}
@@ -308,14 +388,22 @@
                  target="_blank"
                  rel="noopener"
                  class="btn-plan-subscribe btn-plan-primary">
-                <span>اشترك الآن</span>
+                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </a>
             {% endif %}
           {% else %}
-            <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-outline">
-              <span>سجّل حسابك واشترك</span>
-            </a>
+            {% if plan.is_gift or plan.is_free %}
+              <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
+                <span>🎁 سجّل حسابك واحصل عليها هدية</span>
+                <span>←</span>
+              </a>
+            {% else %}
+              <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-outline">
+                <span>سجّل حسابك واشترك</span>
+                <span>←</span>
+              </a>
+            {% endif %}
           {% endif %}
         </article>
       {% empty %}

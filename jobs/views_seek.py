@@ -907,23 +907,84 @@ def subscription_plans(request):
 
     subscription_info = None
     user_category = None
+    active_sub = None
+    current_plan_id = None
+
     if request.user.is_authenticated:
         subscription_info = request.user.get_subscription_details()
-        # إخفاء الباقات غير المخصصة لفئة المستخدم الدقيقة (مهني/أكاديمي/محل/مؤسسة)
+        active_sub = subscription_info.get("sub") or request.user.get_active_subscription()
+        if active_sub and active_sub.plan_id:
+            current_plan_id = active_sub.plan_id
+        elif subscription_info.get("is_trial"):
+            worker_type = getattr(getattr(request.user, "worker_profile", None), "worker_type", None)
+            default_p = settings.resolve_default_plan(request.user.role, worker_type)
+            if default_p:
+                current_plan_id = default_p.id
+            else:
+                free_p = plans.filter(is_free=True).first()
+                if free_p:
+                    current_plan_id = free_p.id
+
+        # التحقق مما إذا كان المستخدم قد استهلك باقة مجانية وانتهت مدتها
+        # (الباقة المجانية تظهر مرة واحدة فقط أثناء سريانها ثم تختفي للأبد بعد انتهائها)
+        now = timezone.now()
+        has_consumed_free = (
+            request.user.subscriptions.filter(plan__is_free=True)
+            .exclude(id=(active_sub.id if active_sub else 0))
+            .exists()
+            or (
+                not subscription_info.get("is_active")
+                and (
+                    request.user.subscriptions.filter(plan__is_free=True).exists()
+                    or (request.user.free_trial_expires_at and request.user.free_trial_expires_at < now)
+                )
+            )
+        )
+
+        # تصفية الباقات لفئة المستخدم الدقيقة (مهني/أكاديمي/محل/مؤسسة)
         if not (request.user.is_staff or request.user.is_superuser):
             worker_plans = [p for p in worker_plans if p.matches_user(request.user)]
             employer_plans = [p for p in employer_plans if p.matches_user(request.user)]
+
+        def _decorate_and_filter(plan_list):
+            decorated = []
+            for p in plan_list:
+                is_current = (p.id == current_plan_id)
+                p.is_current_active = is_current
+                p.active_sub = active_sub if is_current else None
+                is_free_plan = bool(p.is_free or p.price == 0)
+                p.is_gift = is_free_plan
+                if is_free_plan:
+                    p.gift_badge = "هدية مجانية عند إنشاء الحساب"
+                    # تظهر إذا كان مشتركاً فيها حالياً أو لم يسبق له استهلاك الباقة المجانية
+                    if is_current or not has_consumed_free:
+                        decorated.append(p)
+                else:
+                    decorated.append(p)
+            return decorated
+
+        worker_plans = _decorate_and_filter(worker_plans)
+        employer_plans = _decorate_and_filter(employer_plans)
+
         if request.user.is_worker():
             user_category = "worker"
         else:
             user_category = "employer"
-        active_tab = user_category
-    else:
         tab_param = request.GET.get("tab")
-        if tab_param in ("worker", "employer"):
-            active_tab = tab_param
-        else:
-            active_tab = "worker"
+        active_tab = tab_param if tab_param in ("worker", "employer") else user_category
+    else:
+        # للزوار غير المسجلين: إظهار جميع الباقات وتوضيح باقة الهدية عند إنشاء الحساب
+        for p in worker_plans:
+            if p.is_free or p.price == 0:
+                p.is_gift = True
+                p.gift_badge = "هدية مجانية عند إنشاء الحساب"
+        for p in employer_plans:
+            if p.is_free or p.price == 0:
+                p.is_gift = True
+                p.gift_badge = "هدية مجانية عند إنشاء الحساب"
+
+        tab_param = request.GET.get("tab")
+        active_tab = tab_param if tab_param in ("worker", "employer") else "worker"
 
     return render(
         request, "jobs/subscription_plans.html", {
@@ -933,6 +994,7 @@ def subscription_plans(request):
             "subscription_info": subscription_info,
             "user_category": user_category,
             "active_tab": active_tab,
+            "active_sub": active_sub,
             "wallets": PaymentWallet.objects.filter(is_active=True),
         }
     )

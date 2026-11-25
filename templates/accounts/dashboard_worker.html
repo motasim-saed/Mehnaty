@@ -175,10 +175,10 @@
   </div>
 
   {# 3) Matched Jobs #}
-  <!-- <div>
+  <div>
     <div class="wdash-sec-head">
       <h2 class="wdash-sec-title">
-        💼 وظائف مطابقة لتخصصك
+        💼 {% if user.worker_profile.worker_type == 'academic' %}الوظائف المتاحة المطابقة لتخصصك{% else %}الوظائف المتاحة المطابقة لمهنتك{% endif %}
         <span class="wdash-sec-title-badge">{{ matched_jobs_total }}</span>
       </h2>
       <a href="{% url 'jobs:job_list' %}" class="wdash-sec-link">تصفح الكل ←</a>
@@ -205,7 +205,7 @@
               </h3>
             </div>
             <div class="wdash-job-chips">
-              <span class="wdash-chip wdash-chip-match">✓ مطابق</span>
+              <span class="wdash-chip wdash-chip-match">✓ {% if user.worker_profile.worker_type == 'academic' %}مطابق لتخصصك{% else %}مطابق لمهنتك{% endif %}</span>
               {% if has_quota %}
                 {% if r.job.shop_owner.shop_profile %}
                   <span class="wdash-chip">🏪 {{ r.job.shop_owner.shop_profile.shop_name }}</span>
@@ -235,12 +235,12 @@
     {% else %}
       <div class="wdash-empty-state">
         <div class="wdash-empty-icon">💼</div>
-        <h4>لا توجد وظائف مطابقة لتخصصك حالياً</h4>
-        <p>لا تنتظر! انشر طلبك ليكون متاحاً لجميع المحلات والمؤسسات في مجالك</p>
+        <h4>لا توجد وظائف متاحة تناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك الأكاديمي{% else %}مهنتك{% endif %} حالياً</h4>
+        <p>لا تنتظر! انشر طلبك ليكون متاحاً لجميع أصحاب العمل في مجالك</p>
         <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة متاح ←</a>
       </div>
     {% endif %}
-  </div> -->
+  </div>
 
   <!-- {# 4) Matched Activities #}
   {% if matched_activities %}

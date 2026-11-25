@@ -158,8 +158,8 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             "description": "المدة العامة لبقاء إعلان الوظيفة وطلب التوظيف المباشر، وحد المتقدمين الافتراضي. يمكن تخصيص كل باقة من شاشة الباقات.",
         }),
         ("نظام النشر والمكافآت (الإحالات)", {
-            "fields": ("referral_reward_target",),
-            "description": "عدد المستخدمين المطلوب تسجيلهم عبر الناشر ليكون مؤهلاً للحصول على باقة اشتراك مجانية.",
+            "fields": ("referral_banner_enabled", "referral_banner_text", "referral_reward_target"),
+            "description": "التحكم في شريط مكافأة النشر بصفحة الباقات وعدد المستخدمين المطلوب تسجيلهم للحصول على باقة مجانية.",
         }),
         ("الدعم والسداد", {
             "fields": ("support_phone", "support_whatsapp", "subscription_terms_note"),
@@ -1066,7 +1066,7 @@ class ActivityRoleAdmin(admin.ModelAdmin):
     search_fields = ("name", "activity__name", "institution_type__name", "description")
     list_editable = ("is_active", "is_teaching")
 
-    filter_horizontal = ("activities", "institution_types")
+    filter_horizontal = ("activities", "institution_types", "professions", "specializations", "skills")
 
     @admin.display(description="الجهة التابعة لها")
     def owner_display(self, obj):

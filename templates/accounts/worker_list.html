@@ -54,22 +54,7 @@
     </div>
   {% endif %}
 
-  {% if unlock_stats and subscription_info.has_directory_access %}
-    <div class="alert {% if unlock_stats.unlimited or unlock_stats.remaining > 0 %}alert-success{% else %}alert-warning{% endif %}" style="margin-bottom: 1.5rem;">
-      <span>🔓</span>
-      <div>
-        {% if unlock_stats.unlimited %}
-          <strong>لديك صلاحية فتح ملفات الاشخاص  بلا حدود</strong> ضمن باقتك الحالية.
-        {% elif unlock_stats.remaining > 0 %}
-          <strong>يمكنك فتح {{ unlock_stats.remaining }} ملف اشخاص  إضافي</strong>
-          {% if unlock_stats.used %}— استخدمت {{ unlock_stats.used }} من أصل {{ unlock_stats.limit }}{% endif %}.
-        {% else %}
-          <strong>لقد استنفدت رصيد فتح ملفات الاشخاص .</strong>
-          <a href="{% url 'jobs:subscription_plans' %}" style="text-decoration: underline;">ترقية الباقة ←</a>
-        {% endif %}
-      </div>
-    </div>
-  {% endif %}
+
 
   {# بطاقة البحث والتبويبات المتقدمة #}
   <section class="filter-section-card">

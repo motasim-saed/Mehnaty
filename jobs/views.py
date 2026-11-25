@@ -140,6 +140,15 @@ def job_create(request):
                         job.profession_required = p
                         break
 
+            # تحديد الفئة المستهدفة تلقائياً بناءً على الدور الفرعي (أكاديمي أم مهني)
+            if job.activity_role:
+                if getattr(job.activity_role, "is_academic", False) or getattr(job.activity_role, "is_teaching", False):
+                    job.target_worker = Job.TargetWorker.ACADEMIC
+                else:
+                    job.target_worker = Job.TargetWorker.PROFESSIONAL
+            elif job.profession_required:
+                job.target_worker = Job.TargetWorker.PROFESSIONAL
+
             # حدود الباقة: مدة بقاء الإعلان + الحد الأقصى للمتقدمين
             validity_days = request.user.get_job_ad_validity_days()
             job.expires_at = (
