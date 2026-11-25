@@ -58,6 +58,21 @@
   <form method="post" id="skillsForm" class="onboard-form">
     {% csrf_token %}
 
+    {# تبويبات التخصصات — تظهر فقط إذا كان هناك أكثر من تخصص #}
+    {% if has_multiple_specs %}
+    <div class="spec-tabs-wrap" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:0;">
+      {% for g in spec_groups %}
+      <button type="button"
+              class="spec-tab-btn {% if forloop.first %}spec-tab-active{% endif %}"
+              data-tab="spec-{{ forloop.counter }}"
+              style="padding:.6rem 1.2rem;border:none;background:none;border-bottom:3px solid {% if forloop.first %}#7c3aed{% else %}transparent{% endif %};color:{% if forloop.first %}#7c3aed{% else %}#64748b{% endif %};font-size:.9rem;font-weight:{% if forloop.first %}800{% else %}600{% endif %};cursor:pointer;border-radius:8px 8px 0 0;transition:all .2s;display:flex;align-items:center;gap:.4rem;">
+        🎓 {{ g.spec.name }}
+        <span style="background:{% if forloop.first %}#7c3aed{% else %}#e2e8f0{% endif %};color:{% if forloop.first %}#fff{% else %}#64748b{% endif %};font-size:.72rem;font-weight:800;padding:.1rem .45rem;border-radius:99px;">{{ g.skills|length }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {# شريط البحث وأزرار التحكم السريع (تحديد الكل / إلغاء التحديد) #}
     <div class="skills-control-bar">
       <div class="search-box-wrap">
@@ -66,28 +81,52 @@
         <button type="button" id="clearSearch" class="clear-search-btn" style="display:none;" aria-label="مسح البحث">&times;</button>
       </div>
 
-      
-
-    {# شبكة كروت ورقاقات المهارات (Interactive Skill Chips) #}
-    <div class="skills-grid" id="skillsGrid">
-      {% for s in skills %}
+    {# لوحات التخصصات المنفصلة #}
+    {% for g in spec_groups %}
+    <div class="spec-panel skills-grid" id="spec-{{ forloop.counter }}"
+         {% if not forloop.first %}style="display:none;"{% endif %}>
+      {% for s in g.skills %}
       <label class="skill-chip {% if s.pk in selected_skills %}is-checked{% endif %}"
              data-name="{{ s.name }}"
-             data-spec="{{ s.specializations.first.name|default:'' }}">
-        <input type="checkbox" 
-               name="skills" 
-               value="{{ s.pk }}" 
+             data-spec="{{ g.spec.name }}">
+        <input type="checkbox"
+               name="skills"
+               value="{{ s.pk }}"
                class="skill-input"
                {% if s.pk in selected_skills %}checked{% endif %} />
-        
         <div class="skill-chip-body">
           <span class="skill-icon">{{ s.icon|default:"⚡" }}</span>
           <span class="skill-name">{{ s.name }}</span>
           {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
           {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
-{% if s.specializations.all %}
-<span class="skill-spec-tag">{{ s.specializations.all|join:", " }}</span>
-          {% endif %}
+          <span class="skill-check-badge">
+            <i class="fa-solid fa-check"></i>
+          </span>
+        </div>
+      </label>
+      {% empty %}
+      <div class="empty-state" style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">
+        <p>لا توجد مهارات مرتبطة بتخصص {{ g.spec.name }} حالياً.</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% empty %}
+    {# حالة عدم وجود تخصصات — المسار القديم (تخصص واحد فقط) #}
+    <div class="skills-grid" id="skillsGrid">
+      {% for s in skills %}
+      <label class="skill-chip {% if s.pk in selected_skills %}is-checked{% endif %}"
+             data-name="{{ s.name }}"
+             data-spec="{{ s.specializations.first.name|default:'' }}">
+        <input type="checkbox"
+               name="skills"
+               value="{{ s.pk }}"
+               class="skill-input"
+               {% if s.pk in selected_skills %}checked{% endif %} />
+        <div class="skill-chip-body">
+          <span class="skill-icon">{{ s.icon|default:"⚡" }}</span>
+          <span class="skill-name">{{ s.name }}</span>
+          {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
+          {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
           <span class="skill-check-badge">
             <i class="fa-solid fa-check"></i>
           </span>
@@ -99,6 +138,7 @@
       </div>
       {% endfor %}
     </div>
+    {% endfor %}
 
     {# رسالة عند عدم العثور على نتائج بحث #}
     <div id="noResults" class="no-results-msg" style="display: none;">
@@ -553,6 +593,44 @@ document.addEventListener("DOMContentLoaded", function () {
   const selectAllBtn = document.getElementById("selectAllBtn");
   const deselectAllBtn = document.getElementById("deselectAllBtn");
 
+  /* ======== تبويبات التخصصات ======== */
+  const tabBtns = document.querySelectorAll(".spec-tab-btn");
+  const panels  = document.querySelectorAll(".spec-panel");
+
+  if (tabBtns.length > 0) {
+    tabBtns.forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        const target = this.dataset.tab;
+
+        // إعادة ضبط كل الأزرار
+        tabBtns.forEach(function(b) {
+          b.style.borderBottomColor = "transparent";
+          b.style.color = "#64748b";
+          b.style.fontWeight = "600";
+          const badge = b.querySelector("span");
+          if (badge) { badge.style.background = "#e2e8f0"; badge.style.color = "#64748b"; }
+          b.classList.remove("spec-tab-active");
+        });
+
+        // تفعيل الزر المضغوط
+        this.style.borderBottomColor = "#7c3aed";
+        this.style.color = "#7c3aed";
+        this.style.fontWeight = "800";
+        const activeBadge = this.querySelector("span");
+        if (activeBadge) { activeBadge.style.background = "#7c3aed"; activeBadge.style.color = "#fff"; }
+        this.classList.add("spec-tab-active");
+
+        // إخفاء كل اللوحات وإظهار المطلوبة
+        panels.forEach(function(p) { p.style.display = "none"; });
+        const activePanel = document.getElementById(target);
+        if (activePanel) activePanel.style.display = "";
+
+        // إعادة تطبيق البحث على اللوحة الجديدة
+        applySearch();
+      });
+    });
+  }
+
   // تحديث عداد المهارات
   function updateCounter() {
     const checked = document.querySelectorAll(".skill-input:checked");
@@ -580,12 +658,24 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
  
-  // تصفية البحث المباشر
+  // تصفية البحث المباشر — تعمل على اللوحة المرئية فقط
   function applySearch() {
     const q = (searchInput.value || "").trim().toLowerCase();
     let visibleCount = 0;
 
-    chips.forEach((chip) => {
+    // تحديد اللوحة النشطة
+    let activePanel = null;
+    if (panels.length > 0) {
+      panels.forEach(function(p) {
+        if (p.style.display !== "none") activePanel = p;
+      });
+    }
+
+    const targetChips = activePanel
+      ? activePanel.querySelectorAll(".skill-chip")
+      : chips;
+
+    targetChips.forEach((chip) => {
       const name = (chip.getAttribute("data-name") || "").toLowerCase();
       const spec = (chip.getAttribute("data-spec") || "").toLowerCase();
       const matches = !q || name.includes(q) || spec.includes(q);

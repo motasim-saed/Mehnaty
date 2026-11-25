@@ -764,7 +764,42 @@ def academic_onboarding_skills(request):
         messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والمهنيين فقط.")
         return redirect("accounts:dashboard")
 
-    skills = Skill.objects.filter(is_active=True).select_related("specialization")
+    # جمع تخصصات العامل (spec_main + spec_second) بالترتيب
+    worker_specs = []
+    if getattr(profile, "spec_main_id", None) and profile.spec_main:
+        worker_specs.append(profile.spec_main)
+    if getattr(profile, "spec_second_id", None) and profile.spec_second:
+        worker_specs.append(profile.spec_second)
+
+    # بناء قائمة مجمّعة: كل تخصص مع مهاراته
+    from django.db.models import Q
+    spec_groups = []  # [{"spec": obj, "skills": qs}, ...]
+
+    if worker_specs:
+        for spec in worker_specs:
+            spec_skills = (
+                Skill.objects
+                .filter(is_active=True, specializations=spec)
+                .prefetch_related("specializations")
+            )
+            spec_groups.append({"spec": spec, "skills": list(spec_skills)})
+        # المهارات العامة (لا ترتبط بأي تخصص)
+        general_skills = list(
+            Skill.objects
+            .filter(is_active=True, specializations__isnull=True)
+            .prefetch_related("specializations")
+        )
+        # جمع كل مفاتيح المهارات للـ queryset الكامل (للحفظ)
+        all_skill_ids = set()
+        for g in spec_groups:
+            all_skill_ids.update(s.pk for s in g["skills"])
+        all_skill_ids.update(s.pk for s in general_skills)
+        skills = Skill.objects.filter(pk__in=all_skill_ids, is_active=True)
+    else:
+        # لا تخصص → لا مهارات
+        spec_groups = []
+        general_skills = []
+        skills = Skill.objects.none()
     selected_skills = list(profile.skills.values_list("pk", flat=True))
 
     if request.method == "POST":
@@ -788,6 +823,9 @@ def academic_onboarding_skills(request):
             "profile": profile,
             "skills": skills,
             "selected_skills": selected_skills,
+            "spec_groups": spec_groups,
+            "general_skills": general_skills,
+            "has_multiple_specs": len(spec_groups) > 1,
         },
     )
 
