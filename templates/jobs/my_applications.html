@@ -24,6 +24,6 @@
     {% for a in apps %}<tr><td><a href="{% url 'jobs:job_detail' a.job.pk %}">{{ a.job.title }}</a></td><td><span class="status-badge">{{ a.get_status_display }}</span></td><td>{{ a.created_at }}</td></tr>{% endfor %}</table>
   </div>
 {% else %}
-  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong></p><p><a class="btn btn-primary" href="{% url 'jobs:job_list' %}">تصفح الوظائف المفتوحة</a></p></div>
+  <div class="empty"><div class="empty-icon"></div><p><strong>لا توجد تقديمات بعد</strong></p><p><a class="btn btn-primary" href="{% url 'jobs:job_list' %}">تصفح الوظائف </a></p></div>
 {% endif %}
 {% endblock %}

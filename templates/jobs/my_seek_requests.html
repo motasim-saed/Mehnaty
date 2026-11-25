@@ -182,7 +182,7 @@
   <!-- ترويسة الصفحة -->
   <div class="msr-page-head" style="margin-bottom: 1.4rem;">
     <h1 style="font-size: 1.5rem; font-weight: 900; color: var(--slate-900); margin: 0 0 .3rem;">📋 طلباتي الوظيفية</h1>
-    <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">متابعة حالة طلباتك المتاحة للجهات وتقديماتك على إعلانات الوظائف</p>
+    <p style="font-size: .88rem; color: var(--slate-500); margin: 0;">متابعة  طلباتك المتاحة للجهات وتقديماتك على  الوظائف</p>
   </div>
 
   <!-- ③ Tabs -->
@@ -192,7 +192,7 @@
       <span class="msr-tab-count">{{ seek_cards|length }}</span>
     </button>
     <button class="msr-tab {% if active_tab == 'apps' %}active{% endif %}" onclick="switchTab('apps', this)">
-       تقديماتي على الوظائف
+       التقديم على الوظائف
       <span class="msr-tab-count">{{ apps|length }}</span>
     </button>
   </div>
@@ -240,10 +240,10 @@
                     </div>
                   {% else %}
                     <div class="msr-reach-main">
-                      طلبك نشط ومعتمد — بانتظار توفر جهات مطابقة  
+                      طلبك نشط  — بانتظار توفر جهات مطابقة  
                     </div>
                     <div class="msr-reach-breakdown" style="color:var(--slate-500);font-weight:600;">
-                      يصل طلبك تلقائياً وبشكل فوري لأي محل أو مؤسسة تطابق {{ g.track_label }}ك فور تسجيلهم.
+                      يصل طلبك بشكل فوري لأي محل أو مؤسسة تطابق {{ g.track_label }}ك فور تسجيلهم.
                     </div>
                   {% endif %}
                 </div>
@@ -267,7 +267,7 @@
                       <span class="msr-employer-contact-icon">{{ c.icon }}</span>
                       <div>
                         <div class="msr-employer-contact-text">
-                          {% if c.is_hired %}✅ تم قبولك وتوظيفك في:{% else %}📞 تواصل معك صاحب العمل:{% endif %}
+                          {% if c.is_hired %}✅ تم قبولك وتوظيفك في:{% else %}📞 تواصل مع صاحب العمل:{% endif %}
                           {{ c.name }}
                         </div>
                         {% if c.city %}
@@ -285,8 +285,8 @@
     {% else %}
       <div class="msr-empty">
         <div class="msr-empty-icon">📢</div>
-        <h3>لم تنشر أي طلب متاح بعد</h3>
-        <p>انشر طلبك ليكون متاحاً للمحلات والمؤسسات المعتمدة التي تناسب مهنتك أو تخصصك، دون الحاجة للبحث اليدوي.</p>
+        <h3>لم تنشر أي طلب  بعد</h3>
+        <p>انشر طلبك  للمحلات والمؤسسات  التي تناسب مهنتك أو تخصصك، دون الحاجة للبحث اليدوي.</p>
         <div class="msr-empty-actions">
           <a href="{% url 'jobs:seek_step1' %}" class="btn-msr-primary">📝 نشر طلب متاح ←</a>
         </div>
@@ -316,9 +316,7 @@
             <div class="app-card-date">📅 تقدمت بتاريخ {{ a.created_at|date:"Y/m/d" }}</div>
             <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem;">
               {% if a.job.is_applications_full or a.job.status == 'suspended' %}
-                <span class="msr-tag" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔒 اكتمل العدد ({{ a.job.applications_count }}/{{ a.job.max_applicants }})</span>
-              {% else %}
-                <span class="msr-tag" style="background:#eff6ff;color:#1e40af;">📥 متقدمين: {{ a.job.applications_count }}{% if a.job.max_applicants %} من {{ a.job.max_applicants }}{% endif %}</span>
+                <span class="msr-tag" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔒 معلقة (مكتملة)</span>
               {% endif %}
               <span class="msr-tag" style="background:var(--slate-100);color:var(--slate-600);">الحالة: {{ a.job.effective_status_display }}</span>
             </div>
@@ -338,25 +336,21 @@
               <div style="display:flex;flex-direction:column;gap:.4rem;margin-top:.3rem;align-items:flex-end;">
                 <span style="font-size:.78rem;color:#15803d;font-weight:700;">تواصل مع صاحب العمل:</span>
                 {% with employer=a.job.shop_owner %}
-                  {% if employer.phone %}
-                    <div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;">
-                      <a href="https://wa.me/{{ employer.phone|cut:'+' }}" target="_blank"
+                  <div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;">
+                    {% if employer.clean_whatsapp_digits %}
+                      <a href="https://wa.me/{{ employer.clean_whatsapp_digits }}" target="_blank"
                          style="display:inline-flex;align-items:center;gap:.3rem;background:#25D366;color:#fff;font-size:.78rem;font-weight:700;padding:.35rem .75rem;border-radius:9px;text-decoration:none;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12.004 2.003C6.465 2.003 2 6.468 2 12.007c0 1.773.463 3.512 1.345 5.047L2 22l5.09-1.333A9.952 9.952 0 0012.004 22c5.539 0 10.004-4.465 10.004-10.004 0-5.538-4.465-9.993-10.004-9.993zm0 18.19a8.18 8.18 0 01-4.17-1.138l-.3-.178-3.019.792.805-2.941-.195-.312A8.185 8.185 0 013.826 12c0-4.52 3.658-8.178 8.178-8.178S20.182 7.48 20.182 12c0 4.52-3.657 8.193-8.178 8.193z"/></svg>
                         واتساب
                       </a>
+                    {% endif %}
+                    {% if employer.phone %}
                       <a href="tel:{{ employer.phone }}"
                          style="display:inline-flex;align-items:center;gap:.3rem;background:#2563eb;color:#fff;font-size:.78rem;font-weight:700;padding:.35rem .75rem;border-radius:9px;text-decoration:none;">
                         📞 اتصال
                       </a>
-                    </div>
-                  {% elif employer.whatsapp %}
-                    <a href="https://wa.me/{{ employer.whatsapp|cut:'+' }}" target="_blank"
-                       style="display:inline-flex;align-items:center;gap:.3rem;background:#25D366;color:#fff;font-size:.78rem;font-weight:700;padding:.35rem .75rem;border-radius:9px;text-decoration:none;">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12.004 2.003C6.465 2.003 2 6.468 2 12.007c0 1.773.463 3.512 1.345 5.047L2 22l5.09-1.333A9.952 9.952 0 0012.004 22c5.539 0 10.004-4.465 10.004-10.004 0-5.538-4.465-9.993-10.004-9.993zm0 18.19a8.18 8.18 0 01-4.17-1.138l-.3-.178-3.019.792.805-2.941-.195-.312A8.185 8.185 0 013.826 12c0-4.52 3.658-8.178 8.178-8.178S20.182 7.48 20.182 12c0 4.52-3.657 8.193-8.178 8.193z"/></svg>
-                      واتساب
-                    </a>
-                  {% endif %}
+                    {% endif %}
+                  </div>
                 {% endwith %}
               </div>
             {% endif %}
@@ -366,10 +360,10 @@
     {% else %}
       <div class="msr-empty">
         <div class="msr-empty-icon">📨</div>
-        <h3>لم تتقدم على أي وظيفة معلنة بعد</h3>
-        <p>تصفح الوظائف الشاغرة لمهنتك وتقدم على الأنسب لك.</p>
+        <h3>لم تتقدم على أي وظيفة</h3>
+        <p>تصفح الوظائف الشاغرة لمهنتك.</p>
         <div class="msr-empty-actions">
-          <a href="{% url 'jobs:job_list' %}" class="btn-msr-primary">💼 تصفح الوظائف المتاحة ←</a>
+          <a href="{% url 'jobs:job_list' %}" class="btn-msr-primary">💼 تصفح الوظائف  ←</a>
         </div>
       </div>
     {% endif %}

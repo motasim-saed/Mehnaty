@@ -121,35 +121,6 @@
   </div>
   {% endif %}
 
-  {# زر السيرة الذاتية — متاح دائماً للأكاديمي سواء موثق أو لا #}
-  {% if user.is_worker and user.worker_profile.worker_type == 'academic' %}
-  <div style="background:linear-gradient(135deg,#f0f9ff,#e0f2fe);border:1.5px solid #bae6fd;border-radius:14px;padding:.85rem 1.15rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
-    <div style="display:flex;align-items:center;gap:.75rem;">
-      <span style="font-size:1.6rem;">📄</span>
-      <div>
-        <strong style="display:block;color:#0c4a6e;font-size:.95rem;margin-bottom:.15rem;">السيرة الذاتية</strong>
-        {% if profile and profile.cv_file %}
-          <span style="color:#0369a1;font-size:.82rem;">✅ تم رفع السيرة الذاتية — يمكنك استبدالها في أي وقت</span>
-        {% else %}
-          <span style="color:#0369a1;font-size:.82rem;">لم ترفع سيرتك الذاتية بعد — ارفعها لتعزيز فرصك في الحصول على وظيفة</span>
-        {% endif %}
-      </div>
-    </div>
-    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
-      {% if profile and profile.cv_file %}
-        <a href="{{ profile.cv_file.url }}" target="_blank"
-           style="display:inline-flex;align-items:center;gap:.35rem;background:#fff;color:#0369a1;border:1.5px solid #7dd3fc;font-size:.82rem;font-weight:700;padding:.45rem .9rem;border-radius:10px;text-decoration:none;">
-          👁 عرض السيرة
-        </a>
-      {% endif %}
-      <a href="{% url 'accounts:upload_cv' %}"
-         style="display:inline-flex;align-items:center;gap:.35rem;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:.82rem;font-weight:700;padding:.45rem .9rem;border-radius:10px;text-decoration:none;box-shadow:0 3px 10px rgba(14,165,233,.3);">
-        {% if profile and profile.cv_file %}⬆ استبدال السيرة{% else %}⬆ رفع السيرة الذاتية{% endif %}
-      </a>
-    </div>
-  </div>
-  {% endif %}
-
   {# 1) Hero Banner — شريط ترحيب مدمج وأنيق مناسب للجوال واللابتوب #}
   <div class="wdash-hero">
     <div class="wdash-hero-left">
@@ -246,9 +217,9 @@
               {% endif %}
               {% if r.job.city %}<span class="wdash-chip wdash-chip-city">📍 {{ r.job.city }}</span>{% endif %}
               {% if r.job.is_applications_full or r.job.status == 'suspended' %}
-                <span class="wdash-chip wdash-chip-locked">🔒 اكتمل العدد</span>
+                <span class="wdash-chip wdash-chip-locked">🔒 معلقة (مكتملة)</span>
               {% else %}
-                <span class="wdash-chip">📥 {{ r.job.applications_count }}{% if r.job.max_applicants %}/{{ r.job.max_applicants }}{% endif %}</span>
+                <span class="wdash-chip wdash-chip-match">🟢 مفتوحة للتقديم</span>
               {% endif %}
             </div>
             {% if not has_quota %}

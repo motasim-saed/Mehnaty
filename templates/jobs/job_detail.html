@@ -55,10 +55,12 @@
             <span>نُشر في {{ job.created_at|date:"Y/m/d" }}</span>
           </span>
 
+          {% if user == job.shop_owner or user.is_staff or user.is_superuser %}
           <span class="jd-hero-meta-item" style="background:#eff6ff; color:#1d4ed8; font-weight:700; padding:0.2rem 0.6rem; border-radius:6px;">
             <span>📥</span>
             <span>التقديمات المستلمة: {{ job.applications.count }}{% if job.max_applicants %} من {{ job.max_applicants }}{% endif %}</span>
           </span>
+          {% endif %}
         </div>
       </div>
 
@@ -71,12 +73,12 @@
         {% elif job.is_applications_full or job.status == 'suspended' %}
           <span class="jd-status-badge status-badge-closed" style="background:#fee2e2; color:#991b1b; border:1px solid #fecaca;">
             <span>🔒</span>
-            <span>معلقة (اكتملت الطلبات {{ job.applications.count }}/{{ job.max_applicants }})</span>
+            <span>معلقة{% if user == job.shop_owner or user.is_staff or user.is_superuser %} (اكتملت الطلبات {{ job.applications.count }}/{{ job.max_applicants }}){% else %} (مكتملة){% endif %}</span>
           </span>
         {% elif job.status == 'open' %}
           <span class="jd-status-badge status-badge-open">
             <span>🟢</span>
-            <span>مفتوح للتقديم{% if job.max_applicants %} (متبقي {{ job.remaining_applications_slots }} مقاعد){% endif %}</span>
+            <span>مفتوح للتقديم{% if user == job.shop_owner or user.is_staff or user.is_superuser %}{% if job.max_applicants %} (متبقي {{ job.remaining_applications_slots }} مقاعد){% endif %}{% endif %}</span>
           </span>
         {% else %}
           <span class="jd-status-badge status-badge-closed">
@@ -86,7 +88,7 @@
         {% endif %}
       </div>
     </div>
-    {% if job.expires_at %}
+    {% if job.expires_at and user == job.shop_owner or job.expires_at and user.is_staff or job.expires_at and user.is_superuser %}
       <div style="margin-top:8px;color:#b45309;" data-expires-at="{{ job.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ job.days_remaining }} يوم</div>
     {% endif %}
   </header>
@@ -96,7 +98,7 @@
     <div class="jd-match-banner">
       <div class="jd-match-icon">🎯</div>
       <div class="jd-match-content">
-        <h4>هذه الوظيفة تتطابق تماماً مع مهنتك وتخصصك</h4>
+        <h4> الوظيفة تتطابق  مع مهنتك وتخصصك</h4>
         <p>{{ match.reasons|join:" • " }}</p>
       </div>
     </div>
@@ -108,7 +110,7 @@
     <section class="jd-content-card">
       <h2 class="jd-section-title">
         <span>📝</span>
-        <span>وصف العمل والمهام المطلوبة</span>
+        <span>وصف العمل  </span>
       </h2>
       <p class="jd-description-text">{{ job.description }}</p>
 
@@ -116,7 +118,7 @@
         <div class="jd-notes-box">
           <span style="font-size: 1.2rem;">💬</span>
           <div>
-            <strong style="color: #1e3a8a; font-size: 0.85rem; display: block; margin-bottom: 0.2rem;">ملاحظات جهة العمل:</strong>
+            <strong style="color: #1e3a8a; font-size: 0.85rem; display: block; margin-bottom: 0.2rem;">ملاحظات  العمل:</strong>
             <p>{{ job.notes }}</p>
           </div>
         </div>
@@ -127,14 +129,14 @@
     <section class="jd-content-card">
       <h2 class="jd-section-title">
         <span>⚙️</span>
-        <span>مواصفات وتفاصيل الوظيفة</span>
+        <span> التفاصيل </span>
       </h2>
 
       <div class="jd-specs-grid">
         <div class="jd-spec-item">
           <div class="jd-spec-icon">👔</div>
           <div class="jd-spec-details">
-            <span class="jd-spec-label">الوظيفة الشاغرة</span>
+            <span class="jd-spec-label">الوظيفة </span>
             <span class="jd-spec-val">{{ job.role_display }}</span>
           </div>
         </div>
@@ -143,7 +145,7 @@
           <div class="jd-spec-item">
             <div class="jd-spec-icon">{{ job.activity.icon|default:"🏢" }}</div>
             <div class="jd-spec-details">
-              <span class="jd-spec-label">مجال النشاط</span>
+              <span class="jd-spec-label"> النشاط</span>
               <span class="jd-spec-val">{{ job.activity.name }}</span>
             </div>
           </div>
@@ -162,7 +164,7 @@
         <div class="jd-spec-item">
           <div class="jd-spec-icon">📍</div>
           <div class="jd-spec-details">
-            <span class="jd-spec-label">المدينة والموقع</span>
+            <span class="jd-spec-label"> الموقع</span>
             <span class="jd-spec-val">{{ job.city|default:"غير محدد" }}{% if job.district %} — {{ job.district }}{% endif %}</span>
           </div>
         </div>
@@ -171,7 +173,7 @@
           <div class="jd-spec-item">
             <div class="jd-spec-icon">⏰</div>
             <div class="jd-spec-details">
-              <span class="jd-spec-label">الدوام وفترات العمل</span>
+              <span class="jd-spec-label">الدوام</span>
               <span class="jd-spec-val">{{ job.schedule_display }}</span>
             </div>
           </div>
@@ -180,16 +182,16 @@
         <div class="jd-spec-item">
           <div class="jd-spec-icon">🏠</div>
           <div class="jd-spec-details">
-            <span class="jd-spec-label">السكن والإقامة</span>
-            <span class="jd-spec-val">{% if job.housing %}مشمول من جهة العمل{% else %}غير مشمول{% endif %}</span>
+            <span class="jd-spec-label">السكن</span>
+            <span class="jd-spec-val">{% if job.housing %}مشمول {% else %}غير مشمول{% endif %}</span>
           </div>
         </div>
 
         <div class="jd-spec-item">
           <div class="jd-spec-icon">🍽️</div>
           <div class="jd-spec-details">
-            <span class="jd-spec-label">التغذية والوجبات</span>
-            <span class="jd-spec-val">{% if job.meals %}مشمولة من جهة العمل{% else %}غير مشمولة{% endif %}</span>
+            <span class="jd-spec-label">التغذية </span>
+            <span class="jd-spec-val">{% if job.meals %}مشمولة{% else %}غير مشمولة{% endif %}</span>
           </div>
         </div>
 
@@ -207,13 +209,15 @@
           </div>
         </div>
 
+        {% if user == job.shop_owner or user.is_staff or user.is_superuser %}
         <div class="jd-spec-item">
           <div class="jd-spec-icon">👥</div>
           <div class="jd-spec-details">
-            <span class="jd-spec-label">حد المتقدمين المسموح به</span>
+            <span class="jd-spec-label">حد المتقدمين</span>
             <span class="jd-spec-val">{% if job.max_applicants %}{{ job.max_applicants }} متقدمين{% else %}غير محدود{% endif %} (مستلم {{ job.applications.count }})</span>
           </div>
         </div>
+        {% endif %}
       </div>
     </section>
 
@@ -223,10 +227,10 @@
       
       <!-- خلفية مموهة ومظللة لإعطاء إحساس بالمحتوى الحقيقي وراء القفل -->
       <div style="filter: blur(6px); opacity: 0.35; pointer-events: none; padding: 2rem; user-select: none;">
-        <h3 style="font-size:1.1rem;margin-bottom:1rem;">📝 وصف العمل والمهام المطلوبة</h3>
-        <p style="line-height:1.8;color:#334155;">نبحث عن كادر متميز للعمل فوراً في هذه الوظيفة الشاغرة بمزايا ممتازة وتوفر إقامة مع بدلات وحوافز إنتاجية وفق شروط التعاقد المعتمدة في المنصة...</p>
+        <h3 style="font-size:1.1rem;margin-bottom:1rem;">📝 وصف العمل  </h3>
+        <p style="line-height:1.8;color:#334155;">نبحث عن  شخص للعمل فوراً في هذه الوظيفة  بمزايا ممتازة وتوفر إقامة مع بدلات وحوافز  وفق شروط التعاقد  في المنصة...</p>
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
-          <div style="padding:1rem;background:#f8fafc;border-radius:10px;">👔 الوظيفة الشاغرة: {{ job.role_display }}</div>
+          <div style="padding:1rem;background:#f8fafc;border-radius:10px;">👔 الوظيفة : {{ job.role_display }}</div>
           <div style="padding:1rem;background:#f8fafc;border-radius:10px;">💰 الأجر اليومي: 0000 ريال</div>
           <div style="padding:1rem;background:#f8fafc;border-radius:10px;">⏰ ساعات العمل: دوام كامل</div>
           <div style="padding:1rem;background:#f8fafc;border-radius:10px;">🏠 السكن: مشمول</div>
@@ -239,21 +243,21 @@
           🔐
         </div>
         <h3 style="font-size: 1.35rem; font-weight: 900; color: #0f172a; margin: 0 0 0.5rem;">
-          هذه الوظيفة ({{ job.role_display|default:job.title }}) شاغرة بمحافظة {{ job.city }}
+           الوظيفة ({{ job.role_display|default:job.title }})  بمحافظة {{ job.city }}
         </h3>
         <p style="max-width: 540px; color: #475569; font-size: 0.95rem; line-height: 1.7; margin: 0 0 1.2rem;">
-          حرصاً على مصداقيتك، تأكد أن الوظيفة متطابقة مع تخصصك ومتاحة في منطقتك.<br>
-          لكشف اسم ورقم جهة العمل، والراتب المحدد، ومواعيد الدوام، وتقديم طلبك المباشر، يرجى تفعيل اشتراكك في باقات مِهنَتي.
+             تأكد أن الوظيفة متطابقة مع تخصصك وفي منطقتك.<br>
+          لكشف اسم ورقم جهة العمل، والراتب و الدوام، وتقديم طلبك  يرجى تفعيل اشتراكك في  مِهنَتي.
         </p>
 
         <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1.5rem;">
           <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف اسم ورقم جهة العمل</span>
-          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف الراتب ومواعيد الدوام</span>
-          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ التقديم الفوري المباشر</span>
+          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف الراتب و الدوام</span>
+          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ التقديم الفوري </span>
         </div>
 
         <a href="{% url 'jobs:subscription_plans' %}?tab=worker" style="display: inline-flex; align-items: center; gap: 0.6rem; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; padding: 0.85rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1rem; text-decoration: none; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); transition: all 0.2s ease;">
-          <span>🌟 تفعيل باقة الاشتراك الآن والتقديم</span>
+          <span>🌟الاشتراك  والتقديم</span>
           <span>←</span>
         </a>
       </div>
@@ -265,32 +269,36 @@
     {% if already_applied %}
       <div class="jd-applied-card">
         <div class="jd-applied-icon">✅</div>
-        <h3>لقد قمت بالتقديم على هذه الوظيفة مسبقاً</h3>
-        <p>طلبك وصل لصاحب العمل بنجاح. يمكنك متابعة التحديثات وحالة الطلب من صفحة طلباتي.</p>
+        <h3>لقد قمت بالتقديم على  الوظيفة مسبقاً</h3>
+        <p>طلبك وصل لصاحب العمل . يمكنك متابعة الطلب من صفحة طلباتي.</p>
         <a href="{% url 'jobs:my_applications' %}" class="btn-view-my-apps">
-          <span>📋 عرض تقديماتي ←</span>
+          <span>📋  تقديماتي ←</span>
         </a>
       </div>
     {% elif job.is_expired %}
       <div class="jd-applied-card" style="background:#f8fafc; border-color:#cbd5e1;">
         <div class="jd-applied-icon" style="background:#e2e8f0; color:#475569;">⌛</div>
-        <h3 style="color:#334155;">انتهت مدة هذا الإعلان</h3>
+        <h3 style="color:#334155;">انتهى  هذا الإعلان</h3>
         <p style="color:#475569; max-width:550px; margin:0 auto 1.2rem;">
-          لم يعد هذا الإعلان يستقبل طلبات جديدة. يمكنك تصفح الوظائف الشاغرة الأخرى المطابقة لتخصصك.
+          لم يعد هذا الإعلان يستقبل طلبات . يمكنك تصفح الوظائف  الأخرى المطابقة لتخصصك.
         </p>
         <a href="{% url 'jobs:job_list' %}" class="btn-view-my-apps">
-          <span>💼 تصفح وظائف شاغرة أخرى ←</span>
+          <span> تصفح وظائف  أخرى ←</span>
         </a>
       </div>
     {% elif job.is_applications_full or job.status == 'suspended' %}
       <div class="jd-applied-card" style="background:#fef2f2; border-color:#fecaca;">
         <div class="jd-applied-icon" style="background:#fee2e2; color:#b91c1c;">🔒</div>
-        <h3 style="color:#991b1b;">تم إيقاف التقديم  لاكتمال عدد المتقدمين</h3>
+        <h3 style="color:#991b1b;"> اكتمل عدد المتقدمين</h3>
         <p style="color:#7f1d1d; max-width:550px; margin:0 auto 1.2rem;">
-          استقبلت هذه الوظيفة الحد الأقصى المحدد من طلبات التقديم (<strong>{{ job.applications.count }} من {{ job.max_applicants }} طلبات</strong>) وهي حالياً قيد المراجعة والمفاضلة من قبل صاحب العمل.
+          {% if user == job.shop_owner or user.is_staff or user.is_superuser %}
+            استقبلت هذه الوظيفة الحد الأقصى المحدد من طلبات التقديم (<strong>{{ job.applications.count }} من {{ job.max_applicants }} طلبات</strong>) وهي حالياً قيد المراجعة والمفاضلة من قبل صاحب العمل.
+          {% else %}
+            استقبلت هذه الوظيفة الحد الأقصى من التقديمات وهي حالياً قيد المراجعة والمفاضلة من قبل جهة العمل.
+          {% endif %}
         </p>
         <a href="{% url 'jobs:job_list' %}" class="btn-view-my-apps" style="background:#991b1b; border-color:#991b1b;">
-          <span>💼 تصفح وظائف شاغرة أخرى في تخصصك ←</span>
+          <span>💼 تصفح وظائف أخرى  ←</span>
         </a>
       </div>
     {% elif can_apply and job.status == 'open' %}
@@ -298,12 +306,14 @@
         <div class="jd-apply-head">
           <h3>
             <span>📨</span>
-            <span>قدّم على هذه الوظيفة الآن</span>
+            <span>قدّم على  الوظيفة </span>
           </h3>
           <p>
-            اكتب رسالة موجزة لصاحب العمل توضح خبراتك وجاهزيتك لبدء العمل.
-            {% if job.remaining_applications_slots is not None %}
-              <span style="color:#d97706; font-weight:700;">(متبقي {{ job.remaining_applications_slots }} مقاعد تقديم متاحة)</span>
+            اكتب رسالة  لصاحب العمل توضح خبراتك وجاهزيتك لبدء العمل.
+            {% if user == job.shop_owner or user.is_staff or user.is_superuser %}
+              {% if job.remaining_applications_slots is not None %}
+                <span style="color:#d97706; font-weight:700;">(متبقي {{ job.remaining_applications_slots }} مقاعد تقديم متاحة)</span>
+              {% endif %}
             {% endif %}
           </p>
         </div>
@@ -311,12 +321,12 @@
         <form method="post" action="{% url 'jobs:job_apply' job.pk %}">
           {% csrf_token %}
           <textarea name="message" class="jd-apply-textarea" 
-                    placeholder="مثال: مرحباً، لدي خبرة في هذا المجال وجاهز للعمل فوراً ويسعدني إجراء المقابلة..." 
+                    placeholder="مثال: مرحباً، لدي خبرة في هذا المجال وجاهز للعمل فوراً   ..." 
                     required></textarea>
 
           <button type="submit" class="btn-submit-apply">
             <span>📨</span>
-            <span>إرسال طلب التقديم إلى صاحب العمل</span>
+            <span>إرسال الطلب </span>
             <span>←</span>
           </button>
         </form>
@@ -328,17 +338,17 @@
   {% if user == job.shop_owner %}
     <div class="jd-owner-action-card">
       <div class="jd-owner-text">
-        <h4>👥 التقديمات المستلمة على هذه الوظيفة ({{ job.applications.count }}{% if job.max_applicants %} من {{ job.max_applicants }}{% endif %})</h4>
+        <h4>👥 التقديمات على الوظيفة ({{ job.applications.count }}{% if job.max_applicants %} من {{ job.max_applicants }}{% endif %})</h4>
         <p>
           {% if job.is_applications_full %}
-            <span style="color:#dc2626; font-weight:700;">⚠️ اكتمل الحد الأقصى للمتقدمين — تم إيقاف استقبال طلبات جديدة تلقائياً.</span>
+            <span style="color:#dc2626; font-weight:700;">⚠️ اكتمل الحد للمتقدمين — تم إيقاف استقبال طلبات  .</span>
           {% else %}
-            <span>راجع طلبات المتقدمين وبياناتهم الشخصية وتواصل معهم (متبقي {{ job.remaining_applications_slots }} مقاعد).</span>
+            <span>راجع  المتقدمين وبياناتهم  وتواصل معهم (متبقي {{ job.remaining_applications_slots }} مقاعد).</span>
           {% endif %}
         </p>
       </div>
       <a href="{% url 'jobs:received_applications' job.pk %}" class="btn-owner-apps">
-        <span>عرض المتقدمين ({{ job.applications.count }})</span>
+        <span> المتقدمين ({{ job.applications.count }})</span>
         <span>←</span>
       </a>
     </div>

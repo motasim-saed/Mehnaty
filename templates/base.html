@@ -59,7 +59,7 @@
           <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}" title="الوظائف">
             <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>الوظائف</span>
           </a>
-          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}" title="ملفي">
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}" title="ملفي">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
           </a>
         {% elif user.role == 'worker' %}
@@ -75,7 +75,7 @@
           <a href="{% url 'jobs:my_seek_requests' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'my_seek_requests' or request.resolver_match.url_name == 'my_applications' %}active{% endif %}" title="طلباتي">
             <span class="ico"><i class="fa-solid fa-file-lines"></i></span><span>طلباتي</span>
           </a>
-          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}" title="ملفي">
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}" title="ملفي">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
           </a>
         {% elif user.role == 'institution' or user.role == 'shop_owner' %}
@@ -91,7 +91,7 @@
           <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' %}active{% endif %}" title="وظائفي">
             <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>وظائفي</span>
           </a>
-          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' or request.resolver_match.url_name == 'profile_edit' %}active{% endif %}" title="ملفي">
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}" title="ملفي">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
           </a>
         {% else %}
@@ -101,7 +101,7 @@
           <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}">
             <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>الوظائف</span>
           </a>
-          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_detail' %}active{% endif %}">
+          <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
           </a>
         {% endif %}

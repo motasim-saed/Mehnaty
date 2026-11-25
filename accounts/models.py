@@ -1319,6 +1319,27 @@ class User(AbstractUser):
             return self.institution_profile.institution_image.url
         return ""
 
+    @property
+    def clean_whatsapp_digits(self):
+        """رقم الواتساب مع مفتاح دولة اليمن (967) بصيغة أرقام فقط لرابط wa.me."""
+        raw = (self.whatsapp or self.phone or "").strip()
+        digits = "".join(c for c in raw if c.isdigit())
+        if not digits:
+            return ""
+        # إزالة الصفر في البداية إن وجد
+        digits = digits.lstrip("0")
+        if not digits.startswith("967"):
+            digits = "967" + digits
+        return digits
+
+    @property
+    def whatsapp_url(self):
+        """رابط مباشر لمحادثة الواتساب بمفتاح الدولة 967 وبدون رموز زائد أو مسافات."""
+        digits = self.clean_whatsapp_digits
+        if digits:
+            return f"https://wa.me/{digits}"
+        return ""
+
     class Meta:
         constraints = [
             # رقم الهاتف فريد (مع السماح بتعدد الفارغ للصفوف القديمة)

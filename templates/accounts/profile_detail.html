@@ -135,6 +135,50 @@
     </div>
     {% endif %}
 
+    {# كرت السيرة الذاتية المرفقة وزر الرفع/الاستبدال للأكاديمي صاحب الملف #}
+    {% if request.user == profile_user and wp.worker_type == 'academic' %}
+    <div class="no-print" style="margin: 1.25rem 1rem 0; background: linear-gradient(135deg, #f0f9ff, #e0f2fe); border: 1.5px solid #bae6fd; border-radius: 16px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.85rem;">
+        <span style="font-size: 2rem;">📄</span>
+        <div>
+          <strong style="display: block; color: #0c4a6e; font-size: 1rem; margin-bottom: 0.2rem;">ملف السيرة الذاتية (CV)</strong>
+          {% if wp.cv_file %}
+            <span style="color: #0369a1; font-size: 0.86rem; font-weight: 600;">✅ لديك سيرة ذاتية مرفوعة بصيغة ملف. يمكنك فتحها أو استبدالها بملف جديد دائماً.</span>
+          {% else %}
+            <span style="color: #0369a1; font-size: 0.86rem;">لم تقم برفع ملف السيرة الذاتية بعد — ارفع ملفك (PDF/Word) لتعزيز فرص توظيفك لدى المؤسسات.</span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+        {% if wp.cv_file %}
+          <a href="{{ wp.cv_file.url }}" target="_blank"
+             style="display: inline-flex; align-items: center; gap: 0.4rem; background: #fff; color: #0369a1; border: 1.5px solid #7dd3fc; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
+            <i class="fa-solid fa-eye"></i> عرض السيرة الحالية
+          </a>
+        {% endif %}
+        <a href="{% url 'accounts:upload_cv' %}"
+           style="display: inline-flex; align-items: center; gap: 0.4rem; background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; font-size: 0.85rem; font-weight: 800; padding: 0.55rem 1.15rem; border-radius: 10px; text-decoration: none; box-shadow: 0 4px 12px rgba(14,165,233,0.3);">
+          <i class="fa-solid fa-cloud-arrow-up"></i> {% if wp.cv_file %}استبدال السيرة الذاتية{% else %}رفع السيرة الذاتية{% endif %}
+        </a>
+      </div>
+    </div>
+    {% elif wp.cv_file and full_access or wp.cv_file and request.user == profile_user %}
+    {# إذا كان صاحب عمل مشترك يزور ملف الأكاديمي ولديه cv_file #}
+    <div class="no-print" style="margin: 1.25rem 1rem 0; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 0.85rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <span style="font-size: 1.6rem;">📄</span>
+        <div>
+          <strong style="color: #1e293b; font-size: 0.95rem;">الملف المرفق للسيرة الذاتية</strong>
+          <span style="display: block; color: #64748b; font-size: 0.82rem;">قام الكادر برفع نسخة PDF/Word لسيرته الذاتية</span>
+        </div>
+      </div>
+      <a href="{{ wp.cv_file.url }}" target="_blank"
+         style="display: inline-flex; align-items: center; gap: 0.4rem; background: #2563eb; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
+        <i class="fa-solid fa-file-arrow-down"></i> فتح / تحميل السيرة
+      </a>
+    </div>
+    {% endif %}
+
     {# -------------------------------------------------------- #}
     {# جسم السيرة الذاتية المفصلة (Detailed CV Body)             #}
     {# -------------------------------------------------------- #}
@@ -479,11 +523,13 @@
         </p>
       </div>
       <div class="biz-actions">
-        {% if profile_user.phone %}
-        <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمحل</a>
-        {% endif %}
-        {% if profile_user.whatsapp %}
-        <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+        {% if request.user != profile_user %}
+          {% if profile_user.phone %}
+          <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمحل</a>
+          {% endif %}
+          {% if profile_user.clean_whatsapp_digits %}
+          <a href="https://wa.me/{{ profile_user.clean_whatsapp_digits }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+          {% endif %}
         {% endif %}
       </div>
     </div>
@@ -555,11 +601,13 @@
         </p>
       </div>
       <div class="biz-actions">
-        {% if profile_user.phone %}
-        <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمؤسسة</a>
-        {% endif %}
-        {% if profile_user.whatsapp %}
-        <a href="https://wa.me/{{ profile_user.whatsapp|cut:'+'|cut:' ' }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+        {% if request.user != profile_user %}
+          {% if profile_user.phone %}
+          <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمؤسسة</a>
+          {% endif %}
+          {% if profile_user.clean_whatsapp_digits %}
+          <a href="https://wa.me/{{ profile_user.clean_whatsapp_digits }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
+          {% endif %}
         {% endif %}
       </div>
     </div>

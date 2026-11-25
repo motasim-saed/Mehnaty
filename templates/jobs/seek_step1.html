@@ -12,7 +12,7 @@
 
   {# ترويسة الصفحة #}
   <header class="seek-header-box">
-    <h1 class="seek-header-title">📤 طلب وظيفة متاح — حسب {{ track_label }}</h1>
+    <h1 class="seek-header-title"> طلب وظيفة متاح — حسب {{ track_label }}</h1>
     <p class="seek-header-sub">
       المحلات والمؤسسات التي لديها وظائف فرعية تناسب
       <strong>{{ section_label }}</strong> فقط — اختر الوظيفة والجهة، ولكل مسار ملاحظاته المستقلة.
@@ -35,7 +35,7 @@
       {% endfor %}
     </div>
     <p style="font-size:.78rem;color:var(--slate-500);margin:0 0 1.2rem;">
-      كل مسار (تخصص / مهنة) طلب مستقل بملاحظاته، .
+      لكل مسار  طلب مستقل بملاحظاته  .
     </p>
   {% endif %}
 
@@ -49,18 +49,18 @@
         تم تحديد: <strong id="selectedTotalCount">0</strong> طلبات
       </div>
       <small style="color: var(--slate-500); font-size: 0.82rem;">
-        يصبح طلبك متاحاً للجهة أو الفئة المحددة مع اسم الوظيفة المطابقة لملفك.
+        يصبح طلبك متاحاً للجهة المحددة مع اسم الوظيفة المطابقة لملفك.
       </small>
     </div>
 
     <p style="font-size:.78rem;color:var(--slate-500);margin:0 0 .9rem;line-height:1.6;">
-      🔒 تظهر هنا <strong>الفئات فقط</strong>  دون أسماء المحلات أو المؤسسات، لأن الطلب متاح وليس طلباً مباشراً.
+      🔒 تظهر هنا <strong>الفئات فقط</strong>  دون اسم , لأن الطلب متاح وليس طلباً مباشراً.
     </p>
 
     {# المحلات المرتبطة بوظائف فرعية مطابقة لملف العامل #}
     {% if shop_cards %}
       <h3 class="seek-section-heading">
-        <span> محلات لديها وظائف تناسب {{ section_label }}</span>
+        <span> محلات لديها وظائف  {{ section_label }}</span>
         <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ shop_cards|length }} فئة</span>
       </h3>
       <div class="seek-cards-grid">
@@ -94,7 +94,7 @@
     {# المؤسسات التعليمية المرتبطة بوظائف فرعية مطابقة لملف العامل #}
     {% if institution_cards %}
       <h3 class="seek-section-heading">
-        <span>🏫 مؤسسات لديها وظائف تناسب {{ section_label }}</span>
+        <span> مؤسسات لديها وظائف  {{ section_label }}</span>
         <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ institution_cards|length }} فئة</span>
       </h3>
       <div class="seek-cards-grid">
@@ -129,7 +129,7 @@
       <div class="alert alert-warning" style="margin:1rem 0;padding:1rem 1.2rem;">
         <span>⚠️</span>
         <span style="font-size:.9rem;font-weight:700;">
-          لا توجد حالياً جهات معتمدة لديها وظائف فرعية تناسب {{ section_label }}.
+          لا توجد حالياً جهات  لديها وظائف  تناسب {{ section_label }}.
           {% if other_track %}
             <a href="?track={{ other_track.key }}" style="text-decoration:underline;font-weight:800;">
               جرّب الطلب {{ other_track.label }} ←
@@ -176,7 +176,7 @@
         <p style="text-align:center;font-size:.76rem;color:var(--slate-400);margin:.5rem 0 0;">لم تحدد وظيفة بعد — اختر وظيفة أعلاه</p>
       {% else %}
         <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-submit-seek" style="text-decoration:none;">
-          <span>🚀 اشترك لتفعيل النشر ←</span>
+          <span> اشترك  للنشر ←</span>
         </a>
       {% endif %}
     </section>

@@ -7,13 +7,13 @@
   {# 0) شريط مكافأة النشر والترويج بتوجيه الإدارة #}
   {% if settings.referral_banner_enabled and settings.referral_banner_text %}
     <section class="plans-promo-reward-banner">
-      <div class="plans-promo-badge-tag">🎁 عرض ترويجي خاص ومكافأة اشتراك</div>
+      <div class="plans-promo-badge-tag">🎁 عرض  خاص ومكافأة اشتراك</div>
       <div class="plans-promo-content">
         <p>{{ settings.referral_banner_text }}</p>
         {% if user.is_authenticated and user.phone %}
           <div class="plans-promo-ref-box">
-            <span>رقم هاتفك المعتمد لاحتساب الإحالات: <strong>{{ user.phone }}</strong></span>
-            <small>(اطلب من أصدقائك إدخاله كمرشح عند التسجيل لتحصل على الباقة كهدية)</small>
+            <span>رقم هاتفك: <strong>{{ user.phone }}</strong></span>
+            <small>(اطلب من أصدقائك إدخاله كمرشح عند التسجيل لتحصل على باقة هدية)</small>
           </div>
         {% endif %}
       </div>
@@ -49,7 +49,7 @@
               </span>
             </h3>
             <p style="color:#b91c1c; font-weight:700;">
-              انتهت صلاحية اشتراكك — يرجى تفعيل إحدى الباقات أدناه للاستمرار في الاستفادة من خدمات المنصة.
+              انتهت صلاحية اشتراكك — يرجى تفعيل إحدى الباقات للاستفادة من خدمات المنصة.
             </p>
           {% endif %}
         </div>
@@ -58,7 +58,7 @@
       <div class="user-status-quotas">
         {% if user_category == 'worker' %}
           <div class="quota-pill">
-            <span>فتح/التقديم على الوظائف:</span>
+            <span>فتح الوظائف:</span>
             <strong>
               {% if subscription_info.sub and subscription_info.sub.plan.job_requests_limit == 0 %}
                 غير محدود ∞
@@ -76,7 +76,7 @@
             </strong>
           </div>
           <div class="quota-pill">
-            <span>طلبات التوظيف المباشرة:</span>
+            <span>طلبات التوظيف :</span>
             <strong>
               {% if subscription_info.sub and subscription_info.sub.plan.direct_seek_limit == 0 %}
                 غير محدود ∞
@@ -113,7 +113,7 @@
             </strong>
           </div>
           <div class="quota-pill">
-            <span>ملفات الكوادر المتاحة:</span>
+            <span> فتح ملفات اشخاص :</span>
             <strong>
               {% if subscription_info.unlock_stats.unlimited %}
                 غير محدود ∞
@@ -132,8 +132,8 @@
     <div class="alert alert-success" style="margin-bottom: 2rem;">
       <span style="font-size: 1.3rem;">🎉</span>
       <div>
-        <strong>وضع المنصة المجاني الشامل مفعّل حالياً!</strong>
-        <p style="margin: 0; font-size: 0.88rem;">كافة الطلبات، التقديمات، وفتح الملفات مفتوحة مجاناً لجميع المستخدمين بدون أي رسوم.</p>
+        <strong>وضع المنصة المجاني  مفعّل حالياً!</strong>
+        <p style="margin: 0; font-size: 0.88rem;">كافة الطلبات،مفتوحة مجاناً لجميع المستخدمين بدون أي رسوم.</p>
       </div>
     </div>
   {% endif %}
@@ -142,15 +142,15 @@
   <header class="plans-page-head">
     {% if user.is_authenticated %}
       {% if user_category == 'worker' %}
-        <h1>باقة الأكاديمي والمهني</h1>
+        <h1>باقة الاشخاص </h1>
         <p>باقات مخصصة لحسابك للتقديم على الوظائف ونشر طلبات التوظيف</p>
       {% else %}
-        <h1>باقة المحل والمؤسسة</h1>
+        <h1>باقة المحلات والموسسات</h1>
         <p>باقات مخصصة لمنشأتك لنشر إعلانات الوظائف والوصول للكفاءات</p>
       {% endif %}
     {% else %}
-      <h1>باقات الاشتراك والأسعار</h1>
-      <p>اختر الباقة المناسبة لطبيعة حسابك أو استفد من الباقة المجانية كهدية عند إنشاء الحساب</p>
+      <h1>باقات الاشتراك </h1>
+      <p>اختر الباقة المناسبة  حسابك أو استفد من الباقة المجانية  عند إنشاء الحساب</p>
     {% endif %}
   </header>
 
@@ -158,11 +158,11 @@
   {% if not user.is_authenticated %}
     <nav class="plans-nav-tabs">
       <a href="?tab=worker" class="plans-tab-btn {% if active_tab == 'worker' %}active{% endif %}">
-        <span>باقة الأكاديمي والمهني</span>
+        <span>باقةالاشخاص</span>
         <span class="tab-count-badge">{{ worker_plans|length }} باقات</span>
       </a>
       <a href="?tab=employer" class="plans-tab-btn {% if active_tab == 'employer' %}active{% endif %}">
-        <span>باقة المحل والمؤسسة</span>
+        <span>باقات المحلات والموسسات</span>
         <span class="tab-count-badge">{{ employer_plans|length }} باقات</span>
       </a>
     </nav>
@@ -177,11 +177,11 @@
         <article class="pricing-plan-card {% if plan.is_current_active %}is-current-plan{% elif plan.is_gift %}is-gift-plan{% elif plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
           {% if plan.is_current_active %}
             <div class="card-top-ribbon ribbon-current">
-              ✓ باقتك الحالية المشترك بها
+              ✓ باقتك  المشترك بها
             </div>
           {% elif plan.is_gift %}
             <div class="card-top-ribbon ribbon-gift">
-              🎁 هدية مجانية عند إنشاء الحساب
+              🎁 هدية  عند إنشاء الحساب
             </div>
           {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'اقتصاد' in plan.badge %}ribbon-eco{% endif %}">
@@ -192,7 +192,7 @@
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
             {% if plan.is_gift %}
-              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية ترحيبية فورية عند إنشاء الحساب (مجانية بدون رسوم)</span>
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية  فورية عند إنشاء الحساب </span>
             {% else %}
               <span class="plan-target-label">مخصصة للأكاديميين والمهنيين</span>
             {% endif %}
@@ -216,7 +216,7 @@
 
           <div class="plan-quota-summary">
             <div>
-              ⚡ فتح/التقديم على الوظائف المتاحة:
+              ⚡ فتح/التقديم على الوظائف :
               <strong>{% if plan.job_requests_limit == 0 %}غير محدود (∞){% else %}{{ plan.job_requests_limit }} وظيفة{% endif %}</strong>
             </div>
             <div>
@@ -238,7 +238,7 @@
             {% empty %}
               <li>
                 <span class="feature-check-ico">✓</span>
-                <span>التقديم المباشر على فرص العمل المناسبة</span>
+                <span>التقديم  على فرص العمل المناسبة</span>
               </li>
               <li>
                 <span class="feature-check-ico">✓</span>
@@ -249,14 +249,14 @@
 
           {% if plan.is_current_active %}
             <button type="button" class="btn-plan-subscribe btn-plan-current" disabled>
-              <span>✅ أنت مشترك في هذه الباقة حالياً</span>
+              <span>✅ أنت مشترك في هذه الباقة </span>
             </button>
           {% elif user.is_authenticated %}
             {% if wallets %}
               <button type="button"
                       class="btn-plan-subscribe btn-plan-primary"
                       onclick="openWalletModal('{{ plan.name }}', '{{ plan.price|floatformat:0 }}')">
-                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
+                <span>{% if subscription_info.is_active %}ترقية الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </button>
             {% else %}

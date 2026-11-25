@@ -1037,7 +1037,7 @@ def upload_cv(request):
             messages.success(request, "✅ تم رفع سيرتك الذاتية بنجاح! ستظهر لأصحاب العمل عند مراجعة ملفك.")
         else:
             messages.error(request, "لم يتم اختيار ملف — يُرجى اختيار ملف السيرة الذاتية.")
-        return redirect("accounts:dashboard")
+        return redirect("accounts:profile_detail", username=request.user.username)
 
     return render(request, "accounts/upload_cv.html", {
         "profile": profile,

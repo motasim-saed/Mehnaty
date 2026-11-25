@@ -900,8 +900,8 @@
               </a>
             {% endif %}
 
-            {% if u.whatsapp or u.phone %}
-              <a href="https://wa.me/{{ u.whatsapp|default:u.phone|cut:' '|cut:'+'|cut:'-' }}" target="_blank" class="data-pill pill-whatsapp" title="محادثة واتساب مباشرة">
+            {% if u.clean_whatsapp_digits %}
+              <a href="https://wa.me/{{ u.clean_whatsapp_digits }}" target="_blank" class="data-pill pill-whatsapp" title="محادثة واتساب مباشرة">
                 <i class="fa-brands fa-whatsapp"></i>
                 <span>واتساب</span>
               </a>

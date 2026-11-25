@@ -17,10 +17,10 @@
     <div>
       <h1 class="admin-jobs-title">
         <span>💼</span>
-        <span>جميع الوظائف المنشورة في المنصة</span>
+        <span>جميع الوظائف </span>
       </h1>
       <p class="admin-jobs-desc">
-        استعراض وإدارة جميع الوظائف المنشورة في المشروع وتتبع الحالات: الوظائف الجديدة، التي تم التقديم عليها، والمغلقة.
+        استعراض وإدارة جميع الوظائف المنشورة في المشروع وتتبع الحالات:    .
       </p>
     </div>
     <div class="admin-jobs-actions">
@@ -127,9 +127,7 @@
                   <i class="fa-solid fa-users"></i> المتقدمين ({{ job.apps_count }})
                 </a>
               {% endif %}
-              <a href="{% url 'admin:jobs_job_change' job.pk %}" class="btn-card-action edit" title="تعديل باللوحة">
-                <i class="fa-solid fa-pen"></i> تعديل
-              </a>
+             
             </div>
           </div>
         </article>
@@ -138,8 +136,8 @@
   {% else %}
     <div class="admin-jobs-empty">
       <div class="admin-jobs-empty-icon">💼</div>
-      <h3>لا توجد وظائف مطابقة لهذا التصنيف</h3>
-      <p style="color:#64748b; font-size:0.95rem;">لم يتم العثور على أي إعلان وظيفي في هذا القسم أو باستخدام عبارة البحث الحالية.</p>
+      <h3>لا توجد وظائف مطابقة  </h3>
+      <p style="color:#64748b; font-size:0.95rem;">لم يتم العثور على أي إعلان وظيفي في هذا القسم أو باستخدام  البحث الحالي.</p>
       <a href="?tab=all" class="btn btn-outline btn-sm">عرض جميع الوظائف</a>
     </div>
   {% endif %}
@@ -152,7 +150,7 @@
   <!-- شريط عنوان + عدد -->
   <div class="jl-stats-bar">
     <h1 class="jl-stats-title">
-      💼 {% if user.worker_profile.worker_type == 'academic' %}الوظائف المتاحة المطابقة لتخصصك الأكاديمي{% else %}الوظائف المتاحة المطابقة لمهنتك{% endif %}
+      💼 {% if user.worker_profile.worker_type == 'academic' %}الوظائف المتاحة  لتخصصك {% else %}الوظائف  المطابقة لمهنتك{% endif %}
       <span class="jl-count-bubble">{{ matched_count }}</span>
     </h1>
     <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline btn-sm">📝 نشر طلب مباشر ←</a>
@@ -181,23 +179,31 @@
               </div>
             </div>
             <div class="jl-tags">
-              {% if r.is_seek_matched %}<span class="jl-tag seek">🎯 نشاط طلبته أنت</span>{% endif %}
-              {% if "مطابق لمهنتك الإضافية المسجلة" in r.reasons %}
-                <span class="jl-tag amber" style="background:#fef3c7; color:#92400e; font-weight:700;">🛠️ مطابق لمهنتك الإضافية</span>
-              {% elif "مطابق لتخصصك الأكاديمي" in r.reasons %}
-                <span class="jl-tag match">🎓 مطابق لتخصصك الأكاديمي</span>
+              {% if r.is_seek_matched %}<span class="jl-tag seek">🎯 نشاط طلبته </span>{% endif %}
+              {% if "مطابق لمهنتك  " in r.reasons %}
+                <span class="jl-tag amber" style="background:#fef3c7; color:#92400e; font-weight:700;">🛠️ مطابق لمهنتك </span>
+              {% elif "مطابق لتخصصك " in r.reasons %}
+                <span class="jl-tag match">🎓 مطابق لتخصصك </span>
               {% elif r.is_match %}
                 <span class="jl-tag match">✓ {% if user.worker_profile.worker_type == 'academic' %}مطابق لتخصصك{% else %}مطابق لمهنتك{% endif %}</span>
               {% endif %}
               {% if r.job.activity %}<span class="jl-tag">{{ r.job.activity.icon|default:"🏢" }} {{ r.job.activity.name }}</span>{% endif %}
               {% if r.job.activity_role %}<span class="jl-tag">👷 {{ r.job.activity_role.name }}</span>{% endif %}
-              {% if r.job.expires_at %}
-                <span class="jl-tag tag-expiry" data-expires-at="{{ r.job.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ r.job.days_remaining }} يوم</span>
-              {% endif %}
-              {% if r.job.is_applications_full or r.job.status == 'suspended' %}
-                <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
+              {% if is_admin_viewer or user == r.job.shop_owner %}
+                {% if r.job.expires_at %}
+                  <span class="jl-tag tag-expiry" data-expires-at="{{ r.job.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ r.job.days_remaining }} يوم</span>
+                {% endif %}
+                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                  <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
+                {% else %}
+                  <span class="jl-tag tag-count">📥 استقبلت <span data-live-applicants>{{ r.job.applications.count }}</span>{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
+                {% endif %}
               {% else %}
-                <span class="jl-tag tag-count">📥 استقبلت <span data-live-applicants>{{ r.job.applications.count }}</span>{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
+                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                  <span class="jl-tag tag-full">🔒 معلقة (مكتملة)</span>
+                {% else %}
+                  <span class="jl-tag tag-count">🟢 مفتوحة للتقديم</span>
+                {% endif %}
               {% endif %}
               {% if r.job.housing %}<span class="jl-tag">🏠 يشمل سكن</span>{% endif %}
               {% if r.job.meals %}<span class="jl-tag">🍽️ يشمل تغذية</span>{% endif %}
@@ -208,7 +214,7 @@
                 {% if r.job.is_applications_full or r.job.status == 'suspended' %}
                   <span>عرض التفاصيل (معلقة)</span><span>←</span>
                 {% else %}
-                  <span>عرض التفاصيل والتقديم</span><span>←</span>
+                  <span>عرض التفاصيل </span><span>←</span>
                 {% endif %}
               </a>
             </div>
@@ -229,7 +235,7 @@
               <span class="jl-employer-icon">🏢</span>
               <div>
                 <div class="jl-employer-name" style="color:var(--slate-500);font-weight:600;">
-                  منشأة معتمدة [محجوب للمشتركين]
+                  منشأة  [محجوب للمشتركين]
                 </div>
                 {% if r.job.city %}
                   <div class="jl-employer-city" style="color:var(--primary);font-weight:700;">
@@ -240,16 +246,24 @@
             </div>
             <div class="jl-tags">
               <span class="jl-tag match">✓ شاغرة في تخصصك</span>
-              {% if r.job.is_applications_full or r.job.status == 'suspended' %}
-                <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
+              {% if is_admin_viewer or user == r.job.shop_owner %}
+                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                  <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
+                {% else %}
+                  <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }}{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
+                {% endif %}
               {% else %}
-                <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }}{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
+                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
+                  <span class="jl-tag tag-full">🔒 معلقة (مكتملة)</span>
+                {% else %}
+                  <span class="jl-tag tag-count">🟢 متاحة للتقديم</span>
+                {% endif %}
               {% endif %}
               <span class="jl-tag tag-locked">🔒 الراتب والدوام محجوبان</span>
             </div>
             <div class="jl-card-btn">
               <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-apply-card btn-locked-cta" onclick="event.stopPropagation()">
-                <span>🌟 اشترك لكشف جهة العمل والتقديم</span>
+                <span>🌟 اشترك للتقديم</span>
                 <span>←</span>
               </a>
             </div>
@@ -262,10 +276,10 @@
     <div class="jl-modal-backdrop" id="subscribeModal" onclick="if(event.target===this)this.classList.remove('open')">
       <div class="jl-modal">
         <div class="jl-modal-icon">🔐</div>
-        <h3>اشترك لفتح هذه الوظيفة</h3>
-        <p>تحتاج إلى اشتراك نشط لعرض التفاصيل الكاملة والتقديم المباشر على الوظائف.<br>اكتشف باقاتنا المناسبة وانطلق في مسيرتك المهنية.</p>
+        <h3>اشترك لفتح  الوظيفة</h3>
+        <p>تحتاج إلى اشتراك  لعرض التفاصيل والتقديم على الوظائف.<br>اكتشف باقاتنا  وانطلق في مسيرتك .</p>
         <div class="jl-modal-actions">
-          <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-modal-primary">🚀 عرض باقات الاشتراك ←</a>
+          <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-modal-primary">🚀  باقات الاشتراك ←</a>
           <button class="btn-modal-close" onclick="document.getElementById('subscribeModal').classList.remove('open')">إغلاق</button>
         </div>
       </div>
@@ -274,9 +288,9 @@
   {% else %}
     <div class="jl-empty">
       <div class="jl-empty-icon">💼</div>
-      <h3>لا توجد وظائف شاغرة تناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك الأكاديمي{% else %}مهنتك{% endif %} حالياً</h3>
-      <p>سيظهر هنا أي إعلان وظيفي يناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك الأكاديمي{% else %}مهنتك{% endif %} فور نشره من أصحاب الأعمال.<br>في غضون ذلك، انشر طلب وظيفة مباشر ليصل للمنشآت في مجالك.</p>
-      <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary">📝 نشر طلب وظيفة مباشر ←</a>
+      <h3>لا توجد وظائف تناسب   {% if user.worker_profile.worker_type == 'academic' %}تخصصك {% else %}مهنتك{% endif %} حالياً</h3>
+      <p>سيظهر هنا أي إعلان  يناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك {% else %}مهنتك{% endif %} فور نشره من أصحاب الأعمال.<br>في غضون ذلك، انشر طلب وظيفة للمنشآت  .</p>
+      <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary">📝 نشر طلب وظيفة  ←</a>
     </div>
   {% endif %}
 </div>
@@ -286,8 +300,8 @@
 <div class="emp-jl-wrap">
   <div class="emp-page-head">
     <div>
-      <h1 class="emp-page-title">💼 طلباتي الوظيفية المنشورة</h1>
-      <p class="emp-page-sub">تابع إعلانات الوظائف وراجع حالة كل إعلان</p>
+      <h1 class="emp-page-title">💼 طلباتي الوظيفية </h1>
+      <p class="emp-page-sub">تابع إعلانات الوظائف</p>
     </div>
     <a href="{% url 'jobs:job_create' %}" class="btn btn-primary">+ وظيفة جديدة</a>
   </div>
@@ -320,7 +334,7 @@
   {% else %}
     <div class="emp-empty">
       <div style="font-size:3rem;margin-bottom:1rem">📋</div>
-      <h3 style="font-size:1.15rem;font-weight:800;margin:0 0 .5rem">لم تنشر أي وظيفة حتى الآن</h3>
+      <h3 style="font-size:1.15rem;font-weight:800;margin:0 0 .5rem">لم تنشر أي وظيفة  </h3>
       <p style="color:var(--slate-500);font-size:.9rem;margin:0 0 1.5rem">انشر أول إعلان وظيفي ليصل الى  المهنيين والأكاديميين المسجلين بمجالك.</p>
       <a href="{% url 'jobs:job_create' %}" class="btn btn-primary">+ نشر وظيفة جديدة ←</a>
     </div>
