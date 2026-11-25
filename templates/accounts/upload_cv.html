@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}رفع السيرة الذاتية — مِهنَتي{% endblock %}
+{% block content %}
+<div style="max-width:600px;margin:2rem auto;padding:0 1rem;">
+
+  <div style="background:#fff;border:1px solid var(--slate-200);border-radius:16px;padding:2rem;box-shadow:0 4px 16px rgba(15,23,42,.05);">
+
+    <div style="text-align:center;margin-bottom:1.5rem;">
+      <div style="font-size:3rem;margin-bottom:.5rem;">📄</div>
+      <h1 style="font-size:1.4rem;font-weight:800;color:var(--slate-900);margin:0 0 .4rem;">
+        {% if has_cv %}استبدال السيرة الذاتية{% else %}رفع السيرة الذاتية{% endif %}
+      </h1>
+      <p style="color:var(--slate-500);font-size:.88rem;margin:0;">
+        يمكنك رفع أو استبدال سيرتك الذاتية في أي وقت — صيغ PDF أو Word مقبولة، الحد الأقصى 5 ميغابايت
+      </p>
+    </div>
+
+    {% if has_cv %}
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:.85rem 1rem;margin-bottom:1.2rem;display:flex;align-items:center;gap:.7rem;">
+      <span style="font-size:1.3rem;">✅</span>
+      <div>
+        <strong style="color:#15803d;font-size:.9rem;display:block;">يوجد سيرة ذاتية مرفوعة</strong>
+        <a href="{{ profile.cv_file.url }}" target="_blank"
+           style="color:#16a34a;font-size:.82rem;font-weight:700;text-decoration:none;">
+          👁 عرض السيرة الحالية
+        </a>
+      </div>
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div style="margin-bottom:1.2rem;">
+        <label style="display:block;font-size:.9rem;font-weight:700;color:var(--slate-700);margin-bottom:.5rem;">
+          اختر ملف السيرة الذاتية
+        </label>
+        <input type="file" name="cv_file" accept=".pdf,.doc,.docx"
+               style="display:block;width:100%;padding:.6rem .85rem;border:1.5px solid var(--slate-300);border-radius:10px;font-size:.88rem;background:#f8fafc;box-sizing:border-box;"
+               required>
+        <p style="font-size:.78rem;color:var(--slate-400);margin:.35rem 0 0;">صيغ مقبولة: PDF — DOC — DOCX | الحجم الأقصى: 5 ميغابايت</p>
+      </div>
+
+      <div style="display:flex;gap:.8rem;flex-wrap:wrap;">
+        <button type="submit"
+                style="flex:1;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:.9rem;font-weight:800;padding:.65rem 1.2rem;border-radius:12px;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(14,165,233,.3);min-width:140px;">
+          ⬆ {% if has_cv %}استبدال السيرة{% else %}رفع السيرة{% endif %}
+        </button>
+        <a href="{% url 'accounts:dashboard' %}"
+           style="flex:1;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:var(--slate-700);font-size:.9rem;font-weight:700;padding:.65rem 1.2rem;border-radius:12px;text-decoration:none;border:1.5px solid var(--slate-200);min-width:120px;">
+          إلغاء
+        </a>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+

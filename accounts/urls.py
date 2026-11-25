@@ -29,6 +29,7 @@ urlpatterns = [
     path("set-password/", views.set_password_view, name="set_password"),
     path("logout/", LogoutView.as_view(next_page="home"), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("upload-cv/", views.upload_cv, name="upload_cv"),
     path("pending-applicants/", views.pending_applicants, name="pending_applicants"),
     path("pending-applicants/<int:pk>/review/", views.review_applicant, name="review_applicant"),
     path("verification/fix/", views.fix_verification, name="fix_verification"),

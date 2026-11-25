@@ -962,6 +962,51 @@ def help_page(request):
     return render(request, "accounts/help.html", {"texts": texts})
 
 
+@login_required
+@role_required("worker")
+def upload_cv(request):
+    """رفع أو استبدال السيرة الذاتية — متاح دائماً لحسابات الكوادر والأكاديميين."""
+    profile = getattr(request.user, "worker_profile", None)
+    if not profile:
+        messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والأكاديميين فقط.")
+        return redirect("accounts:dashboard")
+
+    if request.method == "POST":
+        cv = request.FILES.get("cv_file")
+        if cv:
+            # التحقق من نوع الملف
+            allowed_types = ["application/pdf", "application/msword",
+                             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+            allowed_extensions = [".pdf", ".doc", ".docx"]
+            import os
+            ext = os.path.splitext(cv.name)[1].lower()
+            if ext not in allowed_extensions:
+                messages.error(request, "نوع الملف غير مدعوم — يُرجى رفع ملف PDF أو Word فقط.")
+                return redirect("accounts:upload_cv")
+            if cv.size > 5 * 1024 * 1024:  # 5MB
+                messages.error(request, "حجم الملف كبير جداً — الحد الأقصى 5 ميغابايت.")
+                return redirect("accounts:upload_cv")
+            # حذف السيرة القديمة قبل الرفع
+            if profile.cv_file:
+                try:
+                    import os as _os
+                    if _os.path.isfile(profile.cv_file.path):
+                        _os.remove(profile.cv_file.path)
+                except Exception:
+                    pass
+            profile.cv_file = cv
+            profile.save(update_fields=["cv_file"])
+            messages.success(request, "✅ تم رفع سيرتك الذاتية بنجاح! ستظهر لأصحاب العمل عند مراجعة ملفك.")
+        else:
+            messages.error(request, "لم يتم اختيار ملف — يُرجى اختيار ملف السيرة الذاتية.")
+        return redirect("accounts:dashboard")
+
+    return render(request, "accounts/upload_cv.html", {
+        "profile": profile,
+        "has_cv": bool(profile.cv_file),
+    })
+
+
 # للتوافقية
 CustomLoginView = login_view
 
