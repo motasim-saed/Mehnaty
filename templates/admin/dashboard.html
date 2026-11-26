@@ -52,6 +52,12 @@
         <span> ربط الوظائف والمهن والمهارات</span>
       </a>
 
+      <!-- زر طلبات الوظائف الفرعية -->
+      <a href="{% url 'admin_role_requests' %}" class="btn-adm" style="background:#7c3aed; color:#fff;" title="طلبات إضافة وظائف فرعية جديدة">
+        <i class="fa-solid fa-briefcase"></i>
+        <span>طلبات الوظائف الفرعية{% if pending_role_requests_count %} <span style="background:#fbbf24; color:#0f172a; border-radius:20px; padding:.05rem .45rem; font-size:.72rem; font-weight:900; margin-right:.2rem;">{{ pending_role_requests_count }}</span>{% endif %}</span>
+      </a>
+
       <!-- زر إضافة مهنة جديدة -->
       <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddProfession')">
         <i class="fa-solid fa-hammer"></i>

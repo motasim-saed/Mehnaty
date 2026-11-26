@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -37,6 +37,7 @@ from .forms import (
 )
 from .models import (
     ActivityRole,
+    ActivityRoleRequest,
     HelpText,
     InstitutionProfile,
     InstitutionType,
@@ -1483,10 +1484,27 @@ def profile_detail(request, username):
                 extra = f" (المتاح حالياً: {stats.get('remaining', 0)} ملف)"
             messages.warning(
                 request,
-                "لقد استنفدت رصيد فتح ملفات  المتاح لك" + extra
+                "لقد استنفدت رصيد فتح الملفات  المتاح لك" + extra
                 + " — يرجى ترقية باقتك لفتح ملفات إضافية.",
             )
             return redirect("jobs:subscription_plans")
+
+    # جلب الوظائف الفرعية التابعة لنشاط المحل أو نوع المؤسسة مع طلبات الوظائف
+    sp_roles = []
+    ip_roles = []
+    my_role_requests = []
+    if profile_user.role == User.Roles.SHOP_OWNER:
+        sp = getattr(profile_user, "shop_profile", None)
+        if sp:
+            sp_roles = sp.get_activity_roles()
+            if request.user == profile_user:
+                my_role_requests = ActivityRoleRequest.objects.filter(shop=sp).order_by("-created_at")
+    elif profile_user.role == User.Roles.INSTITUTION:
+        ip = getattr(profile_user, "institution_profile", None)
+        if ip:
+            ip_roles = ip.get_activity_roles()
+            if request.user == profile_user:
+                my_role_requests = ActivityRoleRequest.objects.filter(institution=ip).order_by("-created_at")
 
     return render(
         request,
@@ -1495,6 +1513,9 @@ def profile_detail(request, username):
             "profile_user": profile_user,
             "ratings": _Rating.objects.filter(to_user=profile_user).select_related("from_user"),
             "full_access": full_access,
+            "sp_roles": sp_roles,
+            "ip_roles": ip_roles,
+            "my_role_requests": my_role_requests,
         },
     )
 
@@ -1824,6 +1845,9 @@ def admin_dashboard(request):
 
     # المحافظ تُجلب خارج الكاش لأنها قابلة للتغيير بشكل متكرر
     context["wallets"] = PaymentWallet.objects.all().order_by("order", "name")
+    context["pending_role_requests_count"] = ActivityRoleRequest.objects.filter(
+        status=ActivityRoleRequest.Status.PENDING
+    ).count()
 
     return render(request, "admin/dashboard.html", context)
 
@@ -2467,4 +2491,204 @@ def referrals_dashboard_view(request):
         "available_plans": available_plans,
     }
     return render(request, "admin/referrals_dashboard.html", context)
+
+
+# ==============================================================================
+#        طلبات إضافة وظائف فرعية جديدة للأنشطة والمؤسسات
+# ==============================================================================
+@login_required
+def request_activity_role(request):
+    """إرسال طلب إضافة وظيفة فرعية جديدة للمحل أو المؤسسة التعليمية."""
+    if request.method != "POST":
+        return redirect("accounts:dashboard")
+
+    user = request.user
+    name = (request.POST.get("name") or "").strip()
+    description = (request.POST.get("description") or "").strip()
+
+    if not name:
+        messages.error(request, "يرجى كتابة مسمى الوظيفة الفرعية.")
+        return redirect("accounts:profile_detail", username=user.username)
+
+    shop = None
+    institution = None
+    activity = None
+    institution_type = None
+
+    if user.role == User.Roles.SHOP_OWNER:
+        shop = getattr(user, "shop_profile", None)
+        if not shop or not shop.activity:
+            messages.error(request, "لا يمكن تقديم طلب: لم يتم تحديد نشاط المحل.")
+            return redirect("accounts:profile_detail", username=user.username)
+        activity = shop.activity
+    elif user.role == User.Roles.INSTITUTION:
+        institution = getattr(user, "institution_profile", None)
+        if not institution or not institution.institution_type:
+            messages.error(request, "لا يمكن تقديم طلب: لم يتم تحديد نوع الجهة التعليمية.")
+            return redirect("accounts:profile_detail", username=user.username)
+        institution_type = institution.institution_type
+    else:
+        messages.error(request, "تقديم طلبات الوظائف الفرعية متاح لأصحاب المحلات والمؤسسات التعليمية فقط.")
+        return redirect("accounts:dashboard")
+
+    # فحص ما إذا كانت الوظيفة موجودة مسبقاً لهذا النشاط
+    existing_role = False
+    if activity:
+        existing_role = ActivityRole.objects.filter(
+            Q(activity=activity) | Q(activities=activity),
+            name__iexact=name,
+        ).exists()
+    elif institution_type:
+        existing_role = ActivityRole.objects.filter(
+            Q(institution_type=institution_type) | Q(institution_types=institution_type),
+            name__iexact=name,
+        ).exists()
+
+    if existing_role:
+        messages.warning(request, f"الوظيفة الفرعية «{name}» موجودة بالفعل ضمن هذا النشاط.")
+        return redirect("accounts:profile_detail", username=user.username)
+
+    # فحص وجود طلب معلق مسبقاً بنفس الاسم
+    pending_exists = ActivityRoleRequest.objects.filter(
+        user=user,
+        name__iexact=name,
+        status=ActivityRoleRequest.Status.PENDING,
+    ).exists()
+    if pending_exists:
+        messages.warning(request, f"لديك طلب سابق بالوظيفة «{name}» قيد المراجعة حالياً من قبل الإدارة.")
+        return redirect("accounts:profile_detail", username=user.username)
+
+    ActivityRoleRequest.objects.create(
+        user=user,
+        shop=shop,
+        institution=institution,
+        activity=activity,
+        institution_type=institution_type,
+        name=name,
+        description=description,
+    )
+    messages.success(request, f"تم إرسال طلب إضافة الوظيفة «{name}» بنجاح! ستتم مراجعته واعتماده من قبل الإدارة.")
+    return redirect("accounts:profile_detail", username=user.username)
+
+
+@staff_member_required
+def admin_role_requests(request):
+    """شاشة إدارة ومراجعة طلبات الوظائف الفرعية للأنشطة والمؤسسات."""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        req_id = request.POST.get("request_id")
+        try:
+            req_obj = ActivityRoleRequest.objects.select_related(
+                "shop", "institution", "activity", "institution_type", "user"
+            ).get(pk=req_id)
+
+            if action == "approve":
+                role_name = (request.POST.get("name") or req_obj.name).strip()
+                role_desc = (request.POST.get("description") or req_obj.description).strip()
+                admin_notes = (request.POST.get("admin_notes") or "").strip()
+
+                role = None
+                if req_obj.activity:
+                    role = ActivityRole.objects.filter(
+                        Q(activity=req_obj.activity) | Q(activities=req_obj.activity),
+                        name__iexact=role_name,
+                    ).first()
+                    if not role:
+                        role = ActivityRole.objects.create(
+                            name=role_name,
+                            description=role_desc,
+                            activity=req_obj.activity,
+                            is_active=True,
+                        )
+                    role.activities.add(req_obj.activity)
+                    if req_obj.shop:
+                        role.shops.add(req_obj.shop)
+                elif req_obj.institution_type:
+                    role = ActivityRole.objects.filter(
+                        Q(institution_type=req_obj.institution_type) | Q(institution_types=req_obj.institution_type),
+                        name__iexact=role_name,
+                    ).first()
+                    if not role:
+                        role = ActivityRole.objects.create(
+                            name=role_name,
+                            description=role_desc,
+                            institution_type=req_obj.institution_type,
+                            is_active=True,
+                        )
+                    role.institution_types.add(req_obj.institution_type)
+                    if req_obj.institution:
+                        role.institutions.add(req_obj.institution)
+
+                req_obj.name = role_name
+                req_obj.description = role_desc
+                req_obj.status = ActivityRoleRequest.Status.APPROVED
+                req_obj.admin_notes = admin_notes
+                req_obj.created_role = role
+                req_obj.save()
+
+                messages.success(request, f"تم اعتماد الطلب وتفعيل الوظيفة الفرعية «{role_name}» بنجاح!")
+
+            elif action == "reject":
+                admin_notes = (request.POST.get("admin_notes") or "").strip()
+                req_obj.status = ActivityRoleRequest.Status.REJECTED
+                req_obj.admin_notes = admin_notes
+                req_obj.save()
+                messages.warning(request, f"تم رفض طلب الوظيفة الفرعية «{req_obj.name}».")
+
+            elif action == "delete":
+                name = req_obj.name
+                req_obj.delete()
+                messages.info(request, f"تم حذف الطلب «{name}».")
+
+        except ActivityRoleRequest.DoesNotExist:
+            messages.error(request, "الطلب المحدد غير موجود.")
+        except Exception as exc:  # noqa: BLE001
+            messages.error(request, f"حدث خطأ أثناء معالجة الطلب: {exc}")
+
+        return redirect("admin_role_requests")
+
+    status_filter = (request.GET.get("status") or "").strip()
+    target_type = (request.GET.get("type") or "").strip()
+    q = (request.GET.get("q") or "").strip()
+
+    qs = ActivityRoleRequest.objects.select_related(
+        "user", "shop", "institution", "activity", "institution_type", "created_role"
+    ).order_by("-created_at")
+
+    if status_filter:
+        qs = qs.filter(status=status_filter)
+    if target_type == "shop":
+        qs = qs.filter(shop__isnull=False)
+    elif target_type == "institution":
+        qs = qs.filter(institution__isnull=False)
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q)
+            | Q(description__icontains=q)
+            | Q(user__username__icontains=q)
+            | Q(user__first_name__icontains=q)
+            | Q(user__last_name__icontains=q)
+            | Q(shop__shop_name__icontains=q)
+            | Q(institution__institution_name__icontains=q)
+            | Q(activity__name__icontains=q)
+            | Q(institution_type__name__icontains=q)
+        )
+
+    all_count = ActivityRoleRequest.objects.count()
+    pending_count = ActivityRoleRequest.objects.filter(status=ActivityRoleRequest.Status.PENDING).count()
+    approved_count = ActivityRoleRequest.objects.filter(status=ActivityRoleRequest.Status.APPROVED).count()
+    rejected_count = ActivityRoleRequest.objects.filter(status=ActivityRoleRequest.Status.REJECTED).count()
+
+    context = {
+        "requests": qs,
+        "status_filter": status_filter,
+        "target_type": target_type,
+        "q": q,
+        "all_count": all_count,
+        "pending_count": pending_count,
+        "approved_count": approved_count,
+        "rejected_count": rejected_count,
+    }
+    return render(request, "admin/role_requests.html", context)
+
 

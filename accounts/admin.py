@@ -13,6 +13,7 @@ from .models import (
     AcademicWorkerSubscription,
     AcademicWorkerUser,
     ActivityRole,
+    ActivityRoleRequest,
     CraftWorkerSubscription,
     CraftWorkerUser,
     College,
@@ -1201,3 +1202,58 @@ class ReferralRecordAdmin(admin.ModelAdmin):
 from django.contrib import admin
 from .models import HelpText
 admin.site.register(HelpText)
+
+
+@admin.register(ActivityRoleRequest)
+class ActivityRoleRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        "name", "status_badge", "request_type", "user", "entity_name",
+        "activity_or_type", "created_at",
+    )
+    list_filter = ("status", "created_at")
+    search_fields = (
+        "name", "description",
+        "user__username", "user__first_name", "user__last_name",
+        "shop__shop_name", "institution__institution_name",
+        "activity__name", "institution_type__name",
+    )
+    readonly_fields = ("user", "shop", "institution", "activity", "institution_type", "created_at", "updated_at", "created_role")
+    ordering = ("-created_at",)
+    list_per_page = 30
+    date_hierarchy = "created_at"
+
+    @admin.display(description="الحالة")
+    def status_badge(self, obj):
+        colors = {
+            "pending":  ("#d97706", "#fef3c7"),
+            "approved": ("#059669", "#d1fae5"),
+            "rejected": ("#dc2626", "#fee2e2"),
+        }
+        c, bg = colors.get(obj.status, ("#64748b", "#f1f5f9"))
+        return format_html(
+            '<span style="color:{};background:{};padding:.2rem .6rem;border-radius:20px;font-weight:700;font-size:.8rem;">{}</span>',
+            c, bg, obj.get_status_display(),
+        )
+
+    @admin.display(description="النوع")
+    def request_type(self, obj):
+        if obj.shop:
+            return format_html('<span style="color:#1d4ed8;">🏪 محل</span>')
+        return format_html('<span style="color:#7c3aed;">🏛️ مؤسسة</span>')
+
+    @admin.display(description="الجهة")
+    def entity_name(self, obj):
+        if obj.shop:
+            return obj.shop.shop_name
+        if obj.institution:
+            return obj.institution.institution_name
+        return "—"
+
+    @admin.display(description="النشاط / النوع")
+    def activity_or_type(self, obj):
+        if obj.activity:
+            return obj.activity.name
+        if obj.institution_type:
+            return obj.institution_type.name
+        return "—"
+

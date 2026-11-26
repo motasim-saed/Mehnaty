@@ -9,6 +9,7 @@ from accounts.views import (
     home,
     admin_dashboard,
     admin_relations,
+    admin_role_requests,
     discovery_stats_view,
     referrals_dashboard_view,
 )
@@ -17,6 +18,7 @@ urlpatterns = [
     path(".well-known/appspecific/com.chrome.devtools.json", lambda r: JsonResponse({})),
     path("supermehnaty/dashboard/", admin_dashboard, name="admin_dashboard"),
     path("supermehnaty/relations/", admin_relations, name="admin_relations"),
+    path("supermehnaty/role-requests/", admin_role_requests, name="admin_role_requests"),
     path("supermehnaty/discovery-stats/", discovery_stats_view, name="admin_discovery_stats"),
     path("supermehnaty/referrals/", referrals_dashboard_view, name="admin_referrals"),
     path("supermehnaty/", admin.site.urls),

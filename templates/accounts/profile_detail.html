@@ -496,14 +496,14 @@
   {% elif profile_user.role == 'shop_owner' %}
   {% with sp=profile_user.shop_profile %}
   <div class="business-profile-card">
-    <div class="biz-header">
+    <!-- <div class="biz-header"> -->
       <!-- <div class="biz-avatar">
         {% if sp.shop_image %}
         <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="biz-img" />
         {% else %}
         <span class="biz-char">🏪</span>
         {% endif %} -->
-      </div>
+      <!-- </div> -->
       <div class="biz-info">
         <div class="biz-title-row">
           <h1>{{ sp.shop_name }}</h1>
@@ -564,6 +564,51 @@
         </a>
       </div>
       {% endif %}
+
+      {# ======== الوظائف الفرعية للمحل ======== #}
+      {% if sp_roles or request.user == profile_user %}
+      <div class="info-section mt-15">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem;">
+          <h3 class="section-title" style="margin:0;">💼 الوظائف الفرعية المتاحة</h3>
+          {% if request.user == profile_user %}
+          <button type="button" onclick="document.getElementById('modalRequestRole').style.display='flex'" class="btn btn-primary btn-sm" style="font-size:.8rem; padding:.4rem .9rem;">
+            ＋ طلب وظيفة جديدة
+          </button>
+          {% endif %}
+        </div>
+        {% if sp_roles %}
+        <div class="roles-chips">
+          {% for role in sp_roles %}
+          <span class="role-chip">{{ role.name }}</span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="section-text" style="color:#94a3b8; font-style:italic;">لا توجد وظائف فرعية مضافة حتى الآن.</p>
+        {% endif %}
+
+        {# طلبات الوظائف السابقة (تظهر لصاحب الحساب فقط) #}
+        {% if request.user == profile_user and my_role_requests %}
+        <div style="margin-top:1rem; border-top:1px solid #e2e8f0; padding-top:.75rem;">
+          <p style="font-size:.8rem; color:#64748b; font-weight:700; margin-bottom:.5rem;">📋 طلباتك السابقة:</p>
+          {% for rr in my_role_requests %}
+          <div class="role-req-row">
+            <span class="role-req-name">{{ rr.name }}</span>
+            {% if rr.status == 'pending' %}
+            <span class="role-req-badge badge-pending">قيد المراجعة</span>
+            {% elif rr.status == 'approved' %}
+            <span class="role-req-badge badge-approved">✓ معتمدة</span>
+            {% else %}
+            <span class="role-req-badge badge-rejected">✕ مرفوضة</span>
+            {% endif %}
+            {% if rr.admin_notes %}
+            <span class="role-req-notes">{{ rr.admin_notes }}</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
     </div>
   </div>
   {% endwith %}
@@ -574,14 +619,14 @@
   {% elif profile_user.role == 'institution' %}
   {% with ip=profile_user.institution_profile %}
   <div class="business-profile-card">
-    <div class="biz-header">
+    <!-- <div class="biz-header">
       <div class="biz-avatar">
         {% if ip.institution_image %}
         <img src="{{ ip.institution_image.url }}" alt="{{ ip.institution_name }}" class="biz-img" />
         {% else %}
         <span class="biz-char">🏛️</span>
         {% endif %}
-      </div>
+      </div> -->
       <div class="biz-info">
         <div class="biz-title-row">
           <h1>{{ ip.institution_name }}</h1>
@@ -640,12 +685,92 @@
         </a>
       </div>
       {% endif %}
+
+      {# ======== الوظائف الفرعية للمؤسسة ======== #}
+      {% if ip_roles or request.user == profile_user %}
+      <div class="info-section mt-15">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem;">
+          <h3 class="section-title" style="margin:0;">💼 الوظائف الفرعية المتاحة</h3>
+          {% if request.user == profile_user %}
+          <button type="button" onclick="document.getElementById('modalRequestRole').style.display='flex'" class="btn btn-primary btn-sm" style="font-size:.8rem; padding:.4rem .9rem;">
+            ＋ طلب وظيفة جديدة
+          </button>
+          {% endif %}
+        </div>
+        {% if ip_roles %}
+        <div class="roles-chips">
+          {% for role in ip_roles %}
+          <span class="role-chip">{{ role.name }}</span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="section-text" style="color:#94a3b8; font-style:italic;">لا توجد وظائف فرعية مضافة حتى الآن.</p>
+        {% endif %}
+
+        {% if request.user == profile_user and my_role_requests %}
+        <div style="margin-top:1rem; border-top:1px solid #e2e8f0; padding-top:.75rem;">
+          <p style="font-size:.8rem; color:#64748b; font-weight:700; margin-bottom:.5rem;">📋 طلباتك السابقة:</p>
+          {% for rr in my_role_requests %}
+          <div class="role-req-row">
+            <span class="role-req-name">{{ rr.name }}</span>
+            {% if rr.status == 'pending' %}
+            <span class="role-req-badge badge-pending">قيد المراجعة</span>
+            {% elif rr.status == 'approved' %}
+            <span class="role-req-badge badge-approved">✓ معتمدة</span>
+            {% else %}
+            <span class="role-req-badge badge-rejected">✕ مرفوضة</span>
+            {% endif %}
+            {% if rr.admin_notes %}
+            <span class="role-req-notes">{{ rr.admin_notes }}</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
     </div>
   </div>
   {% endwith %}
   {% endif %}
 
 </div>
+
+{# ======================================================== #}
+{# موديل طلب إضافة وظيفة فرعية (للمحل والمؤسسة)           #}
+{# ======================================================== #}
+{% if request.user == profile_user and profile_user.role in 'shop_owner,institution' %}
+<div id="modalRequestRole" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9000; align-items:center; justify-content:center; padding:1rem;" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff; border-radius:20px; padding:1.75rem; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,.2); direction:rtl;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem;">
+      <h3 style="font-size:1.1rem; font-weight:800; color:#0f172a; margin:0;">💼 طلب إضافة وظيفة فرعية</h3>
+      <button onclick="document.getElementById('modalRequestRole').style.display='none'" style="background:none; border:none; font-size:1.4rem; color:#94a3b8; cursor:pointer; line-height:1;">×</button>
+    </div>
+    <form method="post" action="{% url 'accounts:request_activity_role' %}">
+      {% csrf_token %}
+      <div style="margin-bottom:1rem;">
+        <label style="display:block; font-size:.85rem; font-weight:700; color:#334155; margin-bottom:.4rem;">مسمى الوظيفة <span style="color:#ef4444;">*</span></label>
+        <input type="text" name="name" placeholder="مثال: مدرب لياقة بدنية" required maxlength="120"
+          style="width:100%; padding:.7rem 1rem; border:1.5px solid #e2e8f0; border-radius:10px; font-size:.9rem; box-sizing:border-box; font-family:inherit; color:#0f172a;">
+      </div>
+      <div style="margin-bottom:1.25rem;">
+        <label style="display:block; font-size:.85rem; font-weight:700; color:#334155; margin-bottom:.4rem;">وصف مختصر <span style="color:#94a3b8; font-weight:400;">(اختياري)</span></label>
+        <textarea name="description" rows="3" placeholder="صف طبيعة هذه الوظيفة ومهامها..." maxlength="400"
+          style="width:100%; padding:.7rem 1rem; border:1.5px solid #e2e8f0; border-radius:10px; font-size:.9rem; box-sizing:border-box; font-family:inherit; color:#0f172a; resize:vertical;"></textarea>
+      </div>
+      <div style="display:flex; gap:.75rem;">
+        <button type="submit" style="flex:1; padding:.75rem; background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; border:none; border-radius:12px; font-weight:800; font-size:.95rem; cursor:pointer;">
+          إرسال الطلب
+        </button>
+        <button type="button" onclick="document.getElementById('modalRequestRole').style.display='none'"
+          style="padding:.75rem 1.2rem; background:#f1f5f9; color:#334155; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
+          إلغاء
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 
 {# ======================================================== #}
 {# تنسيقات CSS الاحترافية للسيرة الذاتية (Mobile-First CV)    #}
@@ -1386,5 +1511,53 @@
 
 .mt-15 { margin-top: 1rem; }
 .mt-1 { margin-top: 0.75rem; }
+
+/* ======= الوظائف الفرعية chips ======= */
+.roles-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.role-chip {
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  color: #1d4ed8;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 20px;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* ======= طلبات الوظائف السابقة ======= */
+.role-req-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.role-req-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  flex: 1;
+  min-width: 120px;
+}
+.role-req-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.badge-pending  { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+.badge-approved { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
+.badge-rejected { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+.role-req-notes {
+  font-size: 0.78rem;
+  color: #64748b;
+  font-style: italic;
+}
 </style>
 {% endblock %}

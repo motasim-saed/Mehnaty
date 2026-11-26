@@ -39,6 +39,7 @@ urlpatterns = [
     path("u/<str:username>/rate/", views.rate_user, name="rate_user"),
     path("supermehnaty/discovery-stats/", views.discovery_stats_view, name="admin_discovery_stats"),
     path("supermehnaty/referrals/", views.referrals_dashboard_view, name="admin_referrals"),
+    path("request-role/", views.request_activity_role, name="request_activity_role"),
     path("api/counters/", views.subscription_counters, name="subscription_counters"),
     path("api/", include(router.urls)),
 ]

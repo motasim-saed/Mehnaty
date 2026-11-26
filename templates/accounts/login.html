@@ -90,6 +90,41 @@
     form.addEventListener('submit', function() {
       dismissKeyboard();
     });
+
+    // ======================================================
+    // Enter في حقل الجوال → ينتقل لحقل السر
+    // Enter في حقل السر  → يغلق الكيبورد ويرسل النموذج
+    // ======================================================
+    var phoneInput    = document.getElementById('id_phone');
+    var passwordInput = document.getElementById('id_password');
+
+    // enterkeyhint يُظهر رمز السهم / "التالي" / "تم" على لوحة مفاتيح الموبايل
+    if (phoneInput)    phoneInput.setAttribute('enterkeyhint', 'next');
+    if (passwordInput) passwordInput.setAttribute('enterkeyhint', 'go');
+
+    if (phoneInput) {
+      phoneInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          e.preventDefault();         // لا ترسل النموذج
+          if (passwordInput) {
+            passwordInput.focus();    // انتقل لحقل السر
+          }
+        }
+      });
+    }
+
+    if (passwordInput) {
+      passwordInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          e.preventDefault();
+          dismissKeyboard();          // أغلق الكيبورد
+          // بعد إغلاق الكيبورد نرسل النموذج
+          setTimeout(function() {
+            form.submit();
+          }, 80);
+        }
+      });
+    }
   });
 </script>
 {% endblock %}

@@ -106,7 +106,7 @@ def job_create(request):
     if not request.user.can_post_job():
         messages.warning(
             request,
-            "لقد استنفدت رصيدك من إعلانات الوظائف — يرجى تفعيل اشتراكك في إحدى باقات المنشآت لنشر وظائف جديدة."
+            "لقد استنفدت رصيدك من إعلانات الوظائف — يرجى  الاشتراك في إحدى باقات."
         )
         return redirect("jobs:subscription_plans")
 
@@ -239,7 +239,7 @@ def job_apply(request, pk):
     if not request.user.has_job_application_quota():
         messages.warning(
             request,
-            "لقد استنفدت رصيدك المجاني — يرجى تفعيل اشتراكك في باقات مِهنَتي للتقديم على الوظائف."
+            "لقد استنفدت رصيدك المجاني — يرجى  الاشتراك في باقات مِهنَتي للتقديم على الوظائف."
         )
         return redirect("jobs:subscription_plans")
 

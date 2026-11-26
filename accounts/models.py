@@ -2174,6 +2174,17 @@ class ShopProfile(models.Model):
             return f"https://www.google.com/maps?q={self.latitude},{self.longitude}"
         return ""
 
+    def get_activity_roles(self):
+        """الوظائف الفرعية التابعة لنشاط المحل أو المرتبطة بالمحل مباشرة."""
+        from django.db.models import Q
+        q = Q()
+        if self.activity_id:
+            q |= Q(activity_id=self.activity_id) | Q(activities__id=self.activity_id)
+        q |= Q(shops=self)
+        if not q:
+            return ActivityRole.objects.none()
+        return ActivityRole.objects.filter(q, is_active=True).distinct().order_by("name")
+
     def save(self, *args, **kwargs):
         """ضغط صور البطاقة والمحل إلى WebP قبل الحفظ."""
         from .utils import compress_image_to_webp
@@ -2237,6 +2248,17 @@ class InstitutionProfile(models.Model):
             return f"https://www.google.com/maps?q={self.latitude},{self.longitude}"
         return ""
 
+    def get_activity_roles(self):
+        """الوظائف الفرعية التابعة لنوع المؤسسة التعليمية أو المرتبطة بالمؤسسة مباشرة."""
+        from django.db.models import Q
+        q = Q()
+        if self.institution_type_id:
+            q |= Q(institution_type_id=self.institution_type_id) | Q(institution_types__id=self.institution_type_id)
+        q |= Q(institutions=self)
+        if not q:
+            return ActivityRole.objects.none()
+        return ActivityRole.objects.filter(q, is_active=True).distinct().order_by("name")
+
     def save(self, *args, **kwargs):
         """ضغط صورة البطاقة وصورة المؤسسة إلى WebP قبل الحفظ لأقل حجم."""
         from .utils import compress_image_to_webp
@@ -2257,6 +2279,67 @@ class InstitutionProfile(models.Model):
                     continue
         super().save(*args, **kwargs)
 
+
+class ActivityRoleRequest(models.Model):
+    """
+    طلبات أصحاب المحلات والمؤسسات التعليمية لإضافة وظيفة فرعية جديدة للنشاط أو نوع المؤسسة.
+    يراجعها الأدمن ويعتمدها (فيتم إنشاء ActivityRole تلقائياً) أو يرفضها.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "قيد المراجعة"
+        APPROVED = "approved", "معتمد"
+        REJECTED = "rejected", "مرفوض"
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="role_requests",
+        verbose_name="مقدم الطلب",
+    )
+    shop = models.ForeignKey(
+        "ShopProfile", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="role_requests", verbose_name="المحل",
+    )
+    institution = models.ForeignKey(
+        "InstitutionProfile", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="role_requests", verbose_name="المؤسسة التعليمية",
+    )
+    activity = models.ForeignKey(
+        ShopActivity, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="role_requests", verbose_name="النشاط التجاري",
+    )
+    institution_type = models.ForeignKey(
+        InstitutionType, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="role_requests", verbose_name="نوع المؤسسة التعليمية",
+    )
+    name = models.CharField(max_length=150, verbose_name="اسم الوظيفة الفرعية المقترحة")
+    description = models.TextField(blank=True, default="", verbose_name="وصف الوظيفة (اختياري)")
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING,
+        db_index=True, verbose_name="حالة الطلب",
+    )
+    admin_notes = models.TextField(blank=True, default="", verbose_name="ملاحظات الإدارة")
+    created_role = models.ForeignKey(
+        ActivityRole, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="origin_request", verbose_name="الوظيفة المنشأة",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الطلب")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاريخ التحديث")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "طلب إضافة وظيفة فرعية"
+        verbose_name_plural = "طلبات إضافة الوظائف الفرعية"
+
+    def __str__(self):
+        target = self.activity.name if self.activity else (self.institution_type.name if self.institution_type else "عام")
+        return f"{self.name} ({target}) - {self.get_status_display()}"
+
+    def target_name(self):
+        if self.activity:
+            return f"نشاط: {self.activity.name}"
+        if self.institution_type:
+            return f"نوع مؤسسة: {self.institution_type.name}"
+        return "عام"
 
 
 class DirectoryUnlock(models.Model):

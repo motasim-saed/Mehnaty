@@ -1,0 +1,483 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}طلبات الوظائف الفرعية — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<style>
+  /* ======= Toolbar ======= */
+  .rr-toolbar {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.4rem;
+    box-shadow: 0 4px 10px rgba(15,23,42,.04);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+  }
+  .rr-toolbar h2 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  /* ======= KPI Cards ======= */
+  .rr-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: .9rem;
+    margin-bottom: 1.4rem;
+  }
+  .rr-kpi {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    box-shadow: 0 2px 8px rgba(15,23,42,.04);
+    transition: box-shadow .2s;
+  }
+  .rr-kpi:hover { box-shadow: 0 6px 18px rgba(15,23,42,.09); }
+  .rr-kpi .kpi-val { font-size: 1.9rem; font-weight: 900; color: #0f172a; line-height: 1; }
+  .rr-kpi .kpi-lbl { font-size: .78rem; color: #64748b; font-weight: 600; }
+
+  /* ======= Filter Tabs ======= */
+  .rr-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: 1rem;
+  }
+  .rr-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .5rem 1rem;
+    border-radius: 12px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+    font-size: .88rem;
+    text-decoration: none;
+    transition: all .2s;
+  }
+  .rr-tab:hover { background: #eef2f7; color: #0f172a; }
+  .rr-tab.active {
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    border-color: #0f766e;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(13,148,136,.25);
+  }
+  .rr-tab .cnt {
+    background: rgba(15,23,42,.1);
+    border-radius: 20px;
+    padding: .05rem .45rem;
+    font-size: .72rem;
+  }
+  .rr-tab.active .cnt { background: rgba(255,255,255,.22); }
+
+  /* ======= Search bar ======= */
+  .rr-search {
+    display: flex;
+    gap: .6rem;
+    margin-bottom: 1.2rem;
+    flex-wrap: wrap;
+  }
+  .rr-search input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+    padding: .6rem 1rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: .9rem;
+    font-family: inherit;
+    color: #0f172a;
+    background: #fff;
+    transition: border-color .2s;
+  }
+  .rr-search input[type="text"]:focus { border-color: #0d9488; outline: none; }
+  .rr-search select {
+    padding: .6rem .9rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: .9rem;
+    font-family: inherit;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+  }
+  .rr-search .btn-search {
+    padding: .6rem 1.2rem;
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: .9rem;
+  }
+
+  /* ======= Request Cards ======= */
+  .rr-list { display: flex; flex-direction: column; gap: .9rem; }
+
+  .rr-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 2px 8px rgba(15,23,42,.04);
+    transition: box-shadow .2s;
+  }
+  .rr-card:hover { box-shadow: 0 6px 18px rgba(15,23,42,.09); }
+
+  .rr-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-bottom: .6rem;
+  }
+  .rr-role-name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .rr-badge {
+    font-size: .78rem;
+    font-weight: 700;
+    padding: .25rem .75rem;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .badge-pending  { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+  .badge-approved { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
+  .badge-rejected { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+
+  .rr-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1.2rem;
+    font-size: .82rem;
+    color: #64748b;
+    margin-bottom: .5rem;
+  }
+  .rr-meta span { display: flex; align-items: center; gap: .25rem; }
+
+  .rr-desc {
+    font-size: .85rem;
+    color: #475569;
+    background: #f8fafc;
+    padding: .6rem .9rem;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: .75rem;
+    line-height: 1.6;
+  }
+
+  .rr-actions {
+    display: flex;
+    gap: .6rem;
+    flex-wrap: wrap;
+  }
+  .rr-btn {
+    padding: .45rem 1rem;
+    border-radius: 10px;
+    border: none;
+    font-weight: 700;
+    font-size: .82rem;
+    cursor: pointer;
+    transition: opacity .2s;
+  }
+  .rr-btn:hover { opacity: .85; }
+  .rr-btn-approve { background: linear-gradient(135deg, #059669, #047857); color: #fff; }
+  .rr-btn-reject  { background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; }
+  .rr-btn-delete  { background: #f1f5f9; color: #64748b; }
+
+  .rr-admin-notes {
+    font-size: .8rem;
+    color: #64748b;
+    font-style: italic;
+    margin-top: .3rem;
+  }
+  .rr-linked-role {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    background: #d1fae5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+    border-radius: 20px;
+    padding: .2rem .7rem;
+    font-size: .78rem;
+    font-weight: 700;
+    margin-top: .3rem;
+  }
+
+  /* Inline approval form */
+  .rr-approve-inline {
+    display: none;
+    background: #f0fdf4;
+    border: 1.5px solid #a7f3d0;
+    border-radius: 12px;
+    padding: .9rem 1rem;
+    margin-top: .6rem;
+    flex-direction: column;
+    gap: .6rem;
+  }
+  .rr-approve-inline input,
+  .rr-approve-inline textarea {
+    width: 100%;
+    padding: .55rem .9rem;
+    border: 1.5px solid #d1fae5;
+    border-radius: 10px;
+    font-size: .88rem;
+    font-family: inherit;
+    color: #0f172a;
+    box-sizing: border-box;
+    background: #fff;
+  }
+  .rr-reject-inline {
+    display: none;
+    background: #fff5f5;
+    border: 1.5px solid #fecaca;
+    border-radius: 12px;
+    padding: .9rem 1rem;
+    margin-top: .6rem;
+    flex-direction: column;
+    gap: .6rem;
+  }
+  .rr-reject-inline textarea {
+    width: 100%;
+    padding: .55rem .9rem;
+    border: 1.5px solid #fecaca;
+    border-radius: 10px;
+    font-size: .88rem;
+    font-family: inherit;
+    color: #0f172a;
+    box-sizing: border-box;
+    background: #fff;
+    resize: vertical;
+  }
+  .rr-inline-actions { display: flex; gap: .5rem; }
+  .rr-inline-actions button { padding: .45rem 1rem; border-radius: 10px; border: none; font-weight: 700; font-size: .82rem; cursor: pointer; }
+  .rr-btn-confirm-approve { background: #059669; color: #fff; }
+  .rr-btn-confirm-reject  { background: #dc2626; color: #fff; }
+  .rr-btn-cancel-inline   { background: #e2e8f0; color: #334155; }
+
+  .rr-empty {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: #94a3b8;
+  }
+  .rr-empty .empty-icon { font-size: 3rem; margin-bottom: .75rem; }
+  .rr-empty p { font-size: 1rem; font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container" style="direction:rtl; max-width:900px; margin:0 auto; padding:1.5rem 1rem 3rem;">
+
+  <!-- ======= Toolbar ======= -->
+  <div class="rr-toolbar">
+    <h2>🗂️ طلبات الوظائف الفرعية</h2>
+    <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background:#1e293b; color:#fff; font-size:.82rem; padding:.45rem 1rem;">
+      ← لوحة الإدارة
+    </a>
+    <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+      <a href="/supermehnaty/accounts/activityrole/" target="_blank" class="btn-adm" style="background:#0f766e; color:#fff; font-size:.82rem; padding:.45rem 1rem;" title="قائمة الوظائف الفرعية في إدارة جانجو">
+        <i class="fa-solid fa-list"></i> الوظائف الفرعية
+      </a>
+      <a href="/supermehnaty/accounts/activityrole/add/" target="_blank" class="btn-adm" style="background:#059669; color:#fff; font-size:.82rem; padding:.45rem 1rem;" title="إضافة وظيفة فرعية جديدة مباشرة">
+        <i class="fa-solid fa-plus"></i> إضافة وظيفة جديدة
+      </a>
+    </div>
+  </div>
+
+  <!-- ======= رسائل النظام ======= -->
+  {% if messages %}
+  <div style="margin-bottom:1rem;">
+    {% for msg in messages %}
+    <div style="padding:.7rem 1rem; border-radius:10px; margin-bottom:.4rem; font-weight:600; font-size:.88rem;
+      background:{% if msg.tags == 'error' %}#fee2e2{% elif msg.tags == 'success' %}#d1fae5{% elif msg.tags == 'warning' %}#fef3c7{% else %}#dbeafe{% endif %};
+      color:{% if msg.tags == 'error' %}#dc2626{% elif msg.tags == 'success' %}#059669{% elif msg.tags == 'warning' %}#d97706{% else %}#1d4ed8{% endif %};">
+      {{ msg }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- ======= KPI Cards ======= -->
+  <div class="rr-kpi-grid">
+    <div class="rr-kpi" style="border-top:3px solid #0d9488;">
+      <span class="kpi-val">{{ all_count }}</span>
+      <span class="kpi-lbl">إجمالي الطلبات</span>
+    </div>
+    <div class="rr-kpi" style="border-top:3px solid #d97706;">
+      <span class="kpi-val" style="color:#d97706;">{{ pending_count }}</span>
+      <span class="kpi-lbl">قيد المراجعة</span>
+    </div>
+    <div class="rr-kpi" style="border-top:3px solid #059669;">
+      <span class="kpi-val" style="color:#059669;">{{ approved_count }}</span>
+      <span class="kpi-lbl">معتمدة</span>
+    </div>
+    <div class="rr-kpi" style="border-top:3px solid #dc2626;">
+      <span class="kpi-val" style="color:#dc2626;">{{ rejected_count }}</span>
+      <span class="kpi-lbl">مرفوضة</span>
+    </div>
+  </div>
+
+  <!-- ======= Filter Tabs ======= -->
+  <div class="rr-tabs">
+    <a href="?{% if q %}q={{ q }}&{% endif %}{% if target_type %}type={{ target_type }}&{% endif %}" class="rr-tab {% if not status_filter %}active{% endif %}">
+      الكل <span class="cnt">{{ all_count }}</span>
+    </a>
+    <a href="?status=pending{% if q %}&q={{ q }}{% endif %}{% if target_type %}&type={{ target_type }}{% endif %}" class="rr-tab {% if status_filter == 'pending' %}active{% endif %}">
+      ⏳ قيد المراجعة <span class="cnt">{{ pending_count }}</span>
+    </a>
+    <a href="?status=approved{% if q %}&q={{ q }}{% endif %}{% if target_type %}&type={{ target_type }}{% endif %}" class="rr-tab {% if status_filter == 'approved' %}active{% endif %}">
+      ✓ معتمدة <span class="cnt">{{ approved_count }}</span>
+    </a>
+    <a href="?status=rejected{% if q %}&q={{ q }}{% endif %}{% if target_type %}&type={{ target_type }}{% endif %}" class="rr-tab {% if status_filter == 'rejected' %}active{% endif %}">
+      ✕ مرفوضة <span class="cnt">{{ rejected_count }}</span>
+    </a>
+    <a href="?type=shop{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="rr-tab {% if target_type == 'shop' %}active{% endif %}">
+      🏪 محلات
+    </a>
+    <a href="?type=institution{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}" class="rr-tab {% if target_type == 'institution' %}active{% endif %}">
+      🏛️ مؤسسات
+    </a>
+  </div>
+
+  <!-- ======= Search ======= -->
+  <form method="get" class="rr-search">
+    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+    {% if target_type %}<input type="hidden" name="type" value="{{ target_type }}">{% endif %}
+    <input type="text" name="q" value="{{ q }}" placeholder="ابحث بالاسم، المحل، المؤسسة، النشاط...">
+    <button type="submit" class="btn-search">🔍 بحث</button>
+    {% if q %}<a href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if target_type %}type={{ target_type }}{% endif %}" style="padding:.6rem .9rem; background:#f1f5f9; border-radius:12px; color:#64748b; font-weight:700; font-size:.88rem; text-decoration:none;">✕ مسح</a>{% endif %}
+  </form>
+
+  <!-- ======= Requests List ======= -->
+  <div class="rr-list">
+    {% for req in requests %}
+    <div class="rr-card">
+      <div class="rr-card-top">
+        <span class="rr-role-name">{{ req.name }}</span>
+        <div style="display:flex; gap:.4rem; align-items:center; flex-wrap:wrap;">
+          {% if req.status == 'pending' %}
+          <span class="rr-badge badge-pending">⏳ قيد المراجعة</span>
+          {% elif req.status == 'approved' %}
+          <span class="rr-badge badge-approved">✓ معتمدة</span>
+          {% else %}
+          <span class="rr-badge badge-rejected">✕ مرفوضة</span>
+          {% endif %}
+          {% if req.shop %}<span class="rr-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">🏪 محل</span>{% endif %}
+          {% if req.institution %}<span class="rr-badge" style="background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe;">🏛️ مؤسسة</span>{% endif %}
+        </div>
+      </div>
+
+      <div class="rr-meta">
+        <span>👤 <a href="{% url 'accounts:profile_detail' username=req.user.username %}" target="_blank" style="color:#0d9488; font-weight:700; text-decoration:none;">{{ req.user.full_name|default:req.user.username }}</a></span>
+        {% if req.shop %}<span>🏪 {{ req.shop.shop_name }}</span>{% endif %}
+        {% if req.institution %}<span>🏛️ {{ req.institution.institution_name }}</span>{% endif %}
+        {% if req.activity %}<span>🏷️ {{ req.activity.name }}</span>{% endif %}
+        {% if req.institution_type %}<span>📚 {{ req.institution_type.name }}</span>{% endif %}
+        <span>🕐 {{ req.created_at|date:"Y/m/d H:i" }}</span>
+      </div>
+
+      {% if req.description %}
+      <div class="rr-desc">{{ req.description }}</div>
+      {% endif %}
+
+      {% if req.admin_notes %}
+      <div class="rr-admin-notes">📝 ملاحظة الإدارة: {{ req.admin_notes }}</div>
+      {% endif %}
+
+      {% if req.created_role %}
+      <div><span class="rr-linked-role">✓ وظيفة معتمدة: {{ req.created_role.name }}</span></div>
+      {% endif %}
+
+      <!-- أزرار الإجراءات -->
+      <div class="rr-actions" style="margin-top:.75rem;">
+        {% if req.status == 'pending' %}
+        <button type="button" class="rr-btn rr-btn-approve" onclick="toggleApprove('approve-{{ req.pk }}', 'reject-{{ req.pk }}')">✓ اعتماد</button>
+        <button type="button" class="rr-btn rr-btn-reject" onclick="toggleApprove('reject-{{ req.pk }}', 'approve-{{ req.pk }}')">✕ رفض</button>
+        {% endif %}
+        <form method="post" style="display:inline;" onsubmit="return confirm('هل تريد حذف هذا الطلب نهائياً؟');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="request_id" value="{{ req.pk }}">
+          <button type="submit" class="rr-btn rr-btn-delete">🗑️ حذف</button>
+        </form>
+      </div>
+
+      <!-- نموذج اعتماد مضمّن -->
+      {% if req.status == 'pending' %}
+      <div class="rr-approve-inline" id="approve-{{ req.pk }}">
+        <p style="font-size:.82rem; font-weight:700; color:#059669; margin:0;">✓ تأكيد اعتماد الوظيفة الفرعية</p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="approve">
+          <input type="hidden" name="request_id" value="{{ req.pk }}">
+          <input type="text" name="name" value="{{ req.name }}" placeholder="مسمى الوظيفة (يمكن تعديله)" required>
+          <textarea name="description" rows="2" placeholder="وصف الوظيفة (اختياري)">{{ req.description }}</textarea>
+          <input type="text" name="admin_notes" placeholder="ملاحظة للإدارة (اختياري)">
+          <div class="rr-inline-actions">
+            <button type="submit" class="rr-btn-confirm-approve">✓ تأكيد الاعتماد</button>
+            <button type="button" class="rr-btn-cancel-inline" onclick="toggleApprove('', 'approve-{{ req.pk }}')">إلغاء</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- نموذج رفض مضمّن -->
+      <div class="rr-reject-inline" id="reject-{{ req.pk }}">
+        <p style="font-size:.82rem; font-weight:700; color:#dc2626; margin:0;">✕ تأكيد رفض الطلب</p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="reject">
+          <input type="hidden" name="request_id" value="{{ req.pk }}">
+          <textarea name="admin_notes" rows="2" placeholder="سبب الرفض (اختياري، سيظهر للمستخدم)"></textarea>
+          <div class="rr-inline-actions">
+            <button type="submit" class="rr-btn-confirm-reject">✕ تأكيد الرفض</button>
+            <button type="button" class="rr-btn-cancel-inline" onclick="toggleApprove('', 'reject-{{ req.pk }}')">إلغاء</button>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="rr-empty">
+      <div class="empty-icon">📭</div>
+      <p>لا توجد طلبات وفق الفلتر الحالي.</p>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<script>
+function toggleApprove(showId, hideId) {
+  if (showId) {
+    const el = document.getElementById(showId);
+    if (el) el.style.display = el.style.display === 'flex' ? 'none' : 'flex';
+  }
+  if (hideId) {
+    const el = document.getElementById(hideId);
+    if (el) el.style.display = 'none';
+  }
+}
+</script>
+{% endblock %}
+
