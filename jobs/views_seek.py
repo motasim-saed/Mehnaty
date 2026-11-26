@@ -986,6 +986,18 @@ def subscription_plans(request):
         tab_param = request.GET.get("tab")
         active_tab = tab_param if tab_param in ("worker", "employer") else "worker"
 
+    wallets = list(PaymentWallet.objects.filter(is_active=True))
+    wallets_dict = {
+        str(w.id): {
+            "name": w.name or "",
+            "icon": w.icon or "💳",
+            "number": w.account_number or "",
+            "accountName": w.account_name or "",
+            "note": (w.payment_note or "").replace("\r\n", "<br>").replace("\n", "<br>"),
+        }
+        for w in wallets
+    }
+
     return render(
         request, "jobs/subscription_plans.html", {
             "settings": settings,
@@ -995,7 +1007,8 @@ def subscription_plans(request):
             "user_category": user_category,
             "active_tab": active_tab,
             "active_sub": active_sub,
-            "wallets": PaymentWallet.objects.filter(is_active=True),
+            "wallets": wallets,
+            "wallets_dict": wallets_dict,
         }
     )
 

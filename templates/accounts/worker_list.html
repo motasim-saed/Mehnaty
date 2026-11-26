@@ -9,23 +9,23 @@
     <div>
       <h1 class="directory-header-title">
         {% if user.is_staff or user.is_superuser %}
-          دليل الكوادر الشامل (المهنيين والأكاديميين)
+          الدليل الشامل (المهنيين والأكاديميين)
         {% elif worker_type == 'academic' %}
-          دليل الأكاديميين
+           الأكاديميين
         {% elif worker_type == 'professional' %}
-          دليل المهنيين
+           المهنيين
         {% else %}
-          دليل الكوادر (المهنيين والأكاديميين)
+          دليل (المهنيين والأكاديميين)
         {% endif %}
       </h1>
       <p class="directory-header-desc">
         {% if user.is_staff or user.is_superuser %}
           استعراض وإدارة جميع الكوادر المسجلة في المنصة بمختلف المهن والتخصصات
         {% elif employer_scope_name %}
-          يعرض الكوادر المتوافقة مع {% if is_institution_viewer %}نوع مؤسستك{% else %}نشاط محلك{% endif %}:
+          يعرض الاشخاص المتوافقة مع {% if is_institution_viewer %}نوع مؤسستك{% else %}نشاط محلك{% endif %}:
           <strong>{{ employer_scope_name }}</strong>
         {% else %}
-          تصفح وابحث وتواصل مع نخبة الكفاءات والكوادر المعتمدة مباشرة
+          تصفح وابحث وتواصل مع نخبة الكوادر المعتمدة مباشرة
         {% endif %}
       </p>
     </div>
@@ -47,9 +47,9 @@
   {# تنبيه وضع المعاينة إن وجد #}
   {% if not subscription_info.has_directory_access %}
     <div class="alert alert-warning" style="margin-bottom: 1.5rem;">
-      <span> وضع المعاينة: لعرض كامل بيانات التواصل   التفصيلية</span>
+      <span> وضع المعاينة: لعرض كامل بيانات التواصل </span>
       <a href="{% url 'jobs:subscription_plans' %}" class="link-bold" style="text-decoration: underline; margin-right: auto;">
-        اشترك الآن في الباقات ←
+        اشترك الآن←
       </a>
     </div>
   {% endif %}
@@ -73,11 +73,7 @@
            المهنيين
           <span class="tab-pill-count">{{ counts.professional }}</span>
         </a>
-        <a href="?worker_type=all{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
-           class="tab-pill-btn {% if worker_type == 'all' %}active{% endif %}">
-           الكل
-          <span class="tab-pill-count">{{ counts.all }}</span>
-        </a>
+       
       {% else %}
         {# المحل يظهر له المهنيين أولاً #}
         <a href="?worker_type=professional{% if q %}&q={{ q }}{% endif %}{% if city %}&city={{ city }}{% endif %}" 
@@ -237,7 +233,7 @@
                 <div class="worker-detail-row" style="margin-top:0.3rem;">
                   <!-- <span class="ico">🔒</span> -->
                   <span style="color: var(--slate-400); font-size: 0.78rem;">
-                    رقم الهاتف والتواصل والسيرة الذاتية متاحة بالاشتراك
+                    رقم الهاتف والسيرة الذاتية متاحة بالاشتراك
                   </span>
                 </div>
               {% endif %}

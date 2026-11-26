@@ -46,15 +46,15 @@
             <span class="chip amber" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ j.days_remaining }} يوم</span>
           {% endif %}
           {% if j.is_applications_full %}
-            <span class="chip red">⚠️ مغلقة تلقائياً لاكتمال الحد</span>
+            <span class="chip red">⚠️ مغلقة  لاكتمال الحد</span>
           {% elif j.max_applicants %}
             <span class="chip blue">متبقي <span data-live-slots>{{ j.remaining_applications_slots }}</span> مقاعد</span>
           {% else %}
-            <span class="chip blue">مفتوحة للتقديم — غير محدود</span>
+            <span class="chip blue">مفتوحة للتقديم </span>
           {% endif %}
         </div>
         <div class="list-card-actions">
-          <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}">مراجعة التقديمات ({{ j.applications.count }})</a>
+          <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}"> التقديمات ({{ j.applications.count }})</a>
           <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' j.pk %}">التفاصيل</a>
         </div>
       </article>
@@ -100,7 +100,7 @@
         {% if role_breakdown.academic_roles %}
           <div style="background: rgba(255,255,255,0.7); border: 1px solid #bfdbfe; border-radius: 10px; padding: .65rem .85rem;">
             <div style="font-size: .88rem; font-weight: 800; color: #1e40af; margin-bottom: .4rem; display: flex; align-items: center; justify-content: space-between;">
-              <span>🎓   الأكاديميين المختصين : </span>
+              <span>الأكاديميين المختصين : </span>
               <span class="chip blue" style="font-size: .75rem; padding: .15rem .5rem;">{{ role_breakdown.academic_total }} متاح</span>
             </div>
             <div style="display: flex; gap: .45rem; flex-wrap: wrap;">
@@ -116,7 +116,7 @@
         {% if role_breakdown.professional_roles %}
           <div style="background: rgba(255,255,255,0.7); border: 1px solid #fed7aa; border-radius: 10px; padding: .65rem .85rem;">
             <div style="font-size: .88rem; font-weight: 800; color: #9a3412; margin-bottom: .4rem; display: flex; align-items: center; justify-content: space-between;">
-              <span>🛠️  المهنية والخدمية:</span>
+              <span>المهنية والخدمية:</span>
               <span class="chip amber" style="font-size: .75rem; padding: .15rem .5rem;">{{ role_breakdown.professional_total }} متاح</span>
             </div>
             <div style="display: flex; gap: .45rem; flex-wrap: wrap;">

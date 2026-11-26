@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}اختيار المهارات والقدرات - مِهنَتي
+{% block title %}اختيار المهارات  - مِهنَتي
 <script>
 (function(){
   const params=new URLSearchParams(location.search);
@@ -32,7 +32,7 @@
   <header class="onboard-header onboard-header-skills">
     <div class="step-badge step-badge-purple">
       <span class="step-num step-num-purple">2</span>
-      <span>الخطوة الثانية من 2 &bull; المهارات والقدرات</span>
+      <span>الخطوة2 من  2 &bull; المهارات </span>
     </div>
     <h1 class="onboard-title">ما هي المهارات التي تتقنها؟</h1>
     <p class="onboard-sub">حدد المهارات التي تتقنها  لتظهر في سيرتك الذاتية.</p>
@@ -60,14 +60,14 @@
 
     {# تبويبات التخصصات — تظهر فقط إذا كان هناك أكثر من تخصص #}
     {% if has_multiple_specs %}
-    <div class="spec-tabs-wrap" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:0;">
+    <div class="spec-tabs-wrap">
       {% for g in spec_groups %}
       <button type="button"
               class="spec-tab-btn {% if forloop.first %}spec-tab-active{% endif %}"
-              data-tab="spec-{{ forloop.counter }}"
-              style="padding:.6rem 1.2rem;border:none;background:none;border-bottom:3px solid {% if forloop.first %}#7c3aed{% else %}transparent{% endif %};color:{% if forloop.first %}#7c3aed{% else %}#64748b{% endif %};font-size:.9rem;font-weight:{% if forloop.first %}800{% else %}600{% endif %};cursor:pointer;border-radius:8px 8px 0 0;transition:all .2s;display:flex;align-items:center;gap:.4rem;">
-        🎓 {{ g.spec.name }}
-        <span style="background:{% if forloop.first %}#7c3aed{% else %}#e2e8f0{% endif %};color:{% if forloop.first %}#fff{% else %}#64748b{% endif %};font-size:.72rem;font-weight:800;padding:.1rem .45rem;border-radius:99px;">{{ g.skills|length }}</span>
+              data-tab="spec-{{ forloop.counter }}">
+        <span class="spec-tab-icon">{{ g.spec.icon|default:"🎓" }}</span>
+        <span class="spec-tab-name">{{ g.spec.name }}</span>
+        <span class="spec-tab-badge">{{ g.skills|length }}</span>
       </button>
       {% endfor %}
     </div>
@@ -80,6 +80,7 @@
         <input type="text" id="skillSearch" class="search-input" placeholder="ابحث عن مهارة (Excel, Python, تصميم...)" autocomplete="off" />
         <button type="button" id="clearSearch" class="clear-search-btn" style="display:none;" aria-label="مسح البحث">&times;</button>
       </div>
+    </div>
 
     {# لوحات التخصصات المنفصلة #}
     {% for g in spec_groups %}
@@ -106,7 +107,7 @@
       </label>
       {% empty %}
       <div class="empty-state" style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">
-        <p>لا توجد مهارات مرتبطة بتخصص {{ g.spec.name }} حالياً.</p>
+        <p>لا توجد مهارات مرتبطة  {{ g.spec.name }} حالياً.</p>
       </div>
       {% endfor %}
     </div>
@@ -152,14 +153,10 @@
         {# زر الحفظ المستقل #}
         <button type="submit" name="action" value="save" class="btn-action-primary btn-save-skills" id="saveBtn">
           <i class="fa-solid fa-floppy-disk"></i>
-          <span>حفظ والذهاب للوحة التحكم</span>
+          <span>حفظ</span>
         </button>
 
-        {# زر استعراض السيرة الذاتية المنفصل تماماً #}
-        <a href="{% url 'accounts:profile_detail' user.username %}" class="btn-action-secondary btn-view-cv" id="viewCvBtn">
-          <i class="fa-solid fa-file-invoice"></i>
-          <span>استعراض السيرة الذاتية</span>
-        </a>
+       
 
         {# زر العودة لشاشة المهن #}
         <a href="{% url 'accounts:academic_onboarding' %}" class="btn-action-back" title="العودة لشاشة المهن">
@@ -265,6 +262,77 @@
 .selected-skills-preview {
   font-size: 0.78rem;
   color: #e9d5ff;
+}
+
+/* Specialization Tabs (Mobile-Friendly Horizontal Scroll) */
+.spec-tabs-wrap {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  margin-bottom: 1.25rem;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 0;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.spec-tabs-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.spec-tab-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.15rem;
+  border: none;
+  background: transparent;
+  border-bottom: 3px solid transparent;
+  color: #64748b;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px 8px 0 0;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.spec-tab-btn:hover {
+  color: var(--ob-purple);
+  background: rgba(124, 58, 237, 0.04);
+}
+
+.spec-tab-btn.spec-tab-active {
+  color: var(--ob-purple);
+  border-bottom-color: var(--ob-purple);
+  font-weight: 800;
+  background: rgba(124, 58, 237, 0.06);
+}
+
+.spec-tab-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.spec-tab-name {
+  line-height: 1.2;
+}
+
+.spec-tab-badge {
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  transition: all 0.2s ease;
+}
+
+.spec-tab-btn.spec-tab-active .spec-tab-badge {
+  background: var(--ob-purple);
+  color: #ffffff;
 }
 
 /* Control Bar (Search + Quick Selection) */
@@ -602,22 +670,10 @@ document.addEventListener("DOMContentLoaded", function () {
       btn.addEventListener("click", function() {
         const target = this.dataset.tab;
 
-        // إعادة ضبط كل الأزرار
+        // إعادة ضبط كل الأزرار وتفعيل الزر المضغوط
         tabBtns.forEach(function(b) {
-          b.style.borderBottomColor = "transparent";
-          b.style.color = "#64748b";
-          b.style.fontWeight = "600";
-          const badge = b.querySelector("span");
-          if (badge) { badge.style.background = "#e2e8f0"; badge.style.color = "#64748b"; }
           b.classList.remove("spec-tab-active");
         });
-
-        // تفعيل الزر المضغوط
-        this.style.borderBottomColor = "#7c3aed";
-        this.style.color = "#7c3aed";
-        this.style.fontWeight = "800";
-        const activeBadge = this.querySelector("span");
-        if (activeBadge) { activeBadge.style.background = "#7c3aed"; activeBadge.style.color = "#fff"; }
         this.classList.add("spec-tab-active");
 
         // إخفاء كل اللوحات وإظهار المطلوبة

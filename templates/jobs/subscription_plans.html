@@ -434,7 +434,7 @@
       <div class="wallet-modal-body">
         <div class="wallet-list">
           {% for w in wallets %}
-            <button type="button" class="wallet-option-btn" data-wallet-id="{{ w.id }}">
+          <button type="button" class="wallet-option-btn" onclick="showWalletDetails('{{ w.id }}')">
               <span class="wallet-option-icon">{{ w.icon }}</span>
               <span class="wallet-option-name">{{ w.name }}</span>
               <span class="wallet-option-arrow">←</span>
@@ -489,25 +489,25 @@
   </div>
 </div>
 
+{{ wallets_dict|json_script:"wallets-data-script" }}
+
+<div id="subscription-meta"
+     data-whatsapp="{{ settings.clean_whatsapp_number|default:'967771511800' }}"
+     data-user-name="{{ user.display_name|default:'' }}"
+     data-user-username="{{ user.username|default:'' }}"
+     style="display:none;"></div>
+
 <script>
-  // بيانات المحافظ من السيرفر
-  var WALLETS_DATA = {
-    {% for w in wallets %}
-      "{{ w.id }}": {
-        name: {{ w.name|json_script_value|default:"''" }},
-        icon: {{ w.icon|json_script_value|default:"''" }},
-        number: {{ w.account_number|json_script_value|default:"''" }},
-        accountName: {{ w.account_name|json_script_value|default:"''" }},
-        note: {{ w.payment_note|linebreaksbr|json_script_value|default:"''" }}
-      }{% if not forloop.last %},{% endif %}
-    {% endfor %}
-  };
+  // قراءة بيانات المحافظ والبيانات الوصفية بأمان من عناصر HTML
+  var scriptEl = document.getElementById('wallets-data-script');
+  var WALLETS_DATA = scriptEl ? JSON.parse(scriptEl.textContent || '{}') : {};
 
   var currentPlanName = '';
   var currentPlanPrice = '';
-  var whatsappBase = "{{ settings.clean_whatsapp_number|default:'967771511800' }}";
-  var userName = "{{ user.display_name|default:'' }}";
-  var userUsername = "{{ user.username|default:'' }}";
+  var metaEl = document.getElementById('subscription-meta');
+  var whatsappBase = (metaEl && metaEl.dataset.whatsapp) ? metaEl.dataset.whatsapp : '967771511800';
+  var userName = (metaEl && metaEl.dataset.userName) ? metaEl.dataset.userName : '';
+  var userUsername = (metaEl && metaEl.dataset.userUsername) ? metaEl.dataset.userUsername : '';
 
   function openWalletModal(planName, planPrice) {
     currentPlanName = planName;
@@ -584,9 +584,12 @@
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') closeWalletModal();
   });
-  document.getElementById('walletModal').addEventListener('click', function(e) {
-    if (e.target === this) closeWalletModal();
-  });
+  var modalEl = document.getElementById('walletModal');
+  if (modalEl) {
+    modalEl.addEventListener('click', function(e) {
+      if (e.target === this) closeWalletModal();
+    });
+  }
 </script>
 {% endif %}
 

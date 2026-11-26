@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}اختيار المهن المستهدفة - مِهنَتي{% endblock %}
+{% block title %}اختيار المهن  - مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="onboard-container">
@@ -10,7 +10,7 @@
   <header class="onboard-header">
     <div class="step-badge">
       <span class="step-num">1</span>
-      <span>الخطوة الأولى من 2 &bull; المهن المستهدفة</span>
+      <span>الخطوة 1 من 2 &bull; المهن </span>
     </div>
     <h1 class="onboard-title">ما هي المهن التي تمتلكها وترغب  بالعمل بها؟</h1>
     <!-- <p class="onboard-sub">اختر حتى <strong>3 مهن كحد أقصى</strong> لتظهر في سيرتك الذاتية ويتم مطابقتك مع الوظائف المناسبة.</p> -->
@@ -29,7 +29,7 @@
   {% if profile.spec_main or profile.spec_second %}
   <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;">
     {% if profile.spec_main %}<span style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">🎓 تخصصك: {{ profile.spec_main.name }}</span>{% endif %}
-    {% if profile.spec_second %}<span style="background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">🎓 تخصص إضافي: {{ profile.spec_second.name }}</span>{% endif %}
+    {% if profile.spec_second %}<span style="background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">🎓 تخصص 2: {{ profile.spec_second.name }}</span>{% endif %}
   </div>
   {% endif %}
 
@@ -58,7 +58,7 @@
           <span class="cat-count">{{ cat.professions.count }}</span>
         </button>
         {% empty %}
-        <div class="empty-cats">لا توجد فئات محددة حالياً.</div>
+        <div class="empty-cats">لا توجد فئات  حالياً.</div>
         {% endfor %}
       </div>
     </div>
@@ -90,7 +90,7 @@
       </label>
       {% empty %}
       <div class="empty-state">
-        <p>لا توجد مهن مسجلة حالياً.</p>
+        <p>لا توجد مهن  حالياً.</p>
       </div>
       {% endfor %}
     </div>
@@ -98,14 +98,14 @@
     {# رسالة عدم وجود نتائج للبحث #}
     <div id="noResults" class="no-results-msg" style="display: none;">
       <i class="fa-solid fa-circle-question"></i>
-      <p>لا توجد مهن مطابقة للبحث ضمن الفئة المحددة.</p>
+      <p>لا توجد مهن مطابقة للبحث ضمن الفئة .</p>
     </div>
 
     {# شريط الإجراءات السفلي المثبت لسهولة الوصول من الجوال #}
     <div class="bottom-action-bar">
       <div class="action-buttons-wrap">
         <button type="submit" class="btn-continue" id="submitBtn">
-          <span>المتابعة لاختيار المهارات (2/2)</span>
+          <span>  المهارات (2/2)</span>
           <i class="fa-solid fa-arrow-left"></i>
         </button>
         <a href="{% url 'accounts:dashboard' %}" class="btn-skip">

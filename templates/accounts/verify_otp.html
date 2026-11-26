@@ -13,7 +13,7 @@
     <p class="auth-sub-600">
       تم إرسال رمز التحقق إلى الرقم
       {% if phone %}<strong dir="ltr" class="otp-phone">{{ phone }}</strong>{% endif %}
-      <br>أدخل الرمز المكون من 4 أرقام لتأكيد حسابك:
+      <br>أدخل الرمز التي وصل لك لتأكيد حسابك:
     </p>
 
     {# نموذج إدخال رمز التحقق #}
@@ -55,7 +55,7 @@
          {% if resends_left > 0 %}
           متبقي لك <strong>{{ resends_left }}</strong> من {{ max_daily }} محاولات إرسال اليوم.
         {% else %}
-          <span class="otp-note-danger">استنفدت الحد الأقصى لمحاولات الإرسال لهذا اليوم ({{ max_daily }} مرات).</span>
+          <span class="otp-note-danger">استنفدت الحد الأقصى لمحاولات الإرسال ({{ max_daily }} مرات).</span>
         {% endif %}
       </p>
     </div>

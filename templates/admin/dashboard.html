@@ -365,9 +365,15 @@
                   {% csrf_token %}
                   <input type="hidden" name="action" value="toggle_wallet">
                   <input type="hidden" name="wallet_id" value="{{ w.id }}">
-                  <button type="submit" class="btn-sm-action" style="border:none; cursor:pointer; {% if w.is_active %}color:#dc2626;{% else %}color:#16a34a;{% endif %}" title="{% if w.is_active %}تعطيل{% else %}تفعيل{% endif %}">
-                    {% if w.is_active %}<i class="fa-solid fa-eye-slash"></i> تعطيل{% else %}<i class="fa-solid fa-eye"></i> تفعيل{% endif %}
-                  </button>
+                  {% if w.is_active %}
+                    <button type="submit" class="btn-sm-action" style="border:none; cursor:pointer; color:#dc2626;" title="تعطيل">
+                      <i class="fa-solid fa-eye-slash"></i> تعطيل
+                    </button>
+                  {% else %}
+                    <button type="submit" class="btn-sm-action" style="border:none; cursor:pointer; color:#16a34a;" title="تفعيل">
+                      <i class="fa-solid fa-eye"></i> تفعيل
+                    </button>
+                  {% endif %}
                 </form>
                 <form method="post" action="{% url 'admin_dashboard' %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف محفظة «{{ w.name }}»؟');">
                   {% csrf_token %}

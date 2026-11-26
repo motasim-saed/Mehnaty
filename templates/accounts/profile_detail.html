@@ -45,9 +45,9 @@
             <h1 class="cv-candidate-name">
               {% if not full_access and request.user != profile_user %}
                 {% if wp.worker_type == 'academic' %}
-                🎓  أكاديمي معتمد #{{ profile_user.pk }}
+                أكاديمي  #{{ profile_user.pk }}
                 {% else %}
-                🛠️  مهني موثق #{{ profile_user.pk }}
+                مهني  #{{ profile_user.pk }}
                 {% endif %}
               {% else %}
                 {{ profile_user.display_name }}
@@ -56,11 +56,11 @@
 
             <div class="cv-status-badges">
               {% if profile_user.is_verified %}
-              <span class="status-badge status-verified">✅ موثّق رسمياً</span>
+              <span class="status-badge status-verified"> موثّق </span>
               {% elif profile_user.is_pending_verification %}
-              <span class="status-badge status-pending">⏳ قيد المراجعة</span>
+              <span class="status-badge status-pending"> قيد المراجعة</span>
               {% elif profile_user.is_rejected_verification %}
-              <span class="status-badge status-rejected">⚠️ يحتاج تصحيح</span>
+              <span class="status-badge status-rejected"> يحتاج تصحيح</span>
               {% endif %}
 
               <span class="status-badge status-role">
@@ -123,13 +123,13 @@
     <div class="cv-locked-banner no-print">
       <div class="locked-icon-col">🔐</div>
       <div class="locked-info-col">
-        <h3>بيانات التواصل المباشر والسيرة الذاتية الكاملة متاحة لأصحاب العمل المشتركين</h3>
+        <h3>بيانات التواصل  والسيرة الذاتية  متاحة لأصحاب العمل المشتركين</h3>
         <p>
          الشخص  متواجد في محافظة <strong>{{ profile_user.city }}</strong> وتخصصه <strong>{{ wp.spec_main.name|default:" مهنتي" }}</strong>.
-          للاتصال الهاتفي المباشر والمراسلة عبر واتساب يرجى تفعيل اشتراكك في باقات أصحاب العمل.
+          للاتصال والمراسلة يرجى تفعيل اشتراكك في باقات أصحاب العمل.
         </p>
         <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-unlock-sub">
-          ⭐ تفعيل باقة الاشتراك الآن
+          ⭐ تفعيل  الاشتراك الآن
         </a>
       </div>
     </div>
@@ -141,11 +141,11 @@
       <div style="display: flex; align-items: center; gap: 0.85rem;">
         <span style="font-size: 2rem;">📄</span>
         <div>
-          <strong style="display: block; color: #0c4a6e; font-size: 1rem; margin-bottom: 0.2rem;">ملف السيرة الذاتية (CV)</strong>
+          <strong style="display: block; color: #0c4a6e; font-size: 1rem; margin-bottom: 0.2rem;"> السيرة الذاتية</strong>
           {% if wp.cv_file %}
-            <span style="color: #0369a1; font-size: 0.86rem; font-weight: 600;">✅ لديك سيرة ذاتية مرفوعة بصيغة ملف. يمكنك فتحها أو استبدالها بملف جديد دائماً.</span>
+            <!-- <span style="color: #0369a1; font-size: 0.86rem; font-weight: 600;"> لديك سيرة ذاتية مرفوعة بصيغة ملف. يمكنك فتحها أو استبدالها بملف جديد دائماً.</span> -->
           {% else %}
-            <span style="color: #0369a1; font-size: 0.86rem;">لم تقم برفع ملف السيرة الذاتية بعد — ارفع ملفك (PDF/Word) لتعزيز فرص توظيفك لدى المؤسسات.</span>
+            <span style="color: #0369a1; font-size: 0.86rem;">لم تقم برفع السيرة الذاتية  — ارفع ملفك (PDF/Word) لتعزيز فرص توظيفك.</span>
           {% endif %}
         </div>
       </div>
@@ -153,12 +153,12 @@
         {% if wp.cv_file %}
           <a href="{{ wp.cv_file.url }}" target="_blank"
              style="display: inline-flex; align-items: center; gap: 0.4rem; background: #fff; color: #0369a1; border: 1.5px solid #7dd3fc; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
-            <i class="fa-solid fa-eye"></i> عرض السيرة الحالية
+            <i class="fa-solid fa-eye"></i> عرض
           </a>
         {% endif %}
         <a href="{% url 'accounts:upload_cv' %}"
            style="display: inline-flex; align-items: center; gap: 0.4rem; background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; font-size: 0.85rem; font-weight: 800; padding: 0.55rem 1.15rem; border-radius: 10px; text-decoration: none; box-shadow: 0 4px 12px rgba(14,165,233,0.3);">
-          <i class="fa-solid fa-cloud-arrow-up"></i> {% if wp.cv_file %}استبدال السيرة الذاتية{% else %}رفع السيرة الذاتية{% endif %}
+          <i class="fa-solid fa-cloud-arrow-up"></i> {% if wp.cv_file %}استبدال{% else %}رفع {% endif %}
         </a>
       </div>
     </div>
@@ -168,13 +168,13 @@
       <div style="display: flex; align-items: center; gap: 0.75rem;">
         <span style="font-size: 1.6rem;">📄</span>
         <div>
-          <strong style="color: #1e293b; font-size: 0.95rem;">الملف المرفق للسيرة الذاتية</strong>
-          <span style="display: block; color: #64748b; font-size: 0.82rem;">قام الكادر برفع نسخة PDF/Word لسيرته الذاتية</span>
+          <strong style="color: #1e293b; font-size: 0.95rem;">  السيرة الذاتية</strong>
+          <span style="display: block; color: #64748b; font-size: 0.82rem;">قام الشخص برفع سيرته الذاتية</span>
         </div>
       </div>
       <a href="{{ wp.cv_file.url }}" target="_blank"
          style="display: inline-flex; align-items: center; gap: 0.4rem; background: #2563eb; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
-        <i class="fa-solid fa-file-arrow-down"></i> فتح / تحميل السيرة
+        <i class="fa-solid fa-file-arrow-down"></i> فتح   
       </a>
     </div>
     {% endif %}
@@ -218,7 +218,7 @@
             {% endif %}
 
             <div class="detail-cell">
-              <span class="detail-label">الجامعة  </span>
+              <span class="detail-label">الجامعة </span>
               <span class="detail-value">{{ wp.university|default:"غير محدد" }}</span>
             </div>
             {% endif %}
@@ -242,7 +242,7 @@
 
             {% if wp.district %}
             <div class="detail-cell">
-              <span class="detail-label">المديرية  </span>
+              <span class="detail-label">المديرية </span>
               <span class="detail-value">{{ wp.district }}</span>
             </div>
             {% endif %}
@@ -251,13 +251,6 @@
               <span class="detail-label">سنوات الخبرة العملية</span>
               <span class="detail-value">{{ wp.experience_years }} سنوات</span>
             </div>
-
-            <!-- {% if wp.daily_rate %}
-            <div class="detail-cell">
-              <span class="detail-label">الأجر اليومي المتوقع</span>
-              <span class="detail-value">{{ wp.daily_rate }} ريال / يوم</span>
-            </div>
-            {% endif %} -->
 
             {% if wp.age %}
             <div class="detail-cell">
@@ -290,7 +283,7 @@
           {% else %}
           <div class="cv-bio-paragraph bio-generated">
             {% if wp.worker_type == 'academic' %}
-             أكاديمي متخصص في <strong>{{ wp.spec_main.name|default:"المجال التخصصي" }}</strong>
+              تخصص في <strong>{{ wp.spec_main.name|default:"المجال التخصصي" }}</strong>
             {% if wp.university %}{% if wp.is_studying %}يدرس في جامعة{% else %}خريج جامعة{% endif %} <strong>{{ wp.university }}</strong>{% endif %}
             {% if wp.degree %}بمؤهل <strong>{{ wp.get_degree_display }}</strong>{% endif %}.
             يتمتع بكفاءة عالية واستعداد تام للمساهمة في بيئات العمل الأكاديمية والمهنية وتلبية احتياجات المؤسسات وأصحاب العمل بكفاءة وانضباط.
@@ -309,7 +302,7 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-graduation-cap sec-ico"></i>
-          <h2>المسيرة التعليمية والمؤهلات الأكاديمية</h2>
+          <h2>المؤهلات الأكاديمية</h2>
         </div>
         <div class="cv-sec-content">
           <div class="edu-card">
@@ -334,7 +327,7 @@
             {% endif %}
             {% if wp.spec_second %}
             <div class="edu-second-spec">
-              <i class="fa-solid fa-book-open"></i> تخصص إضافي: <strong>{{ wp.spec_second.name }}</strong>
+              <i class="fa-solid fa-book-open"></i> تخصص 2:<strong>{{ wp.spec_second.name }}</strong>
             </div>
             {% endif %}
           </div>
@@ -348,7 +341,7 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-briefcase sec-ico"></i>
-          <h2>المهن والوظائف  الاخرى  </h2>
+          <h2>المهن</h2>
         </div>
         <div class="cv-sec-content">
           {% if wp.profession or wp.profession_2 or wp.profession_3 %}
@@ -394,7 +387,7 @@
           </div>
           {% else %}
           <div class="cv-empty-box">
-            <p>لم يتم تحديد المهن المستهدفة بعد.</p>
+            <p>لم يتم تحديد المهن بعد.</p>
           </div>
           {% endif %}
         </div>
@@ -407,7 +400,7 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-bolt sec-ico sec-ico-gold"></i>
-          <h2>المهارات والقدرات  </h2>
+          <h2>المهارات</h2>
         </div>
         <div class="cv-sec-content">
           {% if wp.skills.all %}
@@ -416,15 +409,15 @@
             <div class="skill-cv-chip">
               <!-- <span class="sk-icon">{{ sk.icon|default:"⚡" }}</span> -->
               <span class="sk-name">{{ sk.name }}</span>
-{% if sk.specializations.all %}
-<span class="sk-cat">{{ sk.specializations.all|join:", " }}</span>
+                {% if sk.specializations.all %}
+              <span class="sk-cat">{{ sk.specializations.all|join:", " }}</span>
               {% endif %}
             </div>
             {% endfor %}
           </div>
           {% else %}
           <div class="cv-empty-box">
-            <p>لم يقم  بإضافة مهارات بعد.</p>
+            <p>لم يتم إضافة مهارات بعد.</p>
           </div>
           {% endif %}
         </div>
@@ -472,7 +465,7 @@
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-circle-info sec-ico"></i>
-          <h2>ملاحظات وتفاصيل إضافية</h2>
+          <h2>ملاحظات إضافية</h2>
         </div>
         <div class="cv-sec-content">
           <p class="notes-cv-text">{{ wp.notes|linebreaks }}</p>
@@ -488,7 +481,7 @@
     <footer class="cv-official-footer">
       <div class="footer-seal">
         <i class="fa-solid fa-shield-halved seal-ico"></i>
-        <span>سيرة ذاتية رسمية موثقة ومعتمدة لدى منصة <strong>مِهنَتي</strong></span>
+        <span>سيرة ذاتية رسمية معتمدة لدى منصة <strong>مِهنَتي</strong></span>
       </div>
       <!-- <div class="footer-verify" dir="ltr">
         mehnaty.com/u/{{ profile_user.username }}/
@@ -603,7 +596,7 @@
       <div class="biz-actions">
         {% if request.user != profile_user %}
           {% if profile_user.phone %}
-          <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال بالمؤسسة</a>
+          <a href="tel:{{ profile_user.phone }}" class="btn btn-primary btn-sm">📞 اتصال </a>
           {% endif %}
           {% if profile_user.clean_whatsapp_digits %}
           <a href="https://wa.me/{{ profile_user.clean_whatsapp_digits }}" target="_blank" class="btn btn-whatsapp btn-sm">💬 واتساب</a>
@@ -615,7 +608,7 @@
     <div class="biz-body">
       <div class="info-grid-2">
         <div class="info-box">
-          <span class="info-lbl">نوع الجهة التعليمية</span>
+          <span class="info-lbl"> الجهة التعليمية</span>
           <span class="info-val">{{ ip.type_name }}</span>
         </div>
         <div class="info-box">
@@ -628,7 +621,7 @@
         </div>
         {% if ip.address %}
         <div class="info-box">
-          <span class="info-lbl">العنوان التفصيلي</span>
+          <span class="info-lbl">العنوان </span>
           <span class="info-val">{{ ip.address }}</span>
         </div>
         {% endif %}

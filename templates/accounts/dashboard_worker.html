@@ -178,19 +178,19 @@
   <div>
     <div class="wdash-sec-head">
       <h2 class="wdash-sec-title">
-        💼 {% if user.worker_profile.worker_type == 'academic' %}الوظائف المتاحة المطابقة لتخصصك{% else %}الوظائف المتاحة المطابقة لمهنتك{% endif %}
+        💼 {% if user.worker_profile.worker_type == 'academic' %}الوظائف المطابقة لتخصصك{% else %}الوظائف المطابقة لمهنتك{% endif %}
         <span class="wdash-sec-title-badge">{{ matched_jobs_total }}</span>
       </h2>
-      <a href="{% url 'jobs:job_list' %}" class="wdash-sec-link">تصفح الكل ←</a>
+      <a href="{% url 'jobs:job_list' %}" class="wdash-sec-link">تصفح ←</a>
     </div>
 
     {% if not has_quota and matched_jobs_total > 0 %}
       <div class="wdash-upgrade-banner">
         <div class="wdash-upgrade-text">
-          <strong>🔒 التفاصيل الكاملة متاحة للمشتركين فقط</strong>
-          <span>يظهر لك نوع الوظيفة والمحافظة فقط — اشترك لكشف جهة العمل والراتب والتقديم</span>
+          <strong>🔒 التفاصيل  متاحة للمشتركين فقط</strong>
+          <span>يظهر نوع الوظيفة والمحافظة فقط — اشترك لكشف التفاصيل</span>
         </div>
-        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="wdash-upgrade-btn">🌟 اشترك الآن ←</a>
+        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="wdash-upgrade-btn">🌟 اشترك←</a>
       </div>
     {% endif %}
 
@@ -208,9 +208,9 @@
               <span class="wdash-chip wdash-chip-match">✓ {% if user.worker_profile.worker_type == 'academic' %}مطابق لتخصصك{% else %}مطابق لمهنتك{% endif %}</span>
               {% if has_quota %}
                 {% if r.job.shop_owner.shop_profile %}
-                  <span class="wdash-chip">🏪 {{ r.job.shop_owner.shop_profile.shop_name }}</span>
+                  <span class="wdash-chip"> {{ r.job.shop_owner.shop_profile.shop_name }}</span>
                 {% elif r.job.shop_owner.institution_profile %}
-                  <span class="wdash-chip">🏫 {{ r.job.shop_owner.institution_profile.institution_name }}</span>
+                  <span class="wdash-chip"> {{ r.job.shop_owner.institution_profile.institution_name }}</span>
                 {% endif %}
               {% else %}
                 <span class="wdash-chip wdash-chip-hidden">🏪 [محجوب للمشتركين]</span>
@@ -223,11 +223,11 @@
               {% endif %}
             </div>
             {% if not has_quota %}
-              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn wdash-job-btn-gold">معاينة واشترك للتقديم ←</a>
+              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn wdash-job-btn-gold">معاينة واشتراك ←</a>
             {% elif r.job.is_applications_full or r.job.status == 'suspended' %}
-              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn wdash-job-btn-gray">عرض التفاصيل (معلقة) ←</a>
+              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn wdash-job-btn-gray"> التفاصيل (معلقة) ←</a>
             {% else %}
-              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn">عرض التفاصيل والتقديم ←</a>
+              <a href="{% url 'jobs:job_detail' r.job.pk %}" class="wdash-job-btn">عرض التفاصيل  ←</a>
             {% endif %}
           </div>
         {% endfor %}
@@ -235,93 +235,12 @@
     {% else %}
       <div class="wdash-empty-state">
         <div class="wdash-empty-icon">💼</div>
-        <h4>لا توجد وظائف متاحة تناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك الأكاديمي{% else %}مهنتك{% endif %} حالياً</h4>
+        <h4>لا توجد وظائف متاحة تناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك {% else %}مهنتك{% endif %} حالياً</h4>
         <p>لا تنتظر! انشر طلبك ليكون متاحاً لجميع أصحاب العمل في مجالك</p>
-        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة متاح ←</a>
+        <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة ←</a>
       </div>
     {% endif %}
   </div>
-
-  <!-- {# 4) Matched Activities #}
-  {% if matched_activities %}
-  <div>
-    <div class="wdash-sec-head">
-      <h2 class="wdash-sec-title">🏪 أنشطة تطلب كفاءتك</h2>
-      <a href="{% url 'jobs:seek_step1' %}" class="wdash-sec-link">عرض الكل ←</a>
-    </div>
-    <div class="wdash-acts-grid">
-      {% for item in matched_activities %}
-        <a href="{% url 'jobs:seek_step1' %}" class="wdash-act-card">
-          <span class="wdash-act-ico">{{ item.activity.icon }}</span>
-          <div>
-            <p class="wdash-act-name">{{ item.activity.name }}</p>
-            <span class="wdash-act-role">{{ item.matched_roles|join:"، " }}</span>
-          </div>
-        </a>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
-
-  {# 5) Activity Panels #}
-  <div class="wdash-two-col">
-    <div class="wdash-panel">
-      <div class="wdash-panel-head">
-        <h3 class="wdash-panel-title">📢 طلباتي المتاحة</h3>
-        <a href="{% url 'jobs:my_seek_requests' %}?tab=seek" class="wdash-sec-link">الكل ({{ seek_total }}) ←</a>
-      </div>
-      {% if seek_reqs %}
-        {% for r in seek_reqs %}
-          <div class="wdash-row-item">
-            <div class="wdash-row-item-main">
-              <h4 class="wdash-row-item-title">{{ r.category_icon }} {{ r.matched_term_display|default:"وظائف عامة" }}</h4>
-              <p class="wdash-row-item-sub">{{ r.category_label }} • 📍 {{ r.city|default:"كل المناطق" }} • {{ r.created_at|date:"d/m/Y" }}</p>
-            </div>
-            <span class="wdash-status-pill {% if r.status == 'hired' %}status-hired{% elif r.status == 'pending' %}status-pending{% elif r.status == 'rejected' %}status-rejected{% else %}status-other{% endif %}">
-              {{ r.get_status_display }}
-            </span>
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="wdash-empty-msg">
-          لم تنشر أي طلب متاح بعد
-          <a href="{% url 'jobs:seek_step1' %}">+ نشر أول طلب متاح</a>
-        </div>
-      {% endif %}
-    </div>
-
-    <div class="wdash-panel">
-      <div class="wdash-panel-head">
-        <h3 class="wdash-panel-title">📑 تقديماتي على الوظائف</h3>
-        <a href="{% url 'jobs:my_seek_requests' %}?tab=apps" class="wdash-sec-link">الكل ({{ apps_total }}) ←</a>
-      </div>
-      {% if my_apps %}
-        {% for a in my_apps %}
-          <div class="wdash-row-item">
-            <div class="wdash-row-item-main">
-              <h4 class="wdash-row-item-title">
-                <a href="{% url 'jobs:job_detail' a.job.pk %}">{{ a.job.title }}</a>
-              </h4>
-              <p class="wdash-row-item-sub">
-                {% if a.job.shop_owner.shop_profile %}🏪 {{ a.job.shop_owner.shop_profile.shop_name }}
-                {% elif a.job.shop_owner.institution_profile %}🏫 {{ a.job.shop_owner.institution_profile.institution_name }}
-                {% endif %}
-                • {{ a.created_at|date:"d/m/Y" }}
-              </p>
-            </div>
-            <span class="wdash-status-pill {% if a.status == 'accepted' %}status-accepted{% elif a.status == 'pending' %}status-pending{% elif a.status == 'rejected' %}status-rejected{% else %}status-other{% endif %}">
-              {{ a.get_status_display }}
-            </span>
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="wdash-empty-msg">
-          لم تقدم على أي وظيفة بعد
-          <a href="{% url 'jobs:job_list' %}">تصفح الوظائف الشاغرة</a>
-        </div>
-      {% endif %}
-    </div>
-  </div> -->
 
 </div>
 {% endblock %}

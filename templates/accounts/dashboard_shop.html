@@ -3,7 +3,7 @@
 <div class="page-header flex-between">
   <div>
     <h2> {{ user.display_name }}</h2>
-    <p>طلبات الوظائف الخاصة بك وحالة التقديمات</p>
+    <p>طلبات الوظائف الخاصة بك  </p>
   </div>
   <div class="flex-gap">
     <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}"> ملف المحل</a>
@@ -38,15 +38,15 @@
             <span class="chip amber" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">⏳ ينتهي بعد {{ j.days_remaining }} يوم</span>
           {% endif %}
           {% if j.is_applications_full %}
-            <span class="chip red">⚠️ مغلقة تلقائياً لاكتمال الحد</span>
+            <span class="chip red">⚠️ مغلقة  لاكتمال الحد</span>
           {% elif j.max_applicants %}
             <span class="chip blue">متبقي <span data-live-slots>{{ j.remaining_applications_slots }}</span> مقاعد</span>
           {% else %}
-            <span class="chip blue">مفتوحة للتقديم — غير محدود</span>
+            <span class="chip blue">مفتوحة للتقديم </span>
           {% endif %}
         </div>
         <div class="list-card-actions">
-          <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}">مراجعة التقديمات ({{ j.applications.count }})</a>
+          <a class="btn btn-primary btn-sm" href="{% url 'jobs:received_applications' j.pk %}"> التقديمات ({{ j.applications.count }})</a>
           <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_detail' j.pk %}">التفاصيل</a>
         </div>
       </article>
@@ -56,7 +56,7 @@
   <div class="empty">
     <div class="empty-icon">💼</div>
     <p><strong>لم تنشر أي وظيفة بعد</strong></p>
-    <p>انشر أول طلب وسيصلك المهنيون مباشرة — استخدم زر النشر بالأعلى.</p>
+    <p>انشر أول طلب وسيصلك الاشخاص مباشرة — استخدم زر النشر بالأعلى.</p>
   </div>
 {% endif %}
 {% if matching_workers %}
@@ -64,7 +64,7 @@
 {% else %}
   <div class="empty">
     <div class="empty-icon">👥</div>
-    <p>لا يوجد حالياً عمال مسجلين بالأدوار الفرعية لنشاطك ({% if shop_activity %}{{ shop_activity.name }}{% endif %}).</p>
+    <p>لا يوجد  عمال مسجلين بالأدوار الفرعية لنشاطك ({% if shop_activity %}{{ shop_activity.name }}{% endif %}).</p>
     <p><a class="btn btn-outline btn-sm" href="{% url 'accounts:worker_list' %}">تصفح دليل عمال نشاطك</a></p>
   </div>
 {% endif %}

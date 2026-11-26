@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}المتقدمون للتوثيق والاعتماد — مِهنَتي{% endblock %}
+{% block title %}المتقدمون — مِهنَتي{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -694,10 +694,10 @@
     <div>
       <h1>
         <i class="fa-solid fa-users-gear" style="color:#38bdf8;"></i>
-        <span>شاشة المتقدمين والتوثيق المباشر</span>
+        <span>شاشة المتقدمين </span>
       </h1>
       <p>
-        مراجعة وفحص كامل البيانات والوثائق المرسلة من كل مستخدم مع الفرز والتصنيف الدقيق (مهنيين، أكاديميين، محلات، مؤسسات) وقبول أو رفض الحسابات بضغطة زر.
+        مراجعة وفحص كامل البيانات والوثائق المرسلة من كل مستخدم مع الفرز والتصنيف الدقيق وقبول أو رفض الحسابات بضغطة زر.
       </p>
     </div>
     <div class="hub-header-actions">
@@ -730,7 +730,7 @@
       </div>
       <div>
         <div class="hub-kpi-num" style="color:#d97706;">{{ counts.professional }}</div>
-        <div class="hub-kpi-lbl">مهنيون وحرفيون</div>
+        <div class="hub-kpi-lbl">مهنيون </div>
       </div>
     </div>
 
@@ -740,7 +740,7 @@
       </div>
       <div>
         <div class="hub-kpi-num" style="color:#4f46e5;">{{ counts.academic }}</div>
-        <div class="hub-kpi-lbl">كوادر أكاديمية</div>
+        <div class="hub-kpi-lbl"> أكاديميين</div>
       </div>
     </div>
 
@@ -885,9 +885,9 @@
             </div>
 
             <!-- Header Quick Action -->
-            <button type="button" class="btn-action-details" onclick="openUserDetailsModal({{ u.id }})">
+            <button type="button" class="btn-action-details" onclick="openUserDetailsModal('{{ u.id }}')">
               <i class="fa-solid fa-address-card"></i>
-              <span>عرض الملف الكامل</span>
+              <span>عرض الملف </span>
             </button>
           </div>
 
@@ -959,14 +959,14 @@
           <div class="card-submitted-box">
             <div class="submitted-box-title">
               <i class="fa-solid fa-clipboard-list" style="color:var(--color-primary);"></i>
-              <span>البيانات التفصيلية المرسلة من المستخدم:</span>
+              <span>البيانات التفصيلية  من المستخدم:</span>
             </div>
 
             <div class="submitted-fields-grid">
               <!-- للمهنيين -->
               {% if u.role == 'worker' and wp.worker_type != 'academic' %}
                 <div class="submitted-row">
-                  <span class="submitted-lbl">المهنة الأساسية:</span>
+                  <span class="submitted-lbl">المهنة :</span>
                   <span class="submitted-val"><strong>{{ wp.profession.name|default:"—" }}</strong></span>
                 </div>
                 {% if wp.profession_2 or wp.profession_3 %}
@@ -983,7 +983,7 @@
                 </div>
                 {% if wp.skills.all %}
                   <div class="submitted-row" style="grid-column: 1 / -1;">
-                    <span class="submitted-lbl">المهارات المسجلة:</span>
+                    <span class="submitted-lbl">المهارات :</span>
                     <span class="submitted-val">
                       {% for sk in wp.skills.all %}
                         <span style="display:inline-block; background:#e2e8f0; padding:0.15rem 0.5rem; border-radius:6px; font-size:0.8rem; margin:0.15rem;">{{ sk.name }}</span>
@@ -1002,16 +1002,16 @@
               <!-- للأكاديميين -->
               {% if u.role == 'worker' and wp.worker_type == 'academic' %}
                 <div class="submitted-row">
-                  <span class="submitted-lbl">المؤهل / المرحلة:</span>
+                  <span class="submitted-lbl">المؤهل :</span>
                   <span class="submitted-val"><strong>{{ wp.get_degree_display|default:"بكالوريوس" }}</strong></span>
                 </div>
                 <div class="submitted-row">
-                  <span class="submitted-lbl">التخصص الأساسي:</span>
+                  <span class="submitted-lbl">التخصص :</span>
                   <span class="submitted-val"><strong>{{ wp.spec_main.name|default:"—" }}</strong></span>
                 </div>
                 {% if wp.spec_second %}
                   <div class="submitted-row">
-                    <span class="submitted-lbl">تخصص إضافي:</span>
+                    <span class="submitted-lbl">تخصص 2:</span>
                     <span class="submitted-val">{{ wp.spec_second.name }}</span>
                   </div>
                 {% endif %}
@@ -1039,7 +1039,7 @@
                 </div>
                 {% if wp.skills.all %}
                   <div class="submitted-row" style="grid-column: 1 / -1;">
-                    <span class="submitted-lbl">المهارات والقدرات:</span>
+                    <span class="submitted-lbl">المهارات :</span>
                     <span class="submitted-val">
                       {% for sk in wp.skills.all %}
                         <span style="display:inline-block; background:#e0e7ff; color:#3730a3; padding:0.15rem 0.5rem; border-radius:6px; font-size:0.8rem; margin:0.15rem;">{{ sk.name }}</span>
@@ -1210,12 +1210,12 @@
           <div class="card-actions-bar">
             <!-- Left Side Actions: Accept / Reject -->
             <div class="card-actions-right">
-              <button type="button" class="btn-action-approve" onclick="handleDecisionAjax({{ u.id }}, 'approve')">
+              <button type="button" class="btn-action-approve" onclick="handleDecisionAjax('{{ u.id }}', 'approve')">
                 <i class="fa-solid fa-check"></i>
                 <span>اعتماد وتوثيق</span>
               </button>
 
-              <button type="button" class="btn-action-reject" onclick="openRejectModal({{ u.id }}, '{{ u.display_name|escapejs }}')">
+              <button type="button" class="btn-action-reject" onclick="openRejectModal('{{ u.id }}', '{{ u.display_name|escapejs }}')">
                 <i class="fa-solid fa-xmark"></i>
                 <span>إرجاع للتعديل / رفض</span>
               </button>
@@ -1223,7 +1223,7 @@
 
             <!-- Right Side Actions: Links & Modals -->
             <div class="card-actions-left">
-              <button type="button" class="btn-action-details" onclick="openUserDetailsModal({{ u.id }})">
+              <button type="button" class="btn-action-details" onclick="openUserDetailsModal('{{ u.id }}')">
                 <i class="fa-solid fa-eye"></i>
                 <span>كامل التفاصيل</span>
               </button>
@@ -1246,7 +1246,7 @@
       <h3>لا يوجد متقدمون في هذا الفرز حالياً</h3>
       <p>
         {% if status == 'pending' %}
-          رائع! تم تدقيق واعتماد جميع المتقدمين المتاحين في هذه الفئة.
+          رائع! تم تدقيق واعتماد جميع المتقدمين  في هذه الفئة.
         {% else %}
           لم يتم العثور على أي حسابات تطابق خيارات الفلترة المحددة.
         {% endif %}
@@ -1268,7 +1268,7 @@
     <div class="hub-modal-header">
       <h2>
         <i class="fa-solid fa-id-card-clip" style="color:var(--color-primary);"></i>
-        <span id="modalUserName">الملف الكامل للمتقدم</span>
+        <span id="modalUserName">الملف كامل </span>
       </h2>
       <button type="button" class="hub-modal-close" onclick="closeUserDetailsModal()">&times;</button>
     </div>
