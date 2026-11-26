@@ -120,7 +120,7 @@
           للاتصال والمراسلة يرجى تفعيل اشتراكك في باقات أصحاب العمل.
         </p>
         <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-unlock-sub">
-          ⭐ تفعيل  الاشتراك الآن
+          ⭐ تفعيل الاشتراك 
         </a>
       </div>
     </div>
@@ -497,12 +497,12 @@
   {% with sp=profile_user.shop_profile %}
   <div class="business-profile-card">
     <div class="biz-header">
-      <div class="biz-avatar">
+      <!-- <div class="biz-avatar">
         {% if sp.shop_image %}
         <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="biz-img" />
         {% else %}
         <span class="biz-char">🏪</span>
-        {% endif %}
+        {% endif %} -->
       </div>
       <div class="biz-info">
         <div class="biz-title-row">
