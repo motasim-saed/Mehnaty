@@ -264,14 +264,14 @@
                  target="_blank"
                  rel="noopener"
                  class="btn-plan-subscribe btn-plan-primary">
-                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
+                <span>{% if subscription_info.is_active %}ترقيةالاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </a>
             {% endif %}
           {% else %}
             {% if plan.is_gift or plan.is_free %}
               <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
-                <span>🎁 سجّل حسابك واحصل عليها هدية</span>
+                <span>🎁 سجّل حسابك واحصل على هدية</span>
                 <span>←</span>
               </a>
             {% else %}
@@ -297,11 +297,11 @@
         <article class="pricing-plan-card {% if plan.is_current_active %}is-current-plan{% elif plan.is_gift %}is-gift-plan{% elif plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
           {% if plan.is_current_active %}
             <div class="card-top-ribbon ribbon-current">
-              ✓ باقتك الحالية المشترك بها
+              ✓ باقتك  المشترك بها
             </div>
           {% elif plan.is_gift %}
             <div class="card-top-ribbon ribbon-gift">
-              🎁 هدية مجانية عند إنشاء الحساب
+              🎁 هدية  عند إنشاء الحساب
             </div>
           {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'ناشئ' in plan.badge %}ribbon-eco{% endif %}">
@@ -312,9 +312,9 @@
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
             {% if plan.is_gift %}
-              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية ترحيبية فورية عند إنشاء الحساب (مجانية بدون رسوم)</span>
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية فورية عند إنشاء الحساب</span>
             {% else %}
-              <span class="plan-target-label">مخصصة لأصحاب المحلات، الشركات، والمؤسسات</span>
+              <span class="plan-target-label">مخصصة لأصحاب المحلات،  والمؤسسات</span>
             {% endif %}
           </div>
 
@@ -340,7 +340,7 @@
               <strong>{% if plan.job_posts_limit == 0 %}غير محدود (∞){% else %}{{ plan.job_posts_limit }} إعلانات وظائف{% endif %}</strong>
             </div>
             <div>
-              👥 فتح ملفات الكوادر:
+              👥 فتح ملفات :
               <strong>{% if plan.applicant_unlocks_limit == 0 %}غير محدود (∞){% else %}فتح {{ plan.applicant_unlocks_limit }} ملفاً{% endif %}</strong>
             </div>
             <div>
@@ -348,7 +348,7 @@
               <strong>{% if plan.job_ad_validity_days is None %}حسب الإعداد العام{% elif plan.job_ad_validity_days == 0 %}دائم{% else %}{{ plan.job_ad_validity_days }} يوم{% endif %}</strong>
             </div>
             <div>
-              👤 حد المتقدمين لكل وظيفة:
+              👤 المتقدمين لكل وظيفة:
               <strong>{% if plan.max_job_applicants is None %}حسب الإعداد العام{% elif plan.max_job_applicants == 0 %}غير محدود{% else %}{{ plan.max_job_applicants }} متقدمين{% endif %}</strong>
             </div>
           </div>
@@ -362,7 +362,7 @@
             {% empty %}
               <li>
                 <span class="feature-check-ico">✓</span>
-                <span>نشر إعلانات الوظائف واستقبال التقديمات</span>
+                <span>نشرالوظائف واستقبال التقديمات</span>
               </li>
               <li>
                 <span class="feature-check-ico">✓</span>
@@ -373,14 +373,14 @@
 
           {% if plan.is_current_active %}
             <button type="button" class="btn-plan-subscribe btn-plan-current" disabled>
-              <span>✅ أنت مشترك في هذه الباقة حالياً</span>
+              <span>✅ أنت مشترك في هذه الباقة </span>
             </button>
           {% elif user.is_authenticated %}
             {% if wallets %}
               <button type="button"
                       class="btn-plan-subscribe btn-plan-primary"
                       onclick="openWalletModal('{{ plan.name }}', '{{ plan.price|floatformat:0 }}')">
-                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
+                <span>{% if subscription_info.is_active %}ترقية الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </button>
             {% else %}
@@ -388,14 +388,14 @@
                  target="_blank"
                  rel="noopener"
                  class="btn-plan-subscribe btn-plan-primary">
-                <span>{% if subscription_info.is_active %}ترقية / تجديد الاشتراك{% else %}اشترك الآن{% endif %}</span>
+                <span>{% if subscription_info.is_active %}ترقية الاشتراك{% else %}اشترك الآن{% endif %}</span>
                 <span>←</span>
               </a>
             {% endif %}
           {% else %}
             {% if plan.is_gift or plan.is_free %}
               <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
-                <span>🎁 سجّل حسابك واحصل عليها هدية</span>
+                <span>🎁 سجّل حسابك واحصل على هدية</span>
                 <span>←</span>
               </a>
             {% else %}
@@ -425,7 +425,7 @@
     {# ── الخطوة 1: اختيار المحفظة ── #}
     <div id="walletStep1">
       <div class="wallet-modal-head">
-        <h3><span>💳</span> <span>اختر محفظة الدفع</span></h3>
+        <h3><span>💳</span> <span>اختر محفظة للدفع</span></h3>
         <button type="button" class="wallet-modal-close" onclick="closeWalletModal()">&times;</button>
       </div>
       <div class="wallet-modal-subhead">
@@ -434,7 +434,7 @@
       <div class="wallet-modal-body">
         <div class="wallet-list">
           {% for w in wallets %}
-            <button type="button" class="wallet-option-btn" onclick="showWalletDetails({{ w.id }})">
+            <button type="button" class="wallet-option-btn" data-wallet-id="{{ w.id }}">
               <span class="wallet-option-icon">{{ w.icon }}</span>
               <span class="wallet-option-name">{{ w.name }}</span>
               <span class="wallet-option-arrow">←</span>
@@ -493,12 +493,12 @@
   // بيانات المحافظ من السيرفر
   var WALLETS_DATA = {
     {% for w in wallets %}
-      {{ w.id }}: {
-        name: "{{ w.name }}",
-        icon: "{{ w.icon }}",
-        number: "{{ w.account_number }}",
-        accountName: "{{ w.account_name }}",
-        note: `{{ w.payment_note|linebreaksbr }}`
+      "{{ w.id }}": {
+        name: {{ w.name|json_script_value|default:"''" }},
+        icon: {{ w.icon|json_script_value|default:"''" }},
+        number: {{ w.account_number|json_script_value|default:"''" }},
+        accountName: {{ w.account_name|json_script_value|default:"''" }},
+        note: {{ w.payment_note|linebreaksbr|json_script_value|default:"''" }}
       }{% if not forloop.last %},{% endif %}
     {% endfor %}
   };

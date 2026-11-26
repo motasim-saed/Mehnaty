@@ -15,9 +15,9 @@
       <div>
         <h1>
           <span>📊</span>
-          <span>لوحة الإحصائيات والإدارة السريعة</span>
+          <span>لوحة الإحصائيات  </span>
         </h1>
-        <p>مرحباً بك في مركز إدارة منصة مِهنَتي. يمكنك استعراض مؤشرات الأداء الحية، وإضافة المهن والتخصصات بضغطة زر، أو الانتقال للوحة دجانجو الكاملة.</p>
+        <p>مرحباً بك في مركز إدارة منصة مِهنَتي. يمكنك استعراض مؤشرات الأداء الحية، وإضافة المهن والتخصصات بضغطة زر، .</p>
       </div>
     </div>
 
@@ -25,7 +25,7 @@
       <!-- زر الانتقال للوحة دجانجو -->
       <a href="{% url 'admin:index' %}" class="btn-adm btn-adm-primary" title="الانتقال إلى لوحة إدارة دجانجو">
         <i class="fa-solid fa-sliders"></i>
-        <span>لوحة تحكم دجانجو (Admin)</span>
+        <span>لوحة تحكم  (Admin)</span>
       </a>
 
       <!-- زر إحصائيات انتشار المنصة -->
@@ -49,25 +49,25 @@
       <!-- زر ربط الوظائف الفرعية بالمهن والمهارات والتخصصات -->
       <a href="{% url 'admin_relations' %}" class="btn-adm" style="background:#0f766e; color:#fff;" title="ربط الوظائف الفرعية بالمهن والمهارات والتخصصات">
         <i class="fa-solid fa-link"></i>
-        <span>🔗 ربط الوظائف والمهن والمهارات</span>
+        <span> ربط الوظائف والمهن والمهارات</span>
       </a>
 
       <!-- زر إضافة مهنة جديدة -->
       <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddProfession')">
         <i class="fa-solid fa-hammer"></i>
-        <span>➕ إضافة مهنة جديدة</span>
+        <span> إضافة مهنة جديدة</span>
       </button>
 
       <!-- زر إضافة تخصص جديد -->
       <button type="button" class="btn-adm btn-adm-specialization" onclick="openModal('modalAddSpecialization')">
         <i class="fa-solid fa-graduation-cap"></i>
-        <span>➕ إضافة تخصص أكاديمي</span>
+        <span> إضافة تخصص أكاديمي</span>
       </button>
 
       <!-- زر إضافة محفظة دفع -->
       <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddWallet')" style="background: linear-gradient(135deg, #059669, #047857);">
         <i class="fa-solid fa-wallet"></i>
-        <span>➕ إضافة محفظة دفع</span>
+        <span> إضافة محفظة دفع</span>
       </button>
     </div>
   </div>
@@ -138,7 +138,7 @@
         <div style="color: #7f1d1d; font-size: 0.85rem;">يرجى مراجعة وتوثيق بطاقات الهوية والسجلات لتمكين أصحابها من استخدام المنصة.</div>
       </div>
     </div>
-    <a href="{% url 'admin:accounts_user_changelist' %}?verification_status__exact=pending" class="btn btn-sm btn-danger" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none;">
+    <a href="{% url 'accounts:pending_applicants' %}" class="btn btn-sm btn-danger" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none;">
       <i class="fa-solid fa-check-double"></i> مراجعة الحسابات المعلقة
     </a>
   </div>
