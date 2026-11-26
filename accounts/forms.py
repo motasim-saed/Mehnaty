@@ -458,7 +458,7 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         help_text="بين 1960 وسنة اليوم — تُترك فارغة إذا كنت مازلت تدرس.",
     )
 
-    # cv_file = forms.FileField(required=False, label="السيرة الذاتية (CV) (اختياري)", help_text="PDF أو Word بحد أقصى 10MB.")
+    cv_file = forms.FileField(required=False, label="السيرة الذاتية (CV) (اختياري)", help_text="PDF أو Word بحد أقصى 10MB.")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
