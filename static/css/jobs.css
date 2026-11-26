@@ -1168,6 +1168,13 @@ textarea.seek-input { height: auto; min-height: 90px; padding: 0.75rem 1rem; }
   font-size: 1.2rem; font-weight: 900; color: var(--slate-900);
   letter-spacing: 0.5px; direction: ltr; unicode-bidi: bidi-override;
 }
+.wallet-detail-name,
+#walletDetailName {
+  direction: rtl !important;
+  unicode-bidi: normal !important;
+  text-align: right !important;
+  letter-spacing: normal !important;
+}
 .wallet-copy-btn {
   display: inline-flex; align-items: center; gap: 0.3rem;
   padding: 0.3rem 0.7rem; border-radius: 8px; border: 1px solid var(--slate-200);

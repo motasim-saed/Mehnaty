@@ -469,7 +469,7 @@
 
           <div class="wallet-detail-row" id="walletDetailNameRow" style="display:none;">
             <span class="wallet-detail-label">👤 اسم صاحب الحساب:</span>
-            <span class="wallet-detail-value" id="walletDetailName"></span>
+            <span class="wallet-detail-value wallet-detail-name" id="walletDetailName" style="direction: rtl !important; unicode-bidi: normal !important; text-align: right !important; letter-spacing: normal !important;"></span>
           </div>
 
           <div class="wallet-detail-note-box" id="walletDetailNoteBox" style="display:none;">
@@ -516,13 +516,29 @@
     document.getElementById('walletStep1').style.display = '';
     document.getElementById('walletStep2').style.display = 'none';
     document.getElementById('walletModal').style.display = 'flex';
+
+    if (window.history && window.history.pushState) {
+      if (!window.history.state || !window.history.state.walletModal) {
+        window.history.pushState({ walletModal: 'step1' }, '');
+      }
+    }
   }
 
   function closeWalletModal() {
-    document.getElementById('walletModal').style.display = 'none';
+    var modal = document.getElementById('walletModal');
+    if (!modal || modal.style.display === 'none') return;
+    modal.style.display = 'none';
+
+    if (window.history && window.history.state) {
+      if (window.history.state.walletModal === 'step2') {
+        window.history.go(-2);
+      } else if (window.history.state.walletModal === 'step1') {
+        window.history.back();
+      }
+    }
   }
 
-  function showWalletDetails(walletId) {
+  function showWalletDetails(walletId, fromHistory) {
     var w = WALLETS_DATA[walletId];
     if (!w) return;
 
@@ -553,12 +569,38 @@
 
     document.getElementById('walletStep1').style.display = 'none';
     document.getElementById('walletStep2').style.display = '';
+
+    if (!fromHistory && window.history && window.history.pushState) {
+      window.history.pushState({ walletModal: 'step2', walletId: walletId }, '');
+    }
   }
 
   function backToWallets() {
-    document.getElementById('walletStep1').style.display = '';
-    document.getElementById('walletStep2').style.display = 'none';
+    if (window.history && window.history.state && window.history.state.walletModal === 'step2') {
+      window.history.back();
+    } else {
+      document.getElementById('walletStep1').style.display = '';
+      document.getElementById('walletStep2').style.display = 'none';
+    }
   }
+
+  // دعم زر الرجوع في المتصفح / الجوال للتنقل داخل النافذة وإغلاقها
+  window.addEventListener('popstate', function(e) {
+    var modal = document.getElementById('walletModal');
+    if (!modal) return;
+    var state = e.state;
+    if (state && state.walletModal === 'step2') {
+      if (state.walletId) {
+        showWalletDetails(state.walletId, true);
+      }
+    } else if (state && state.walletModal === 'step1') {
+      document.getElementById('walletStep1').style.display = '';
+      document.getElementById('walletStep2').style.display = 'none';
+      modal.style.display = 'flex';
+    } else {
+      modal.style.display = 'none';
+    }
+  });
 
   function copyWalletNumber() {
     var num = document.getElementById('walletDetailNumber').textContent;
