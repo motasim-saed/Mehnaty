@@ -158,10 +158,20 @@ SUPABASE_STORAGE_SECRET_KEY = os.getenv("SUPABASE_STORAGE_SECRET_KEY")
 SUPABASE_STORAGE_BUCKET_NAME = os.getenv("SUPABASE_STORAGE_BUCKET_NAME", "mehnaty-media")
 SUPABASE_STORAGE_ENDPOINT = os.getenv(
     "SUPABASE_STORAGE_ENDPOINT",
-    "https://bqkxfpctcgxpzegslvjv.storage.supabase.co/storage/v1/s3",
+    "https://dtulgengvuujagntdeld.storage.supabase.co/storage/v1/s3",
 )
-SUPABASE_STORAGE_REGION = os.getenv("SUPABASE_STORAGE_REGION", "ap-southeast-1")
-SUPABASE_PROJECT_REF = os.getenv("SUPABASE_PROJECT_REF", "bqkxfpctcgxpzegslvjv")
+SUPABASE_STORAGE_REGION = os.getenv("SUPABASE_STORAGE_REGION", "eu-central-1")
+
+_default_project_ref = "dtulgengvuujagntdeld"
+if "storage.supabase.co" in SUPABASE_STORAGE_ENDPOINT:
+    try:
+        import urllib.parse
+        _parsed = urllib.parse.urlparse(SUPABASE_STORAGE_ENDPOINT)
+        _default_project_ref = _parsed.netloc.split(".")[0]
+    except Exception:
+        pass
+
+SUPABASE_PROJECT_REF = os.getenv("SUPABASE_PROJECT_REF", _default_project_ref)
 
 if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
     try:

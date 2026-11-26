@@ -12,10 +12,10 @@
 
   {# ترويسة الصفحة #}
   <header class="seek-header-box">
-    <h1 class="seek-header-title"> طلب وظيفة متاح — حسب {{ track_label }}</h1>
+    <h1 class="seek-header-title"> طلب وظيفة حسب {{ track_label }}</h1>
     <p class="seek-header-sub">
-      المحلات والمؤسسات التي لديها وظائف فرعية تناسب
-      <strong>{{ section_label }}</strong> فقط — اختر الوظيفة والجهة، ولكل مسار ملاحظاته المستقلة.
+      المحلات والمؤسسات التي لديها وظائف  تناسب
+      <strong>{{ section_label }}</strong> فقط — اختر الوظيفة والجهة .
     </p>
     {% if worker_terms %}
       <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">
@@ -35,7 +35,7 @@
       {% endfor %}
     </div>
     <p style="font-size:.78rem;color:var(--slate-500);margin:0 0 1.2rem;">
-      لكل مسار  طلب مستقل بملاحظاته  .
+      لكل مسار طلب مستقل بملاحظاته  .
     </p>
   {% endif %}
 
@@ -46,10 +46,10 @@
     {# شريط عداد الاختيارات المعلق #}
     <div class="seek-selection-bar" id="selectionStickyBar">
       <div class="seek-selection-text">
-        تم تحديد: <strong id="selectedTotalCount">0</strong> طلبات
+        تم تحديد: <strong id="selectedTotalCount">0</strong> 
       </div>
       <small style="color: var(--slate-500); font-size: 0.82rem;">
-        يصبح طلبك متاحاً للجهة المحددة مع اسم الوظيفة المطابقة لملفك.
+        يصل طلبك للجهة مع اسم الوظيفة المطابقة لملفك.
       </small>
     </div>
 
@@ -61,7 +61,7 @@
     {% if shop_cards %}
       <h3 class="seek-section-heading">
         <span> محلات لديها وظائف  {{ section_label }}</span>
-        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ shop_cards|length }} فئة</span>
+        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ shop_cards|length }} </span>
       </h3>
       <div class="seek-cards-grid">
         {% for group in shop_cards %}
@@ -170,13 +170,13 @@
       {% if has_quota %}
         <button type="submit" class="btn-submit-seek" id="submitSeekBtn" disabled>
           <span>📤</span>
-          <span>نشر الطلب حسب {{ track_label }} للجهات المحددة</span>
+          <span>نشرالطلب حسب{{ track_label }}</span>
           <span>←</span>
         </button>
         <p style="text-align:center;font-size:.76rem;color:var(--slate-400);margin:.5rem 0 0;">لم تحدد وظيفة بعد — اختر وظيفة أعلاه</p>
       {% else %}
         <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-submit-seek" style="text-decoration:none;">
-          <span> اشترك  للنشر ←</span>
+          <span>اشترك للنشر←</span>
         </a>
       {% endif %}
     </section>

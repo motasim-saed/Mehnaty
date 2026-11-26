@@ -1641,6 +1641,7 @@ class Skill(models.Model):
     specializations = models.ManyToManyField(Specialization, blank=True, related_name="skills", verbose_name="التخصصات")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاريخ آخر تحديث")
 
     class Meta:
         ordering = ["name"]
@@ -1803,6 +1804,7 @@ class ActivityRole(models.Model):
     )
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاريخ آخر تحديث")
 
     class Meta:
         ordering = ["activity", "institution_type", "name"]
@@ -1998,6 +2000,11 @@ class WorkerProfile(models.Model):
     )
     experience_years = models.PositiveIntegerField(default=0, blank=True, verbose_name="سنوات الخبرة")
     skills = models.ManyToManyField("Skill", blank=True, related_name="workers", verbose_name="المهارات (فرعية)")
+    skills_last_saved_at = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name="تاريخ آخر حفظ للمهارات",
+        help_text="يُستخدم لتحديد ما إذا كانت هناك مهارات جديدة أضيفت للتخصص بعد آخر حفظ.",
+    )
     bio = models.TextField(blank=True, verbose_name="نبذة تعريفية")
     notes = models.TextField(
         blank=True, verbose_name="ملاحظات إضافية",
@@ -2279,3 +2286,20 @@ class HelpText(models.Model):
 
     def __str__(self):
         return self.title
+
+
+from django.db.models.signals import m2m_changed
+from django.dispatch import receiver
+
+
+@receiver(m2m_changed, sender=Skill.specializations.through)
+def _on_skill_specializations_changed(sender, instance, action, **kwargs):
+    """تحديث وقت المهارة عند ربطها أو فك ربطها بتخصص ليتم إشعار الكوادر التابعين لذلك التخصص."""
+    if action in ("post_add", "post_remove", "post_clear"):
+        from django.utils import timezone
+        now = timezone.now()
+        if isinstance(instance, Skill):
+            Skill.objects.filter(pk=instance.pk).update(updated_at=now)
+        elif isinstance(instance, Specialization):
+            instance.skills.update(updated_at=now)
+

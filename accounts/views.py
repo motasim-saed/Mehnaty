@@ -809,11 +809,13 @@ def academic_onboarding_skills(request):
             ).values_list("pk", flat=True)
         )
         profile.skills.set(skill_ids)
+        from django.utils import timezone
+        profile.skills_last_saved_at = timezone.now()
+        profile.save(update_fields=["skills_last_saved_at"])
         messages.success(request, "تم حفظ المهارات بنجاح!")
         action = request.POST.get("action", "save")
         if action == "view_cv":
             return redirect("accounts:profile_detail", username=request.user.username)
-        messages.success(request, "تم حفظ المهارات بنجاح!")
         return redirect("accounts:dashboard")
 
     return render(
@@ -826,6 +828,7 @@ def academic_onboarding_skills(request):
             "spec_groups": spec_groups,
             "general_skills": general_skills,
             "has_multiple_specs": len(spec_groups) > 1,
+            "skills_last_saved_at": profile.skills_last_saved_at,
         },
     )
 
@@ -1077,8 +1080,31 @@ def dashboard(request):
         has_new_skills = False
         if profile and getattr(profile, "worker_type", None) == "academic":
             from accounts.models import Skill
-            selected = set(profile.skills.values_list("pk", flat=True))
-            has_new_skills = Skill.objects.filter(is_active=True).exclude(pk__in=selected).exists()
+            from django.db.models import Q
+            worker_specs = []
+            if getattr(profile, "spec_main_id", None):
+                worker_specs.append(profile.spec_main_id)
+            if getattr(profile, "spec_second_id", None):
+                worker_specs.append(profile.spec_second_id)
+
+            if worker_specs:
+                spec_skills = Skill.objects.filter(
+                    is_active=True,
+                    specializations__id__in=worker_specs,
+                )
+                selected_skills_ids = set(profile.skills.values_list("pk", flat=True))
+                if profile.skills_last_saved_at:
+                    # تظهر البطاقة فقط بمجرد إضافة مهارة جديدة لتخصص بعد آخر حفظ
+                    has_new_skills = spec_skills.filter(
+                        Q(created_at__gt=profile.skills_last_saved_at) |
+                        Q(updated_at__gt=profile.skills_last_saved_at)
+                    ).exclude(pk__in=selected_skills_ids).exists()
+                else:
+                    # مستخدم أكاديمي لم يسبق له حفظ مهاراته مطلقاً
+                    if not selected_skills_ids:
+                        has_new_skills = spec_skills.exists()
+                    else:
+                        has_new_skills = False
         annotated_activities = get_activities_for_worker(request.user)
         matched_activities = [a for a in annotated_activities if a["is_matched"]][:6]
         annotated_jobs = get_jobs_for_worker(request.user)

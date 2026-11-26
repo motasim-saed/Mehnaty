@@ -229,12 +229,12 @@ def seek_job_step1(request):
 
     if selected_track == "academic":
         track_label = "التخصص"
-        notes_label = "💬 رسالة خاصة بطلبك حسب التخصص (اختياري)"
+        notes_label = "💬 رسالة خاصة بطلبك حسب التخصص "
         notes_placeholder = "اكتب ملاحظاتك بخصوص تخصصك وخبرتك الأكاديمية..."
         section_label = "تخصصك"
     else:
         track_label = "المهنة"
-        notes_label = "💬 رسالة خاصة بطلبك حسب المهنة (اختياري)"
+        notes_label = "💬 رسالة خاصة بطلبك حسب المهنة "
         notes_placeholder = "اكتب ملاحظاتك بخصوص مهنتك وخبرتك العملية..."
         section_label = "مهنتك"
 
@@ -389,7 +389,7 @@ def seek_job_submit(request):
         + len(institution_type_role_pairs)
     )
     if total_selections == 0:
-        messages.error(request, "يرجى تحديد فئة ووظيفة مناسبة واحدة على الأقل.")
+        messages.error(request, "يرجى تحديد فئة ووظيفة  واحدة على الأقل.")
         return _seek_redirect(submitted_track)
 
     # تحديد المسار: إما مهنة أو تخصص — حتى لا يختلط أحدهما بالآخر
@@ -451,7 +451,7 @@ def seek_job_submit(request):
             )
             created_count += 1
         except Exception:
-            logger.exception("تعذر إنشاء طلب وظيفة مباشر للمحل %s", shop_id)
+            logger.exception("تعذر إنشاء طلب وظيفة للمحل %s", shop_id)
 
     # المؤسسات التعليمية المحددة: طلب مباشر للمؤسسة بوظيفة فرعية مطابقة فقط
     for inst_id, role_id in institution_role_pairs:
@@ -483,7 +483,7 @@ def seek_job_submit(request):
             )
             created_count += 1
         except Exception:
-            logger.exception("تعذر إنشاء طلب وظيفة مباشر للمؤسسة %s", inst_id)
+            logger.exception("تعذر إنشاء طلب وظيفة للمؤسسة %s", inst_id)
 
     # فئات الأنشطة التجارية: طلب واحد لكل (نشاط + وظيفة فرعية) يصل لكل محلات النشاط
     for act_id, role_id in activity_role_pairs:
@@ -512,7 +512,7 @@ def seek_job_submit(request):
             )
             created_count += 1
         except Exception:
-            logger.exception("تعذر إنشاء طلب وظيفة مباشر لفئة النشاط %s", act_id)
+            logger.exception("تعذر إنشاء طلب وظيفة  لفئة النشاط %s", act_id)
 
     # أنواع المؤسسات التعليمية: طلب واحد لكل (نوع مؤسسة + وظيفة فرعية)
     for it_id, role_id in institution_type_role_pairs:
@@ -541,7 +541,7 @@ def seek_job_submit(request):
             )
             created_count += 1
         except Exception:
-            logger.exception("تعذر إنشاء طلب وظيفة مباشر لنوع المؤسسة %s", it_id)
+            logger.exception("تعذر إنشاء طلب وظيفة لنوع المؤسسة %s", it_id)
 
     for act_id in selected_activity_ids:
         try:
@@ -578,7 +578,7 @@ def seek_job_submit(request):
             )
             created_count += 1
         except Exception:
-            logger.exception("تعذر إنشاء طلب وظيفة مباشر للنشاط %s", act_id)
+            logger.exception("تعذر إنشاء طلب وظيفة للنشاط %s", act_id)
             continue
 
     for it_id in selected_inst_type_ids:
@@ -617,7 +617,7 @@ def seek_job_submit(request):
             )
             created_count += 1
         except Exception:
-            logger.exception("تعذر إنشاء طلب وظيفة مباشر لنوع المؤسسة %s", it_id)
+            logger.exception("تعذر إنشاء طلب وظيفة  لنوع المؤسسة %s", it_id)
             continue
 
     # خصم من رصيد طلبات التوظيف مرة واحدة للعملية كاملة
@@ -762,7 +762,7 @@ def my_seek_requests(request):
         # تحديد الحالة الإجمالية للبطاقة
         if r.status == DirectJobSeekRequest.Status.HIRED:
             g["status"] = "hired"
-            g["status_display"] = "✅ تم القبول والتوظيف"
+            g["status_display"] = " تم القبول "
         elif r.status == DirectJobSeekRequest.Status.CONTACTED and g["status"] != "hired":
             g["status"] = "contacted"
             g["status_display"] = "📞 تم التواصل"
@@ -883,7 +883,7 @@ def seek_decision(request, pk, decision):
         messages.success(request, f"تم توظيف {req.user.display_name} بنجاح!")
     elif decision == "close":
         req.status = DirectJobSeekRequest.Status.CLOSED
-        messages.info(request, "تم إغلاق الطلب (رفض).")
+        messages.info(request, "تم إغلاق الطلب .")
     else:
         messages.error(request, "قرار غير معروف.")
         return redirect("jobs:seek_inbox")

@@ -98,6 +98,9 @@
         <div class="skill-chip-body">
           <span class="skill-icon">{{ s.icon|default:"⚡" }}</span>
           <span class="skill-name">{{ s.name }}</span>
+          {% if skills_last_saved_at and s.created_at > skills_last_saved_at or skills_last_saved_at and s.updated_at > skills_last_saved_at %}
+            <span style="background:#fef08a;color:#854d0e;font-size:.7rem;padding:2px 6px;border-radius:6px;font-weight:700;margin-inline-start:auto;">✨ جديدة</span>
+          {% endif %}
           {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
           {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
           <span class="skill-check-badge">
@@ -126,6 +129,9 @@
         <div class="skill-chip-body">
           <span class="skill-icon">{{ s.icon|default:"⚡" }}</span>
           <span class="skill-name">{{ s.name }}</span>
+          {% if skills_last_saved_at and s.created_at > skills_last_saved_at or skills_last_saved_at and s.updated_at > skills_last_saved_at %}
+            <span style="background:#fef08a;color:#854d0e;font-size:.7rem;padding:2px 6px;border-radius:6px;font-weight:700;margin-inline-start:auto;">✨ جديدة</span>
+          {% endif %}
           {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
           {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
           <span class="skill-check-badge">
