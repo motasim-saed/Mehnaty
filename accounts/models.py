@@ -1633,11 +1633,29 @@ class Specialization(models.Model):
 
 class Skill(models.Model):
     """المهارات الفرعية — تدخلها الإدارة وتستخدم لربط العامل بالوظائف (مثل LinkedIn)."""
+
+    class DisplayMode(models.TextChoices):
+        NORMAL     = "normal",    "عادي (chip قابل للتحديد)"
+        QUESTION   = "question",  "سؤال مع اختيارات (كل اختيار = مهنة فرعية)"
+        STANDALONE = "standalone","مهارة منفردة في شاشتها الخاصة"
+
     code = models.CharField(max_length=30, unique=True, blank=True, verbose_name="الرمز")
     name = models.CharField(max_length=100, unique=True, verbose_name="اسم المهارة")
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
     question = models.CharField(max_length=255, blank=True, default="", verbose_name="سؤال (اختياري)")
-    options = models.TextField(blank=True, default="", verbose_name="خيارات (كل خيار في سطر)")
+    options = models.TextField(blank=True, default="", verbose_name="خيارات نصية (كل خيار في سطر — للعرض فقط بدون ربط)")
+    display_mode = models.CharField(
+        max_length=20,
+        choices=DisplayMode.choices,
+        default=DisplayMode.NORMAL,
+        verbose_name="نمط العرض",
+        help_text="عادي: chip • سؤال مع اختيارات: كل خيار يمثل مهنة فرعية • منفردة: تظهر في شاشة خاصة بها",
+    )
+    page_index = models.PositiveSmallIntegerField(
+        default=1,
+        verbose_name="رقم صفحة عرض المهارات",
+        help_text="رقم الصفحة التي تُعرض فيها المهارة (1، 2، 3...). يُستخدم لتقسيم المهارات بين صفحات متعددة داخل نفس الشاشة.",
+    )
     specializations = models.ManyToManyField(Specialization, blank=True, related_name="skills", verbose_name="التخصصات")
     professions = models.ManyToManyField("Profession", blank=True, related_name="skills", verbose_name="المهن المرتبطة")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
@@ -1645,7 +1663,7 @@ class Skill(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاريخ آخر تحديث")
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["page_index", "name"]
         verbose_name = "مهارة"
         verbose_name_plural = "المهارات"
 
@@ -1657,6 +1675,28 @@ class Skill(models.Model):
             import uuid
             self.code = f"skill_{uuid.uuid4().hex[:12]}"
         super().save(*args, **kwargs)
+
+
+class SkillOption(models.Model):
+    """خيارات المهارة من نوع 'سؤال' — كل خيار يُعدّ مهنة فرعية مستقلة بذاتها."""
+
+    skill = models.ForeignKey(
+        Skill,
+        on_delete=models.CASCADE,
+        related_name="skill_options",
+        verbose_name="المهارة",
+    )
+    label = models.CharField(max_length=150, verbose_name="نص الاختيار (اسم المهنة الفرعية)")
+    icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
+    order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتيب")
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "خيار مهارة (مهنة فرعية)"
+        verbose_name_plural = "خيارات المهارات (مهن فرعية)"
+
+    def __str__(self):
+        return f"{self.icon} {self.label}".strip() if self.icon else self.label
 
 
 class ShopActivityCategory(models.Model):

@@ -34,6 +34,7 @@ from .models import (
     ShopSubscription,
     ShopUser,
     Skill,
+    SkillOption,
     Specialization,
     SubscriptionPlan,
     User,
@@ -1000,14 +1001,51 @@ class SpecializationAdmin(admin.ModelAdmin):
     list_editable = ("is_active",)
 
 
+class SkillOptionInline(admin.TabularInline):
+    """خيارات المهارة — كل خيار يُعدّ مهنة فرعية مستقلة."""
+    model = SkillOption
+    extra = 1
+    fields = ("order", "icon", "label")
+    verbose_name = "خيار / مهنة فرعية"
+    verbose_name_plural = "الاختيارات (كل خيار = مهنة فرعية)"
+
+
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "icon", "question", "is_active")
-    list_filter = ("is_active", "specializations", "professions")
+    list_display  = ("name", "code", "icon", "question_short", "is_active")
+    list_filter   = ("is_active", "specializations", "professions")
     search_fields = ("name", "code", "question")
     list_editable = ("is_active",)
     filter_horizontal = ("specializations", "professions")
-    fields = ("name", "code", "icon", "question", "options", "specializations", "professions", "is_active")
+    inlines = [SkillOptionInline]
+    fieldsets = (
+        ("المعلومات الأساسية", {
+            "fields": ("name", "code", "icon", "is_active"),
+        }),
+        ("نمط العرض والصفحة", {
+            "fields": ("display_mode", "page_index"),
+            "description": (
+                "• <b>عادي</b>: chip يمكن تحديده مباشرة.<br>"
+                "• <b>سؤال مع اختيارات</b>: يظهر سؤال للمستخدم والاختيارات بالأسفل — أضف الاختيارات في قسم 'الاختيارات' أدناه.<br>"
+                "• <b>منفردة</b>: تُعرض في شاشة (صفحة) خاصة بها وحدها.<br>"
+                "• <b>رقم الصفحة</b>: يحدد في أي صفحة تظهر المهارة (1 = الصفحة الأولى، 2 = الثانية...)."
+            ),
+        }),
+        ("السؤال والخيارات النصية (للعرض فقط)", {
+            "fields": ("question", "options"),
+            "classes": ("collapse",),
+            "description": "خيارات نصية بسيطة للعرض بدون ربط. للاختيارات التفاعلية استخدم قسم الاختيارات أدناه.",
+        }),
+        ("الارتباطات", {
+            "fields": ("specializations", "professions"),
+        }),
+    )
+
+    @admin.display(description="السؤال")
+    def question_short(self, obj):
+        if obj.question:
+            return obj.question[:60] + ("…" if len(obj.question) > 60 else "")
+        return "—"
 
 
 class ActivityRoleInline(admin.TabularInline):

@@ -763,41 +763,50 @@ def academic_onboarding(request):
 
 @login_required
 def academic_onboarding_skills(request):
-    """صفحة اختيار المهارات — الخطوة الثانية."""
+    """صفحة اختيار المهارات — الخطوة الثانية.
+
+    تدعم ثلاثة أنماط للمهارات:
+      - normal     : chip قابل للتحديد المباشر
+      - question   : سؤال مع اختيارات مرتبطة بمهن فرعية (SkillOption)
+      - standalone : مهارة منفردة بشاشتها الخاصة
+    وتدعم تقسيم المهارات على صفحات متعددة داخل نفس الشاشة (page_index).
+    """
+    from .models import SkillOption
+
     profile = getattr(request.user, "worker_profile", None)
     if not profile:
         messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والمهنيين فقط.")
         return redirect("accounts:dashboard")
 
-    # جمع تخصصات العامل (للأكاديمي أو من لديه تخصص)
+    # ---- 1. جمع تخصصات ومهن العامل ----
     worker_specs = []
     if getattr(profile, "spec_main_id", None) and profile.spec_main:
         worker_specs.append(profile.spec_main)
     if getattr(profile, "spec_second_id", None) and profile.spec_second:
         worker_specs.append(profile.spec_second)
 
-    # جمع مهن العامل (للمهني أو من لديه مهنة)
     worker_profs = []
     for p in (getattr(profile, "profession", None),
-             getattr(profile, "profession_2", None),
-             getattr(profile, "profession_3", None)):
+              getattr(profile, "profession_2", None),
+              getattr(profile, "profession_3", None)):
         if p:
             worker_profs.append(p)
 
-    # بناء قائمة مجمّعة: كل تخصص أو مهنة مع مهاراتها
-    spec_groups = []  # [{"spec": obj, "name": str, "icon": str, "skills": list}, ...]
+    # ---- 2. جمع كل المهارات المرتبطة بالعامل ----
     all_skill_ids = set()
+    raw_groups = []  # [{spec, name, icon, skills:[Skill]}, ...]
 
     for spec in worker_specs:
         spec_skills = list(
             Skill.objects
             .filter(is_active=True, specializations=spec)
-            .prefetch_related("specializations", "professions")
+            .prefetch_related("specializations", "professions", "skill_options")
+            .order_by("page_index", "name")
         )
-        spec_groups.append({
+        raw_groups.append({
             "spec": spec,
             "name": spec.name,
-            "icon": spec.icon or "🎓",
+            "icon": getattr(spec, "icon", None) or "🎓",
             "skills": spec_skills,
         })
         all_skill_ids.update(s.pk for s in spec_skills)
@@ -806,21 +815,23 @@ def academic_onboarding_skills(request):
         prof_skills = list(
             Skill.objects
             .filter(is_active=True, professions=prof)
-            .prefetch_related("specializations", "professions")
+            .prefetch_related("specializations", "professions", "skill_options")
+            .order_by("page_index", "name")
         )
-        spec_groups.append({
+        raw_groups.append({
             "spec": prof,
             "name": prof.name,
-            "icon": prof.icon or "🛠️",
+            "icon": getattr(prof, "icon", None) or "🛠️",
             "skills": prof_skills,
         })
         all_skill_ids.update(s.pk for s in prof_skills)
 
-    # المهارات العامة (لا ترتبط بأي تخصص أو مهنة)
+    # المهارات العامة
     general_skills = list(
         Skill.objects
         .filter(is_active=True, specializations__isnull=True, professions__isnull=True)
-        .prefetch_related("specializations", "professions")
+        .prefetch_related("skill_options")
+        .order_by("page_index", "name")
     )
     all_skill_ids.update(s.pk for s in general_skills)
 
@@ -829,23 +840,128 @@ def academic_onboarding_skills(request):
     else:
         skills = Skill.objects.none()
 
-    selected_skills = list(profile.skills.values_list("pk", flat=True))
+    selected_skills = set(profile.skills.values_list("pk", flat=True))
 
+    # ---- 3. المعالجة عند الحفظ ----
     if request.method == "POST":
         skill_ids = list(
             Skill.objects.filter(
                 pk__in=request.POST.getlist("skills"), is_active=True
             ).values_list("pk", flat=True)
         )
+
+        # خيارات الأسئلة — نجمع مهارة الأم من كل option محدد
+        option_ids = []
+        for key, vals in request.POST.lists():
+            if key.startswith("skill_option_"):
+                option_ids.extend(vals)
+
+        if option_ids:
+            parent_skill_ids = list(
+                SkillOption.objects.filter(
+                    pk__in=option_ids
+                ).values_list("skill_id", flat=True).distinct()
+            )
+            for sid in parent_skill_ids:
+                if sid not in skill_ids:
+                    skill_ids.append(sid)
+
         profile.skills.set(skill_ids)
         from django.utils import timezone
         profile.skills_last_saved_at = timezone.now()
         profile.save(update_fields=["skills_last_saved_at"])
-        messages.success(request, "تم حفظ المهارات بنجاح!")
+        messages.success(request, "✅ تم حفظ المهارات بنجاح!")
         action = request.POST.get("action", "save")
         if action == "view_cv":
             return redirect("accounts:profile_detail", username=request.user.username)
         return redirect("accounts:dashboard")
+
+    # ---- 4. بناء هيكل الصفحات للـ Template ----
+    all_paged_skills = []
+    seen_pks = set()
+
+    for grp in raw_groups:
+        for s in grp["skills"]:
+            if s.pk not in seen_pks:
+                seen_pks.add(s.pk)
+                all_paged_skills.append((s, grp["spec"], s.page_index or 1))
+
+    for s in general_skills:
+        if s.pk not in seen_pks:
+            seen_pks.add(s.pk)
+            all_paged_skills.append((s, None, s.page_index or 1))
+
+    page_nums = sorted(set(item[2] for item in all_paged_skills)) if all_paged_skills else [1]
+
+    pages_data = {}
+    spec_groups_flat = []
+
+    for page_num in page_nums:
+        page_skills = [(s, spec, pg) for s, spec, pg in all_paged_skills if pg == page_num]
+        spec_map = {}
+        spec_order = []
+        for s, spec, _ in page_skills:
+            key = (spec.pk if spec else 0, spec.name if spec else "عام")
+            if key not in spec_map:
+                spec_map[key] = {
+                    "spec": spec,
+                    "name": spec.name if spec else "عام",
+                    "icon": (getattr(spec, "icon", None) or "🎓") if spec else "✨",
+                    "normal": [], "questions": [], "standalones": [], "page": page_num,
+                }
+                spec_order.append(key)
+            mode = s.display_mode
+            if mode == "standalone":
+                spec_map[key]["standalones"].append(s)
+            elif mode == "question":
+                spec_map[key]["questions"].append(s)
+            else:
+                spec_map[key]["normal"].append(s)
+
+        groups_for_page = []
+        for key in spec_order:
+            g = spec_map[key]
+            if g["normal"]:
+                groups_for_page.append({
+                    "spec": g["spec"], "name": g["name"], "icon": g["icon"],
+                    "skills": g["normal"],
+                    "is_standalone": False, "is_question": False, "page": page_num,
+                })
+                spec_groups_flat.append({"spec": g["spec"], "skills": g["normal"], "page": page_num})
+            for s in g["standalones"]:
+                groups_for_page.append({
+                    "spec": g["spec"], "is_standalone": True, "is_question": False,
+                    "standalone_skill": s, "page": page_num,
+                })
+            for s in g["questions"]:
+                opts = list(s.skill_options.all().order_by("order", "id"))
+                s.options_list = [line.strip() for line in s.options.splitlines() if line.strip()] if s.options else []
+                groups_for_page.append({
+                    "spec": g["spec"], "is_standalone": False, "is_question": True,
+                    "question_skill": s, "options": opts, "page": page_num,
+                })
+
+        pages_data[page_num] = groups_for_page
+
+    # الـ selected_options (خيارات السؤال المحددة مسبقاً)
+    selected_options = set()
+    if selected_skills:
+        question_skill_ids = list(
+            Skill.objects.filter(pk__in=selected_skills, display_mode="question")
+            .values_list("pk", flat=True)
+        )
+        if question_skill_ids:
+            selected_options = set(
+                SkillOption.objects.filter(skill_id__in=question_skill_ids)
+                .values_list("pk", flat=True)
+            )
+
+    has_multiple_specs = len({
+        g["spec"].pk if g["spec"] else 0
+        for page_groups in pages_data.values()
+        for g in page_groups
+        if not g["is_standalone"] and not g["is_question"]
+    }) > 1
 
     return render(
         request,
@@ -854,10 +970,14 @@ def academic_onboarding_skills(request):
             "profile": profile,
             "skills": skills,
             "selected_skills": selected_skills,
-            "spec_groups": spec_groups,
+            "selected_options": selected_options,
+            "spec_groups": spec_groups_flat,
             "general_skills": general_skills,
-            "has_multiple_specs": len(spec_groups) > 1,
+            "has_multiple_specs": has_multiple_specs,
             "skills_last_saved_at": profile.skills_last_saved_at,
+            "pages_data": pages_data,
+            "total_pages": len(page_nums),
+            "page_range": page_nums,
         },
     )
 

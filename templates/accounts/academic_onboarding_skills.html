@@ -1,70 +1,61 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}اختيار المهارات  - مِهنَتي
-<script>
-(function(){
-  const params=new URLSearchParams(location.search);
-  if(params.get('wizard')!=='1') return;
-  const grid=document.getElementById('skillsGrid');
-  if(!grid) return;
-  const items=Array.from(grid.children);
-  let i=0;
-  function show(){ items.forEach((el,idx)=>{ el.style.display=idx===i?'':'none'; }); }
-  show();
-  const bar=document.querySelector('.bottom-action-bar .action-buttons-wrap');
-  if(bar){
-    const prev=document.createElement('button'); prev.type='button'; prev.textContent='السابق'; prev.className='btn-action-back';
-    const next=document.createElement('button'); next.type='button'; next.textContent='التالي'; next.className='btn-action-back';
-    prev.onclick=()=>{ if(i>0){i--;show();} };
-    next.onclick=()=>{ if(i<items.length-1){i++;show();} };
-    bar.prepend(prev); bar.appendChild(next);
-  }
-})();
-</script>
-
-{% endblock %}
+{% block title %}اختيار المهارات - مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="onboard-container">
 
-  {# رأس الصفحة المدمج والأنيق المخصص للجوال أولاً #}
+  {# رأس الصفحة #}
   <header class="onboard-header onboard-header-skills">
     <div class="step-badge step-badge-purple">
       <span class="step-num step-num-purple">2</span>
-      <span>الخطوة2 من  2 &bull; المهارات </span>
+      <span>الخطوة 2 من 2 &bull; المهارات</span>
     </div>
-    <h1 class="onboard-title">ما هي المهارات التي تتقنها؟</h1>
-    <p class="onboard-sub">حدد المهارات التي تتقنها  لتظهر في سيرتك الذاتية.</p>
-    
+    <h1 class="onboard-title" id="pageTitle">ما هي المهارات التي تتقنها؟</h1>
+    <p class="onboard-sub" id="pageSubtitle">حدد المهارات التي تتقنها لتظهر في سيرتك الذاتية.</p>
+
     <div class="counter-card" id="counterCard">
       <div class="counter-text">
         <span>المهارات المختارة:</span>
         <span class="counter-numbers"><strong id="skillCount">0</strong> مهارة</span>
       </div>
-      <div class="selected-skills-preview" id="skillsPreviewText">
-انقر على المهارات لانتقائها   
-      </div>
+      <div class="selected-skills-preview" id="skillsPreviewText">انقر على المهارات لانتقائها</div>
     </div>
   </header>
 
   {% if profile.spec_main or profile.profession %}
   <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;">
-    {% if profile.spec_main %}<span style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;"> التخصص: {{ profile.spec_main.name }}</span>{% endif %}
-    {% if profile.profession %}<span style="background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;"> المهنة: {{ profile.profession.name }}{% if profile.profession_2 %}، {{ profile.profession_2.name }}{% endif %}{% if profile.profession_3 %}، {{ profile.profession_3.name }}{% endif %}</span>{% endif %}
+    {% if profile.spec_main %}<span style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">التخصص: {{ profile.spec_main.name }}</span>{% endif %}
+    {% if profile.profession %}<span style="background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;padding:.35rem .75rem;border-radius:8px;font-size:.82rem;font-weight:700;">المهنة: {{ profile.profession.name }}{% if profile.profession_2 %}، {{ profile.profession_2.name }}{% endif %}{% if profile.profession_3 %}، {{ profile.profession_3.name }}{% endif %}</span>{% endif %}
   </div>
   {% endif %}
 
   <form method="post" id="skillsForm" class="onboard-form">
     {% csrf_token %}
 
-    {# تبويبات التخصصات — تظهر فقط إذا كان هناك أكثر من تخصص #}
+    {# ========== مؤشر الصفحات ========== #}
+    {% if total_pages > 1 %}
+    <div class="page-dots" id="pageDots">
+      {% for p in page_range %}
+      <button type="button"
+              class="page-dot {% if forloop.first %}dot-active{% endif %}"
+              data-page="{{ p }}"
+              aria-label="صفحة {{ p }}">
+        {{ p }}
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# تبويبات التخصصات — تظهر فقط إذا كان هناك أكثر من تخصص داخل الصفحة الحالية #}
     {% if has_multiple_specs %}
-    <div class="spec-tabs-wrap">
+    <div class="spec-tabs-wrap" id="specTabs">
       {% for g in spec_groups %}
       <button type="button"
               class="spec-tab-btn {% if forloop.first %}spec-tab-active{% endif %}"
-              data-tab="spec-{{ forloop.counter }}">
+              data-tab="spec-{{ forloop.counter }}"
+              data-page="{{ g.page }}">
         <span class="spec-tab-icon">{{ g.spec.icon|default:"🎓" }}</span>
         <span class="spec-tab-name">{{ g.spec.name }}</span>
         <span class="spec-tab-badge">{{ g.skills|length }}</span>
@@ -73,7 +64,7 @@
     </div>
     {% endif %}
 
-    {# شريط البحث وأزرار التحكم السريع (تحديد الكل / إلغاء التحديد) #}
+    {# شريط البحث #}
     <div class="skills-control-bar">
       <div class="search-box-wrap">
         <i class="fa-solid fa-bolt search-ico search-ico-purple"></i>
@@ -82,67 +73,126 @@
       </div>
     </div>
 
-    {# لوحات التخصصات المنفصلة #}
-    {% for g in spec_groups %}
-    <div class="spec-panel skills-grid" id="spec-{{ forloop.counter }}"
+    {# ========== صفحات المهارات ========== #}
+    {% for page_num, groups in pages_data.items %}
+    <div class="skills-page" id="page-{{ page_num }}"
          {% if not forloop.first %}style="display:none;"{% endif %}>
-      {% for s in g.skills %}
-      <label class="skill-chip {% if s.pk in selected_skills %}is-checked{% endif %}"
-             data-name="{{ s.name }}"
-             data-spec="{{ g.spec.name }}">
-        <input type="checkbox"
-               name="skills"
-               value="{{ s.pk }}"
-               class="skill-input"
-               {% if s.pk in selected_skills %}checked{% endif %} />
-        <div class="skill-chip-body">
-          <span class="skill-icon">{{ s.icon }}</span>
-          <span class="skill-name">{{ s.name }}</span>
-          {% if skills_last_saved_at and s.created_at > skills_last_saved_at or skills_last_saved_at and s.updated_at > skills_last_saved_at %}
-            <span style="background:#fef08a;color:#854d0e;font-size:.7rem;padding:2px 6px;border-radius:6px;font-weight:700;margin-inline-start:auto;"> جديدة</span>
-          {% endif %}
-          {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
-          {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
-          <span class="skill-check-badge">
-            <i class="fa-solid fa-check"></i>
-          </span>
+
+      {% for g in groups %}
+      {# ------ مهارة منفردة standalone ------ #}
+      {% if g.is_standalone %}
+        {% with s=g.standalone_skill %}
+        <div class="spec-panel" id="spec-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">
+          <div class="standalone-skill-card">
+            <div class="standalone-icon">{{ s.icon|default:"⭐" }}</div>
+            <div class="standalone-info">
+              <div class="standalone-name">{{ s.name }}</div>
+              {% if s.question %}<div class="standalone-question">{{ s.question }}</div>{% endif %}
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" name="skills" value="{{ s.pk }}" class="skill-input"
+                     {% if s.pk in selected_skills %}checked{% endif %} />
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            </label>
+          </div>
         </div>
-      </label>
-      {% empty %}
-      <div class="empty-state" style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">
-        <p>لا توجد مهارات مرتبطة  {{ g.spec.name }} حالياً.</p>
+        {% endwith %}
+
+      {# ------ سؤال مع اختيارات question ------ #}
+      {% elif g.is_question %}
+        {% with s=g.question_skill %}
+        <div class="spec-panel question-panel" id="spec-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">
+          <div class="question-header">
+            <span class="question-icon">{{ s.icon|default:"❓" }}</span>
+            <div>
+              <div class="question-title">{{ s.question|default:s.name }}</div>
+              <div class="question-hint">اختر كل ما ينطبق عليك</div>
+            </div>
+          </div>
+          <div class="question-options-grid">
+            {% for opt in g.options %}
+            <label class="option-chip {% if opt.pk in selected_options %}is-checked{% endif %}"
+                   data-name="{{ opt.label }}"
+                   data-skill="{{ s.pk }}"
+                   data-option="{{ opt.pk }}">
+              <input type="checkbox"
+                     name="skill_option_{{ s.pk }}"
+                     value="{{ opt.pk }}"
+                     class="option-input skill-input"
+                     {% if opt.pk in selected_options %}checked{% endif %} />
+              <div class="option-chip-body">
+                <span class="option-icon">{{ opt.icon|default:"•" }}</span>
+                <span class="option-label">{{ opt.label }}</span>
+                <span class="skill-check-badge"><i class="fa-solid fa-check"></i></span>
+              </div>
+            </label>
+            {% empty %}
+            {# fallback: نص الخيارات العادية #}
+            {% if s.options %}
+            {% for line in s.options_list %}
+            <div class="option-text-item">{{ line }}</div>
+            {% endfor %}
+            {% endif %}
+            {% endfor %}
+          </div>
+          {# hidden checkbox للمهارة الأم — يُحدَّد تلقائياً عند اختيار أي option #}
+          <input type="checkbox" name="skills" value="{{ s.pk }}" class="skill-parent-input"
+                 id="parent-skill-{{ s.pk }}"
+                 {% if s.pk in selected_skills %}checked{% endif %}
+                 style="display:none;" />
+        </div>
+        {% endwith %}
+
+      {# ------ عادي normal — شبكة chips ------ #}
+      {% else %}
+      <div class="spec-panel skills-grid"
+           id="spec-{{ forloop.parentloop.counter }}-{{ forloop.counter }}"
+           data-tab="spec-{{ forloop.counter }}"
+           {% if not forloop.first and has_multiple_specs %}style="display:none;"{% endif %}>
+        {% for s in g.skills %}
+        <label class="skill-chip {% if s.pk in selected_skills %}is-checked{% endif %}"
+               data-name="{{ s.name }}"
+               data-spec="{{ g.spec.name }}">
+          <input type="checkbox"
+                 name="skills"
+                 value="{{ s.pk }}"
+                 class="skill-input"
+                 {% if s.pk in selected_skills %}checked{% endif %} />
+          <div class="skill-chip-body">
+            <span class="skill-icon">{{ s.icon }}</span>
+            <span class="skill-name">{{ s.name }}</span>
+            {% if skills_last_saved_at and s.created_at > skills_last_saved_at or skills_last_saved_at and s.updated_at > skills_last_saved_at %}
+              <span style="background:#fef08a;color:#854d0e;font-size:.7rem;padding:2px 6px;border-radius:6px;font-weight:700;margin-inline-start:auto;">✨ جديدة</span>
+            {% endif %}
+            <span class="skill-check-badge"><i class="fa-solid fa-check"></i></span>
+          </div>
+        </label>
+        {% empty %}
+        <div class="empty-state" style="grid-column:1/-1;text-align:center;padding:2rem;color:#94a3b8;">
+          <p>لا توجد مهارات مرتبطة بـ {{ g.spec.name }} حالياً.</p>
+        </div>
+        {% endfor %}
       </div>
+      {% endif %}
       {% endfor %}
-    </div>
+
+    </div>{# /skills-page #}
     {% empty %}
-    {# حالة عدم وجود تخصصات — المسار القديم (تخصص واحد فقط) #}
     <div class="skills-grid" id="skillsGrid">
       {% for s in skills %}
       <label class="skill-chip {% if s.pk in selected_skills %}is-checked{% endif %}"
              data-name="{{ s.name }}"
              data-spec="{{ s.specializations.first.name|default:'' }}">
-        <input type="checkbox"
-               name="skills"
-               value="{{ s.pk }}"
-               class="skill-input"
+        <input type="checkbox" name="skills" value="{{ s.pk }}" class="skill-input"
                {% if s.pk in selected_skills %}checked{% endif %} />
         <div class="skill-chip-body">
           <span class="skill-icon">{{ s.icon }}</span>
           <span class="skill-name">{{ s.name }}</span>
-          {% if skills_last_saved_at and s.created_at > skills_last_saved_at or skills_last_saved_at and s.updated_at > skills_last_saved_at %}
-            <span style="background:#fef08a;color:#854d0e;font-size:.7rem;padding:2px 6px;border-radius:6px;font-weight:700;margin-inline-start:auto;">✨ جديدة</span>
-          {% endif %}
-          {% if s.question %}<div style="font-size:.8rem;color:#475569;margin-top:.25rem;">{{ s.question }}</div>{% endif %}
-          {% if s.options %}<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">{{ s.options|linebreaksbr }}</div>{% endif %}
-          <span class="skill-check-badge">
-            <i class="fa-solid fa-check"></i>
-          </span>
+          <span class="skill-check-badge"><i class="fa-solid fa-check"></i></span>
         </div>
       </label>
       {% empty %}
-      <div class="empty-state">
-        <p>لا توجد مهارات مسجلة حالياً في النظام.</p>
-      </div>
+      <div class="empty-state"><p>لا توجد مهارات مسجلة حالياً.</p></div>
       {% endfor %}
     </div>
     {% endfor %}
@@ -153,18 +203,24 @@
       <p>لا توجد مهارة مطابقة للاسم الذي كتبته.</p>
     </div>
 
-    {# شريط الإجراءات السفلي المثبت — أزرار منفصلة للحفظ وللسيرة الذاتية #}
+    {# شريط الإجراءات السفلي #}
     <div class="bottom-action-bar">
       <div class="action-buttons-wrap">
-        {# زر الحفظ المستقل #}
         <button type="submit" name="action" value="save" class="btn-action-primary btn-save-skills" id="saveBtn">
           <i class="fa-solid fa-floppy-disk"></i>
           <span>حفظ</span>
         </button>
 
-       
+        {# أزرار التنقل بين الصفحات — تظهر فقط إن وجد أكثر من صفحة #}
+        {% if total_pages > 1 %}
+        <button type="button" class="btn-action-nav" id="prevPageBtn" style="display:none;" aria-label="الصفحة السابقة">
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        <button type="button" class="btn-action-nav btn-nav-next" id="nextPageBtn" aria-label="الصفحة التالية">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        {% endif %}
 
-        {# زر العودة لشاشة المهن #}
         <a href="{% url 'accounts:academic_onboarding' %}" class="btn-action-back" title="العودة لشاشة المهن">
           <i class="fa-solid fa-arrow-right"></i>
         </a>
@@ -219,8 +275,7 @@
 .step-num-purple {
   background: #ffffff;
   color: #4c1d95;
-  width: 20px;
-  height: 20px;
+  width: 20px; height: 20px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -229,21 +284,9 @@
   font-weight: 900;
 }
 
-.onboard-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  margin: 0 0 0.5rem;
-  line-height: 1.35;
-}
+.onboard-title { font-size: 1.35rem; font-weight: 800; margin: 0 0 0.5rem; line-height: 1.35; }
+.onboard-sub   { font-size: 0.9rem; opacity: 0.92; margin: 0 0 1rem; line-height: 1.5; }
 
-.onboard-sub {
-  font-size: 0.9rem;
-  opacity: 0.92;
-  margin: 0 0 1rem;
-  line-height: 1.5;
-}
-
-/* Counter Card */
 .counter-card {
   background: rgba(15, 23, 42, 0.35);
   backdrop-filter: blur(10px);
@@ -251,7 +294,6 @@
   border-radius: 12px;
   padding: 0.75rem 1rem;
 }
-
 .counter-text {
   display: flex;
   justify-content: space-between;
@@ -259,32 +301,50 @@
   font-size: 0.85rem;
   margin-bottom: 0.25rem;
 }
+.counter-numbers strong { font-size: 1.2rem; color: #c4b5fd; }
+.selected-skills-preview { font-size: 0.78rem; color: #e9d5ff; }
 
-.counter-numbers strong {
-  font-size: 1.2rem;
-  color: #c4b5fd;
+/* ========== مؤشر الصفحات (Dots) ========== */
+.page-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+.page-dot {
+  min-width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  padding: 0 0.5rem;
+}
+.page-dot:hover { border-color: var(--ob-purple); color: var(--ob-purple); }
+.page-dot.dot-active {
+  background: var(--ob-purple);
+  border-color: var(--ob-purple);
+  color: #ffffff;
+  box-shadow: 0 3px 8px rgba(109,40,217,0.3);
 }
 
-.selected-skills-preview {
-  font-size: 0.78rem;
-  color: #e9d5ff;
-}
-
-/* Specialization Tabs (Mobile-Friendly Horizontal Scroll) */
+/* Specialization Tabs */
 .spec-tabs-wrap {
   display: flex;
   gap: 0.5rem;
   overflow-x: auto;
   margin-bottom: 1.25rem;
   border-bottom: 2px solid #e2e8f0;
-  padding-bottom: 0;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
-
-.spec-tabs-wrap::-webkit-scrollbar {
-  display: none;
-}
+.spec-tabs-wrap::-webkit-scrollbar { display: none; }
 
 .spec-tab-btn {
   flex-shrink: 0;
@@ -304,28 +364,13 @@
   font-family: inherit;
   white-space: nowrap;
 }
-
-.spec-tab-btn:hover {
-  color: var(--ob-purple);
-  background: rgba(124, 58, 237, 0.04);
-}
-
+.spec-tab-btn:hover { color: var(--ob-purple); background: rgba(124,58,237,0.04); }
 .spec-tab-btn.spec-tab-active {
   color: var(--ob-purple);
   border-bottom-color: var(--ob-purple);
   font-weight: 800;
-  background: rgba(124, 58, 237, 0.06);
+  background: rgba(124,58,237,0.06);
 }
-
-.spec-tab-icon {
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.spec-tab-name {
-  line-height: 1.2;
-}
-
 .spec-tab-badge {
   background: #e2e8f0;
   color: #64748b;
@@ -335,31 +380,12 @@
   border-radius: 999px;
   transition: all 0.2s ease;
 }
+.spec-tab-btn.spec-tab-active .spec-tab-badge { background: var(--ob-purple); color: #fff; }
 
-.spec-tab-btn.spec-tab-active .spec-tab-badge {
-  background: var(--ob-purple);
-  color: #ffffff;
-}
-
-/* Control Bar (Search + Quick Selection) */
-.skills-control-bar {
-  margin-bottom: 1.25rem;
-}
-
-.search-box-wrap {
-  position: relative;
-  margin-bottom: 0.75rem;
-}
-
-.search-ico-purple {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #a855f7;
-  font-size: 0.95rem;
-}
-
+/* Search */
+.skills-control-bar { margin-bottom: 1.25rem; }
+.search-box-wrap { position: relative; margin-bottom: 0.75rem; }
+.search-ico-purple { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: #a855f7; font-size: 0.95rem; }
 .search-input {
   width: 100%;
   padding: 0.8rem 2.6rem 0.8rem 2.4rem;
@@ -371,13 +397,7 @@
   transition: all 0.2s ease;
   box-shadow: 0 2px 4px rgba(0,0,0,0.02);
 }
-
-.search-input:focus {
-  outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
-}
-
+.search-input:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.18); }
 .clear-search-btn {
   position: absolute;
   left: 0.8rem;
@@ -386,8 +406,7 @@
   background: #cbd5e1;
   color: #334155;
   border: none;
-  width: 22px;
-  height: 22px;
+  width: 22px; height: 22px;
   border-radius: 50%;
   cursor: pointer;
   display: flex;
@@ -396,71 +415,10 @@
   font-size: 1rem;
 }
 
-/* Quick Selection Buttons */
-.quick-select-actions {
-  display: flex;
-  gap: 0.6rem;
-}
-
-.btn-quick-select {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.85rem;
-  border-radius: 10px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  font-family: inherit;
-  cursor: pointer;
-  border: 1.5px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.btn-select-all {
-  background: #ede9fe;
-  color: #6d28d9;
-  border-color: #ddd6fe;
-}
-
-.btn-select-all:hover {
-  background: #ddd6fe;
-  color: #5b21b6;
-}
-
-.btn-deselect-all {
-  background: #f1f5f9;
-  color: #64748b;
-  border-color: #e2e8f0;
-}
-
-.btn-deselect-all:hover {
-  background: #e2e8f0;
-  color: #334155;
-}
-
-/* Skills Grid — Chips wrap */
-.skills-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.skill-chip {
-  position: relative;
-  display: inline-block;
-  cursor: pointer;
-  margin: 0;
-  user-select: none;
-}
-
-.skill-input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
+/* Normal Chips */
+.skills-grid { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.skill-chip { position: relative; display: inline-block; cursor: pointer; margin: 0; user-select: none; }
+.skill-input { position: absolute; opacity: 0; pointer-events: none; }
 .skill-chip-body {
   display: inline-flex;
   align-items: center;
@@ -472,36 +430,14 @@
   font-size: 0.88rem;
   font-weight: 700;
   color: #334155;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
   box-shadow: 0 1px 3px rgba(0,0,0,0.03);
 }
-
-.skill-chip:hover .skill-chip-body {
-  border-color: #c4b5fd;
-  transform: translateY(-1px);
-}
-
-.skill-icon {
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.skill-name {
-  line-height: 1.2;
-}
-
-.skill-spec-tag {
-  font-size: 0.68rem;
-  padding: 0.15rem 0.4rem;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #64748b;
-  font-weight: 600;
-}
-
+.skill-chip:hover .skill-chip-body { border-color: #c4b5fd; transform: translateY(-1px); }
+.skill-icon { font-size: 1rem; line-height: 1; }
+.skill-name { line-height: 1.2; }
 .skill-check-badge {
-  width: 18px;
-  height: 18px;
+  width: 18px; height: 18px;
   border-radius: 50%;
   background: #e2e8f0;
   color: transparent;
@@ -511,46 +447,128 @@
   font-size: 0.65rem;
   transition: all 0.2s ease;
 }
-
-/* Checked State */
 .skill-chip.is-checked .skill-chip-body {
   background: #f5f3ff;
   border-color: var(--ob-purple);
   color: #5b21b6;
-  box-shadow: 0 3px 8px rgba(124, 58, 237, 0.15);
+  box-shadow: 0 3px 8px rgba(124,58,237,0.15);
 }
+.skill-chip.is-checked .skill-check-badge { background: var(--ob-purple); color: #ffffff; }
 
-.skill-chip.is-checked .skill-check-badge {
-  background: var(--ob-purple);
-  color: #ffffff;
-}
-
-.skill-chip.is-checked .skill-spec-tag {
-  background: rgba(124, 58, 237, 0.12);
-  color: #6d28d9;
-}
-
-/* No Results Message */
-.no-results-msg {
-  text-align: center;
-  padding: 2.5rem 1rem;
+/* ========== Standalone Skill Card ========== */
+.standalone-skill-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
   background: #ffffff;
-  border-radius: 14px;
-  border: 1px dashed #cbd5e1;
+  border: 2px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 0.75rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+}
+.standalone-skill-card:has(.skill-input:checked) {
+  border-color: var(--ob-purple);
+  background: #faf5ff;
+  box-shadow: 0 4px 12px rgba(124,58,237,0.12);
+}
+.standalone-icon { font-size: 2rem; flex-shrink: 0; }
+.standalone-info { flex: 1; }
+.standalone-name { font-size: 1rem; font-weight: 800; color: #1e293b; }
+.standalone-question { font-size: 0.85rem; color: #64748b; margin-top: 0.2rem; }
+
+/* Toggle Switch */
+.toggle-switch { position: relative; display: inline-block; width: 50px; height: 28px; flex-shrink: 0; cursor: pointer; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: #e2e8f0;
+  border-radius: 999px;
+  transition: 0.3s;
+}
+.toggle-switch input:checked + .toggle-track { background: var(--ob-purple); }
+.toggle-thumb {
+  position: absolute;
+  top: 3px; right: 3px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  transition: 0.3s;
+}
+.toggle-switch input:checked + .toggle-track .toggle-thumb { right: calc(100% - 25px); }
+
+/* ========== Question Panel ========== */
+.question-panel {
+  background: #fafafa;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.1rem 1.25rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+.question-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.question-icon { font-size: 1.75rem; flex-shrink: 0; }
+.question-title { font-size: 1rem; font-weight: 800; color: #1e293b; line-height: 1.4; }
+.question-hint { font-size: 0.8rem; color: #64748b; margin-top: 0.2rem; }
+
+.question-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.option-chip {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+  user-select: none;
+}
+.option-input { position: absolute; opacity: 0; pointer-events: none; }
+.option-chip-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.6rem 0.95rem;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #334155;
+  transition: all 0.2s ease;
+}
+.option-chip:hover .option-chip-body { border-color: #c4b5fd; transform: translateY(-1px); }
+.option-icon { font-size: 1.1rem; }
+.option-label { flex: 1; }
+.option-role-tag {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.4rem;
+  background: #f1f5f9;
   color: #64748b;
-  width: 100%;
+  border-radius: 999px;
+  font-weight: 600;
 }
+.option-chip.is-checked .option-chip-body {
+  background: #f5f3ff;
+  border-color: var(--ob-purple);
+  color: #5b21b6;
+  box-shadow: 0 3px 8px rgba(124,58,237,0.15);
+}
+.option-chip.is-checked .skill-check-badge { background: var(--ob-purple); color: #fff; }
+.option-chip.is-checked .option-role-tag { background: rgba(124,58,237,0.12); color: #6d28d9; }
+.option-text-item { font-size: 0.85rem; color: #475569; padding: 0.4rem 0.6rem; background: #f8fafc; border-radius: 8px; }
 
-.no-results-msg i {
-  font-size: 2rem;
-  color: #94a3b8;
-  margin-bottom: 0.5rem;
-}
-
-.no-results-msg p {
-  margin: 0;
-  font-size: 0.9rem;
-}
+/* No Results */
+.no-results-msg { text-align: center; padding: 2.5rem 1rem; background: #fff; border-radius: 14px; border: 1px dashed #cbd5e1; color: #64748b; width: 100%; }
+.no-results-msg i { font-size: 2rem; color: #94a3b8; margin-bottom: 0.5rem; }
+.no-results-msg p { margin: 0; font-size: 0.9rem; }
 
 /* Bottom Action Bar */
 .bottom-action-bar {
@@ -558,14 +576,13 @@
   bottom: 58px;
   left: 0;
   right: 0;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255,255,255,0.96);
   backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(226, 232, 240, 0.8);
+  border-top: 1px solid rgba(226,232,240,0.8);
   padding: 0.75rem 1rem;
   z-index: 900;
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
 }
-
 .action-buttons-wrap {
   max-width: 720px;
   margin: 0 auto;
@@ -573,8 +590,6 @@
   gap: 0.6rem;
   align-items: center;
 }
-
-/* زر الحفظ الأساسي */
 .btn-action-primary {
   flex: 1.2;
   display: inline-flex;
@@ -590,51 +605,38 @@
   font-weight: 800;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
+  box-shadow: 0 4px 12px rgba(109,40,217,0.3);
   transition: all 0.2s ease;
   white-space: nowrap;
 }
+.btn-action-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(109,40,217,0.4); }
 
-.btn-action-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(109, 40, 217, 0.4);
-}
-
-/* زر استعراض السيرة الذاتية المنفصل */
-.btn-action-secondary {
-  flex: 1.2;
+.btn-action-nav {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  background: #ffffff;
-  color: #1e293b;
-  text-decoration: none;
-  border: 1.5px solid #cbd5e1;
+  gap: 0.3rem;
+  width: 48px; height: 44px;
   border-radius: 12px;
-  padding: 0.85rem 0.85rem;
-  font-size: 0.88rem;
-  font-weight: 800;
+  border: 1.5px solid #c4b5fd;
+  background: #f5f3ff;
+  color: var(--ob-purple);
   font-family: inherit;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  font-weight: 800;
   transition: all 0.2s ease;
-  white-space: nowrap;
 }
+.btn-action-nav:hover { background: #ede9fe; transform: translateY(-1px); }
+.btn-nav-next { background: var(--ob-purple); color: #fff; border-color: var(--ob-purple); }
+.btn-nav-next:hover { background: var(--ob-purple-hover); color: #fff; }
 
-.btn-action-secondary:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  color: #0f172a;
-}
-
-/* زر العودة الصغير */
 .btn-action-back {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 44px; height: 44px;
   color: #64748b;
   text-decoration: none;
   border-radius: 12px;
@@ -642,32 +644,79 @@
   background: #ffffff;
   transition: all 0.2s ease;
 }
+.btn-action-back:hover { background: #f1f5f9; color: #1e293b; }
 
-.btn-action-back:hover {
-  background: #f1f5f9;
-  color: #1e293b;
-}
-
-/* Desktop Adjustment */
 @media (min-width: 992px) {
-  .bottom-action-bar {
-    bottom: 0;
-  }
+  .bottom-action-bar { bottom: 0; }
 }
+
+/* Page transition animation */
+.skills-page { animation: fadeSlide 0.25s ease; }
+@keyframes fadeSlide { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
 </style>
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-  const chips = document.querySelectorAll(".skill-chip");
-  const countEl = document.getElementById("skillCount");
-  const previewText = document.getElementById("skillsPreviewText");
-  const searchInput = document.getElementById("skillSearch");
-  const clearBtn = document.getElementById("clearSearch");
-  const noResults = document.getElementById("noResults");
-  const selectAllBtn = document.getElementById("selectAllBtn");
-  const deselectAllBtn = document.getElementById("deselectAllBtn");
+  /* ===== متغيرات عامة ===== */
+  const countEl       = document.getElementById("skillCount");
+  const previewText   = document.getElementById("skillsPreviewText");
+  const pageTitle     = document.getElementById("pageTitle");
+  const pageSubtitle  = document.getElementById("pageSubtitle");
+  const searchInput   = document.getElementById("skillSearch");
+  const clearBtn      = document.getElementById("clearSearch");
+  const noResults     = document.getElementById("noResults");
+  const prevPageBtn   = document.getElementById("prevPageBtn");
+  const nextPageBtn   = document.getElementById("nextPageBtn");
+  const pageDots      = document.querySelectorAll(".page-dot");
+  const skillsPages   = document.querySelectorAll(".skills-page");
+  const totalPages    = skillsPages.length || 1;
+  let currentPage     = 1;
 
-  /* ======== تبويبات التخصصات ======== */
+  /* ===== عناوين الصفحات (نُمرّر من السيرفر لو تريد تخصيص) ===== */
+  const pageTitles = {
+    1: "ما هي المهارات التي تتقنها؟",
+    2: "مهارات إضافية",
+    3: "مهارات متخصصة",
+  };
+  const pageSubtitles = {
+    1: "حدد المهارات التي تتقنها لتظهر في سيرتك الذاتية.",
+    2: "أكمل تحديد مهاراتك الأخرى.",
+    3: "حدد مهاراتك المتخصصة.",
+  };
+
+  /* ===== التنقل بين الصفحات ===== */
+  function showPage(num) {
+    skillsPages.forEach(function(p) { p.style.display = "none"; });
+    const target = document.getElementById("page-" + num);
+    if (target) { target.style.display = ""; }
+
+    pageDots.forEach(function(d) {
+      d.classList.toggle("dot-active", parseInt(d.dataset.page) === num);
+    });
+
+    if (prevPageBtn) prevPageBtn.style.display = num > 1 ? "" : "none";
+    if (nextPageBtn) nextPageBtn.style.display = num < totalPages ? "" : "none";
+
+    if (pageTitle) pageTitle.textContent = pageTitles[num] || "المهارات";
+    if (pageSubtitle) pageSubtitle.textContent = pageSubtitles[num] || "حدد المهارات التي تتقنها.";
+
+    currentPage = num;
+    if (searchInput) { searchInput.value = ""; }
+    if (clearBtn)    { clearBtn.style.display = "none"; }
+    if (noResults)   { noResults.style.display = "none"; }
+  }
+
+  if (prevPageBtn) {
+    prevPageBtn.addEventListener("click", function() { if (currentPage > 1) showPage(currentPage - 1); });
+  }
+  if (nextPageBtn) {
+    nextPageBtn.addEventListener("click", function() { if (currentPage < totalPages) showPage(currentPage + 1); });
+  }
+  pageDots.forEach(function(d) {
+    d.addEventListener("click", function() { showPage(parseInt(this.dataset.page)); });
+  });
+
+  /* ===== تبويبات التخصصات (داخل كل صفحة) ===== */
   const tabBtns = document.querySelectorAll(".spec-tab-btn");
   const panels  = document.querySelectorAll(".spec-panel");
 
@@ -675,106 +724,104 @@ document.addEventListener("DOMContentLoaded", function () {
     tabBtns.forEach(function(btn) {
       btn.addEventListener("click", function() {
         const target = this.dataset.tab;
-
-        // إعادة ضبط كل الأزرار وتفعيل الزر المضغوط
-        tabBtns.forEach(function(b) {
-          b.classList.remove("spec-tab-active");
-        });
+        tabBtns.forEach(function(b) { b.classList.remove("spec-tab-active"); });
         this.classList.add("spec-tab-active");
-
-        // إخفاء كل اللوحات وإظهار المطلوبة
-        panels.forEach(function(p) { p.style.display = "none"; });
-        const activePanel = document.getElementById(target);
-        if (activePanel) activePanel.style.display = "";
-
-        // إعادة تطبيق البحث على اللوحة الجديدة
+        panels.forEach(function(p) {
+          if (!p.classList.contains("question-panel") && !p.closest(".standalone-skill-card")) {
+            p.style.display = "none";
+          }
+        });
+        const ap = document.getElementById(target);
+        if (ap) ap.style.display = "";
         applySearch();
       });
     });
   }
 
-  // تحديث عداد المهارات
+  /* ===== عداد المهارات ===== */
   function updateCounter() {
-    const checked = document.querySelectorAll(".skill-input:checked");
+    const checked = document.querySelectorAll(".skill-input:checked, .option-input:checked");
     const count = checked.length;
-    countEl.textContent = count;
-
-    if (count === 0) {
-      previewText.textContent = "انقر على المهارات ";
-    } else {
-      previewText.textContent = `تم تحديد ${count} من المهارات بنجاح`;
+    if (countEl) countEl.textContent = count;
+    if (previewText) {
+      previewText.textContent = count === 0
+        ? "انقر على المهارات لانتقائها"
+        : "تم تحديد " + count + " من المهارات بنجاح";
     }
   }
 
-  // التبديل عند النقر على الشريحة
-  chips.forEach((chip) => {
-    const checkbox = chip.querySelector(".skill-input");
-    checkbox.addEventListener("change", function () {
-      if (this.checked) {
-        chip.classList.add("is-checked");
-      } else {
-        chip.classList.remove("is-checked");
-      }
-      updateCounter();
-    });
-  });
-
- 
-  // تصفية البحث المباشر — تعمل على اللوحة المرئية فقط
-  function applySearch() {
-    const q = (searchInput.value || "").trim().toLowerCase();
-    let visibleCount = 0;
-
-    // تحديد اللوحة النشطة
-    let activePanel = null;
-    if (panels.length > 0) {
-      panels.forEach(function(p) {
-        if (p.style.display !== "none") activePanel = p;
+  /* ===== النقر على chips العادية ===== */
+  document.querySelectorAll(".skill-chip").forEach(function(chip) {
+    const cb = chip.querySelector(".skill-input");
+    if (cb) {
+      cb.addEventListener("change", function() {
+        chip.classList.toggle("is-checked", this.checked);
+        updateCounter();
       });
     }
+  });
 
-    const targetChips = activePanel
-      ? activePanel.querySelectorAll(".skill-chip")
-      : chips;
+  /* ===== النقر على خيارات السؤال ===== */
+  document.querySelectorAll(".option-chip").forEach(function(chip) {
+    const cb = chip.querySelector(".option-input");
+    if (cb) {
+      cb.addEventListener("change", function() {
+        chip.classList.toggle("is-checked", this.checked);
+        // تفعيل hidden parent checkbox
+        const skillId = chip.dataset.skill;
+        const parentCb = document.getElementById("parent-skill-" + skillId);
+        if (parentCb) {
+          const anyChecked = document.querySelector(
+            '[name="skill_option_' + skillId + '"]:checked'
+          );
+          parentCb.checked = !!anyChecked;
+        }
+        updateCounter();
+      });
+    }
+  });
 
-    targetChips.forEach((chip) => {
+  /* ===== Toggle مهارة منفردة ===== */
+  document.querySelectorAll(".toggle-switch .skill-input").forEach(function(cb) {
+    cb.addEventListener("change", function() { updateCounter(); });
+  });
+
+  /* ===== البحث (على الصفحة الحالية فقط) ===== */
+  function applySearch() {
+    const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+    const currentPageEl = document.getElementById("page-" + currentPage);
+    if (!currentPageEl) return;
+
+    let visibleCount = 0;
+    // بحث في chips العادية فقط
+    currentPageEl.querySelectorAll(".skill-chip, .option-chip").forEach(function(chip) {
       const name = (chip.getAttribute("data-name") || "").toLowerCase();
-      const spec = (chip.getAttribute("data-spec") || "").toLowerCase();
-      const matches = !q || name.includes(q) || spec.includes(q);
-
-      if (matches) {
-        chip.style.display = "";
-        visibleCount++;
-      } else {
-        chip.style.display = "none";
-      }
+      const matches = !q || name.includes(q);
+      chip.style.display = matches ? "" : "none";
+      if (matches) visibleCount++;
     });
 
-    if (noResults) {
-      noResults.style.display = visibleCount === 0 ? "block" : "none";
-    }
+    if (noResults) noResults.style.display = visibleCount === 0 && q ? "block" : "none";
   }
 
   if (searchInput) {
-    searchInput.addEventListener("input", function () {
-      if (this.value) {
-        clearBtn.style.display = "flex";
-      } else {
-        clearBtn.style.display = "none";
-      }
+    searchInput.addEventListener("input", function() {
+      if (clearBtn) clearBtn.style.display = this.value ? "flex" : "none";
       applySearch();
     });
   }
-
   if (clearBtn) {
-    clearBtn.addEventListener("click", function () {
-      searchInput.value = "";
+    clearBtn.addEventListener("click", function() {
+      if (searchInput) searchInput.value = "";
       this.style.display = "none";
       applySearch();
-      searchInput.focus();
+      if (searchInput) searchInput.focus();
     });
   }
 
+  /* ===== تهيئة أولية ===== */
+  if (prevPageBtn) prevPageBtn.style.display = "none";
+  if (nextPageBtn) nextPageBtn.style.display = totalPages > 1 ? "" : "none";
   updateCounter();
 });
 </script>
