@@ -1483,7 +1483,7 @@ def profile_detail(request, username):
                 extra = f" (المتاح حالياً: {stats.get('remaining', 0)} ملف)"
             messages.warning(
                 request,
-                "لقد استنفدت رصيد فتح ملفات الكوادر المتاح لك" + extra
+                "لقد استنفدت رصيد فتح ملفات  المتاح لك" + extra
                 + " — يرجى ترقية باقتك لفتح ملفات إضافية.",
             )
             return redirect("jobs:subscription_plans")

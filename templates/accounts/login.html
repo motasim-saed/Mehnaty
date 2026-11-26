@@ -64,4 +64,32 @@
 
 {% block extra_js %}
 <script src="{% static 'js/password_toggle.js' %}?v=7.3" defer></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var form = document.getElementById('loginForm');
+    if (!form) return;
+
+    function dismissKeyboard() {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      var inputs = form.querySelectorAll('input');
+      for (var i = 0; i < inputs.length; i++) {
+        inputs[i].blur();
+      }
+    }
+
+    // إغلاق لوحة المفاتيح عند الضغط على Enter في أي من حقول الإدخال
+    form.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        dismissKeyboard();
+      }
+    });
+
+    // إغلاق لوحة المفاتيح عند إرسال النموذج
+    form.addEventListener('submit', function() {
+      dismissKeyboard();
+    });
+  });
+</script>
 {% endblock %}

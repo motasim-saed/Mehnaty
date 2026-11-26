@@ -162,12 +162,12 @@ class PlatformSettings(models.Model):
     )
     trial_applicant_unlocks_shop = models.PositiveIntegerField(
         null=True, blank=True,
-        verbose_name="عدد ملفات الكوادر التي يفتحها المحل الجديد مجاناً",
+        verbose_name="عدد الملفات  التي يفتحها المحل الجديد مجاناً",
         help_text="اتركه فارغاً لاستخدام القيمة العامة. هذا العدد خاص بفتح ملفات الأشخاص في دليل الكوادر.",
     )
     trial_applicant_unlocks_institution = models.PositiveIntegerField(
         null=True, blank=True,
-        verbose_name="عدد ملفات الكوادر التي تفتحها المؤسسة الجديدة مجاناً",
+        verbose_name="عدد الملفات  التي تفتحها المؤسسة الجديدة مجاناً",
         help_text="اتركه فارغاً لاستخدام القيمة العامة. هذا العدد خاص بفتح ملفات الأشخاص في دليل الكوادر.",
     )
 
@@ -376,7 +376,7 @@ class SubscriptionPlan(models.Model):
     )
     applicant_unlocks_limit = models.PositiveIntegerField(
         default=20,
-        verbose_name="حد فتح ملفات الكوادر والأشخاص (0 = غير محدود)",
+        verbose_name="حد فتح الملفات   والأشخاص (0 = غير محدود)",
         help_text="كم ملف شخص في دليل المهنيين/الأكاديميين يمكن لصاحب العمل فتحه والتواصل معه خلال الباقة.",
     )
     job_ad_validity_days = models.PositiveIntegerField(
@@ -605,7 +605,7 @@ class User(AbstractUser):
     )
     free_unlocks_quota = models.PositiveIntegerField(
         default=0,
-        verbose_name="رصيد فتح ملفات الكوادر المجاني لأصحاب العمل",
+        verbose_name="رصيد فتح الملفات  المجاني لأصحاب العمل",
         help_text="كم ملف شخص في دليل الكوادر يمكن فتحه خلال الفترة التجريبية قبل الحاجة لاشتراك.",
     )
     free_trial_expires_at = models.DateTimeField(
@@ -824,7 +824,7 @@ class User(AbstractUser):
         """عدادات حية حسب فئة الحساب تُستخدم للتحديث اللحظي بدون إعادة تحميل.
 
         تعيد قائمة موحدة لكل الفئات: المهني/الأكاديمي (الطلبات المتاحة)،
-        والمحل/المؤسسة (إعلانات الوظائف + ملفات الكوادر المفتوحة).
+        والمحل/المؤسسة (إعلانات الوظائف + الملفات  المفتوحة).
         """
         if info is None:
             info = self.get_subscription_details()
@@ -848,25 +848,25 @@ class User(AbstractUser):
         if self.is_worker():
             remaining = info.get("plan_job_requests_remaining")
             if is_free_mode or plan_unlimited or remaining == "unlimited":
-                counters.append(_counter("job_requests", "فتح/التقديم على الوظائف", None, unlimited=True))
+                counters.append(_counter("job_requests", "التقديم على الوظائف", None, unlimited=True))
             elif remaining is not None:
                 limit = sub.plan.job_requests_limit if sub and sub.plan else 0
                 used = sub.job_requests_used if sub else 0
-                counters.append(_counter("job_requests", "فتح/التقديم على الوظائف", remaining, limit, used))
+                counters.append(_counter("job_requests", "التقديم على الوظائف", remaining, limit, used))
             else:
                 free = info.get("free_jobs_quota", 0) or 0
-                counters.append(_counter("job_requests", "فتح/التقديم على الوظائف", free, free, 0))
+                counters.append(_counter("job_requests", "التقديم على الوظائف", free, free, 0))
 
             seek_remaining = info.get("plan_direct_seek_remaining")
             if is_free_mode or plan_unlimited or seek_remaining == "unlimited":
-                counters.append(_counter("direct_seek", "طلبات التوظيف المباشرة", None, unlimited=True))
+                counters.append(_counter("direct_seek", "طلبات التوظيف ", None, unlimited=True))
             elif seek_remaining is not None:
                 seek_limit = sub.plan.direct_seek_limit if sub and sub.plan else 0
                 seek_used = sub.direct_seek_used if sub else 0
-                counters.append(_counter("direct_seek", "طلبات التوظيف المباشرة", seek_remaining, seek_limit, seek_used))
+                counters.append(_counter("direct_seek", "طلبات التوظيف ", seek_remaining, seek_limit, seek_used))
             else:
                 free = info.get("free_seek_quota", 0) or 0
-                counters.append(_counter("direct_seek", "طلبات التوظيف المباشرة", free, free, 0))
+                counters.append(_counter("direct_seek", "طلبات التوظيف ", free, free, 0))
             return counters
 
         remaining = info.get("plan_job_posts_remaining")
@@ -883,7 +883,7 @@ class User(AbstractUser):
         unlock = info.get("unlock_stats") or {}
         counters.append(_counter(
             "unlocks",
-            "ملفات الكوادر",
+            "فتح ملفات",
             unlock.get("remaining"),
             unlock.get("limit", 0) or 0,
             unlock.get("used", 0) or 0,
@@ -1037,7 +1037,7 @@ class User(AbstractUser):
 
     # ---------- فتح ملفات الأشخاص في دليل الكوادر ----------
     def get_directory_unlock_stats(self):
-        """إحصائيات فتح ملفات الكوادر: الحد، المستخدم، والمتبقي حسب الباقة أو التجربة."""
+        """إحصائيات فتح ملفات : الحد، المستخدم، والمتبقي حسب الباقة أو التجربة."""
         settings = PlatformSettings.get_settings()
         if self.is_superuser or self.is_staff or settings.free_mode_enabled:
             return {"limit": 0, "used": 0, "remaining": None, "unlimited": True}
@@ -2277,8 +2277,8 @@ class DirectoryUnlock(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        verbose_name = "فتح ملف كادر"
-        verbose_name_plural = "ملفات الكوادر المفتوحة"
+        verbose_name = "فتح ملف "
+        verbose_name_plural = "ملفات  مفتوحة"
         constraints = [
             models.UniqueConstraint(fields=["employer", "worker"], name="unique_directory_unlock"),
         ]
