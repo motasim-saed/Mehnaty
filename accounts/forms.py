@@ -359,6 +359,28 @@ class ProfessionalWorkerRegisterForm(BaseWorkerRegisterForm):
         widget=forms.NumberInput(attrs={"min": 0, "max": 60, "inputmode": "numeric", "placeholder": "مثال: 5"}),
     )
 
+    cv_file = forms.FileField(
+        required=False,
+        label="السيرة الذاتية (CV) (اختياري)",
+        help_text="PDF أو Word بحد أقصى 10MB.",
+    )
+
+    def clean_cv_file(self):
+        f = self.cleaned_data.get("cv_file")
+        if not f:
+            return f
+        if f.size and f.size > 10 * 1024 * 1024:
+            raise forms.ValidationError("حجم السيرة الذاتية كبير — الحد الأقصى 10MB.")
+        name = (getattr(f, "name", "") or "").lower()
+        ctype = (getattr(f, "content_type", "") or "").lower()
+        if not name.endswith((".pdf", ".doc", ".docx")) and ctype not in (
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ):
+            raise forms.ValidationError("السيرة الذاتية يجب أن تكون PDF أو Word.")
+        return f
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # المهن تُجلب من قاعدة البيانات (يدخلها الأدمن)

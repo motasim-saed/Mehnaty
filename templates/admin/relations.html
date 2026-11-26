@@ -466,7 +466,7 @@
     {% if tab == 'roles' %}
     <div class="adm-section-header">
       <h2><span>🧩</span> <span>الوظائف الفرعية ({{ role_rows|length }} من {{ summary.roles }})</span></h2>
-      <a href="?type=roles&link=unlinked" class="btn-sm-action" style="{% if link_filter == 'unlinked' %}background:#fee2e2;color:#b91c1c;{% endif %}">
+      <a href="?type=roles&link=unlinked" class="btn-sm-action" {% if link_filter == 'unlinked' %}{% endif %}>
         <i class="fa-solid fa-triangle-exclamation"></i> عرض غير المرتبطة فقط
       </a>
     </div>
@@ -507,9 +507,10 @@
               {% else %}<span class="rel-empty">—</span>{% endif %}
             </td>
             <td>
-              {% if row.specializations %}
+              {% if row.specializations or row.professions %}
               <div class="rel-pills">
                 {% for s in row.specializations %}<span class="rel-pill spec">{{ s.icon }} {{ s.name }}</span>{% endfor %}
+                {% for p in row.professions %}<span class="rel-pill prof">{{ p.icon }} {{ p.name }}</span>{% endfor %}
               </div>
               {% else %}<span class="rel-empty">—</span>{% endif %}
             </td>
@@ -663,9 +664,10 @@
           <tr>
             <td><strong style="font-size:0.95rem;">{{ row.obj.icon }} {{ row.obj.name }}</strong></td>
             <td>
-              {% if row.specializations %}
+              {% if row.specializations or row.professions %}
               <div class="rel-pills">
                 {% for s in row.specializations %}<span class="rel-pill spec">{{ s.icon }} {{ s.name }}</span>{% endfor %}
+                {% for p in row.professions %}<span class="rel-pill prof">{{ p.icon }} {{ p.name }}</span>{% endfor %}
               </div>
               {% else %}<span class="rel-empty">—</span>{% endif %}
             </td>

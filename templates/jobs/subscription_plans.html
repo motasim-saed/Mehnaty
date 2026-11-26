@@ -7,7 +7,7 @@
   {# 0) شريط مكافأة النشر والترويج بتوجيه الإدارة #}
   {% if settings.referral_banner_enabled and settings.referral_banner_text %}
     <section class="plans-promo-reward-banner">
-      <div class="plans-promo-badge-tag">🎁 عرض  خاص ومكافأة اشتراك</div>
+      <div class="plans-promo-badge-tag"> عرض  خاص ومكافأة اشتراك</div>
       <div class="plans-promo-content">
         <p>{{ settings.referral_banner_text }}</p>
         {% if user.is_authenticated and user.phone %}
@@ -36,9 +36,9 @@
               </span>
             </h3>
             <p>
-              <strong>نوع الاشتراك:</strong> {{ subscription_info.plan_name }}
+              <strong> مشترك في:</strong> {{ subscription_info.plan_name }}
               {% if subscription_info.remaining_days > 0 or subscription_info.expires_at %}
-                — <span style="color: #15803d; font-weight:700;">{% if subscription_info.expires_at %}ينتهي في: {{ subscription_info.expires_at|date:"Y/m/d" }} — {% endif %}⏳ متبقي {{ subscription_info.remaining_days }} يوم</span>
+                — <span style="color: #15803d; font-weight:700;">{% if subscription_info.expires_at %}ينتهي في: {{ subscription_info.expires_at|date:"Y/m/d" }} — {% endif %} متبقي {{ subscription_info.remaining_days }} يوم</span>
               {% endif %}
             </p>
           {% else %}
@@ -142,7 +142,7 @@
   <header class="plans-page-head">
     {% if user.is_authenticated %}
       {% if user_category == 'worker' %}
-        <h1>باقة الاشخاص </h1>
+        <h1>باقة الاكاديميين والمهنيين  </h1>
         <p>باقات مخصصة لحسابك للتقديم على الوظائف ونشر طلبات التوظيف</p>
       {% else %}
         <h1>باقة المحلات والموسسات</h1>
@@ -150,7 +150,7 @@
       {% endif %}
     {% else %}
       <h1>باقات الاشتراك </h1>
-      <p>اختر الباقة المناسبة  حسابك أو استفد من الباقة المجانية  عند إنشاء الحساب</p>
+      <p>اختر الباقة المناسبة  لحسابك أو استفد من الباقة المجانية  عند إنشاء الحساب</p>
     {% endif %}
   </header>
 
@@ -177,11 +177,11 @@
         <article class="pricing-plan-card {% if plan.is_current_active %}is-current-plan{% elif plan.is_gift %}is-gift-plan{% elif plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
           {% if plan.is_current_active %}
             <div class="card-top-ribbon ribbon-current">
-              ✓ باقتك  المشترك بها
+              ✓ نوع الاشتراك الحالي 
             </div>
           {% elif plan.is_gift %}
             <div class="card-top-ribbon ribbon-gift">
-              🎁 هدية  عند إنشاء الحساب
+               هدية عند إنشاء الحساب
             </div>
           {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'اقتصاد' in plan.badge %}ribbon-eco{% endif %}">
@@ -192,7 +192,7 @@
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
             {% if plan.is_gift %}
-              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية  فورية عند إنشاء الحساب </span>
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;"> هدية عند إنشاء الحساب </span>
             {% else %}
               <span class="plan-target-label">مخصصة للأكاديميين والمهنيين</span>
             {% endif %}
@@ -210,21 +210,21 @@
 
           {% if plan.is_current_active %}
             <div class="plan-remaining-notice">
-              ⏳ متبقي على انتهاء باقتك: <strong>{{ subscription_info.remaining_days|default:"0" }} يوم</strong>{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
+                تنتهي باقتك بعد :<strong>{{ subscription_info.remaining_days|default:"0" }} يوم</strong>{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
             </div>
           {% endif %}
 
           <div class="plan-quota-summary">
             <div>
-              ⚡ فتح/التقديم على الوظائف :
+              التقديم على الوظائف:
               <strong>{% if plan.job_requests_limit == 0 %}غير محدود (∞){% else %}{{ plan.job_requests_limit }} وظيفة{% endif %}</strong>
             </div>
             <div>
-              📨 طلبات التوظيف المباشرة:
+               طلبات التوظيف:
               <strong>{% if plan.direct_seek_limit == 0 %}غير محدودة (∞){% else %}{{ plan.direct_seek_limit }} طلب{% endif %}</strong>
             </div>
             <div>
-              ⏳ صلاحية طلب التوظيف:
+               صلاحية الطلب :
               <strong>{% if plan.direct_seek_validity_days is None %}حسب الإعداد العام{% elif plan.direct_seek_validity_days == 0 %}بلا حد زمني{% else %}{{ plan.direct_seek_validity_days }} يوم{% endif %}</strong>
             </div>
           </div>
@@ -271,7 +271,7 @@
           {% else %}
             {% if plan.is_gift or plan.is_free %}
               <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
-                <span>🎁 سجّل حسابك واحصل على هدية</span>
+                <span> سجّل حسابك واحصل على هدية</span>
                 <span>←</span>
               </a>
             {% else %}
@@ -297,11 +297,11 @@
         <article class="pricing-plan-card {% if plan.is_current_active %}is-current-plan{% elif plan.is_gift %}is-gift-plan{% elif plan.badge and 'طلب' in plan.badge %}is-featured{% endif %}">
           {% if plan.is_current_active %}
             <div class="card-top-ribbon ribbon-current">
-              ✓ باقتك  المشترك بها
+              ✓ نوع الاشتراك الحالي
             </div>
           {% elif plan.is_gift %}
             <div class="card-top-ribbon ribbon-gift">
-              🎁 هدية  عند إنشاء الحساب
+               هدية عند إنشاء الحساب
             </div>
           {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'ناشئ' in plan.badge %}ribbon-eco{% endif %}">
@@ -312,7 +312,7 @@
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
             {% if plan.is_gift %}
-              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية فورية عند إنشاء الحساب</span>
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;"> هدية  عند إنشاء الحساب</span>
             {% else %}
               <span class="plan-target-label">مخصصة لأصحاب المحلات،  والمؤسسات</span>
             {% endif %}
@@ -330,25 +330,25 @@
 
           {% if plan.is_current_active %}
             <div class="plan-remaining-notice">
-              ⏳ متبقي على انتهاء باقتك: <strong>{{ subscription_info.remaining_days|default:"0" }} يوم</strong>{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
+          ستنتهي باقتك بعد <strong>{{ subscription_info.remaining_days|default:"0" }}يوم</strong>{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
             </div>
           {% endif %}
 
           <div class="plan-quota-summary">
             <div>
-              📢 نشر الوظائف:
+               نشر الوظائف:
               <strong>{% if plan.job_posts_limit == 0 %}غير محدود (∞){% else %}{{ plan.job_posts_limit }} إعلانات وظائف{% endif %}</strong>
             </div>
             <div>
-              👥 فتح ملفات :
+               فتح ملفات :
               <strong>{% if plan.applicant_unlocks_limit == 0 %}غير محدود (∞){% else %}فتح {{ plan.applicant_unlocks_limit }} ملفاً{% endif %}</strong>
             </div>
             <div>
-              ⏳ بقاء الإعلان:
+               بقاء الإعلان:
               <strong>{% if plan.job_ad_validity_days is None %}حسب الإعداد العام{% elif plan.job_ad_validity_days == 0 %}دائم{% else %}{{ plan.job_ad_validity_days }} يوم{% endif %}</strong>
             </div>
             <div>
-              👤 المتقدمين لكل وظيفة:
+               المتقدمين لكل وظيفة:
               <strong>{% if plan.max_job_applicants is None %}حسب الإعداد العام{% elif plan.max_job_applicants == 0 %}غير محدود{% else %}{{ plan.max_job_applicants }} متقدمين{% endif %}</strong>
             </div>
           </div>
@@ -395,7 +395,7 @@
           {% else %}
             {% if plan.is_gift or plan.is_free %}
               <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
-                <span>🎁 سجّل حسابك واحصل على هدية</span>
+                <span> سجّل حسابك واحصل على هدية</span>
                 <span>←</span>
               </a>
             {% else %}

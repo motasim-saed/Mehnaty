@@ -207,13 +207,15 @@ def _register_worker(request, worker_type_fixed):
                         notes=cd.get("notes", ""),
                     )
                     if worker_type == WorkerProfile.WorkerType.PROFESSIONAL:
-                        # بيانات المهني فقط: المهن (من قاعدة البيانات) + سنوات الخبرة
+                        # بيانات المهني فقط: المهن (من قاعدة البيانات) + سنوات الخبرة + السيرة الذاتية (اختياري)
                         ordered = cd.get("profession_objs", [])
                         profile_kwargs.update(
                             profession=ordered[0] if len(ordered) > 0 else None,
                             profession_2=ordered[1] if len(ordered) > 1 else None,
                             profession_3=ordered[2] if len(ordered) > 2 else None,
                             experience_years=cd.get("experience_years", 0) or 0,
+                            daily_rate=cd.get("daily_rate"),
+                            cv_file=cd.get("cv_file"),
                         )
                     else:
                         # بيانات الأكاديمي فقط: التخصصات (من قاعدة البيانات) + الجامعة
@@ -711,8 +713,10 @@ def set_password_view(request):
             request.session.pop("set_password_user_id", None)
             login(request, user)
             display_name = user.display_name
-            if user.is_worker() and getattr(user.worker_profile, "worker_type", None) == WorkerProfile.WorkerType.ACADEMIC:
-                return redirect("accounts:academic_onboarding")
+            if user.is_worker():
+                if getattr(user.worker_profile, "worker_type", None) == WorkerProfile.WorkerType.ACADEMIC:
+                    return redirect("accounts:academic_onboarding")
+                return redirect("accounts:academic_onboarding_skills")
             return redirect("accounts:dashboard")
     else:
         form = SetNewPasswordForm()
@@ -764,42 +768,66 @@ def academic_onboarding_skills(request):
         messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والمهنيين فقط.")
         return redirect("accounts:dashboard")
 
-    # جمع تخصصات العامل (spec_main + spec_second) بالترتيب
+    # جمع تخصصات العامل (للأكاديمي أو من لديه تخصص)
     worker_specs = []
     if getattr(profile, "spec_main_id", None) and profile.spec_main:
         worker_specs.append(profile.spec_main)
     if getattr(profile, "spec_second_id", None) and profile.spec_second:
         worker_specs.append(profile.spec_second)
 
-    # بناء قائمة مجمّعة: كل تخصص مع مهاراته
-    from django.db.models import Q
-    spec_groups = []  # [{"spec": obj, "skills": qs}, ...]
+    # جمع مهن العامل (للمهني أو من لديه مهنة)
+    worker_profs = []
+    for p in (getattr(profile, "profession", None),
+             getattr(profile, "profession_2", None),
+             getattr(profile, "profession_3", None)):
+        if p:
+            worker_profs.append(p)
 
-    if worker_specs:
-        for spec in worker_specs:
-            spec_skills = (
-                Skill.objects
-                .filter(is_active=True, specializations=spec)
-                .prefetch_related("specializations")
-            )
-            spec_groups.append({"spec": spec, "skills": list(spec_skills)})
-        # المهارات العامة (لا ترتبط بأي تخصص)
-        general_skills = list(
+    # بناء قائمة مجمّعة: كل تخصص أو مهنة مع مهاراتها
+    spec_groups = []  # [{"spec": obj, "name": str, "icon": str, "skills": list}, ...]
+    all_skill_ids = set()
+
+    for spec in worker_specs:
+        spec_skills = list(
             Skill.objects
-            .filter(is_active=True, specializations__isnull=True)
-            .prefetch_related("specializations")
+            .filter(is_active=True, specializations=spec)
+            .prefetch_related("specializations", "professions")
         )
-        # جمع كل مفاتيح المهارات للـ queryset الكامل (للحفظ)
-        all_skill_ids = set()
-        for g in spec_groups:
-            all_skill_ids.update(s.pk for s in g["skills"])
-        all_skill_ids.update(s.pk for s in general_skills)
+        spec_groups.append({
+            "spec": spec,
+            "name": spec.name,
+            "icon": spec.icon or "🎓",
+            "skills": spec_skills,
+        })
+        all_skill_ids.update(s.pk for s in spec_skills)
+
+    for prof in worker_profs:
+        prof_skills = list(
+            Skill.objects
+            .filter(is_active=True, professions=prof)
+            .prefetch_related("specializations", "professions")
+        )
+        spec_groups.append({
+            "spec": prof,
+            "name": prof.name,
+            "icon": prof.icon or "🛠️",
+            "skills": prof_skills,
+        })
+        all_skill_ids.update(s.pk for s in prof_skills)
+
+    # المهارات العامة (لا ترتبط بأي تخصص أو مهنة)
+    general_skills = list(
+        Skill.objects
+        .filter(is_active=True, specializations__isnull=True, professions__isnull=True)
+        .prefetch_related("specializations", "professions")
+    )
+    all_skill_ids.update(s.pk for s in general_skills)
+
+    if all_skill_ids:
         skills = Skill.objects.filter(pk__in=all_skill_ids, is_active=True)
     else:
-        # لا تخصص → لا مهارات
-        spec_groups = []
-        general_skills = []
         skills = Skill.objects.none()
+
     selected_skills = list(profile.skills.values_list("pk", flat=True))
 
     if request.method == "POST":
@@ -1078,7 +1106,7 @@ def dashboard(request):
         profile = getattr(request.user, "worker_profile", None)
         badge = request.user.get_subscription_badge()
         has_new_skills = False
-        if profile and getattr(profile, "worker_type", None) == "academic":
+        if profile and request.user.is_worker():
             from accounts.models import Skill
             from django.db.models import Q
             worker_specs = []
@@ -1087,22 +1115,32 @@ def dashboard(request):
             if getattr(profile, "spec_second_id", None):
                 worker_specs.append(profile.spec_second_id)
 
+            worker_profs = []
+            for p_id in (getattr(profile, "profession_id", None),
+                         getattr(profile, "profession_2_id", None),
+                         getattr(profile, "profession_3_id", None)):
+                if p_id:
+                    worker_profs.append(p_id)
+
+            rel_q = Q()
             if worker_specs:
-                spec_skills = Skill.objects.filter(
-                    is_active=True,
-                    specializations__id__in=worker_specs,
-                )
+                rel_q |= Q(specializations__id__in=worker_specs)
+            if worker_profs:
+                rel_q |= Q(professions__id__in=worker_profs)
+
+            if worker_specs or worker_profs:
+                relevant_skills = Skill.objects.filter(rel_q, is_active=True).distinct()
                 selected_skills_ids = set(profile.skills.values_list("pk", flat=True))
                 if profile.skills_last_saved_at:
-                    # تظهر البطاقة فقط بمجرد إضافة مهارة جديدة لتخصص بعد آخر حفظ
-                    has_new_skills = spec_skills.filter(
+                    # تظهر البطاقة فقط بمجرد إضافة مهارة جديدة لتخصص أو مهنة بعد آخر حفظ
+                    has_new_skills = relevant_skills.filter(
                         Q(created_at__gt=profile.skills_last_saved_at) |
                         Q(updated_at__gt=profile.skills_last_saved_at)
                     ).exclude(pk__in=selected_skills_ids).exists()
                 else:
-                    # مستخدم أكاديمي لم يسبق له حفظ مهاراته مطلقاً
+                    # مستخدم لم يسبق له حفظ مهاراته مطلقاً
                     if not selected_skills_ids:
-                        has_new_skills = spec_skills.exists()
+                        has_new_skills = relevant_skills.exists()
                     else:
                         has_new_skills = False
         annotated_activities = get_activities_for_worker(request.user)
@@ -1906,7 +1944,7 @@ def admin_relations(request):
     specializations = list(
         Specialization.objects.select_related("college").prefetch_related("skills").order_by("name")
     )
-    skills = list(Skill.objects.prefetch_related("specializations").order_by("name"))
+    skills = list(Skill.objects.prefetch_related("specializations", "professions").order_by("name"))
 
     prof_roles = defaultdict(list)
     spec_roles = defaultdict(list)
@@ -2009,6 +2047,7 @@ def admin_relations(request):
             "obj": skill,
             "roles": linked,
             "specializations": list(skill.specializations.all()),
+            "professions": list(skill.professions.all()),
             "linked": bool(linked),
         })
 

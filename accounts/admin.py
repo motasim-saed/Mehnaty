@@ -1002,11 +1002,11 @@ class SpecializationAdmin(admin.ModelAdmin):
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "icon", "question", "is_active")
-    list_filter = ("is_active", "specializations")
+    list_filter = ("is_active", "specializations", "professions")
     search_fields = ("name", "code", "question")
     list_editable = ("is_active",)
-    filter_horizontal = ("specializations",)
-    fields = ("name", "code", "icon", "question", "options", "specializations", "is_active")
+    filter_horizontal = ("specializations", "professions")
+    fields = ("name", "code", "icon", "question", "options", "specializations", "professions", "is_active")
 
 
 class ActivityRoleInline(admin.TabularInline):

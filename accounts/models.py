@@ -1639,6 +1639,7 @@ class Skill(models.Model):
     question = models.CharField(max_length=255, blank=True, default="", verbose_name="سؤال (اختياري)")
     options = models.TextField(blank=True, default="", verbose_name="خيارات (كل خيار في سطر)")
     specializations = models.ManyToManyField(Specialization, blank=True, related_name="skills", verbose_name="التخصصات")
+    professions = models.ManyToManyField("Profession", blank=True, related_name="skills", verbose_name="المهن المرتبطة")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاريخ آخر تحديث")
@@ -2068,6 +2069,44 @@ class WorkerProfile(models.Model):
                 profs.append(str(p))
         return profs
 
+    def get_skills_with_matching_labels(self):
+        """
+        إرجاع مهارات العامل مع التخصصات أو المهن التي تطابق هذا الحساب فقط،
+        وليس كل التخصصات أو المهن التي تنتمي لها المهارة بشكل عام.
+        """
+        user_spec_ids = set()
+        if self.spec_main_id:
+            user_spec_ids.add(self.spec_main_id)
+        if self.spec_second_id:
+            user_spec_ids.add(self.spec_second_id)
+
+        user_prof_ids = set()
+        for p_id in (self.profession_id, self.profession_2_id, self.profession_3_id):
+            if p_id:
+                user_prof_ids.add(p_id)
+
+        result = []
+        skills = self.skills.prefetch_related("specializations", "professions").all()
+        for sk in skills:
+            matched_labels = []
+            # تخصصات تطابق حساب العامل فقط
+            for s in sk.specializations.all():
+                if s.pk in user_spec_ids:
+                    matched_labels.append(s.name)
+
+            # مهن تطابق حساب العامل فقط
+            for p in sk.professions.all():
+                if p.pk in user_prof_ids:
+                    matched_labels.append(p.name)
+
+            label = "، ".join(matched_labels) if matched_labels else ""
+            result.append({
+                "skill": sk,
+                "matching_label": label,
+            })
+        return result
+
+
     def all_specializations(self):
         """قائمة التخصصات (الأساسي أولاً) — من علاقات قاعدة البيانات."""
         names = []
@@ -2293,13 +2332,14 @@ from django.dispatch import receiver
 
 
 @receiver(m2m_changed, sender=Skill.specializations.through)
-def _on_skill_specializations_changed(sender, instance, action, **kwargs):
-    """تحديث وقت المهارة عند ربطها أو فك ربطها بتخصص ليتم إشعار الكوادر التابعين لذلك التخصص."""
+@receiver(m2m_changed, sender=Skill.professions.through)
+def _on_skill_relations_changed(sender, instance, action, **kwargs):
+    """تحديث وقت المهارة عند ربطها أو فك ربطها بتخصص أو مهنة ليتم إشعار الكوادر التابعين لذلك."""
     if action in ("post_add", "post_remove", "post_clear"):
         from django.utils import timezone
         now = timezone.now()
         if isinstance(instance, Skill):
             Skill.objects.filter(pk=instance.pk).update(updated_at=now)
-        elif isinstance(instance, Specialization):
+        elif hasattr(instance, "skills"):
             instance.skills.update(updated_at=now)
 

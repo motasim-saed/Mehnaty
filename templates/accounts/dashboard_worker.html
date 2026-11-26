@@ -114,11 +114,11 @@
 }
 </style>
 <div class="wdash">
-  {% if user.is_worker and user.worker_profile.worker_type == 'academic' and has_new_skills %}
+  {% if user.is_worker and has_new_skills %}
   <div class="wdash-upgrade-banner">
     <div class="wdash-upgrade-text">
-      <strong>{% if profile.skills.exists %}مهارات جديدة متاحة لتخصصك{% else %}أكمل بياناتك{% endif %}</strong>
-      <span>{% if profile.skills.exists %}تمت إضافة مهارات جديدة لتخصصك — حدّد مهاراتك لتحديث سيرتك الذاتية.{% else %}أضف المهن والمهارات لتوثيق حسابك ووصولك للوظائف.{% endif %}</span>
+      <strong>{% if profile.skills.exists %}مهارات جديدة متاحة لحسابك{% else %}أكمل مهاراتك{% endif %}</strong>
+      <span>{% if profile.skills.exists %}تمت إضافة مهارات جديدة لمهنتك/تخصصك — حدّد مهاراتك لتحديث سيرتك الذاتية.{% else %}أضف المهارات التي تتقنها لتوثيق حسابك وظهورها في سيرتك الذاتية.{% endif %}</span>
     </div>
     <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding_skills' %}">أكمل المهارات الآن</a>
   </div>
@@ -239,7 +239,7 @@
       <div class="wdash-empty-state">
         <div class="wdash-empty-icon">💼</div>
         <h4>لا توجد وظائف متاحة تناسب {% if user.worker_profile.worker_type == 'academic' %}تخصصك {% else %}مهنتك{% endif %} حالياً</h4>
-        <p>لا تنتظر! انشر طلبك ليكون متاحاً لجميع أصحاب العمل في مجالك</p>
+        <p>لا تنتظر! انشر طلبك ليكون متاحاًلأصحاب العمل في مجالك</p>
         <a href="{% url 'jobs:seek_step1' %}" class="btn btn-primary btn-sm">نشر طلب وظيفة ←</a>
       </div>
     {% endif %}
