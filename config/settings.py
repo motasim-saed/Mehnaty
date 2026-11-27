@@ -236,11 +236,17 @@ LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "home"
 
-# التحقق برمز الجوال (OTP) — مدة الصلاحية 3 دقائق وحد الإرسال 3 مرات باليوم
-OTP_DEV_MODE = os.getenv("OTP_DEV_MODE", "True") == "True"
+# التحقق برمز الجوال (OTP) — مدة الصلاحية 10 دقائق وحد الإرسال 3 مرات باليوم
+OTP_DEV_MODE = os.getenv("OTP_DEV_MODE", "True").lower() in ("true", "1", "yes")
 OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "1234")  # لا تضع قيمة افتراضية في production
-OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "3"))  # 3 دقائق فقط
+OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "10"))  # 10 دقائق لصلاحية الرمز
 OTP_MAX_DAILY_RESENDS = int(os.getenv("OTP_MAX_DAILY_RESENDS", "3"))  # حد أقصى 3 مرات يومياً
+OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))  # مهلة دقيقة واحدة قبل السماح بإعادة الإرسال
+
+# بوابة الرسائل القصيرة (Mehnaty SMS Gateway)
+SUPABASE_URL = os.getenv("SUPABASE_URL", f"https://{SUPABASE_PROJECT_REF}.supabase.co")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+GATEWAY_SECRET_TOKEN = os.getenv("GATEWAY_SECRET_TOKEN", "")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

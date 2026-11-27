@@ -1,6 +1,7 @@
 from .models import Rating as _Rating, Skill
 import random
 import re
+import secrets
 from datetime import timedelta
 
 from django.conf import settings
@@ -20,6 +21,14 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from jobs.models import Application, Job
 
 from .decorators import role_required
+from .services.sms_gateway import (
+    get_gateway_sim_info,
+    get_phone_lockout_status,
+    mark_sms_verified,
+    record_failed_attempt,
+    reset_phone_lockout,
+    send_sms_otp,
+)
 from .forms import (
     RatingForm,
     AcademicWorkerRegisterForm,
@@ -253,10 +262,10 @@ def _register_worker(request, worker_type_fixed):
 
 # ---------- التحقق برمز الجوال (OTP) ----------
 def _make_otp_code():
-    """طوال فترة التطوير: رمز ثابت 1234 — يُستبدل بعشوائي + SMS عند الإطلاق."""
-    if getattr(settings, "OTP_DEV_MODE", True):
+    """توليد رمز تحقق تشفيري آمن غير قابل للتنبؤ (CSPRNG)."""
+    if getattr(settings, "OTP_DEV_MODE", False):
         return getattr(settings, "OTP_DEV_CODE", "1234")
-    return f"{random.randint(1000, 9999)}"
+    return f"{secrets.randbelow(9000) + 1000}"
 
 
 def _get_daily_otp_count(phone):
@@ -282,22 +291,29 @@ def _increment_daily_otp_count(phone):
 
 
 def _issue_otp(request, user, purpose="register"):
-    """إصدار رمز وتخزينه في الجلسة مع صلاحية 3 دقائق وفحص الحد اليومي (3 مرات)."""
+    """إصدار رمز وتخزينه في الجلسة مع صلاحية 10 دقائق وفحص الحد اليومي وقفل الأمان."""
+    phone = user.phone or ""
+    lockout = get_phone_lockout_status(phone)
+    if lockout.get("is_locked"):
+        return None
+
     max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
-    current_count = _get_daily_otp_count(user.phone)
+    current_count = _get_daily_otp_count(phone)
     if current_count >= max_daily:
         return None
 
     code = _make_otp_code()
-    expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 3)
-    expires_at = timezone.now() + timedelta(minutes=expiry_minutes)
+    expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 10)
+    now_dt = timezone.now()
+    expires_at = now_dt + timedelta(minutes=expiry_minutes)
 
-    digits = re.sub(r"\\D", "", str(user.phone or ""))
+    digits = re.sub(r"\D", "", str(phone or ""))
     request.session["otp_user_id"] = user.pk
     request.session["otp_phone"] = user.phone
     request.session["otp_code"] = code
     request.session["otp_purpose"] = purpose
     request.session["otp_expires_at"] = expires_at.isoformat()
+    request.session["otp_issued_at"] = now_dt.isoformat()
 
     # حفظ تقدم التحقق في الكاش ( keyed by phone ) لاستعادته بعد إغلاق الصفحة
     cache.set(f"otp_state_{digits}", {
@@ -306,27 +322,32 @@ def _issue_otp(request, user, purpose="register"):
         "code": code,
         "purpose": purpose,
         "expires_at": expires_at.isoformat(),
+        "issued_at": now_dt.isoformat(),
     }, timeout=86400)
 
     _increment_daily_otp_count(user.phone)
+
+    # إرسال الرسالة النصية فوراً إلى بوابة الرسائل (Mehnaty SMS Gateway)
+    send_sms_otp(user.phone, code)
+
     return code
 
 
 def _clear_otp(request):
-    for key in ("otp_user_id", "otp_phone", "otp_code", "otp_purpose", "otp_expires_at"):
+    for key in ("otp_user_id", "otp_phone", "otp_code", "otp_purpose", "otp_expires_at", "otp_issued_at"):
         request.session.pop(key, None)
 
 
 @never_cache
 @ensure_csrf_cookie
 def verify_otp(request):
-    """شاشة التحقق: صلاحية 3 دقائق، عداد تنازلي، وحد أقصى 3 محاولات يومياً."""
+    """شاشة التحقق: صلاحية 10 دقائق، مهلة إعادة إرسال 60 ثانية، وقفل أمني تصاعدي عند تكرار الأخطاء (5 محاولات)."""
     user_id = request.session.get("otp_user_id")
     phone = request.session.get("otp_phone", "")
     # استعادة التقدم من الكاش في حال فقدان الجلسة (إغلاق الصفحة)
     if not user_id:
         lookup_phone = request.POST.get("phone") or request.GET.get("phone") or phone
-        digits = re.sub(r"\\D", "", str(lookup_phone or ""))
+        digits = re.sub(r"\D", "", str(lookup_phone or ""))
         state = cache.get(f"otp_state_{digits}") if digits else None
         if state:
             request.session["otp_user_id"] = state["user_id"]
@@ -334,13 +355,18 @@ def verify_otp(request):
             request.session["otp_code"] = state["code"]
             request.session["otp_purpose"] = state["purpose"]
             request.session["otp_expires_at"] = state["expires_at"]
+            if "issued_at" in state:
+                request.session["otp_issued_at"] = state["issued_at"]
             user_id = state["user_id"]
             phone = state["phone"]
         else:
             messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
             return redirect("accounts:otp_login")
     user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
-    dev_mode = getattr(settings, "OTP_DEV_MODE", True)
+    dev_mode = getattr(settings, "OTP_DEV_MODE", False)
+
+    # فحص القفل الأمني التصاعدي
+    lockout = get_phone_lockout_status(phone)
 
     expires_raw = request.session.get("otp_expires_at")
     remaining_seconds = 0
@@ -354,26 +380,69 @@ def verify_otp(request):
         except Exception:
             remaining_seconds = 0
 
+    # مهلة إعادة الإرسال (دقيقة واحدة = 60 ثانية)
+    cooldown_seconds = getattr(settings, "OTP_RESEND_COOLDOWN_SECONDS", 60)
+    issued_raw = request.session.get("otp_issued_at")
+    resend_cooldown_remaining = 0
+    if issued_raw:
+        try:
+            from datetime import datetime as _dt
+            issued_dt = _dt.fromisoformat(issued_raw)
+            if timezone.is_naive(issued_dt):
+                issued_dt = timezone.make_aware(issued_dt, timezone.get_current_timezone())
+            elapsed = (timezone.now() - issued_dt).total_seconds()
+            resend_cooldown_remaining = max(0, int(cooldown_seconds - elapsed))
+        except Exception:
+            resend_cooldown_remaining = 0
+
     max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
     current_count = _get_daily_otp_count(phone)
     resends_left = max(0, max_daily - current_count)
 
+    # جلب معلومات شريحة البوابة المعتمدة للمنصة
+    gateway_info = get_gateway_sim_info()
+
+    # جلب إعدادات الدعم للتواصل
+    platform_settings = PlatformSettings.objects.first()
+    support_phone = getattr(platform_settings, "support_phone", "771511800") if platform_settings else "771511800"
+    support_wa = getattr(platform_settings, "support_whatsapp", "771511800") if platform_settings else "771511800"
+
     context = {
         "phone": phone,
         "remaining_seconds": remaining_seconds,
+        "resend_cooldown_remaining": resend_cooldown_remaining,
         "resends_left": resends_left,
         "max_daily": max_daily,
+        "gateway_sim": gateway_info.get("sim_number"),
+        "gateway_online": gateway_info.get("online", False),
+        "lockout": lockout,
+        "support_phone": support_phone,
+        "support_whatsapp": support_wa,
     }
 
     if request.method == "POST":
+        # إذا كان الحساب مقفلاً حالياً، نرفض المحاولة فوراً
+        if lockout.get("is_locked"):
+            if lockout.get("is_permanent"):
+                messages.error(request, "تم إيقاف التحقق لهذا الرقم نهائياً لحماية الحساب. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            else:
+                messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')}. يرجى الانتظار حتى انتهاء الوقت.")
+            return render(request, "accounts/verify_otp.html", context)
+
         code = re.sub(r"\D", "", request.POST.get("code", ""))
         expected = str(request.session.get("otp_code", ""))
 
         if remaining_seconds <= 0:
-            messages.error(request, "انتهت صلاحية الرمز (3 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
+            messages.error(request, "انتهت صلاحية الرمز (10 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
             return render(request, "accounts/verify_otp.html", context)
 
         if code and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
+            # تصفير المحاولات الخاطئة عند إدخال الكود الصحيح
+            reset_phone_lockout(phone)
+
+            # تحديث حالة السجل في سوبابيس ليظهر في شاشة وسجل تطبيق الجوال
+            mark_sms_verified(phone, code)
+
             if not user.is_active:
                 user.is_active = True
                 user.save(update_fields=["is_active"])
@@ -393,13 +462,27 @@ def verify_otp(request):
             display_name = user.display_name
             messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
             return redirect("accounts:dashboard")
-        messages.error(request, "الرمز المدخل غير صحيح — يرجى التأكد وإعادة المحاولة.")
+
+        # عند إدخال كود خاطئ: تسجيل المحاولة في نظام القفل الأمني التصاعدي
+        fail_status = record_failed_attempt(phone)
+        context["lockout"] = fail_status
+
+        if fail_status.get("is_locked"):
+            # تم القفل! إبطال وحرق الكود فوراً من الجلسة
+            _clear_otp(request)
+            if fail_status.get("is_permanent"):
+                messages.error(request, "تم إيقاف التحقق لهذا الرقم نهائياً لحماية الحساب بعد تكرار المحاولات الخاطئة. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            else:
+                messages.error(request, f"تم قفل شاشة التحقق مؤقتاً لمدة {fail_status.get('tier_label')} بسبب تكرار إدخال رمز خاطئ (5 مرات).")
+        else:
+            left = fail_status.get("attempts_left", 4)
+            messages.error(request, f"الرمز المدخل غير صحيح — متبقي لك {left} محاولات قبل قفل شاشة التحقق مؤقتاً.")
 
     return render(request, "accounts/verify_otp.html", context)
 
 
 def resend_otp(request):
-    """إعادة إرسال الرمز للجلسة المعلّقة (بحد أقصى 3 مرات باليوم وبعد انتهاء المهلة)."""
+    """إعادة إرسال الرمز للجلسة المعلّقة (بعد انقضاء مهلة الدقيقة الواحدة وبشرط عدم وجود قفل أمني)."""
     if request.method != "POST":
         return redirect("accounts:verify_otp")
     user_id = request.session.get("otp_user_id")
@@ -408,6 +491,32 @@ def resend_otp(request):
         return redirect("accounts:otp_login")
     user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
     phone = user.phone or request.session.get("otp_phone", "")
+
+    # فحص القفل الأمني
+    lockout = get_phone_lockout_status(phone)
+    if lockout.get("is_locked"):
+        if lockout.get("is_permanent"):
+            messages.error(request, "التحقق مقفل نهائياً لرقمك — يرجى التواصل مع خدمة العملاء.")
+        else:
+            messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')}.")
+        return redirect("accounts:verify_otp")
+
+    # فحص مهلة الدقيقة الواحدة (60 ثانية) بين طلبات الإرسال
+    cooldown_seconds = getattr(settings, "OTP_RESEND_COOLDOWN_SECONDS", 60)
+    issued_raw = request.session.get("otp_issued_at")
+    if issued_raw:
+        try:
+            from datetime import datetime as _dt
+            issued_dt = _dt.fromisoformat(issued_raw)
+            if timezone.is_naive(issued_dt):
+                issued_dt = timezone.make_aware(issued_dt, timezone.get_current_timezone())
+            elapsed = (timezone.now() - issued_dt).total_seconds()
+            if elapsed < cooldown_seconds:
+                wait_sec = int(cooldown_seconds - elapsed)
+                messages.warning(request, f"يرجى الانتظار {wait_sec} ثانية قبل إعادة إرسال الرمز.")
+                return redirect("accounts:verify_otp")
+        except Exception:
+            pass
 
     max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
     current_count = _get_daily_otp_count(phone)
@@ -420,7 +529,7 @@ def resend_otp(request):
     if code:
         messages.success(request, "تم إرسال رمز تحقق جديد إلى جوالك.")
     else:
-        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
+        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم) أو أن الحساب مقفل.")
     return redirect("accounts:verify_otp")
 
 
