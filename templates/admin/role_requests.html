@@ -309,9 +309,7 @@
   {% if messages %}
   <div style="margin-bottom:1rem;">
     {% for msg in messages %}
-    <div style="padding:.7rem 1rem; border-radius:10px; margin-bottom:.4rem; font-weight:600; font-size:.88rem;
-      background:{% if msg.tags == 'error' %}#fee2e2{% elif msg.tags == 'success' %}#d1fae5{% elif msg.tags == 'warning' %}#fef3c7{% else %}#dbeafe{% endif %};
-      color:{% if msg.tags == 'error' %}#dc2626{% elif msg.tags == 'success' %}#059669{% elif msg.tags == 'warning' %}#d97706{% else %}#1d4ed8{% endif %};">
+    <div style="padding:.7rem 1rem; border-radius:10px; margin-bottom:.4rem; font-weight:600; font-size:.88rem;background:'{% if msg.tags == 'error' %}'#fee2e2'{% elif msg.tags == 'success' %}'#d1fae5'{% elif msg.tags == 'warning' %}'#fef3c7'{% else %}'#dbeafe'{% endif %}';color:'{% if msg.tags == 'error' %}'#dc2626'{% elif msg.tags == 'success' %}'#059669'{% elif msg.tags == 'warning' %}'#d97706'{% else %}'#1d4ed8'{% endif %}';">
       {{ msg }}
     </div>
     {% endfor %}

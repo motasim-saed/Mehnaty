@@ -97,6 +97,7 @@
     // ======================================================
     var phoneInput    = document.getElementById('id_phone');
     var passwordInput = document.getElementById('id_password');
+    var submitBtn     = form.querySelector('button[type="submit"]');
 
     // enterkeyhint يُظهر رمز السهم / "التالي" / "تم" على لوحة مفاتيح الموبايل
     if (phoneInput)    phoneInput.setAttribute('enterkeyhint', 'next');
@@ -117,14 +118,36 @@
       passwordInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter' || e.keyCode === 13) {
           e.preventDefault();
-          dismissKeyboard();          // أغلق الكيبورد
-          // بعد إغلاق الكيبورد نرسل النموذج
-          setTimeout(function() {
+          // منع الإرسال المتكرر
+          if (form.dataset.submitting === 'true') {
+            return;
+          }
+          dismissKeyboard();
+
+          // إظهار شاشة الانتظار فوراً
+          if (typeof window.showGlobalLoader === 'function') {
+            window.showGlobalLoader('جاري تسجيل الدخول...', 'يتم التحقق من بياناتك وتسجيل دخولك إلى المنصة');
+          }
+
+          // تفعيل النقر على زر الإرسال لتشغيل أحداث submit ومنع التكرار
+          if (submitBtn) {
+            submitBtn.click();
+          } else if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else {
             form.submit();
-          }, 80);
+          }
         }
       });
     }
+
+    // إعادة ضبط حالة النموذج وشاشة الانتظار في حال العودة بالزر للخلف
+    window.addEventListener('pageshow', function() {
+      form.dataset.submitting = 'false';
+      if (typeof window.hideGlobalLoader === 'function') {
+        window.hideGlobalLoader();
+      }
+    });
   });
 </script>
 {% endblock %}

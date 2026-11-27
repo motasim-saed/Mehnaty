@@ -765,11 +765,12 @@ def academic_onboarding(request):
 def academic_onboarding_skills(request):
     """صفحة اختيار المهارات — الخطوة الثانية.
 
-    تدعم ثلاثة أنماط للمهارات:
-      - normal     : chip قابل للتحديد المباشر
-      - question   : سؤال مع اختيارات مرتبطة بمهن فرعية (SkillOption)
-      - standalone : مهارة منفردة بشاشتها الخاصة
-    وتدعم تقسيم المهارات على صفحات متعددة داخل نفس الشاشة (page_index).
+    تدعم عرض المهارات بالتسلسل المطلوب:
+      1. عرض مهارات التخصص الأول.
+      2. إذا وُجدت مهارات للتخصص الأول بشاشة منفصلة (standalone أو page_index > 1) تُعرض بعدها.
+      3. الانتقال للتخصص التالي ومهاراته (ثم مهاراته المنفصلة إن وُجدت).
+      4. المهارات العامة (إن وُجدت).
+      5. التنقل بأزرار السابق/التالي، وفي الشاشة الأخيرة يظهر زر الحفظ والسابق.
     """
     from .models import SkillOption
 
@@ -792,57 +793,27 @@ def academic_onboarding_skills(request):
         if p:
             worker_profs.append(p)
 
-    # ---- 2. جمع كل المهارات المرتبطة بالعامل ----
-    all_skill_ids = set()
-    raw_groups = []  # [{spec, name, icon, skills:[Skill]}, ...]
-
+    # ---- 2. تجهيز الكيانات (تخصصات ثم مهن) بالترتيب ----
+    entities = []
     for spec in worker_specs:
-        spec_skills = list(
-            Skill.objects
-            .filter(is_active=True, specializations=spec)
-            .prefetch_related("specializations", "professions", "skill_options")
-            .order_by("page_index", "name")
-        )
-        raw_groups.append({
-            "spec": spec,
+        entities.append({
+            "type": "spec",
+            "obj": spec,
             "name": spec.name,
             "icon": getattr(spec, "icon", None) or "🎓",
-            "skills": spec_skills,
+            "skills_qs": Skill.objects.filter(is_active=True, specializations=spec),
         })
-        all_skill_ids.update(s.pk for s in spec_skills)
 
     for prof in worker_profs:
-        prof_skills = list(
-            Skill.objects
-            .filter(is_active=True, professions=prof)
-            .prefetch_related("specializations", "professions", "skill_options")
-            .order_by("page_index", "name")
-        )
-        raw_groups.append({
-            "spec": prof,
+        entities.append({
+            "type": "profession",
+            "obj": prof,
             "name": prof.name,
             "icon": getattr(prof, "icon", None) or "🛠️",
-            "skills": prof_skills,
+            "skills_qs": Skill.objects.filter(is_active=True, professions=prof),
         })
-        all_skill_ids.update(s.pk for s in prof_skills)
 
-    # المهارات العامة
-    general_skills = list(
-        Skill.objects
-        .filter(is_active=True, specializations__isnull=True, professions__isnull=True)
-        .prefetch_related("skill_options")
-        .order_by("page_index", "name")
-    )
-    all_skill_ids.update(s.pk for s in general_skills)
-
-    if all_skill_ids:
-        skills = Skill.objects.filter(pk__in=all_skill_ids, is_active=True)
-    else:
-        skills = Skill.objects.none()
-
-    selected_skills = set(profile.skills.values_list("pk", flat=True))
-
-    # ---- 3. المعالجة عند الحفظ ----
+    # ---- 3. المعالجة عند الحفظ (POST) ----
     if request.method == "POST":
         skill_ids = list(
             Skill.objects.filter(
@@ -850,7 +821,6 @@ def academic_onboarding_skills(request):
             ).values_list("pk", flat=True)
         )
 
-        # خيارات الأسئلة — نجمع مهارة الأم من كل option محدد
         option_ids = []
         for key, vals in request.POST.lists():
             if key.startswith("skill_option_"):
@@ -876,74 +846,82 @@ def academic_onboarding_skills(request):
             return redirect("accounts:profile_detail", username=request.user.username)
         return redirect("accounts:dashboard")
 
-    # ---- 4. بناء هيكل الصفحات للـ Template ----
-    all_paged_skills = []
-    seen_pks = set()
+    # ---- 4. بناء تسلسل الشاشات (Screens Sequence) ----
+    screens = []
+    seen_skill_ids = set()
 
-    for grp in raw_groups:
-        for s in grp["skills"]:
-            if s.pk not in seen_pks:
-                seen_pks.add(s.pk)
-                all_paged_skills.append((s, grp["spec"], s.page_index or 1))
-
-    for s in general_skills:
-        if s.pk not in seen_pks:
-            seen_pks.add(s.pk)
-            all_paged_skills.append((s, None, s.page_index or 1))
-
-    page_nums = sorted(set(item[2] for item in all_paged_skills)) if all_paged_skills else [1]
-
-    pages_data = {}
-    spec_groups_flat = []
-
-    for page_num in page_nums:
-        page_skills = [(s, spec, pg) for s, spec, pg in all_paged_skills if pg == page_num]
-        spec_map = {}
-        spec_order = []
-        for s, spec, _ in page_skills:
-            key = (spec.pk if spec else 0, spec.name if spec else "عام")
-            if key not in spec_map:
-                spec_map[key] = {
-                    "spec": spec,
-                    "name": spec.name if spec else "عام",
-                    "icon": (getattr(spec, "icon", None) or "🎓") if spec else "✨",
-                    "normal": [], "questions": [], "standalones": [], "page": page_num,
-                }
-                spec_order.append(key)
-            mode = s.display_mode
-            if mode == "standalone":
-                spec_map[key]["standalones"].append(s)
-            elif mode == "question":
-                spec_map[key]["questions"].append(s)
-            else:
-                spec_map[key]["normal"].append(s)
-
-        groups_for_page = []
-        for key in spec_order:
-            g = spec_map[key]
-            if g["normal"]:
-                groups_for_page.append({
-                    "spec": g["spec"], "name": g["name"], "icon": g["icon"],
-                    "skills": g["normal"],
-                    "is_standalone": False, "is_question": False, "page": page_num,
-                })
-                spec_groups_flat.append({"spec": g["spec"], "skills": g["normal"], "page": page_num})
-            for s in g["standalones"]:
-                groups_for_page.append({
-                    "spec": g["spec"], "is_standalone": True, "is_question": False,
-                    "standalone_skill": s, "page": page_num,
-                })
-            for s in g["questions"]:
-                opts = list(s.skill_options.all().order_by("order", "id"))
+    def enrich_skills(skills_list):
+        for s in skills_list:
+            if s.display_mode == "question":
+                s.loaded_options = list(s.skill_options.all().order_by("order", "id"))
                 s.options_list = [line.strip() for line in s.options.splitlines() if line.strip()] if s.options else []
-                groups_for_page.append({
-                    "spec": g["spec"], "is_standalone": False, "is_question": True,
-                    "question_skill": s, "options": opts, "page": page_num,
-                })
+        return skills_list
 
-        pages_data[page_num] = groups_for_page
+    for entity in entities:
+        entity_skills = list(
+            entity["skills_qs"]
+            .prefetch_related("skill_options")
+            .order_by("page_index", "name")
+        )
+        if not entity_skills:
+            continue
 
-    # الـ selected_options (خيارات السؤال المحددة مسبقاً)
+        main_skills = []
+        standalone_skills = []
+        extra_pages_skills = {}
+
+        for s in entity_skills:
+            if s.pk in seen_skill_ids:
+                continue
+            if s.display_mode == "standalone":
+                standalone_skills.append(s)
+            elif s.page_index and s.page_index > 1:
+                extra_pages_skills.setdefault(s.page_index, []).append(s)
+            else:
+                main_skills.append(s)
+
+        # 1. شاشة المهارات الأساسية للتخصص / المهنة
+        if main_skills:
+            screens.append({
+                "entity": entity,
+                "title": f"مهارات تخصص: {entity['name']}" if entity["type"] == "spec" else f"مهارات مهنة: {entity['name']}",
+                "subtitle": f"حدد المهارات التي تتقنها في مجال {entity['name']}.",
+                "badge": f"{entity['icon']} {entity['name']}",
+                "screen_type": "standard",
+                "skills": enrich_skills(main_skills),
+            })
+            seen_skill_ids.update(s.pk for s in main_skills)
+
+        # 2. مهارات التخصص المنفصلة (Standalone) إن وُجدت
+        for s in standalone_skills:
+            screens.append({
+                "entity": entity,
+                "title": s.name,
+                "subtitle": s.question or f"مهارة منفصلة تابعة لـ {entity['name']}.",
+                "badge": f"{entity['icon']} {entity['name']}",
+                "screen_type": "standalone",
+                "standalone_skill": s,
+            })
+            seen_skill_ids.add(s.pk)
+
+        # 3. مهارات التخصص التي تم تحديدها في شاشات إضافية (page_index > 1)
+        for pg_num in sorted(extra_pages_skills.keys()):
+            pg_skills = extra_pages_skills[pg_num]
+            screens.append({
+                "entity": entity,
+                "title": f"{entity['name']} — مهارات إضافية",
+                "subtitle": f"حدد المهارات الإضافية المرتبطة بـ {entity['name']}.",
+                "badge": f"{entity['icon']} {entity['name']}",
+                "screen_type": "standard",
+                "skills": enrich_skills(pg_skills),
+            })
+            seen_skill_ids.update(s.pk for s in pg_skills)
+
+    # ترقيم الشاشات
+    for idx, scr in enumerate(screens, start=1):
+        scr["screen_index"] = idx
+
+    selected_skills = set(profile.skills.values_list("pk", flat=True))
     selected_options = set()
     if selected_skills:
         question_skill_ids = list(
@@ -956,28 +934,16 @@ def academic_onboarding_skills(request):
                 .values_list("pk", flat=True)
             )
 
-    has_multiple_specs = len({
-        g["spec"].pk if g["spec"] else 0
-        for page_groups in pages_data.values()
-        for g in page_groups
-        if not g["is_standalone"] and not g["is_question"]
-    }) > 1
-
     return render(
         request,
         "accounts/academic_onboarding_skills.html",
         {
             "profile": profile,
-            "skills": skills,
             "selected_skills": selected_skills,
             "selected_options": selected_options,
-            "spec_groups": spec_groups_flat,
-            "general_skills": general_skills,
-            "has_multiple_specs": has_multiple_specs,
             "skills_last_saved_at": profile.skills_last_saved_at,
-            "pages_data": pages_data,
-            "total_pages": len(page_nums),
-            "page_range": page_nums,
+            "screens": screens,
+            "total_screens": len(screens),
         },
     )
 
@@ -2687,7 +2653,7 @@ def request_activity_role(request):
         name=name,
         description=description,
     )
-    messages.success(request, f"تم إرسال طلب إضافة الوظيفة «{name}» بنجاح! ستتم مراجعته واعتماده من قبل الإدارة.")
+    messages.success(request, f"تم إرسال طلب إضافة الوظيفة «{name}» بنجاح! الى الإدارة.")
     return redirect("accounts:profile_detail", username=user.username)
 
 

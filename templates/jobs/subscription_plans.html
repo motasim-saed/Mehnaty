@@ -7,7 +7,7 @@
   {# 0) شريط مكافأة النشر والترويج بتوجيه الإدارة #}
   {% if settings.referral_banner_enabled and settings.referral_banner_text %}
     <section class="plans-promo-reward-banner">
-      <div class="plans-promo-badge-tag"> عرض  خاص ومكافأة اشتراك</div>
+      <div class="plans-promo-badge-tag"> 🎁 عرض  خاص ومكافأة اشتراك</div>
       <div class="plans-promo-content">
         <p>{{ settings.referral_banner_text }}</p>
         {% if user.is_authenticated and user.phone %}
@@ -181,7 +181,7 @@
             </div>
           {% elif plan.is_gift %}
             <div class="card-top-ribbon ribbon-gift">
-               هدية عند إنشاء الحساب
+              🎁 هدية عند إنشاء الحساب
             </div>
           {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'اقتصاد' in plan.badge %}ribbon-eco{% endif %}">
@@ -192,7 +192,7 @@
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
             {% if plan.is_gift %}
-              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;"> هدية عند إنشاء الحساب </span>
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية عند إنشاء الحساب </span>
             {% else %}
               <span class="plan-target-label">مخصصة للأكاديميين والمهنيين</span>
             {% endif %}
@@ -271,7 +271,7 @@
           {% else %}
             {% if plan.is_gift or plan.is_free %}
               <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
-                <span> سجّل حسابك واحصل على هدية</span>
+                <span>🎁 سجّل حسابك واحصل على هدية</span>
                 <span>←</span>
               </a>
             {% else %}
@@ -301,7 +301,7 @@
             </div>
           {% elif plan.is_gift %}
             <div class="card-top-ribbon ribbon-gift">
-               هدية عند إنشاء الحساب
+              🎁 هدية عند إنشاء الحساب
             </div>
           {% elif plan.badge %}
             <div class="card-top-ribbon {% if 'VIP' in plan.badge %}ribbon-vip{% elif 'ناشئ' in plan.badge %}ribbon-eco{% endif %}">
@@ -312,7 +312,7 @@
           <div class="plan-card-header">
             <h3 class="plan-title-name">{{ plan.name }}</h3>
             {% if plan.is_gift %}
-              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;"> هدية  عند إنشاء الحساب</span>
+              <span class="plan-target-label" style="color:#7c3aed; font-weight:700;">🎁 هدية  عند إنشاء الحساب</span>
             {% else %}
               <span class="plan-target-label">مخصصة لأصحاب المحلات،  والمؤسسات</span>
             {% endif %}
@@ -395,7 +395,7 @@
           {% else %}
             {% if plan.is_gift or plan.is_free %}
               <a href="{% url 'accounts:register_choice' %}" class="btn-plan-subscribe btn-plan-gift">
-                <span> سجّل حسابك واحصل على هدية</span>
+                <span> 🎁 سجّل حسابك واحصل على هدية</span>
                 <span>←</span>
               </a>
             {% else %}
