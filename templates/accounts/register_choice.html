@@ -17,7 +17,7 @@
   <div class="reg-types-list">
     
     {# 1. صاحب مهنة / مهني — زر مستقل لفورم المهن #}
-    <a href="{% url 'accounts:register_professional' %}" class="reg-type-card reg-type-craftsman" id="reg-craftsman">
+    <a href="{% url 'accounts:register_professional' %}" class="reg-type-card reg-type-craftsman" id="reg-craftsman" hx-boost="false">
       <div class="reg-type-main">
         <div class="reg-type-icon"></div>
         <div class="reg-type-info">
@@ -32,7 +32,7 @@
     </a>
 
     {# 2. أكاديمي / باحث عن وظيفة — زر مستقل لفورم الأكاديمي #}
-    <a href="{% url 'accounts:register_academic' %}" class="reg-type-card reg-type-learner" id="reg-learner">
+    <a href="{% url 'accounts:register_academic' %}" class="reg-type-card reg-type-learner" id="reg-learner" hx-boost="false">
       <div class="reg-type-main">
         <div class="reg-type-icon"></div>
         <div class="reg-type-info">
@@ -47,7 +47,7 @@
     </a>
 
     {# 3. صاحب محل / ورشة #}
-    <a href="{% url 'accounts:register_shop' %}" class="reg-type-card reg-type-shop" id="reg-shop">
+    <a href="{% url 'accounts:register_shop' %}" class="reg-type-card reg-type-shop" id="reg-shop" hx-boost="false">
       <div class="reg-type-main">
         <div class="reg-type-icon"></div>
         <div class="reg-type-info">
@@ -62,7 +62,7 @@
     </a>
 
     {# 4. مؤسسة تعليمية / أكاديمية #}
-    <a href="{% url 'accounts:register_institution' %}" class="reg-type-card reg-type-academy" id="reg-academy">
+    <a href="{% url 'accounts:register_institution' %}" class="reg-type-card reg-type-academy" id="reg-academy" hx-boost="false">
       <div class="reg-type-main">
         <div class="reg-type-icon"></div>
         <div class="reg-type-info">

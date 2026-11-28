@@ -22,6 +22,8 @@ from .models import (
     InstitutionSubscription,
     InstitutionType,
     InstitutionUser,
+    Notification,
+    NotificationRecipient,
     PendingVerificationUser,
     PlatformDiscoverySource,
     PlatformSettings,
@@ -77,13 +79,18 @@ def badge(text, bg="#64748b", fg="#ffffff"):
     )
 
 
-def thumb(url):
+def thumb(url, width=58, height=44, radius=6):
+    if not url:
+        return format_html('<span style="color:#94a3b8;font-size:11px;">—</span>')
     return format_html(
-        '<a href="{}" target="_blank">'
-        '<img src="{}" style="height:44px;width:58px;object-fit:cover;border-radius:6px;'
-        'border:1px solid #cbd5e1;" /></a>',
+        '<a href="{}" target="_blank" title="اضغط لفتح الصورة بالحجم الكامل">'
+        '<img src="{}" style="height:{}px;width:{}px;object-fit:cover;border-radius:{}px;'
+        'border:1.5px solid #cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,0.1);vertical-align:middle;" /></a>',
         url,
         url,
+        height,
+        width,
+        radius,
     )
 
 
@@ -526,26 +533,118 @@ def mark_users_as_rejected(modeladmin, request, queryset):
     )
 
 
-# ---------- Inlines للبروفايلات (فورم جانغو الأصلي داخل صفحة المستخدم) ----------
+# ---------- Inlines للبروفايلات (مع إظهار الصور والوثائق للمعاينة المباشرة) ----------
 class WorkerProfileInline(admin.StackedInline):
     model = WorkerProfile
     can_delete = False
     extra = 0
-    fields = ("worker_type", "gender", "profession", "spec_main", "spec_second", "degree", "national_id", "id_image")
+    fields = (
+        "worker_type", "gender", "profession", "spec_main", "spec_second", "degree",
+        "national_id",
+        "profile_picture", "profile_picture_preview",
+        "id_image", "id_image_preview",
+        "cv_file", "cv_file_preview",
+    )
+    readonly_fields = ("profile_picture_preview", "id_image_preview", "cv_file_preview")
+
+    @admin.display(description="معاينة الصورة الشخصية")
+    def profile_picture_preview(self, obj):
+        if obj and obj.profile_picture:
+            return format_html(
+                '<a href="{}" target="_blank" title="اضغط للتكبير">'
+                '<img src="{}" style="max-height:120px;max-width:120px;border-radius:12px;border:2px solid #2563eb;object-fit:cover;box-shadow:0 4px 10px rgba(0,0,0,0.1);" />'
+                '</a>',
+                obj.profile_picture.url, obj.profile_picture.url
+            )
+        return "لا توجد صورة شخصية مرفوعة"
+
+    @admin.display(description="معاينة صورة البطاقة")
+    def id_image_preview(self, obj):
+        if obj and obj.id_image:
+            return format_html(
+                '<a href="{}" target="_blank" title="اضغط للتكبير">'
+                '<img src="{}" style="max-height:150px;max-width:240px;border-radius:8px;border:2px solid #059669;object-fit:contain;box-shadow:0 4px 10px rgba(0,0,0,0.1);" />'
+                '</a>',
+                obj.id_image.url, obj.id_image.url
+            )
+        return "لا توجد صورة بطاقة مرفوعة"
+
+    @admin.display(description="معاينة السيرة الذاتية (CV)")
+    def cv_file_preview(self, obj):
+        if obj and obj.cv_file:
+            return format_html(
+                '<a href="{}" target="_blank" class="button" style="background:#2563eb;color:#fff;font-weight:700;padding:6px 14px;border-radius:6px;text-decoration:none;">📄 فتح واستعراض السيرة الذاتية (PDF)</a>',
+                obj.cv_file.url
+            )
+        return "لا توجد سيرة ذاتية مرفوعة"
 
 
 class ShopProfileInline(admin.StackedInline):
     model = ShopProfile
     can_delete = False
     extra = 0
-    fields = ("shop_name", "activity", "address", "id_image", "shop_image", "commercial_reg_no")
+    fields = (
+        "shop_name", "activity", "address", "commercial_reg_no",
+        "shop_image", "shop_image_preview",
+        "id_image", "id_image_preview",
+    )
+    readonly_fields = ("shop_image_preview", "id_image_preview")
+
+    @admin.display(description="معاينة صورة المحل")
+    def shop_image_preview(self, obj):
+        if obj and obj.shop_image:
+            return format_html(
+                '<a href="{}" target="_blank" title="اضغط للتكبير">'
+                '<img src="{}" style="max-height:150px;max-width:240px;border-radius:8px;border:2px solid #2563eb;object-fit:cover;box-shadow:0 4px 10px rgba(0,0,0,0.1);" />'
+                '</a>',
+                obj.shop_image.url, obj.shop_image.url
+            )
+        return "لا توجد صورة محل مرفوعة"
+
+    @admin.display(description="معاينة بطاقة المالك")
+    def id_image_preview(self, obj):
+        if obj and obj.id_image:
+            return format_html(
+                '<a href="{}" target="_blank" title="اضغط للتكبير">'
+                '<img src="{}" style="max-height:150px;max-width:240px;border-radius:8px;border:2px solid #059669;object-fit:contain;box-shadow:0 4px 10px rgba(0,0,0,0.1);" />'
+                '</a>',
+                obj.id_image.url, obj.id_image.url
+            )
+        return "لا توجد صورة بطاقة مرفوعة"
 
 
 class InstitutionProfileInline(admin.StackedInline):
     model = InstitutionProfile
     can_delete = False
     extra = 0
-    fields = ("institution_name", "institution_type", "institution_phone", "id_image", "institution_image")
+    fields = (
+        "institution_name", "institution_type", "institution_phone", "commercial_reg_no",
+        "institution_image", "institution_image_preview",
+        "id_image", "id_image_preview",
+    )
+    readonly_fields = ("institution_image_preview", "id_image_preview")
+
+    @admin.display(description="معاينة صورة المؤسسة")
+    def institution_image_preview(self, obj):
+        if obj and obj.institution_image:
+            return format_html(
+                '<a href="{}" target="_blank" title="اضغط للتكبير">'
+                '<img src="{}" style="max-height:150px;max-width:240px;border-radius:8px;border:2px solid #7c3aed;object-fit:cover;box-shadow:0 4px 10px rgba(0,0,0,0.1);" />'
+                '</a>',
+                obj.institution_image.url, obj.institution_image.url
+            )
+        return "لا توجد صورة مؤسسة مرفوعة"
+
+    @admin.display(description="معاينة بطاقة المسؤول")
+    def id_image_preview(self, obj):
+        if obj and obj.id_image:
+            return format_html(
+                '<a href="{}" target="_blank" title="اضغط للتكبير">'
+                '<img src="{}" style="max-height:150px;max-width:240px;border-radius:8px;border:2px solid #059669;object-fit:contain;box-shadow:0 4px 10px rgba(0,0,0,0.1);" />'
+                '</a>',
+                obj.id_image.url, obj.id_image.url
+            )
+        return "لا توجد صورة بطاقة مرفوعة"
 
 
 class UserSubscriptionInline(admin.TabularInline):
@@ -595,10 +694,17 @@ class UserSubscriptionInline(admin.TabularInline):
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     list_display = (
-        "username", "full_name", "role_display", "phone", "city",
+        "avatar_thumb", "username", "full_name", "role_display", "phone", "city",
         "verification_badge", "is_subscribed", "is_active", "is_staff",
     )
     list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active")
+
+    @admin.display(description="الصورة")
+    def avatar_thumb(self, obj):
+        url = obj.avatar_url
+        if url:
+            return thumb(url, width=38, height=38, radius=19)
+        return format_html('<span style="color:#94a3b8;font-size:11px;">—</span>')
 
     @admin.display(description="الدور")
     def role_display(self, obj):
@@ -676,6 +782,13 @@ class _FilteredUserAdminBase(BaseUserAdmin):
         }),
     )
 
+    @admin.display(description="الصورة")
+    def avatar_thumb(self, obj):
+        url = obj.avatar_url
+        if url:
+            return thumb(url, width=38, height=38, radius=19)
+        return format_html('<span style="color:#94a3b8;font-size:11px;">—</span>')
+
     @admin.display(description="حالة التوثيق")
     def verification_badge(self, obj):
         return _verification_badge_for(obj)
@@ -685,7 +798,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
 class ShopUserAdmin(_FilteredUserAdminBase):
     """ فرز أصحاب المحلات والأنشطة التجارية."""
 
-    list_display = ("username", "shop_name_display", "phone", "city", "verification_badge", "date_joined")
+    list_display = ("avatar_thumb", "username", "shop_name_display", "phone", "city", "verification_badge", "date_joined")
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "shop_profile__shop_name", "city")
 
@@ -704,7 +817,7 @@ class ShopUserAdmin(_FilteredUserAdminBase):
 class InstitutionUserAdmin(_FilteredUserAdminBase):
     """ فرز المؤسسات والجهات التعليمية."""
 
-    list_display = ("username", "institution_name_display", "phone", "city", "verification_badge", "date_joined")
+    list_display = ("avatar_thumb", "username", "institution_name_display", "phone", "city", "verification_badge", "date_joined")
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "institution_profile__institution_name", "city")
 
@@ -724,7 +837,7 @@ class CraftWorkerUserAdmin(_FilteredUserAdminBase):
     """ فرز العمال الحرفيين والمهنيين — شاشة مستقلة."""
 
     list_display = (
-        "username", "full_name", "profession_display", "phone", "city",
+        "avatar_thumb", "username", "full_name", "profession_display", "phone", "city",
         "verification_badge", "date_joined",
     )
     list_filter = ("verification_status", "city", "is_active")
@@ -743,7 +856,7 @@ class AcademicWorkerUserAdmin(_FilteredUserAdminBase):
     """ فرز المتعلمين والمعلمين — شاشة مستقلة."""
 
     list_display = (
-        "username", "full_name", "specialization_display", "university_display",
+        "avatar_thumb", "username", "full_name", "specialization_display", "university_display",
         "phone", "city", "verification_badge", "date_joined",
     )
     list_filter = ("verification_status", "city", "is_active")
@@ -773,11 +886,25 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
     """ مركز توثيق الحسابات — مراجعة الطلبات واعتمادها أو إلغاء التوثيق."""
 
     list_display = (
-        "username", "full_name", "role", "phone", "city",
+        "user_photo_thumb", "id_image_thumb", "username", "full_name", "role", "phone", "city",
         "verification_badge", "review_link", "date_joined",
     )
     list_filter = ("role", "city")
     search_fields = ("username", "full_name", "phone", "city")
+
+    @admin.display(description="الصورة")
+    def user_photo_thumb(self, obj):
+        url = obj.avatar_url
+        if url:
+            return thumb(url, width=44, height=44, radius=22)
+        return format_html('<span style="color:#94a3b8;font-size:11px;">بلا صورة</span>')
+
+    @admin.display(description="البطاقة الشخصية")
+    def id_image_thumb(self, obj):
+        url = obj.id_image_url
+        if url:
+            return thumb(url, width=58, height=40, radius=4)
+        return format_html('<span style="color:#ef4444;font-size:11px;font-weight:700;">غير مرفوعة</span>')
 
     def get_queryset(self, request):
         return (
@@ -797,11 +924,11 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
         ]
         return custom + urls
 
-    @admin.display(description="مراجعة")
+    @admin.display(description="مراجعة واعتماد")
     def review_link(self, obj):
         return format_html(
-            '<a class="button" style="white-space:nowrap;"'
-            'href="{}"> مراجعة واعتماد</a>',
+            '<a class="button" style="white-space:nowrap;background:#2563eb;color:#fff;font-weight:700;"'
+            'href="{}">👁️ مراجعة الوثائق والاعتماد</a>',
             f"{obj.pk}/review/",
         )
 
@@ -860,8 +987,18 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
                 add("التخصص", str(p.spec_main) if p.spec_main_id else "")
                 add("الجامعة", p.university)
                 add("رقم البطاقة", p.national_id)
+                if p.profile_picture:
+                    images.append(("الصورة الشخصية", p.profile_picture.url))
                 if p.id_image:
-                    images.append(("صورة البطاقة", p.id_image.url))
+                    images.append(("صورة البطاقة الشخصية", p.id_image.url))
+                if p.cv_file:
+                    rows.append((
+                        "السيرة الذاتية (ملف PDF)",
+                        format_html(
+                            '<a href="{}" target="_blank" style="display:inline-block;padding:6px 14px;background:#2563eb;color:#fff;border-radius:6px;font-weight:700;text-decoration:none;">📄 استعراض وتحميل السيرة الذاتية</a>',
+                            p.cv_file.url,
+                        ),
+                    ))
             except Exception:
                 pass
         if hasattr(user, "shop_profile"):
@@ -871,10 +1008,10 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
                 add("النشاط", p.activity_name())
                 add("العنوان", p.address)
                 add("السجل التجاري", p.commercial_reg_no)
-                if p.id_image:
-                    images.append(("صورة البطاقة", p.id_image.url))
                 if p.shop_image:
-                    images.append(("صورة المحل", p.shop_image.url))
+                    images.append(("صورة المحل / الواجهة", p.shop_image.url))
+                if p.id_image:
+                    images.append(("صورة البطاقة الشخصية", p.id_image.url))
             except Exception:
                 pass
         if hasattr(user, "institution_profile"):
@@ -884,10 +1021,10 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
                 add("نوع الجهة", p.type_name())
                 add("هاتف المؤسسة", p.institution_phone)
                 add("السجل / الترخيص", p.commercial_reg_no)
-                if p.id_image:
-                    images.append(("بطاقة المسؤول", p.id_image.url))
                 if p.institution_image:
                     images.append(("صورة المؤسسة", p.institution_image.url))
+                if p.id_image:
+                    images.append(("بطاقة المسؤول", p.id_image.url))
             except Exception:
                 pass
         return rows, images
@@ -896,32 +1033,64 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
 # ================= بروفايل العامل =================
 @admin.register(WorkerProfile)
 class WorkerProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "worker_type", "gender", "profession", "national_id", "id_image_preview")
+    list_display = (
+        "user", "worker_type", "profile_picture_preview", "id_image_preview",
+        "gender", "profession", "national_id", "cv_file_link",
+    )
     list_filter = ("worker_type", "gender", ProfessionCountFilter, "is_studying", "graduation_year")
     search_fields = ("user__username", "user__full_name", "national_id", "user__phone")
     raw_id_fields = ("user", "profession", "spec_main")
+    readonly_fields = ("profile_picture_preview", "id_image_preview", "cv_file_preview")
     list_per_page = 30
+
+    @admin.display(description="الصورة")
+    def profile_picture_preview(self, obj):
+        if obj and obj.profile_picture:
+            return thumb(obj.profile_picture.url, width=40, height=40, radius=20)
+        return "-"
 
     @admin.display(description="البطاقة")
     def id_image_preview(self, obj):
-        if obj.id_image:
-            return thumb(obj.id_image.url)
+        if obj and obj.id_image:
+            return thumb(obj.id_image.url, width=58, height=40, radius=4)
         return "-"
+
+    @admin.display(description="السيرة الذاتية")
+    def cv_file_link(self, obj):
+        if obj and obj.cv_file:
+            return format_html('<a href="{}" target="_blank" style="color:#2563eb;font-weight:700;">📄 فتح CV</a>', obj.cv_file.url)
+        return "-"
+
+    @admin.display(description="استعراض السيرة الذاتية (CV)")
+    def cv_file_preview(self, obj):
+        if obj and obj.cv_file:
+            return format_html(
+                '<a href="{}" target="_blank" class="button" style="background:#2563eb;color:#fff;">📄 فتح واستعراض السيرة الذاتية (PDF)</a>',
+                obj.cv_file.url,
+            )
+        return "لا توجد سيرة ذاتية مرفوعة"
 
 
 # ================= بروفايل المحل =================
 @admin.register(ShopProfile)
 class ShopProfileAdmin(admin.ModelAdmin):
-    list_display = ("shop_name", "user", "activity", "commercial_reg_no", "id_image_preview")
+    list_display = ("shop_name", "user", "shop_image_preview", "id_image_preview", "activity", "commercial_reg_no")
     list_filter = ("activity",)
     search_fields = ("shop_name", "user__username", "user__phone", "commercial_reg_no")
     raw_id_fields = ("user", "activity")
+    readonly_fields = ("shop_image_preview", "id_image_preview")
     list_per_page = 30
+
+    @admin.display(description="صورة المحل")
+    def shop_image_preview(self, obj):
+        if obj and obj.shop_image:
+            return thumb(obj.shop_image.url, width=58, height=44, radius=6)
+        return "-"
 
     @admin.display(description="البطاقة")
     def id_image_preview(self, obj):
-        if obj.id_image:
-            return thumb(obj.id_image.url)
+        if obj and obj.id_image:
+            return thumb(obj.id_image.url, width=58, height=40, radius=4)
         return "-"
 
 
@@ -1151,16 +1320,26 @@ class DirectoryUnlockAdmin(admin.ModelAdmin):
 
 @admin.register(InstitutionProfile)
 class InstitutionProfileAdmin(admin.ModelAdmin):
-    list_display = ("institution_name", "user", "institution_type", "institution_phone", "id_image_preview")
+    list_display = (
+        "institution_name", "user", "institution_image_preview", "id_image_preview",
+        "institution_type", "institution_phone",
+    )
     list_filter = ("institution_type",)
     search_fields = ("institution_name", "user__username", "user__phone", "institution_phone")
     raw_id_fields = ("user", "institution_type")
+    readonly_fields = ("institution_image_preview", "id_image_preview")
     list_per_page = 30
+
+    @admin.display(description="صورة المؤسسة")
+    def institution_image_preview(self, obj):
+        if obj and obj.institution_image:
+            return thumb(obj.institution_image.url, width=58, height=44, radius=6)
+        return "-"
 
     @admin.display(description="بطاقة المسؤول")
     def id_image_preview(self, obj):
-        if obj.id_image:
-            return thumb(obj.id_image.url)
+        if obj and obj.id_image:
+            return thumb(obj.id_image.url, width=58, height=40, radius=4)
         return "-"
 
 
@@ -1294,4 +1473,107 @@ class ActivityRoleRequestAdmin(admin.ModelAdmin):
         if obj.institution_type:
             return obj.institution_type.name
         return "—"
+
+
+# ================= إدارة الإشعارات والتنبيهات الموجهة =================
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    """إرسال الإشعارات والتنبيهات الموجهة لفئات أو مستخدمين محددين."""
+
+    list_display = (
+        "title",
+        "type_badge",
+        "target_group_badge",
+        "recipients_count",
+        "read_count",
+        "created_by",
+        "created_at",
+    )
+    list_filter = ("notification_type", "target_group", "created_at")
+    search_fields = ("title", "message")
+    filter_horizontal = ("specific_users",)
+    date_hierarchy = "created_at"
+    list_per_page = 25
+
+    fieldsets = (
+        ("محتوى الإشعار", {
+            "fields": ("title", "message", "notification_type", "link"),
+            "description": "اكتب عنوان الإشعار ونصه، ورابط التوجيه (اختياري مثل /jobs/ أو صفحة الباقات).",
+        }),
+        ("الفئة المستهدفة واستلام الإشعار", {
+            "fields": ("target_group", "specific_users"),
+            "description": (
+                "اختر الفئة المستهدفة: (الجميع، المهنيين، الأكاديميين، المحلات، المؤسسات، أو مستخدمين محددين). "
+                "سيتم إنشاء وتوزيع الإشعار على كافة المستخدمين التابعين للفئة فور الحفظ."
+            ),
+        }),
+    )
+
+    @admin.display(description="النوع")
+    def type_badge(self, obj):
+        colors = {
+            Notification.NotificationType.INFO: ("معلومات", "#2563eb"),
+            Notification.NotificationType.SUCCESS: ("نجاح", "#059669"),
+            Notification.NotificationType.WARNING: ("تنبيه", "#d97706"),
+            Notification.NotificationType.URGENT: ("عاجل", "#dc2626"),
+        }
+        lbl, col = colors.get(obj.notification_type, (obj.get_notification_type_display(), "#64748b"))
+        return badge(lbl, bg=col)
+
+    @admin.display(description="الفئة المستهدفة")
+    def target_group_badge(self, obj):
+        group_colors = {
+            Notification.TargetGroup.ALL: ("الجميع", "#0f172a"),
+            Notification.TargetGroup.PROFESSIONAL: ("المهنيين", "#0284c7"),
+            Notification.TargetGroup.ACADEMIC: ("الأكاديميين", "#7c3aed"),
+            Notification.TargetGroup.SHOP_OWNER: ("المحلات", "#ea580c"),
+            Notification.TargetGroup.INSTITUTION: ("المؤسسات", "#059669"),
+            Notification.TargetGroup.SPECIFIC: ("محددون", "#475569"),
+        }
+        lbl, col = group_colors.get(obj.target_group, (obj.get_target_group_display(), "#64748b"))
+        return badge(lbl, bg=col)
+
+    @admin.display(description="المستلمون")
+    def recipients_count(self, obj):
+        c = obj.recipients.count()
+        return format_html('<strong>{}</strong> مستلم', c)
+
+    @admin.display(description="المقروءة")
+    def read_count(self, obj):
+        r = obj.recipients.filter(is_read=True).count()
+        total = obj.recipients.count()
+        if total == 0:
+            return "0"
+        percent = int((r / total) * 100)
+        return format_html('{} / {} <span style="color:#64748b;font-size:11px;">({}%)</span>', r, total, percent)
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+        if obj.target_group != Notification.TargetGroup.SPECIFIC:
+            obj.distribute()
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        form.instance.distribute()
+
+
+@admin.register(NotificationRecipient)
+class NotificationRecipientAdmin(admin.ModelAdmin):
+    """سجل تسليم وقراءة الإشعارات للمستخدمين."""
+
+    list_display = ("notification", "user", "is_read_badge", "read_at", "created_at")
+    list_filter = ("is_read", "created_at")
+    search_fields = ("user__username", "user__full_name", "user__phone", "notification__title")
+    raw_id_fields = ("notification", "user")
+    date_hierarchy = "created_at"
+    list_per_page = 30
+
+    @admin.display(description="حالة القراءة")
+    def is_read_badge(self, obj):
+        if obj.is_read:
+            return badge("تمت القراءة", bg="#059669")
+        return badge("جديد غير مقروء", bg="#d97706")
+
 

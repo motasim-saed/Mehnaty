@@ -12,6 +12,12 @@
     {# إجراءات سريعة للجوال فقط (بدون قائمة جانبية — الاعتماد على الشريط السفلي) #}
     <div class="nav-quick">
       {% if user.is_authenticated %}
+        <a href="{% url 'accounts:notifications' %}" class="btn-notification-bell" aria-label="الإشعارات" title="الإشعارات">
+          <i class="fa-solid fa-bell"></i>
+          {% if unread_notifications_count > 0 %}
+            <span class="notification-badge-count">{{ unread_notifications_count }}</span>
+          {% endif %}
+        </a>
         {% if user.is_staff or user.is_superuser %}
           <a href="{% url 'admin:index' %}" class="btn btn-sm btn-admin-quick" title="لوحة إدارة المشروع" hx-boost="false">
             <i class="fa-solid fa-shield-halved"></i> الإدارة
@@ -37,6 +43,9 @@
               <a href="{% url 'accounts:dashboard' %}" class="user-menu-item"> لوحة التحكم</a>
             {% endif %}
             <a href="{% url 'accounts:profile_detail' user.username %}" class="user-menu-item"> ملفي الشخصي</a>
+            <a href="{% url 'accounts:change_password' %}" class="user-menu-item">
+              <i class="fa-solid fa-key"></i> تغيير كلمة المرور
+            </a>
             <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
               {% csrf_token %}
               <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>
@@ -93,6 +102,12 @@
 
       <div class="nav-actions">
         {% if user.is_authenticated %}
+          <a href="{% url 'accounts:notifications' %}" class="btn-notification-bell" aria-label="الإشعارات" title="الإشعارات">
+            <i class="fa-solid fa-bell"></i>
+            {% if unread_notifications_count > 0 %}
+              <span class="notification-badge-count">{{ unread_notifications_count }}</span>
+            {% endif %}
+          </a>
           <details class="user-menu">
             <summary class="user-badge" aria-label="حسابي">
               <span class="user-avatar">{{ user.display_name|first|upper }}</span>
@@ -116,6 +131,9 @@
                 <a href="{% url 'accounts:dashboard' %}" class="user-menu-item"> لوحة التحكم</a>
               {% endif %}
               <a href="{% url 'accounts:profile_detail' user.username %}" class="user-menu-item"> ملفي الشخصي</a>
+              <a href="{% url 'accounts:change_password' %}" class="user-menu-item">
+                <i class="fa-solid fa-key"></i> تغيير كلمة المرور
+              </a>
               <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
                 {% csrf_token %}
                 <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>
@@ -130,3 +148,50 @@
     </nav>
   </div>
 </header>
+
+<style>
+.btn-notification-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  text-decoration: none;
+  font-size: 1.05rem;
+  transition: all 0.2s ease;
+  margin-inline-end: 6px;
+}
+.btn-notification-bell:hover {
+  background: #e2e8f0;
+  color: #2563eb;
+  transform: translateY(-1px);
+}
+.notification-badge-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(239, 68, 68, 0.4);
+  animation: pulse-badge 2s infinite;
+}
+@keyframes pulse-badge {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+</style>

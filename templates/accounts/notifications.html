@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}مركز الإشعارات والتنبيهات — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="notifications-page-wrap" style="max-width: 860px; margin: 1.5rem auto 4rem; padding: 0 1rem; direction: rtl; font-family: inherit;">
+
+  {# الترويسة العليا #}
+  <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 18px; padding: 1.5rem 1.75rem; margin-bottom: 1.5rem; box-shadow: 0 4px 16px rgba(15,23,42,0.04); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 0.85rem;">
+      <div style="width: 52px; height: 52px; background: linear-gradient(135deg, #fef3c7, #fde68a); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: #d97706; box-shadow: 0 4px 12px rgba(217,119,6,0.15);">
+        <i class="fa-solid fa-bell"></i>
+      </div>
+      <div>
+        <h1 style="margin: 0; font-size: 1.35rem; font-weight: 800; color: #0f172a;">مركز التنبيهات والإشعارات</h1>
+        <p style="margin: 0.25rem 0 0; color: #64748b; font-size: 0.88rem;">
+          تابع أحدث الأخبار، التحديثات، والتنبيهات الموجهة إليك من إدارة المنصة
+        </p>
+      </div>
+    </div>
+
+    {% if unread_count > 0 %}
+    <form method="post" action="{% url 'accounts:notifications_mark_all_read' %}">
+      {% csrf_token %}
+      <button type="submit" style="display: inline-flex; align-items: center; gap: 0.45rem; background: #f1f5f9; color: #334155; border: 1.5px solid #cbd5e1; padding: 0.6rem 1.15rem; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: all 0.2s ease;">
+        <i class="fa-solid fa-check-double" style="color: #059669;"></i> تحديد الكل كمقروء
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  {# أزرار الفرز (تبويبات) #}
+  <div style="display: flex; gap: 0.6rem; margin-bottom: 1.25rem;">
+    <a href="{% url 'accounts:notifications' %}"
+       style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.25rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-decoration: none; transition: all 0.2s ease; {% if status_filter != 'unread' %}background: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.25);{% else %}background: #fff; color: #475569; border: 1px solid #cbd5e1;{% endif %}">
+      <span>الكل</span>
+      <span style="font-size: 0.8rem; background: rgba(0,0,0,0.1); padding: 1px 7px; border-radius: 10px;">{{ total_count }}</span>
+    </a>
+
+    <a href="{% url 'accounts:notifications' %}?filter=unread"
+       style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.25rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-decoration: none; transition: all 0.2s ease; {% if status_filter == 'unread' %}background: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.25);{% else %}background: #fff; color: #475569; border: 1px solid #cbd5e1;{% endif %}">
+      <span>غير المقروءة</span>
+      {% if unread_count > 0 %}
+      <span style="font-size: 0.8rem; background: #ef4444; color: #fff; padding: 1px 7px; border-radius: 10px; font-weight: 800;">{{ unread_count }}</span>
+      {% else %}
+      <span style="font-size: 0.8rem; background: rgba(0,0,0,0.06); padding: 1px 7px; border-radius: 10px;">0</span>
+      {% endif %}
+    </a>
+  </div>
+
+  {# قائمة الإشعارات #}
+  <div class="notifications-list" style="display: flex; flex-direction: column; gap: 1rem;">
+    {% for item in notifications %}
+    {% with n=item.notification %}
+    <div style="background: #ffffff; border-radius: 16px; border: 1.5px solid {% if not item.is_read %}#bfdbfe{% else %}#e2e8f0{% endif %}; padding: 1.25rem 1.5rem; box-shadow: 0 2px 8px rgba(15,23,42,0.03); position: relative; transition: all 0.2s ease; {% if not item.is_read %}background: linear-gradient(to left, #ffffff, #f0f7ff); border-right: 5px solid #2563eb;{% endif %}">
+
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+        <div style="display: flex; align-items: flex-start; gap: 0.85rem; flex: 1; min-width: 250px;">
+          {# أيقونة النوع #}
+          <div style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
+            {% if n.notification_type == 'success' %}
+              background: #dcfce7; color: #15803d;
+            {% elif n.notification_type == 'warning' %}
+              background: #fef3c7; color: #b45309;
+            {% elif n.notification_type == 'urgent' %}
+              background: #fee2e2; color: #b91c1c;
+            {% else %}
+              background: #e0f2fe; color: #0284c7;
+            {% endif %}">
+            {% if n.notification_type == 'success' %}
+              <i class="fa-solid fa-circle-check"></i>
+            {% elif n.notification_type == 'warning' %}
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            {% elif n.notification_type == 'urgent' %}
+              <i class="fa-solid fa-bell"></i>
+            {% else %}
+              <i class="fa-solid fa-circle-info"></i>
+            {% endif %}
+          </div>
+
+          <div style="flex: 1;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.35rem;">
+              <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a;">{{ n.title }}</h3>
+              {% if not item.is_read %}
+                <span style="background: #2563eb; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">جديد</span>
+              {% endif %}
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: 8px; font-weight: 700;
+                {% if n.notification_type == 'success' %}
+                  background: #f0fdf4; color: #166534;
+                {% elif n.notification_type == 'warning' %}
+                  background: #fffbeb; color: #92400e;
+                {% elif n.notification_type == 'urgent' %}
+                  background: #fef2f2; color: #991b1b;
+                {% else %}
+                  background: #f0f9ff; color: #0369a1;
+                {% endif %}">
+                {{ n.get_notification_type_display }}
+              </span>
+            </div>
+
+            <p style="margin: 0 0 0.75rem; color: #334155; font-size: 0.93rem; line-height: 1.6; white-space: pre-line;">{{ n.message }}</p>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.8rem; color: #94a3b8;">
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <i class="fa-regular fa-clock"></i>
+                <span>{{ item.created_at|date:"Y-m-d — h:i A" }}</span>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 0.6rem;">
+                {% if n.link %}
+                <a href="{% url 'accounts:notification_mark_read' item.pk %}"
+                   style="display: inline-flex; align-items: center; gap: 0.35rem; background: #2563eb; color: #fff; padding: 0.4rem 0.9rem; border-radius: 8px; font-weight: 700; font-size: 0.82rem; text-decoration: none;">
+                  <span>فتح الرابط</span>
+                  <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                {% elif not item.is_read %}
+                <a href="{% url 'accounts:notification_mark_read' item.pk %}"
+                   style="color: #64748b; text-decoration: underline; font-weight: 600; font-size: 0.82rem;">
+                  تحديد كمقروء
+                </a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    {% endwith %}
+    {% empty %}
+    <div style="background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 18px; padding: 3.5rem 1.5rem; text-align: center; color: #64748b;">
+      <div style="font-size: 3rem; margin-bottom: 0.75rem; opacity: 0.6;">📭</div>
+      <h3 style="margin: 0 0 0.5rem; color: #1e293b; font-size: 1.15rem; font-weight: 800;">
+        {% if status_filter == 'unread' %}لا توجد إشعارات غير مقروءة حالياً{% else %}لا توجد أي إشعارات حتى الآن{% endif %}
+      </h3>
+      <p style="margin: 0; font-size: 0.9rem; color: #94a3b8;">
+        ستصلك هنا التنبيهات ورسائل التحديثات من إدارة المنصة فور إرسالها.
+      </p>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+

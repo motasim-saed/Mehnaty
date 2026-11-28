@@ -2,13 +2,14 @@ from accounts.models import PlatformSettings
 
 
 def platform_settings(request):
-    """جعل إعدادات المنصة وقنوات الدعم متاحة في جميع القوالب والفوتر."""
+    """جعل إعدادات المنصة وقنوات الدعم والإشعارات متاحة في جميع القوالب والفوتر."""
     try:
         settings = PlatformSettings.get_settings()
     except Exception:
         settings = None
     subscription_info = None
     live_counters = []
+    unread_notifications_count = 0
     user = getattr(request, "user", None)
     if user is not None and getattr(user, "is_authenticated", False):
         try:
@@ -17,8 +18,16 @@ def platform_settings(request):
             live_counters = user.get_live_counters(info=subscription_info)
         except Exception:
             subscription_info = None
+        try:
+            from accounts.models import NotificationRecipient
+            unread_notifications_count = NotificationRecipient.objects.filter(
+                user=user, is_read=False
+            ).count()
+        except Exception:
+            unread_notifications_count = 0
     return {
         "platform_settings": settings,
         "subscription_info": subscription_info,
         "live_counters": live_counters,
+        "unread_notifications_count": unread_notifications_count,
     }

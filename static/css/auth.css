@@ -236,6 +236,50 @@ textarea:focus {
   margin-top: 0.35rem;
 }
 
+/* ===== تحقق النماذج الفوري (منع الإرسال + التمرير إلى أول خطأ) ===== */
+.is-invalid,
+input.is-invalid,
+select.is-invalid,
+textarea.is-invalid {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12) !important;
+}
+
+.is-invalid:focus,
+input.is-invalid:focus,
+select.is-invalid:focus,
+textarea.is-invalid:focus {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+}
+
+.is-invalid-box {
+  border-color: var(--danger) !important;
+  background: #fef2f2 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12) !important;
+}
+
+.is-invalid-chip {
+  border-color: var(--danger) !important;
+  background: #fef2f2 !important;
+}
+
+.js-validation-error {
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.6;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+}
+
+.has-validation-error {
+  scroll-margin-top: 120px;
+}
+
 /* Form Sections */
 .form-section {
   background: #ffffff;

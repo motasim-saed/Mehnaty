@@ -1320,6 +1320,17 @@ class User(AbstractUser):
         return ""
 
     @property
+    def id_image_url(self):
+        """رابط صورة البطاقة الشخصية إن وجدت."""
+        if hasattr(self, "worker_profile") and self.worker_profile and self.worker_profile.id_image:
+            return self.worker_profile.id_image.url
+        if hasattr(self, "shop_profile") and self.shop_profile and self.shop_profile.id_image:
+            return self.shop_profile.id_image.url
+        if hasattr(self, "institution_profile") and self.institution_profile and self.institution_profile.id_image:
+            return self.institution_profile.id_image.url
+        return ""
+
+    @property
     def clean_whatsapp_digits(self):
         """رقم الواتساب مع مفتاح دولة اليمن (967) بصيغة أرقام فقط لرابط wa.me."""
         raw = (self.whatsapp or self.phone or "").strip()
@@ -2465,4 +2476,141 @@ def _on_skill_relations_changed(sender, instance, action, **kwargs):
             Skill.objects.filter(pk=instance.pk).update(updated_at=now)
         elif hasattr(instance, "skills"):
             instance.skills.update(updated_at=now)
+
+
+# ================= نظام الإشعارات والتنبيهات الموجهة =================
+class Notification(models.Model):
+    """إشعار موجه من إدارة المنصة للمستخدمين أو فئات محددة."""
+
+    class TargetGroup(models.TextChoices):
+        ALL = "all", "جميع المستخدمين"
+        PROFESSIONAL = "professional", "المهنيين والحرفيين فقط"
+        ACADEMIC = "academic", "الأكاديميين والمتعلمين فقط"
+        SHOP_OWNER = "shop_owner", "أصحاب المحلات فقط"
+        INSTITUTION = "institution", "المؤسسات التعليمية فقط"
+        SPECIFIC = "specific", "مستخدمون محددون"
+
+    class NotificationType(models.TextChoices):
+        INFO = "info", "معلومات عامة"
+        SUCCESS = "success", "نجاح / تهنئة"
+        WARNING = "warning", "تنبيه هام"
+        URGENT = "urgent", "إشعار عاجل"
+
+    title = models.CharField(max_length=200, verbose_name="عنوان الإشعار")
+    message = models.TextField(verbose_name="نص الإشعار")
+    notification_type = models.CharField(
+        max_length=20,
+        choices=NotificationType.choices,
+        default=NotificationType.INFO,
+        verbose_name="نوع الإشعار",
+    )
+    target_group = models.CharField(
+        max_length=20,
+        choices=TargetGroup.choices,
+        default=TargetGroup.ALL,
+        verbose_name="الفئة المستهدفة",
+    )
+    specific_users = models.ManyToManyField(
+        "accounts.User",
+        blank=True,
+        related_name="specific_notifications",
+        verbose_name="مستخدمون محددون (عند اختيار مستخدمون محددون)",
+    )
+    link = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="رابط توجيه اختياري",
+        help_text="مثال: /jobs/ أو رابط صفحة باقات الاشتراك",
+    )
+    created_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_notifications",
+        verbose_name="المرسل من الإدارة",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإرسال")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "إشعار مستخدمين"
+        verbose_name_plural = "إشعارات المستخدمين (إرسال وتنبيهات)"
+
+    def __str__(self):
+        return f"{self.title} [{self.get_target_group_display()}]"
+
+    def distribute(self):
+        """توزيع الإشعار على المستخدمين المستهدفين."""
+        users_qs = User.objects.filter(is_active=True)
+
+        if self.target_group == self.TargetGroup.ALL:
+            targets = users_qs
+        elif self.target_group == self.TargetGroup.PROFESSIONAL:
+            targets = users_qs.filter(
+                role=User.Roles.WORKER,
+                worker_profile__worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            )
+        elif self.target_group == self.TargetGroup.ACADEMIC:
+            targets = users_qs.filter(
+                role=User.Roles.WORKER,
+                worker_profile__worker_type=WorkerProfile.WorkerType.ACADEMIC,
+            )
+        elif self.target_group == self.TargetGroup.SHOP_OWNER:
+            targets = users_qs.filter(role=User.Roles.SHOP_OWNER)
+        elif self.target_group == self.TargetGroup.INSTITUTION:
+            targets = users_qs.filter(role=User.Roles.INSTITUTION)
+        elif self.target_group == self.TargetGroup.SPECIFIC:
+            targets = self.specific_users.filter(is_active=True)
+        else:
+            targets = users_qs.none()
+
+        existing_user_ids = set(self.recipients.values_list("user_id", flat=True))
+        recipients = [
+            NotificationRecipient(notification=self, user=u)
+            for u in targets
+            if u.pk not in existing_user_ids
+        ]
+        if recipients:
+            NotificationRecipient.objects.bulk_create(recipients, ignore_conflicts=True)
+
+
+class NotificationRecipient(models.Model):
+    """سجل استلام الإشعار وقراءته لكل مستخدم."""
+
+    notification = models.ForeignKey(
+        Notification,
+        on_delete=models.CASCADE,
+        related_name="recipients",
+        verbose_name="الإشعار",
+    )
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="user_notifications",
+        verbose_name="المستخدم المستلم",
+    )
+    is_read = models.BooleanField(default=False, db_index=True, verbose_name="تمت القراءة")
+    read_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ القراءة")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الاستلام")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "مستلم الإشعار"
+        verbose_name_plural = "سجلات استلام الإشعارات"
+        constraints = [
+            models.UniqueConstraint(fields=["notification", "user"], name="unique_notification_recipient"),
+        ]
+
+    def __str__(self):
+        status = "مقروء" if self.is_read else "جديد"
+        return f"{self.user.display_name} - {self.notification.title} ({status})"
+
+    def mark_as_read(self):
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save(update_fields=["is_read", "read_at"])
+
 

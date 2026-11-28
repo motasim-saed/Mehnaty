@@ -14,7 +14,7 @@
     <p class="page-sub-muted"> قم بادخال بيانات نشاطك واستخدم ميزات المنصة  .</p>
   </div>
 
-  <form method="post" enctype="multipart/form-data" class="worker-form" id="shopRegisterForm" novalidate>
+  <form method="post" enctype="multipart/form-data" class="worker-form" id="shopRegisterForm" hx-boost="false" novalidate>
     {% csrf_token %}
 
     {% if form.non_field_errors %}
@@ -225,6 +225,7 @@
 </div>
 {% endblock %}
 {% block extra_js %}
+<script src="{% static 'js/form_validation.js' %}?v=1.0" defer></script>
 <script src="{% static 'js/shop_register.js' %}" defer></script>
 <script id="activity-category-map" type="application/json">
 {

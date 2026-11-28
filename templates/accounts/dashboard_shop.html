@@ -6,6 +6,7 @@
     <p>طلبات الوظائف الخاصة بك  </p>
   </div>
   <div class="flex-gap">
+    <a class="btn btn-outline btn-sm" href="{% url 'accounts:change_password' %}"><i class="fa-solid fa-key"></i> كلمة المرور</a>
     <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}"> ملف المحل</a>
     <a class="btn btn-primary btn-sm" href="{% url 'jobs:job_create' %}">+ نشر وظيفة</a>
   </div>

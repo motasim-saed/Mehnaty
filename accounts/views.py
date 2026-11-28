@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
@@ -32,6 +32,7 @@ from .services.sms_gateway import (
 from .forms import (
     RatingForm,
     AcademicWorkerRegisterForm,
+    ChangeUserPasswordForm,
     ForgotPasswordForm,
     InstitutionCorrectionForm,
     InstitutionRegisterForm,
@@ -50,6 +51,8 @@ from .models import (
     HelpText,
     InstitutionProfile,
     InstitutionType,
+    Notification,
+    NotificationRecipient,
     PlatformDiscoverySource,
     PlatformSettings,
     Profession,
@@ -830,6 +833,88 @@ def set_password_view(request):
         form = SetNewPasswordForm()
 
     return render(request, "accounts/set_password.html", {"form": form, "user_obj": user})
+
+
+@login_required
+@never_cache
+def change_password_view(request):
+    """شاشة تغيير كلمة المرور للمستخدم المسجل من داخل المنصة."""
+    user = request.user
+    if request.method == "POST":
+        form = ChangeUserPasswordForm(user, request.POST)
+        if form.is_valid():
+            new_password = form.cleaned_data["new_password1"]
+            user.set_password(new_password)
+            user.save(update_fields=["password"])
+            update_session_auth_hash(request, user)
+            messages.success(request, "تم تغيير كلمة المرور بنجاح! تم تأمين حسابك بكلمة المرور الجديدة.")
+            # إشعار داخلي في المنصة
+            try:
+                notif = Notification.objects.create(
+                    title="تغيير كلمة المرور",
+                    message="تم تحديث كلمة المرور لحسابك بنجاح. إذا لم تكن أنت من قام بهذا الإجراء، يرجى مراجعة الإدارة فوراً.",
+                    notification_type=Notification.NotificationType.INFO,
+                    target_group=Notification.TargetGroup.SPECIFIC,
+                )
+                NotificationRecipient.objects.create(notification=notif, user=user)
+            except Exception:
+                pass
+            return redirect("accounts:profile_detail", username=user.username)
+        else:
+            messages.error(request, "يرجى تصحيح الأخطاء والتأكد من مطابقة كلمة المرور وصحتها.")
+    else:
+        form = ChangeUserPasswordForm(user)
+
+    context = {
+        "form": form,
+        "has_usable_password": user.has_usable_password(),
+    }
+    return render(request, "accounts/change_password.html", context)
+
+
+@login_required
+def notifications_list_view(request):
+    """شاشة استعراض إشعارات المستخدم والتنبيهات الموجهة من الإدارة."""
+    user = request.user
+    status_filter = request.GET.get("filter", "all")
+
+    qs = NotificationRecipient.objects.filter(user=user).select_related("notification")
+    if status_filter == "unread":
+        qs = qs.filter(is_read=False)
+
+    notifications = qs.order_by("-created_at")
+    unread_count = NotificationRecipient.objects.filter(user=user, is_read=False).count()
+    total_count = NotificationRecipient.objects.filter(user=user).count()
+
+    context = {
+        "notifications": notifications,
+        "status_filter": status_filter,
+        "unread_count": unread_count,
+        "total_count": total_count,
+    }
+    return render(request, "accounts/notifications.html", context)
+
+
+@login_required
+def mark_all_notifications_read(request):
+    """تحديد كافة إشعارات المستخدم كمقروءة دفعة واحدة."""
+    if request.method == "POST":
+        NotificationRecipient.objects.filter(user=request.user, is_read=False).update(
+            is_read=True, read_at=timezone.now()
+        )
+        messages.success(request, "تم تحديد جميع الإشعارات كمقروءة.")
+    return redirect("accounts:notifications")
+
+
+@login_required
+def mark_notification_read(request, pk):
+    """تحديد إشعار فردي كمقروء وتوجيهه للرابط إن وجد."""
+    recipient = get_object_or_404(NotificationRecipient, pk=pk, user=request.user)
+    recipient.mark_as_read()
+    link = recipient.notification.link
+    if link:
+        return redirect(link)
+    return redirect("accounts:notifications")
 
 
 @login_required

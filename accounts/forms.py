@@ -147,6 +147,62 @@ class SetNewPasswordForm(forms.Form):
         if p1 and p2 and p1 != p2:
             self.add_error("password2", "كلمتا السر غير متطابقتين. يرجى التأكد.")
         return cleaned_data
+
+
+class ChangeUserPasswordForm(forms.Form):
+    """تغيير كلمة المرور من داخل الملف الشخصي للمستخدم المسجل."""
+
+    old_password = forms.CharField(
+        label="كلمة المرور الحالية",
+        required=False,
+        widget=forms.PasswordInput(attrs={
+            "placeholder": "أدخل كلمة المرور الحالية",
+            "autocomplete": "current-password",
+            "class": "form-control",
+        }),
+    )
+    new_password1 = forms.CharField(
+        label="كلمة المرور الجديدة",
+        min_length=6,
+        widget=forms.PasswordInput(attrs={
+            "placeholder": "6 أحرف أو أرقام على الأقل",
+            "autocomplete": "new-password",
+            "class": "form-control",
+        }),
+        help_text="اختر كلمة مرور قوية وسهلة التذكر (6 خانات على الأقل).",
+    )
+    new_password2 = forms.CharField(
+        label="تأكيد كلمة المرور الجديدة",
+        min_length=6,
+        widget=forms.PasswordInput(attrs={
+            "placeholder": "أعد كتابة كلمة المرور الجديدة للتأكيد",
+            "autocomplete": "new-password",
+            "class": "form-control",
+        }),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+        if not user.has_usable_password():
+            self.fields.pop("old_password", None)
+        else:
+            self.fields["old_password"].required = True
+
+    def clean_old_password(self):
+        old_pwd = self.cleaned_data.get("old_password")
+        if self.user.has_usable_password():
+            if not self.user.check_password(old_pwd):
+                raise forms.ValidationError("كلمة المرور الحالية غير صحيحة. يرجى التأكد وإعادة المحاولة.")
+        return old_pwd
+
+    def clean(self):
+        cleaned_data = super().clean()
+        p1 = cleaned_data.get("new_password1")
+        p2 = cleaned_data.get("new_password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("new_password2", "كلمتا المرور غير متطابقتين. يرجى التأكد.")
+        return cleaned_data
 # للتوافقية
 WorkerLoginForm = UserLoginForm
 

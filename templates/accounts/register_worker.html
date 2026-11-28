@@ -26,7 +26,7 @@
 
   </div>
 
-  <form method="post" enctype="multipart/form-data" class="worker-form" id="workerRegisterForm" novalidate>
+  <form method="post" enctype="multipart/form-data" class="worker-form" id="workerRegisterForm" hx-boost="false" novalidate>
 
     {% csrf_token %}
 
@@ -327,6 +327,8 @@
 
       {{ form.college }}
 
+      {% if form.college.errors %}<div class="field-error">{{ form.college.errors }}</div>{% endif %}
+
     </section>
 
     <section class="form-section">
@@ -579,6 +581,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/form_validation.js' %}?v=1.0" defer></script>
 <script src="{% static 'js/worker_register.js' %}?v=7.3" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function(){

@@ -132,6 +132,20 @@
         <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
       </div>
     </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center; z-index: 1; flex-wrap: wrap;">
+      <a href="{% url 'accounts:profile_detail' user.username %}" style="background: rgba(255,255,255,0.18); color: #fff; padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); display: inline-flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-user"></i> ملفي
+      </a>
+      <a href="{% url 'accounts:change_password' %}" style="background: rgba(255,255,255,0.18); color: #fff; padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); display: inline-flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-key"></i> كلمة المرور
+      </a>
+      <a href="{% url 'accounts:notifications' %}" style="background: rgba(255,255,255,0.18); color: #fff; padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); display: inline-flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-bell"></i>
+        {% if unread_notifications_count > 0 %}
+        <span style="background: #ef4444; color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 10px; font-weight: 800;">{{ unread_notifications_count }}</span>
+        {% endif %}
+      </a>
+    </div>
   </div>
 
   {# تنبيه التوثيق #}

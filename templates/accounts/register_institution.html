@@ -11,7 +11,7 @@
     
   </div>
 
-  <form method="post" enctype="multipart/form-data" class="worker-form" id="institutionRegisterForm" novalidate>
+  <form method="post" enctype="multipart/form-data" class="worker-form" id="institutionRegisterForm" hx-boost="false" novalidate>
     {% csrf_token %}
 
     {% if form.non_field_errors %}
@@ -228,5 +228,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/form_validation.js' %}?v=1.0" defer></script>
 <script src="{% static 'js/institution_register.js' %}" defer></script>
 {% endblock %}

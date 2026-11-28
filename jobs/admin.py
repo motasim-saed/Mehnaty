@@ -59,11 +59,36 @@ class JobAdmin(admin.ModelAdmin):
 
 @admin.register(Application)
 class ApplicationAdmin(admin.ModelAdmin):
-    list_display = ("job", "worker", "status_badge", "created_at")
+    list_display = ("worker_photo", "worker", "job", "status_badge", "created_at")
     list_filter = ("status", "created_at")
     search_fields = ("job__title", "worker__username", "worker__full_name", "message")
+    readonly_fields = ("worker_photo_preview", "worker_id_preview")
     date_hierarchy = "created_at"
     list_per_page = 30
+
+    @admin.display(description="الصورة")
+    def worker_photo(self, obj):
+        url = getattr(obj.worker, "avatar_url", "")
+        if url:
+            return format_html(
+                '<a href="{}" target="_blank"><img src="{}" style="width:36px;height:36px;border-radius:18px;object-fit:cover;border:1px solid #cbd5e1;" /></a>',
+                url, url
+            )
+        return "—"
+
+    @admin.display(description="معاينة الصورة الشخصية")
+    def worker_photo_preview(self, obj):
+        url = getattr(obj.worker, "avatar_url", "")
+        if url:
+            return format_html('<a href="{}" target="_blank"><img src="{}" style="max-height:120px;max-width:120px;border-radius:10px;object-fit:cover;" /></a>', url, url)
+        return "لا توجد صورة شخصية"
+
+    @admin.display(description="معاينة بطاقة المتقدم")
+    def worker_id_preview(self, obj):
+        url = getattr(obj.worker, "id_image_url", "")
+        if url:
+            return format_html('<a href="{}" target="_blank"><img src="{}" style="max-height:150px;max-width:240px;border-radius:6px;object-fit:contain;" /></a>', url, url)
+        return "لا توجد صورة بطاقة"
 
     @admin.display(description="الحالة")
     def status_badge(self, obj):
@@ -77,7 +102,7 @@ class ApplicationAdmin(admin.ModelAdmin):
 @admin.register(DirectJobSeekRequest)
 class DirectJobSeekRequestAdmin(admin.ModelAdmin):
     list_display = (
-        "user", "seek_track", "matched_term", "activity", "activity_role",
+        "user_photo", "user", "seek_track", "matched_term", "activity", "activity_role",
         "target_display", "city", "expires_at", "status_badge", "created_at",
     )
     list_filter = (
@@ -87,6 +112,16 @@ class DirectJobSeekRequestAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "user__full_name", "user__phone", "city", "notes")
     date_hierarchy = "created_at"
     list_per_page = 30
+
+    @admin.display(description="الصورة")
+    def user_photo(self, obj):
+        url = getattr(obj.user, "avatar_url", "")
+        if url:
+            return format_html(
+                '<a href="{}" target="_blank"><img src="{}" style="width:36px;height:36px;border-radius:18px;object-fit:cover;border:1px solid #cbd5e1;" /></a>',
+                url, url
+            )
+        return "—"
 
     @admin.display(description="الجهة المستهدفة")
     def target_display(self, obj):
