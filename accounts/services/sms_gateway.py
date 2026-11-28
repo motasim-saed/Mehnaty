@@ -7,12 +7,17 @@
 """
 
 import logging
+import os
 import re
 from datetime import datetime, timezone
 from django.conf import settings
 from django.db import connection
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_GATEWAY_SECRET_TOKEN = "Mehna!$%notfication_771"
+DEFAULT_SUPABASE_URL = "https://dtulgengvuujagntdeld.supabase.co"
+DEFAULT_SUPABASE_KEY = "sb_secret_Vln7_w9528dCTzYiGv_bcg_DRdV3tbh"
 
 _supabase_client = None
 
@@ -32,8 +37,8 @@ def _get_supabase_client():
     if _supabase_client is not None:
         return _supabase_client
 
-    supabase_url = getattr(settings, "SUPABASE_URL", "")
-    supabase_key = getattr(settings, "SUPABASE_KEY", "")
+    supabase_url = getattr(settings, "SUPABASE_URL", "") or os.getenv("SUPABASE_URL", "") or DEFAULT_SUPABASE_URL
+    supabase_key = getattr(settings, "SUPABASE_KEY", "") or os.getenv("SUPABASE_KEY", "") or DEFAULT_SUPABASE_KEY
 
     if supabase_url and supabase_key:
         try:
@@ -53,7 +58,14 @@ def send_sms_otp(phone_number: str, code: str) -> dict:
     يستقبله تطبيق الجوال فوراً عبر البث اللحظي (Supabase Realtime) ويرسله عبر الشريحة.
     """
     clean_phone = get_clean_phone(phone_number)
-    secret_token = getattr(settings, "GATEWAY_SECRET_TOKEN", "") or ""
+    secret_token = (
+        getattr(settings, "GATEWAY_SECRET_TOKEN", None)
+        or os.getenv("GATEWAY_SECRET_TOKEN", "")
+        or DEFAULT_GATEWAY_SECRET_TOKEN
+    )
+    if not secret_token:
+        secret_token = DEFAULT_GATEWAY_SECRET_TOKEN
+    secret_token = str(secret_token).strip()
 
     if not clean_phone or not code:
         return {"success": False, "error": "رقم الهاتف أو الكود غير صالح"}

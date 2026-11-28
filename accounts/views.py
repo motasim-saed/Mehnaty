@@ -262,9 +262,7 @@ def _register_worker(request, worker_type_fixed):
 
 # ---------- التحقق برمز الجوال (OTP) ----------
 def _make_otp_code():
-    """توليد رمز تحقق تشفيري آمن غير قابل للتنبؤ (CSPRNG)."""
-    if getattr(settings, "OTP_DEV_MODE", False):
-        return getattr(settings, "OTP_DEV_CODE", "1234")
+    """توليد رمز تحقق تشفيري عشوائي حقيقي جديد في كل مرة (random OTP)."""
     return f"{secrets.randbelow(9000) + 1000}"
 
 
@@ -709,9 +707,9 @@ def login_view(request):
 
     if request.method == "POST":
         # السماح بإدخال رمز التحقق في شاشة تسجيل الدخول (في حال لم يصل الرمز في الوقت)
-        entered_code = re.sub(r"\\D", "", request.POST.get("code", ""))
+        entered_code = re.sub(r"\D", "", request.POST.get("code", ""))
         phone_raw = request.POST.get("phone", "")
-        digits = re.sub(r"\\D", "", phone_raw or "")
+        digits = re.sub(r"\D", "", phone_raw or "")
         if entered_code and digits:
             state = cache.get(f"otp_state_{digits}")
             if state and str(state.get("code")) == entered_code:
