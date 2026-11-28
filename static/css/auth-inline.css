@@ -93,9 +93,251 @@
 .otp-divider { border-top: 1px solid #f1f5f9; padding-top: 1.2rem; }
 .resend-btn { border-radius: 10px; font-weight: 700; font-size: 0.86rem; padding: 0.5rem 1.1rem; transition: all 0.2s ease; }
 .resend-btn.is-disabled { opacity: 0.6; cursor: not-allowed; }
+.resend-btn.is-exhausted,
+.resend-btn[disabled].is-exhausted {
+  background: #f1f5f9 !important;
+  color: #94a3b8 !important;
+  border-color: #cbd5e1 !important;
+  cursor: not-allowed !important;
+  opacity: 0.7 !important;
+  pointer-events: none !important;
+  box-shadow: none !important;
+}
+.otp-resend-exhausted-box {
+  background: #fef2f2;
+  border: 1px dashed #fca5a5;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  margin-top: 0.75rem;
+  font-size: 0.82rem;
+  color: #991b1b;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: right;
+}
 .otp-expired-msg { color: var(--danger); font-weight: 700; }
 .otp-note { font-size: 0.78rem; color: var(--slate-400); margin: 0.6rem 0 0; }
 .otp-note-danger { color: var(--danger); }
+
+/* بطاقات وتنبيهات القفل الأمني المتصاعد (5، 10، 15 محاولة) */
+.otp-lockout-card {
+  border-radius: 18px;
+  padding: 1.35rem 1rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+.otp-lockout-card.tier-1 {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #fde68a;
+  color: #92400e;
+}
+.otp-lockout-card.tier-2 {
+  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  border: 1.5px solid #fdba74;
+  color: #9a3412;
+}
+.otp-lockout-card.tier-3 {
+  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  border: 1.5px solid #fca5a5;
+  color: #991b1b;
+}
+.otp-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+}
+.tier-1 .otp-tier-badge {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+.tier-2 .otp-tier-badge {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fb923c;
+}
+.tier-3 .otp-tier-badge {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #f87171;
+}
+.otp-lockout-icon {
+  font-size: 2.3rem;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.otp-lockout-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin-bottom: 0.4rem;
+}
+.otp-lockout-desc {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin-bottom: 1rem;
+}
+
+/* صندوق العداد التنازلي الرقمي */
+.otp-digital-timer-box {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  margin: 0.75rem auto 1rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  border: 1px solid rgba(0,0,0,0.08);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 200px;
+  max-width: 100%;
+}
+.otp-digital-timer-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  line-height: 1.2;
+}
+.otp-timer-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  display: inline-block;
+  animation: pulse-dot 1.2s infinite ease-in-out;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.8); }
+}
+
+/* تنبيه المحاولات الخاطئة أثناء الإدخال قبل الحظر */
+.attempts-warning-box {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 12px;
+  padding: 0.75rem 0.95rem;
+  margin-bottom: 1.2rem;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.attempts-pills-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0.2rem 0;
+}
+.attempt-pill {
+  width: 28px;
+  height: 7px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  transition: all 0.3s ease;
+}
+.attempt-pill.failed {
+  background: #f97316;
+}
+.attempt-pill.failed.danger {
+  background: #ef4444;
+}
+
+/* أزرار الدعم الفني للجوال في المستوى 3 */
+.otp-support-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+.otp-btn-whatsapp {
+  background: #25d366 !important;
+  color: #ffffff !important;
+  border: 1px solid #22c55e !important;
+  box-shadow: 0 4px 12px rgba(37, 211, 102, 0.25) !important;
+  padding: 0.85rem 1.2rem !important;
+  border-radius: 12px !important;
+  font-weight: 800 !important;
+  font-size: 0.95rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.5rem !important;
+  text-decoration: none !important;
+  width: 100% !important;
+  transition: all 0.2s ease !important;
+}
+.otp-btn-whatsapp:hover,
+.otp-btn-whatsapp:active {
+  background: #1eb857 !important;
+  transform: translateY(-1px);
+}
+.otp-btn-call {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #cbd5e1 !important;
+  padding: 0.75rem 1.2rem !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  font-size: 0.9rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.5rem !important;
+  text-decoration: none !important;
+  width: 100% !important;
+}
+
+/* ملاءمة شاشات الجوال */
+@media (max-width: 480px) {
+  .auth-wrap-medium {
+    margin: 1rem auto 2.5rem;
+    padding: 0 0.5rem;
+  }
+  .auth-card-centered-sm {
+    padding: 1.4rem 0.95rem;
+    border-radius: 16px;
+  }
+  .otp-input {
+    font-size: 1.5rem;
+    letter-spacing: 0.5rem;
+    padding: 0.7rem 0.8rem;
+    max-width: 240px;
+  }
+  .otp-digital-timer-num {
+    font-size: 1.55rem;
+  }
+  .attempt-pill {
+    width: 22px;
+    height: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .otp-input {
+    font-size: 1.3rem;
+    letter-spacing: 0.35rem;
+    max-width: 210px;
+  }
+  .otp-lockout-title {
+    font-size: 1.05rem;
+  }
+}
 
 /* صفحات عامة صغيرة (job_detail, dashboards...) */
 .link-bold { font-weight: 700; }

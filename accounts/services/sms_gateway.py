@@ -196,10 +196,14 @@ def get_phone_lockout_status(phone_number: str) -> dict:
     - هل هو محظور نهائياً (المستوى 3 -> خدمة العملاء)؟
     - هل هو محظور مؤقتاً (10 دقائق أو ساعة)؟
     - كم الثواني المتبقية لفك الحظر التلقائي؟
+    - كم عدد المحاولات الخاطئة في المستوى الحالي والإجمالي؟
     """
     clean_phone = get_clean_phone(phone_number)
     if not clean_phone:
-        return {"is_locked": False, "is_permanent": False, "remaining_seconds": 0, "tier": 0, "failed_attempts": 0}
+        return {
+            "is_locked": False, "is_permanent": False, "remaining_seconds": 0,
+            "tier": 0, "failed_attempts": 0, "attempts_left": 5, "total_failed": 0, "tier_label": ""
+        }
 
     try:
         with connection.cursor() as cursor:
@@ -213,10 +217,15 @@ def get_phone_lockout_status(phone_number: str) -> dict:
             )
             row = cursor.fetchone()
             if not row:
-                return {"is_locked": False, "is_permanent": False, "remaining_seconds": 0, "tier": 0, "failed_attempts": 0}
+                return {
+                    "is_locked": False, "is_permanent": False, "remaining_seconds": 0,
+                    "tier": 0, "failed_attempts": 0, "attempts_left": 5, "total_failed": 0, "tier_label": ""
+                }
 
             failed_attempts, lock_tier, locked_until, is_permanent = row
             is_permanent = bool(is_permanent)
+            lock_tier = lock_tier or 0
+            failed_attempts = failed_attempts or 0
 
             if is_permanent:
                 return {
@@ -224,7 +233,9 @@ def get_phone_lockout_status(phone_number: str) -> dict:
                     "is_permanent": True,
                     "remaining_seconds": 0,
                     "tier": 3,
-                    "failed_attempts": failed_attempts or 0,
+                    "failed_attempts": failed_attempts,
+                    "attempts_left": 0,
+                    "total_failed": 15,
                     "tier_label": "حظر دائم — خدمة العملاء",
                 }
 
@@ -233,37 +244,48 @@ def get_phone_lockout_status(phone_number: str) -> dict:
                 if locked_until > now_dt:
                     rem_sec = int((locked_until - now_dt).total_seconds())
                     tier_label = "10 دقائق" if lock_tier == 1 else "ساعة كاملة"
+                    total_failed = 5 if lock_tier == 1 else 10
                     return {
                         "is_locked": True,
                         "is_permanent": False,
                         "remaining_seconds": rem_sec,
                         "tier": lock_tier,
-                        "failed_attempts": failed_attempts or 0,
+                        "failed_attempts": failed_attempts,
+                        "attempts_left": 0,
+                        "total_failed": total_failed,
                         "tier_label": tier_label,
                     }
 
+            total_failed = (lock_tier * 5) + failed_attempts
+            tier_label = "10 دقائق" if lock_tier == 1 else ("ساعة كاملة" if lock_tier == 2 else "")
             return {
                 "is_locked": False,
                 "is_permanent": False,
                 "remaining_seconds": 0,
-                "tier": lock_tier or 0,
-                "failed_attempts": failed_attempts or 0,
+                "tier": lock_tier,
+                "failed_attempts": failed_attempts,
+                "attempts_left": max(0, 5 - failed_attempts),
+                "total_failed": total_failed,
+                "tier_label": tier_label,
             }
     except Exception as e:
         logger.error(f"[SMS Gateway] تعذر فحص حالة القفل: {e}")
-        return {"is_locked": False, "is_permanent": False, "remaining_seconds": 0, "tier": 0, "failed_attempts": 0}
+        return {
+            "is_locked": False, "is_permanent": False, "remaining_seconds": 0,
+            "tier": 0, "failed_attempts": 0, "attempts_left": 5, "total_failed": 0, "tier_label": ""
+        }
 
 
 def record_failed_attempt(phone_number: str) -> dict:
     """
     تسجيل محاولة إدخال كود خاطئة:
     - 5 محاولات خاطئة أول مرة -> قفل 10 دقائق (المستوى 1)
-    - 5 محاولات خاطئة ثاني مرة -> قفل ساعة كاملة (المستوى 2)
-    - 5 محاولات خاطئة ثالث مرة -> قفل دائم يتطلب التواصل مع خدمة العملاء (المستوى 3)
+    - 5 محاولات خاطئة ثاني مرة -> قفل ساعة كاملة (المستوى 2 - 10 محاولات إجمالية)
+    - 5 محاولات خاطئة ثالث مرة -> قفل دائم يتطلب التواصل مع خدمة العملاء (المستوى 3 - 15 محاولة إجمالية)
     """
     clean_phone = get_clean_phone(phone_number)
     if not clean_phone:
-        return {"is_locked": False, "attempts_left": 5}
+        return {"is_locked": False, "attempts_left": 5, "failed_attempts": 0, "total_failed": 0, "tier": 0}
 
     now_dt = datetime.now(timezone.utc)
     try:
@@ -300,6 +322,8 @@ def record_failed_attempt(phone_number: str) -> dict:
                     "remaining_seconds": 0,
                     "tier": 3,
                     "attempts_left": 0,
+                    "failed_attempts": 0,
+                    "total_failed": 15,
                     "tier_label": "حظر دائم — خدمة العملاء",
                 }
 
@@ -307,7 +331,7 @@ def record_failed_attempt(phone_number: str) -> dict:
             if current_failed >= 5:
                 if current_tier == 0:
                     new_tier = 1
-                    # قفل لمدة 10 دقائق
+                    # قفل لمدة 10 دقائق (المحاولة 5)
                     cursor.execute(
                         """
                         UPDATE otp_lockouts
@@ -325,11 +349,13 @@ def record_failed_attempt(phone_number: str) -> dict:
                         "remaining_seconds": 600,
                         "tier": 1,
                         "attempts_left": 0,
+                        "failed_attempts": 5,
+                        "total_failed": 5,
                         "tier_label": "10 دقائق",
                     }
                 elif current_tier == 1:
                     new_tier = 2
-                    # قفل لمدة ساعة كاملة (60 دقيقة)
+                    # قفل لمدة ساعة كاملة (60 دقيقة) (المحاولة 10)
                     cursor.execute(
                         """
                         UPDATE otp_lockouts
@@ -347,10 +373,12 @@ def record_failed_attempt(phone_number: str) -> dict:
                         "remaining_seconds": 3600,
                         "tier": 2,
                         "attempts_left": 0,
+                        "failed_attempts": 5,
+                        "total_failed": 10,
                         "tier_label": "ساعة كاملة",
                     }
                 else:
-                    # المستوى الثالث: قفل نهائي يوجه لخدمة العملاء
+                    # المستوى الثالث: قفل نهائي يوجه لخدمة العملاء (المحاولة 15)
                     cursor.execute(
                         """
                         UPDATE otp_lockouts
@@ -369,6 +397,8 @@ def record_failed_attempt(phone_number: str) -> dict:
                         "remaining_seconds": 0,
                         "tier": 3,
                         "attempts_left": 0,
+                        "failed_attempts": 5,
+                        "total_failed": 15,
                         "tier_label": "حظر دائم — خدمة العملاء",
                     }
             else:
@@ -380,6 +410,8 @@ def record_failed_attempt(phone_number: str) -> dict:
                     """,
                     [current_failed, clean_phone]
                 )
+                total_failed = (current_tier * 5) + current_failed
+                tier_label = "10 دقائق" if current_tier == 1 else ("ساعة كاملة" if current_tier == 2 else "")
                 return {
                     "is_locked": False,
                     "just_locked": False,
@@ -387,11 +419,15 @@ def record_failed_attempt(phone_number: str) -> dict:
                     "remaining_seconds": 0,
                     "tier": current_tier,
                     "attempts_left": max(0, 5 - current_failed),
-                    "failed_count": current_failed,
+                    "failed_attempts": current_failed,
+                    "total_failed": total_failed,
+                    "tier_label": tier_label,
                 }
     except Exception as e:
         logger.error(f"[SMS Gateway] تعذر تسجيل المحاولة الخاطئة: {e}")
-        return {"is_locked": False, "attempts_left": 4}
+        return {
+            "is_locked": False, "attempts_left": 4, "failed_attempts": 1, "total_failed": 1, "tier": 0
+        }
 
 
 def reset_phone_lockout(phone_number: str) -> None:

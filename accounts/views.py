@@ -342,9 +342,9 @@ def _clear_otp(request):
 @never_cache
 @ensure_csrf_cookie
 def verify_otp(request):
-    """شاشة التحقق: صلاحية 10 دقائق، مهلة إعادة إرسال 60 ثانية، وقفل أمني تصاعدي عند تكرار الأخطاء (5 محاولات)."""
+    """شاشة التحقق: صلاحية 10 دقائق، مهلة إعادة إرسال 60 ثانية، وقفل أمني تصاعدي عند تكرار الأخطاء (5، 10، 15 محاولة)."""
     user_id = request.session.get("otp_user_id")
-    phone = request.session.get("otp_phone", "")
+    phone = request.session.get("otp_phone", "") or request.session.get("locked_phone", "")
     # استعادة التقدم من الكاش في حال فقدان الجلسة (إغلاق الصفحة)
     if not user_id:
         lookup_phone = request.POST.get("phone") or request.GET.get("phone") or phone
@@ -360,10 +360,20 @@ def verify_otp(request):
                 request.session["otp_issued_at"] = state["issued_at"]
             user_id = state["user_id"]
             phone = state["phone"]
-        else:
+        elif digits:
+            # فحص إذا كان الرقم تحت قفل أمني (5 أو 10 أو 15 محاولة) لإبقاء شاشة الحظر
+            lockout_chk = get_phone_lockout_status(digits)
+            if lockout_chk.get("is_locked"):
+                phone = digits
+                user_obj = User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+                if user_obj:
+                    user_id = user_obj.pk
+                    request.session["otp_user_id"] = user_id
+                    request.session["otp_phone"] = phone
+        if not user_id and not phone:
             messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
             return redirect("accounts:otp_login")
-    user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
+    user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id) if user_id else None
     dev_mode = getattr(settings, "OTP_DEV_MODE", False)
 
     # فحص القفل الأمني التصاعدي
@@ -424,10 +434,12 @@ def verify_otp(request):
     if request.method == "POST":
         # إذا كان الحساب مقفلاً حالياً، نرفض المحاولة فوراً
         if lockout.get("is_locked"):
-            if lockout.get("is_permanent"):
-                messages.error(request, "تم إيقاف التحقق لهذا الرقم نهائياً لحماية الحساب. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            if lockout.get("is_permanent") or lockout.get("tier") == 3:
+                messages.error(request, "تم إيقاف التحقق لهذا الرقم نهائياً (15 محاولة خاطئة) لحماية الحساب. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            elif lockout.get("tier") == 2:
+                messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')} (10 محاولات إجمالية). يرجى الانتظار حتى انتهاء الوقت.")
             else:
-                messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')}. يرجى الانتظار حتى انتهاء الوقت.")
+                messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')} (5 محاولات متتالية). يرجى الانتظار حتى انتهاء الوقت.")
             return render(request, "accounts/verify_otp.html", context)
 
         code = re.sub(r"\D", "", request.POST.get("code", ""))
@@ -444,7 +456,7 @@ def verify_otp(request):
             # تحديث حالة السجل في سوبابيس ليظهر في شاشة وسجل تطبيق الجوال
             mark_sms_verified(phone, code)
 
-            if not user.is_active:
+            if user and not user.is_active:
                 user.is_active = True
                 user.save(update_fields=["is_active"])
 
@@ -452,29 +464,36 @@ def verify_otp(request):
             _clear_otp(request)
 
             if purpose in ("register", "reset_password", "set_password"):
-                request.session["set_password_user_id"] = user.pk
-                if purpose == "register":
-                    messages.success(request, f"أهلاً بك يا {user.display_name}! تم تأكيد رقم جوالك، يرجى الآن تعيين كلمة السر لحسابك.")
-                else:
-                    messages.success(request, f"أهلاً بك يا {user.display_name}! تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر الجديدة.")
+                if user:
+                    request.session["set_password_user_id"] = user.pk
+                    if purpose == "register":
+                        messages.success(request, f"أهلاً بك يا {user.display_name}! تم تأكيد رقم جوالك، يرجى الآن تعيين كلمة السر لحسابك.")
+                    else:
+                        messages.success(request, f"أهلاً بك يا {user.display_name}! تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر الجديدة.")
                 return redirect("accounts:set_password")
 
-            login(request, user)
-            display_name = user.display_name
-            messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
-            return redirect("accounts:dashboard")
+            if user:
+                login(request, user)
+                display_name = user.display_name
+                messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
+                return redirect("accounts:dashboard")
+            return redirect("accounts:login")
 
         # عند إدخال كود خاطئ: تسجيل المحاولة في نظام القفل الأمني التصاعدي
         fail_status = record_failed_attempt(phone)
         context["lockout"] = fail_status
 
         if fail_status.get("is_locked"):
-            # تم القفل! إبطال وحرق الكود فوراً من الجلسة
-            _clear_otp(request)
-            if fail_status.get("is_permanent"):
-                messages.error(request, "تم إيقاف التحقق لهذا الرقم نهائياً لحماية الحساب بعد تكرار المحاولات الخاطئة. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            # تم القفل! إبطال الكود فوراً من الجلسة لمنع التخمين
+            request.session.pop("otp_code", None)
+            request.session["locked_phone"] = phone
+            tier = fail_status.get("tier", 1)
+            if fail_status.get("is_permanent") or tier == 3:
+                messages.error(request, "تم إيقاف التحقق لهذا الحساب لحماية بياناتك من التخمين. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            elif tier == 2:
+                messages.error(request, "تم قفل شاشة التحقق مؤقتاً لمدة ساعة كاملة بسبب تكرار إدخال رمز غير صحيح.")
             else:
-                messages.error(request, f"تم قفل شاشة التحقق مؤقتاً لمدة {fail_status.get('tier_label')} بسبب تكرار إدخال رمز خاطئ (5 مرات).")
+                messages.error(request, "تم قفل شاشة التحقق مؤقتاً لمدة 10 دقائق بسبب تكرار إدخال رمز غير صحيح (5 مرات متتالية).")
         else:
             left = fail_status.get("attempts_left", 4)
             messages.error(request, f"الرمز المدخل غير صحيح — متبقي لك {left} محاولات قبل قفل شاشة التحقق مؤقتاً.")
@@ -483,23 +502,37 @@ def verify_otp(request):
 
 
 def resend_otp(request):
-    """إعادة إرسال الرمز للجلسة المعلّقة (بعد انقضاء مهلة الدقيقة الواحدة وبشرط عدم وجود قفل أمني)."""
+    """إعادة إرسال الرمز للجلسة المعلّقة (بعد انقضاء مهلة الدقيقة الواحدة وبشرط عدم وجود قفل أمني والالتزام بحد الـ 3 محاولات)."""
     if request.method != "POST":
         return redirect("accounts:verify_otp")
     user_id = request.session.get("otp_user_id")
+    phone = request.session.get("otp_phone", "") or request.session.get("locked_phone", "")
+    if not user_id and phone:
+        digits = re.sub(r"\D", "", str(phone))
+        user_obj = User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+        if user_obj:
+            user_id = user_obj.pk
+            request.session["otp_user_id"] = user_id
     if not user_id:
         messages.error(request, "لا يوجد تحقق معلّق.")
         return redirect("accounts:otp_login")
     user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
-    phone = user.phone or request.session.get("otp_phone", "")
+    phone = user.phone or phone
 
     # فحص القفل الأمني
     lockout = get_phone_lockout_status(phone)
     if lockout.get("is_locked"):
-        if lockout.get("is_permanent"):
-            messages.error(request, "التحقق مقفل نهائياً لرقمك — يرجى التواصل مع خدمة العملاء.")
+        if lockout.get("is_permanent") or lockout.get("tier") == 3:
+            messages.error(request, "التحقق مقفل نهائياً لرقمك (15 محاولة خاطئة) — يرجى التواصل مع خدمة العملاء.")
         else:
             messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')}.")
+        return redirect("accounts:verify_otp")
+
+    # فحص الحد الأقصى لإعادة الإرسال (3 طلبات)
+    max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
+    current_count = _get_daily_otp_count(phone)
+    if current_count >= max_daily:
+        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} من {max_daily} محاولات). لا يمكن طلب كود جديد اليوم.")
         return redirect("accounts:verify_otp")
 
     # فحص مهلة الدقيقة الواحدة (60 ثانية) بين طلبات الإرسال
@@ -519,18 +552,16 @@ def resend_otp(request):
         except Exception:
             pass
 
-    max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
-    current_count = _get_daily_otp_count(phone)
-    if current_count >= max_daily:
-        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم). يرجى المحاولة لاحقاً.")
-        return redirect("accounts:verify_otp")
-
     purpose = request.session.get("otp_purpose", "register")
     code = _issue_otp(request, user, purpose=purpose)
     if code:
-        messages.success(request, "تم إرسال رمز تحقق جديد إلى جوالك.")
+        remaining_resends = max(0, max_daily - _get_daily_otp_count(phone))
+        if remaining_resends > 0:
+            messages.success(request, f"تم إرسال رمز تحقق جديد إلى جوالك. (متبقي {remaining_resends} من {max_daily} محاولات اليوم)")
+        else:
+            messages.info(request, f"تم إرسال رمز تحقق جديد إلى جوالك. (هذه هي محاولتك الأخيرة {max_daily} من {max_daily})")
     else:
-        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم) أو أن الحساب مقفل.")
+        messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات اليوم) أو أن الحساب مقفل.")
     return redirect("accounts:verify_otp")
 
 

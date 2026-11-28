@@ -6,46 +6,101 @@
 <div class="auth-wrap auth-wrap-medium">
   <div class="auth-card auth-card-centered auth-card-centered-sm">
 
-    <div class="auth-icon-circle"></div>
+    <div class="auth-icon-circle">
+      {% if lockout and lockout.is_locked %}
+        {% if lockout.is_permanent or lockout.tier == 3 %}
+          <i class="fa-solid fa-shield-halved" style="color: #dc2626;"></i>
+        {% else %}
+          <i class="fa-solid fa-hourglass-half" style="color: #d97706;"></i>
+        {% endif %}
+      {% else %}
+        <i class="fa-solid fa-mobile-screen-button"></i>
+      {% endif %}
+    </div>
 
-    <h2 class="auth-title auth-title-sm">تأكيد رقم الجوال</h2>
+    <h2 class="auth-title auth-title-sm">
+      {% if lockout and lockout.is_locked %}
+        {% if lockout.is_permanent or lockout.tier == 3 %}
+          إيقاف التحقق لهذا الحساب
+        {% else %}
+          شاشة التحقق مقفلة مؤقتاً
+        {% endif %}
+      {% else %}
+        تأكيد رقم الجوال
+      {% endif %}
+    </h2>
 
     {% if lockout and lockout.is_locked %}
-      {# حالة الحظر الأمني #}
-      {% if lockout.is_permanent %}
-        {# الحظر الدائم — المستوى الثالث: التواصل مع خدمة العملاء #}
-        <div class="alert alert-error auth-alert-gap" style="padding: 16px; text-align: center; border-radius: 12px; margin-bottom: 20px;">
-          <div style="font-size: 2.2rem; margin-bottom: 8px;">🔒</div>
-          <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; color: #dc2626;">تم إيقاف التحقق لهذا الحساب</h3>
-          <p style="font-size: 0.9rem; line-height: 1.6; margin-bottom: 16px; color: #7f1d1d;">
-            تم إيقاف محاولات التحقق لرقمك نهائياً لحماية حسابك من التخمين بعد تكرار إدخال رموز خاطئة.
+      {# ==================== حالة الحظر الأمني ==================== #}
+      {% if lockout.is_permanent or lockout.tier == 3 %}
+        {# الحظر الدائم — التواصل مع خدمة العملاء #}
+        <div class="otp-lockout-card tier-3">
+          <div class="otp-lockout-icon">🔒</div>
+
+          <h3 class="otp-lockout-title">تم إيقاف التحقق لهذا الحساب</h3>
+
+          <p class="otp-lockout-desc">
+            تم إيقاف محاولات التحقق لرقمك لحماية حسابك بعد تكرار إدخال رموز خاطئة.
             يرجى التواصل مع فريق خدمة العملاء والدعم الفني لفك الحظر واستعادة حسابك.
           </p>
-          <a href="https://wa.me/{{ support_whatsapp|default:'967771511800' }}?text={% filter urlencode %}مرحباً خدمة عملاء منصة مهنتي، أرجو فك حظر التحقق لرقمي: {{ phone }}{% endfilter %}"
-             target="_blank" rel="noopener" class="btn btn-primary btn-submit-block" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #25d366; border-color: #25d366;">
-            <i class="fa-brands fa-whatsapp" style="font-size: 1.3rem;"></i>
-            <span>تواصل مع خدمة العملاء عبر واتساب</span>
-          </a>
+
+          <div style="margin-bottom: 1rem; font-size: 0.9rem;">
+            رقم الجوال: {% if phone %}<strong dir="ltr" class="otp-phone">{{ phone }}</strong>{% endif %}
+          </div>
+
+          <div class="otp-support-actions">
+            <a href="https://wa.me/{{ support_whatsapp|default:'967771511800' }}?text={% filter urlencode %}مرحباً خدمة عملاء منصة مهنتي، أرجو فك حظر التحقق لرقمي: {{ phone }}{% endfilter %}"
+               target="_blank" rel="noopener" class="otp-btn-whatsapp">
+              <i class="fa-brands fa-whatsapp" style="font-size: 1.35rem;"></i>
+              <span>تواصل مع الدعم عبر واتساب لفك الحظر</span>
+            </a>
+
+            {% if support_phone %}
+            <a href="tel:{{ support_phone }}" class="otp-btn-call">
+              <i class="fa-solid fa-phone"></i>
+              <span>الاتصال بالدعم الفني: <strong dir="ltr">{{ support_phone }}</strong></span>
+            </a>
+            {% endif %}
+          </div>
         </div>
+
       {% else %}
-        {# الحظر المؤقت — المستوى الأول (10 دقائق) أو الثاني (ساعة) #}
-        <div class="alert alert-warning auth-alert-gap" style="padding: 16px; text-align: center; border-radius: 12px; margin-bottom: 20px; background-color: #fffbeb; border: 1px solid #fde68a;">
-          <div style="font-size: 2rem; margin-bottom: 6px;">⏳</div>
-          <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; color: #b45309;">شاشة التحقق مقفلة مؤقتاً</h3>
-          <p style="font-size: 0.9rem; margin-bottom: 12px; color: #92400e;">
-            تم قفل شاشة التحقق لرقمك لمدة <strong>{{ lockout.tier_label }}</strong> بسبب تكرار إدخال رمز غير صحيح (5 مرات متتالية).
+        {# الحظر المؤقت #}
+        <div class="otp-lockout-card {% if lockout.tier == 2 %}tier-2{% else %}tier-1{% endif %}">
+          <div class="otp-lockout-icon">⏳</div>
+
+          <h3 class="otp-lockout-title">شاشة التحقق مقفلة مؤقتاً</h3>
+
+          <p class="otp-lockout-desc">
+            {% if lockout.tier == 2 %}
+              تم قفل شاشة التحقق لرقمك مؤقتاً لمدة <strong>ساعة كاملة</strong> بسبب تكرار إدخال رمز غير صحيح.
+            {% else %}
+              تم قفل شاشة التحقق لرقمك مؤقتاً لمدة <strong>10 دقائق</strong> بسبب تكرار إدخال رمز غير صحيح (5 مرات متتالية).
+            {% endif %}
           </p>
-          <div class="otp-timer" style="font-weight: 700; color: #b45309;">
-            <span>⏱ يفتح التحقق تلقائياً بعد:</span>
-            <span id="lockoutTimer" class="otp-timer-num" style="color: #dc2626; font-size: 1.25rem;">--:--</span>
+
+          {# صندوق العداد التنازلي الرقمي لشاشات الجوال #}
+          <div class="otp-digital-timer-box">
+            <span style="font-size: 0.8rem; color: #64748b; font-weight: 700; margin-bottom: 4px;">
+              <span class="otp-timer-pulse-dot"></span> يفتح التحقق تلقائياً بعد:
+            </span>
+            <div id="lockoutTimer" class="otp-digital-timer-num">--:--</div>
+          </div>
+
+          <div>
+            <button type="button" class="btn btn-outline btn-sm" id="manualRefreshBtn" style="border-radius: 20px; font-size: 0.82rem; margin-top: 6px;">
+              <i class="fa-solid fa-arrows-rotate"></i> تحديث الصفحة والتأكد من فك القفل
+            </button>
           </div>
         </div>
       {% endif %}
+
     {% else %}
+      {# ==================== الحالة العادية: إدخال الرمز ومتابعة المحاولات ==================== #}
       <p class="auth-sub-600">
         تم إرسال رمز التحقق إلى الرقم
         {% if phone %}<strong dir="ltr" class="otp-phone">{{ phone }}</strong>{% endif %}
-        <br>أدخل الرمز الذي وصل لك لتأكيد حسابك:
+        <br>أدخل الرمز الذي وصلك لتأكيد حسابك:
       </p>
 
       {% if gateway_sim %}
@@ -54,15 +109,40 @@
         <span>ستصلك رسالة الرمز من رقم المنصة المعتمد: <strong dir="ltr" style="font-weight: 700;">{{ gateway_sim }}</strong></span>
       </div>
       {% endif %}
+
+      {# مؤشر وتنبيه المحاولات الخاطئة أثناء الإدخال #}
+      {% if lockout.failed_attempts and lockout.failed_attempts > 0 %}
+      <div class="attempts-warning-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 700;">
+          <span style="color: #c2410c;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            محاولات غير صحيحة: {{ lockout.failed_attempts }} من 5
+          </span>
+          <span style="color: #64748b; font-size: 0.8rem;">
+            متبقي: {{ lockout.attempts_left }} قبل القفل المؤقت
+          </span>
+        </div>
+        <div class="attempts-pills-row">
+          <span class="attempt-pill {% if lockout.failed_attempts >= 1 %}failed{% endif %}"></span>
+          <span class="attempt-pill {% if lockout.failed_attempts >= 2 %}failed{% endif %}"></span>
+          <span class="attempt-pill {% if lockout.failed_attempts >= 3 %}failed{% endif %}"></span>
+          <span class="attempt-pill {% if lockout.failed_attempts >= 4 %}failed danger{% endif %}"></span>
+          <span class="attempt-pill {% if lockout.failed_attempts >= 5 %}danger{% endif %}"></span>
+        </div>
+        <div style="font-size: 0.78rem; color: #9a3412; margin-top: 2px;">
+          احرص على كتابة الرمز بدقة لتجنب قفل شاشة التحقق مؤقتاً عند المحاولة 5.
+        </div>
+      </div>
+      {% endif %}
     {% endif %}
 
     {# نموذج إدخال رمز التحقق — يتم تعطيله تماماً عند القفل #}
     <form method="post" id="otpForm" novalidate class="otp-form-gap">
       {% csrf_token %}
-      <fieldset {% if lockout and lockout.is_locked %}disabled style="opacity: 0.4; pointer-events: none; border: none; padding: 0; margin: 0;"{% else %}style="border: none; padding: 0; margin: 0;"{% endif %}>
+      <fieldset {% if lockout and lockout.is_locked %}disabled style="opacity: 0.35; pointer-events: none; border: none; padding: 0; margin: 0;"{% else %}style="border: none; padding: 0; margin: 0;"{% endif %}>
         <div class="form-group form-group-gap-lg">
           <label for="id_code" class="form-label-bold">رمز التحقق</label>
-          <input type="text" name="code" id="id_code" inputmode="numeric" dir="ltr"
+          <input type="text" name="code" id="id_code" inputmode="numeric" dir="ltr" pattern="[0-9]*"
                  placeholder="• • • •" maxlength="6" autocomplete="one-time-code" required {% if not lockout or not lockout.is_locked %}autofocus{% endif %}
                  class="otp-input">
         </div>
@@ -73,7 +153,8 @@
              data-resend-cooldown="{{ resend_cooldown_remaining|default:60 }}"
              data-lockout-remaining="{{ lockout.remaining_seconds|default:0 }}"
              data-is-locked="{% if lockout and lockout.is_locked %}true{% else %}false{% endif %}"
-             data-resends-left="{{ resends_left|default:3 }}"
+             data-resends-left="{{ resends_left|default:0 }}"
+             data-max-daily="{{ max_daily|default:3 }}"
              hidden></div>
 
         {% if not lockout or not lockout.is_locked %}
@@ -93,22 +174,34 @@
     {# نموذج إعادة إرسال الرمز — معطل إذا كان الحساب مقفلاً #}
     {% if not lockout or not lockout.is_locked %}
     <div class="otp-divider">
-      <form method="post" action="{% url 'accounts:resend_otp' %}" id="resendForm">
-        {% csrf_token %}
-        <button class="btn btn-outline btn-sm resend-btn is-disabled" type="submit" id="resendBtn" disabled>
-          <span id="resendBtnText">إعادة إرسال الرمز (انتظر 01:00)</span>
-        </button>
-      </form>
+      {% if resends_left > 0 %}
+        {# عندما تتوفر محاولات إعادة إرسال متبقية #}
+        <form method="post" action="{% url 'accounts:resend_otp' %}" id="resendForm">
+          {% csrf_token %}
+          <button class="btn btn-outline btn-sm resend-btn is-disabled" type="submit" id="resendBtn" disabled>
+            <span id="resendBtnText"><i class="fa-solid fa-clock" style="margin-left: 4px;"></i> إعادة إرسال الرمز (انتظر 01:00)</span>
+          </button>
+        </form>
 
-       <p class="otp-note">
-         إذا لم يصل الرمز الآن، يمكنك إدخاله لاحقاً في شاشة تسجيل الدخول.
-       </p>
-       <p class="otp-note">
-         {% if resends_left > 0 %}
+        <p class="otp-note">
           متبقي لك <strong>{{ resends_left }}</strong> من {{ max_daily }} محاولات إرسال اليوم.
-        {% else %}
-          <span class="otp-note-danger">استنفدت الحد الأقصى لمحاولات الإرسال ({{ max_daily }} مرات).</span>
-        {% endif %}
+        </p>
+      {% else %}
+        {# عند طلب الكود 3 مرات ونفاذ المحاولات: الزر غير قابل للضغط نهائياً #}
+        <button class="btn btn-outline btn-sm resend-btn is-exhausted is-disabled" type="button" id="resendBtn" disabled aria-disabled="true" title="تم استنفاد الحد اليومي لمحاولات الإرسال">
+          <span id="resendBtnText"><i class="fa-solid fa-ban" style="margin-left: 4px;"></i> استنفدت محاولات الإرسال ({{ max_daily }}/{{ max_daily }})</span>
+        </button>
+
+        <div class="otp-resend-exhausted-box">
+          <i class="fa-solid fa-circle-exclamation" style="font-size: 1.15rem; flex-shrink: 0;"></i>
+          <span>
+            لقد قمت بطلب الرمز <strong>{{ max_daily }} مرات</strong> اليوم ونفدت المحاولات المسموحة. زر إعادة الإرسال غير قابل للضغط حالياً. يرجى إدخال آخر رمز تم إرساله لهاتفك أو المحاولة لاحقاً.
+          </span>
+        </div>
+      {% endif %}
+
+      <p class="otp-note">
+        إذا لم يصل الرمز الآن، يمكنك إدخاله لاحقاً في شاشة تسجيل الدخول.
       </p>
     </div>
     {% endif %}
@@ -118,5 +211,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/otp_timer.js' %}?v=7.4" defer></script>
+<script src="{% static 'js/otp_timer.js' %}?v=8.1" defer></script>
 {% endblock %}
