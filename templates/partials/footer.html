@@ -55,8 +55,8 @@
               <li><a href="{% url 'accounts:fix_verification' %}"> مراجعة وتوثيق الحساب</a></li>
             {% endif %}
             <li><a href="{% url 'jobs:subscription_plans' %}"> باقات الاشتراك</a></li>
-            <li><a href="#"> الشروط والأحكام</a></li>
-            <li><a href="#"> سياسة الخصوصية</a></li>
+            <li><a href="{% url 'accounts:terms' %}"> الشروط والأحكام</a></li>
+            <li><a href="{% url 'accounts:privacy' %}"> سياسة الخصوصية</a></li>
             <li><a href="{% url 'accounts:help' %}">مساعدة</a></li>
             <li>
               <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
@@ -84,8 +84,8 @@
             <li><a href="{% url 'accounts:login' %}">تسجيل الدخول</a></li>
             <li><a href="{% url 'accounts:register_choice' %}">إنشاء حساب جديد</a></li>
             <li><a href="{% url 'jobs:subscription_plans' %}">باقات الاشتراك</a></li>
-            <li><a href="#">الشروط والأحكام</a></li>
-            <li><a href="#">سياسة الخصوصية</a></li>
+            <li><a href="{% url 'accounts:terms' %}">الشروط والأحكام</a></li>
+            <li><a href="{% url 'accounts:privacy' %}">سياسة الخصوصية</a></li>
             <li><a href="{% url 'accounts:help' %}">مساعدة</a></li>
           </ul>
         </div>
@@ -124,10 +124,10 @@
     <div class="footer-bottom-simple">
       <p>© <span id="year">2026</span> منصة مِهنَتي — جميع الحقوق محفوظة.</p>
       <div class="footer-legal">
-        <a href="#">الشروط والأحكام</a>
-        <span> </span>
-        <a href="#">سياسة الخصوصية</a>
-        <spa> </spa>
+        <a href="{% url 'accounts:terms' %}">الشروط والأحكام</a>
+        <span>•</span>
+        <a href="{% url 'accounts:privacy' %}">سياسة الخصوصية</a>
+        <span>•</span>
         <a href="{% url 'accounts:help' %}">مساعدة</a>
         <span>•</span>
         <a href="{% if platform_settings.support_whatsapp %}https://wa.me/{{ platform_settings.support_whatsapp }}{% else %}#{% endif %}" target="_blank" rel="noopener"> المساعدة والدعم</a>

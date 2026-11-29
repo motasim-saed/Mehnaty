@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% block title %}سياسة الخصوصية — مِهنَتي{% endblock %}
+{% block content %}
+<article class="legal-doc">
+  <header class="legal-head">
+    <span class="legal-eyebrow"><i class="fa-solid fa-shield-halved"></i> حماية بياناتك</span>
+    <h1>سياسة الخصوصية</h1>
+    <p class="legal-lead">
+      توضّح هذه السياسة أنواع البيانات التي نجمعها منك عند استخدام منصة مِهنَتي،
+      والغرض من استخدامها، ومع من نشاركها، وكيف يمكنك التحكم فيها.
+      نحن نلتزم بحماية خصوصيتك وعدم بيع بياناتك الشخصية لأي طرف.
+    </p>
+    <div class="legal-updated"><i class="fa-regular fa-calendar"></i> آخر تحديث: 30 نوفمبر 2026</div>
+  </header>
+
+  <nav class="legal-toc" aria-label="محتويات المستند">
+    <strong><i class="fa-solid fa-list"></i> محتويات المستند</strong>
+    <ol>
+      <li><a href="#p1">مقدمة ونطاق السياسة</a></li>
+      <li><a href="#p2">البيانات التي نجمعها</a></li>
+      <li><a href="#p3">كيف نستخدم بياناتك</a></li>
+      <li><a href="#p4">مشاركة البيانات مع الغير</a></li>
+      <li><a href="#p5">الإشعارات وملفات تعريف الارتباط</a></li>
+      <li><a href="#p6">مدة الاحتفاظ بالبيانات</a></li>
+      <li><a href="#p7">الأمان والحماية</a></li>
+      <li><a href="#p8">حقوقك وخياراتك</a></li>
+      <li><a href="#p9">الأطفال والقاصرون</a></li>
+      <li><a href="#p10">التغييرات على السياسة</a></li>
+      <li><a href="#p11">التواصل معنا</a></li>
+    </ol>
+  </nav>
+
+  <section id="p1" class="legal-section">
+    <h2><span>1</span> مقدمة ونطاق السياسة</h2>
+    <p>تنطبق هذه السياسة على جميع المستخدمين: الكوادر والمهنيين والأكاديميين، وأصحاب المحلات، والمؤسسات التعليمية، وكذلك الزوار الذين يتصفحون المنصة دون حساب. تُكمل هذه السياسة <a href="{% url 'accounts:terms' %}">الشروط والأحكام</a>، وفي حال التعارض يُعمل بما جاء في السياسة في شأن البيانات الشخصية.</p>
+  </section>
+
+  <section id="p2" class="legal-section">
+    <h2><span>2</span> البيانات التي نجمعها</h2>
+    <ul>
+      <li><strong>بيانات الحساب:</strong> الاسم واسم المستخدم ورقم الهاتف الذي يُتحقق منه برمز OTP، وكلمة المرور (مشفّرة)، والدور والمهنة والمدينة ونبذة الملف الشخصي.</li>
+      <li><strong>بيانات التوظيف:</strong> السيرة الذاتية والشهادات والخبرات والمهارات والصور المرفقة، وطلبات التقديم والردود والتقييمات المتبادلة.</li>
+      <li><strong>بيانات أصحاب العمل:</strong> اسم المحل أو المؤسسة ونوع النشاط وبيانات التواصل المعلنة وإعلانات الوظائف المنشورة.</li>
+      <li><strong>بيانات الاشتراك:</strong> الباقة المفعّلة وتواريخها والحصص المستهلكة والمتبقية، وأي إيصالات سداد يتم إرسالها إلينا عبر الدعم.</li>
+      <li><strong>بيانات تقنية:</strong> عنوان IP ونوع المتصفح والجهاز وسجلات الدخول، ومعرّفات الاشتراك في إشعارات المتصفح (endpoint ومفاتيح الاشتراك) لتوصيل التنبيهات إليك.</li>
+      <li><strong>ملفات تعريف الارتباط (Cookies):</strong> ملف الجلسة ورمز CSRF اللازمين لتأمين تصفحك وإتمام العمليات داخل المنصة.</li>
+    </ul>
+  </section>
+
+  <section id="p3" class="legal-section">
+    <h2><span>3</span> كيف نستخدم بياناتك</h2>
+    <ul>
+      <li>لإنشاء حسابك والتحقق من رقم هاتفك وإدارة ملفك الشخصي وحصصك.</li>
+      <li>لمطابقة الكوادر مع الفرص المناسبة وإيصال التقديمات والردود إلى أصحاب العلاقة.</li>
+      <li>لإرسال الإشعارات داخل المنصة وعلى شاشتك عند تفعيل إشعارات المتصفح.</li>
+      <li>لتحسين الخدمات وفهم استخدام المنصة، ولمنع الاحتيال وحماية الحسابات والتحقق من المخالفات.</li>
+      <li>للرد على استفساراتك وتأكيد الاشتراكات والدعم الفني.</li>
+      <li>لا نستخدم بياناتك لأغراض إعلانية تجارية، ولا نبيعها أو نؤجرها لأي جهة.</li>
+    </ul>
+  </section>
+
+  <section id="p4" class="legal-section">
+    <h2><span>4</span> مشاركة البيانات مع الغير</h2>
+    <ul>
+      <li><strong>مع المستخدمين الآخرين:</strong> يظهر في دليل الكوادر الاسم والمهنة والمدينة والتقييم العام، ولا تُعرض بيانات التواصل الكاملة إلا بعد قيام صاحب العمل بفتح الملف ضمن رصيده أو اشتراكه.</li>
+      <li><strong>مع أصحاب العمل:</strong> تُرسل بيانات المتقدم الذي اختار التقديم على إعلانهم، لتمكينهم من مراجعة الطلب والرد عليه.</li>
+      <li><strong>مع مزودي الخدمة:</strong> نشارك الحد الأدنى اللازم مع مزوّد استضافة وتخزين الملفات، ومزوّد خدمة الرسائل النصية لإرسال رموز التحقق، ومزوّد خدمة الإشعارات (Web Push) لتوصيل التنبيهات إلى أجهزتك. ويخضع هؤلاء لالتزامات حماية البيانات وفق اتفاقيات الخدمة معهم.</li>
+      <li><strong>مع الجهات الرسمية:</strong> قد نُفصح عن البيانات إذا طلبت ذلك جهة قضائية أو أمنية مختصة وفق القانون النافذ.</li>
+    </ul>
+  </section>
+
+  <section id="p5" class="legal-section">
+    <h2><span>5</span> الإشعارات وملفات تعريف الارتباط</h2>
+    <ul>
+      <li>عند تفعيل إشعارات المتصفح نحفظ معرّف الاشتراك فقط لإرسال التنبيهات، ويمكنك إلغاء الإذن في أي وقت من إعدادات المتصفح، فتُحذف أجهزتك من قائمة الإرسال ولا تصلك إشعارات خارج المنصة.</li>
+      <li>تظهر الإشعارات غير المقروءة بعداد بجانب الجرس، وزيارتك لمركز الإشعارات تُعد اطلاعاً عليها فتُمسح علامات التنبيه ويختفي العداد.</li>
+      <li>نستخدم ملفات الجلسة وCSRF فقط لأغراض تقنية وأمنية، ولا نضع ملفات تتبع إعلانية.</li>
+      <li>قد تُحمّل المنصة خطوطاً وأيقونات من مزودي خدمات خارجيين، وقد يرى هؤلاء عنوان IP الخاص بك وفق سياساتهم عند طلب تلك الموارد.</li>
+    </ul>
+  </section>
+
+  <section id="p6" class="legal-section">
+    <h2><span>6</span> مدة الاحتفاظ بالبيانات</h2>
+    <ul>
+      <li>تُحفظ بيانات الحساب طالما حسابك نشط، ويمكنك طلب حذفه نهائياً عبر وسائل التواصل أدناه.</li>
+      <li>تُحذف طلبات التوظيف المباشرة المنتهية تلقائياً وفق المدة المحددة في إعدادات المنصة.</li>
+      <li>تُحذف أجهزة الإشعارات غير الصالحة تلقائياً عند فشل إرسال التنبيهات إليها.</li>
+      <li>قد تُحتفظ ببعض السجلات التقنية والآمنية لمدة محدودة لأغراض الفحص ومنع الإساءة.</li>
+    </ul>
+  </section>
+
+  <section id="p7" class="legal-section">
+    <h2><span>7</span> الأمان والحماية</h2>
+    <ul>
+      <li>نستخدم اتصالاً مشفراً (HTTPS) عند توفره، ونشفّر كلمات المرور، ونقيّد الوصول إلى البيانات بموظفين ومسؤولين مخوّلين.</li>
+      <li>تُطبَّق سياسات وصول على مستوى قاعدة البيانات لفصل بيانات المستخدمين عن بعضهم.</li>
+      <li>لا نطلب منك كلمة المرور أو رموز التحقق عبر الهاتف أو واتساب تحت أي ظرف.</li>
+    </ul>
+  </section>
+
+  <section id="p8" class="legal-section">
+    <h2><span>8</span> حقوقك وخياراتك</h2>
+    <ul>
+      <li>لك حق الاطلاع على بياناتك وتصحيحها وتحديثها من ملفك الشخصي داخل المنصة.</li>
+      <li>يمكنك طلب حذف حسابك وبياناتك، أو سحب موافقتك على الإشعارات، أو الاعتراض على استخدام معين لبياناتك عبر التواصل معنا.</li>
+      <li>نستجيب للطلبات خلال مدة معقولة بعد التحقق من هوية صاحب الطلب.</li>
+    </ul>
+  </section>
+
+  <section id="p9" class="legal-section">
+    <h2><span>9</span> الأطفال والقاصرون</h2>
+    <p>المنصة مخصصة للأشخاص البالغين 18 عاماً فأكثر، ولا نجمع عمداً بيانات أطفال. إذا تبيّن لنا وجود بيانات لقاصر دون موافقة ولي الأمر، فإننا نحذفها عند إبلاغنا.</p>
+  </section>
+
+  <section id="p10" class="legal-section">
+    <h2><span>10</span> التغييرات على السياسة</h2>
+    <p>قد نُعدّل هذه السياسة لتطوير الخدمة أو الامتثال للمتطلبات القانونية، ويُحدَّث تاريخ آخر تعديل في أعلى الصفحة. ننصحك بمراجعة هذه الصفحة دورياً، واستمرارك في استخدام المنصة بعد التعديل يُعد قبولاً للسياسة المحدّثة.</p>
+  </section>
+
+  <section id="p11" class="legal-section">
+    <h2><span>11</span> التواصل معنا</h2>
+    <p>لأي استفسار أو طلب يتعلق بخصوصيتك أو بياناتك، تواصل مع إدارة المنصة عبر:</p>
+    <ul>
+      <li><i class="fa-brands fa-whatsapp" style="color:#25d366;"></i> واتساب: <a href="https://wa.me/{{ platform_settings.clean_whatsapp_number }}" target="_blank" rel="noopener">{{ platform_settings.clean_whatsapp_number }}</a></li>
+      <li><i class="fa-solid fa-phone"></i> الهاتف: <a href="tel:{{ platform_settings.support_phone|default:'771511800' }}">{{ platform_settings.support_phone|default:'771511800' }}</a></li>
+      <li><i class="fa-solid fa-circle-question"></i> أو عبر صفحة <a href="{% url 'accounts:help' %}">المساعدة</a> داخل المنصة.</li>
+    </ul>
+  </section>
+
+  <footer class="legal-foot">
+    <p>اطّلع أيضاً على <a href="{% url 'accounts:terms' %}">الشروط والأحكام</a> لفهم قواعد استخدام المنصة.</p>
+  </footer>
+</article>
+
+<style>
+.legal-doc{max-width:900px;margin:0 auto;padding:24px 18px 60px;color:#1e293b;line-height:1.9;}
+.legal-head{background:linear-gradient(135deg,#eff6ff,#ffffff);border:1px solid #bfdbfe;border-radius:18px;padding:28px;margin-bottom:22px;}
+.legal-eyebrow{display:inline-block;background:#dbeafe;color:#1d4ed8;font-size:.78rem;font-weight:800;padding:4px 12px;border-radius:20px;margin-bottom:12px;}
+.legal-head h1{margin:0 0 12px;font-size:1.9rem;font-weight:800;color:#0f172a;}
+.legal-lead{margin:0;font-size:.95rem;color:#475569;}
+.legal-updated{margin-top:16px;font-size:.82rem;color:#64748b;font-weight:700;}
+.legal-toc{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:18px 22px;margin-bottom:26px;}
+.legal-toc strong{display:block;margin-bottom:10px;color:#0f172a;}
+.legal-toc ol{margin:0;padding-inline-start:22px;columns:2;column-gap:30px;}
+.legal-toc li{margin:4px 0;break-inside:avoid;}
+.legal-toc a,.legal-section a,.legal-foot a{color:#2563eb;font-weight:700;text-decoration:none;}
+.legal-toc a:hover,.legal-section a:hover,.legal-foot a:hover{text-decoration:underline;}
+.legal-section{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px 24px;margin-bottom:16px;box-shadow:0 2px 8px rgba(15,23,42,.04);}
+.legal-section h2{margin:0 0 12px;font-size:1.15rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:10px;}
+.legal-section h2 span{background:#2563eb;color:#fff;width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0;}
+.legal-section p,.legal-section li{font-size:.92rem;color:#475569;margin:0 0 8px;}
+.legal-section ul,.legal-section ol{padding-inline-start:22px;margin:0;}
+.legal-section li::marker{color:#2563eb;}
+.legal-foot{background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:16px 20px;text-align:center;}
+.legal-foot p{margin:0;font-size:.9rem;color:#1e40af;}
+@media(max-width:600px){
+  .legal-head h1{font-size:1.5rem;}
+  .legal-toc ol{columns:1;}
+  .legal-section{padding:16px;}
+}
+</style>
+{% endblock %}

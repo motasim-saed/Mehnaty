@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}الشروط والأحكام — مِهنَتي{% endblock %}
+{% block content %}
+<article class="legal-doc">
+  <header class="legal-head">
+    <span class="legal-eyebrow"><i class="fa-solid fa-file-contract"></i> مستند رسمي</span>
+    <h1>الشروط والأحكام</h1>
+    <p class="legal-lead">
+      تنظّم هذه الشروط استخدامك لموقع وتطبيق منصة مِهنَتي وجميع الخدمات المرتبطة بها.
+      يرجى قراءتها بعناية قبل إنشاء حساب أو نشر إعلان أو التقديم على فرصة عمل،
+      فاستمرارك في استخدام المنصة يعني أنك وافقت على هذه الشروط كما تُحدَّث من حين لآخر.
+    </p>
+    <div class="legal-updated"><i class="fa-regular fa-calendar"></i> آخر تحديث: 30 نوفمبر 2026</div>
+  </header>
+
+  <nav class="legal-toc" aria-label="محتويات المستند">
+    <strong><i class="fa-solid fa-list"></i> محتويات المستند</strong>
+    <ol>
+      <li><a href="#s1">قبول الشروط</a></li>
+      <li><a href="#s2">طبيعة المنصة والأدوار</a></li>
+      <li><a href="#s3">إنشاء الحساب والتحقق</a></li>
+      <li><a href="#s4">قواعد استخدام الحساب</a></li>
+      <li><a href="#s5">إعلانات الوظائف وطلبات التوظيف</a></li>
+      <li><a href="#s6">التقديم والردود</a></li>
+      <li><a href="#s7">الاشتراكات والباقات والسداد</a></li>
+      <li><a href="#s8">المحتوى والملكية الفكرية</a></li>
+      <li><a href="#s9">الإشعارات</a></li>
+      <li><a href="#s10">التقييمات والآراء</a></li>
+      <li><a href="#s11">التوقف عن الخدمة والحظر</a></li>
+      <li><a href="#s12">تحديد المسؤولية</a></li>
+      <li><a href="#s13">تعديل الشروط</a></li>
+      <li><a href="#s14">القانون المطبق وحل النزاعات</a></li>
+      <li><a href="#s15">التواصل معنا</a></li>
+    </ol>
+  </nav>
+
+  <section id="s1" class="legal-section">
+    <h2><span>1</span> قبول الشروط</h2>
+    <p>باستخدامك المنصة بأي طريقة — تصفحاً أو تسجيلاً أو نشراً أو تقديمّاً — فإنك تقر بأنك اطلعت على هذه الشروط ووافقت عليها وعلى <a href="{% url 'accounts:privacy' %}">سياسة الخصوصية</a>، وتلتزم بتنفيذها. إذا كنت لا توافق على أي بند، فيجب عليك التوقف عن استخدام المنصة.</p>
+  </section>
+
+  <section id="s2" class="legal-section">
+    <h2><span>2</span> طبيعة المنصة والأدوار</h2>
+    <ul>
+      <li>مِهنَتي منصة وسيطة لتسهيل التواصل وعرض الفرص بين الكوادر والمهنيين وأصحاب المحلات والمؤسسات التعليمية؛ وهي ليست صاحب عمل ولا طرفاً في أي عقد عمل أو تعاقد خدمات يُبرم بين المستخدمين.</li>
+      <li>تنقسم الحسابات إلى: <strong>كوادر ومهنيين</strong> (باحثون عن فرص عمل)، و<strong>أصحاب محلات</strong>، و<strong>مؤسسات تعليمية</strong> (ناشرو الوظائف). يحدد الأدمن صلاحيات كل فئة وحصصها.</li>
+      <li>لا تضمن المنصة قبول أي طلب، ولا تتدخل في تحديد الأجر أو شروط العمل إلا بما يوضّحه الإعلان نفسه.</li>
+    </ul>
+  </section>
+
+  <section id="s3" class="legal-section">
+    <h2><span>3</span> إنشاء الحساب والتحقق</h2>
+    <ul>
+      <li>يجب أن يكون عمرك 18 عاماً على الأقل، وأن تستخدم بيانات حقيقية وحديثة عند التسجيل.</li>
+      <li>يتم التحقق من رقم الهاتف عبر رموز تحقق تُرسل برسالة نصية (OTP)، ولا يُفعّل الحساب إلا بعد إدخال الرمز الصحيح.</li>
+      <li>تُشفَّر كلمات المرور ولا تُخزَّن بنصّها، ومع ذلك أنت المسؤول عن الحفاظ على سرية بيانات دخولك، وأي تغيير في كلمة المرور يُرسل لك إشعاراً فورياً.</li>
+      <li>يُمنع إنشاء أكثر من حساب لنفس الشخص أو انتحال هوية الغير أو استخدام أرقام هواتف لا تملكها.</li>
+    </ul>
+  </section>
+
+  <section id="s4" class="legal-section">
+    <h2><span>4</span> قواعد استخدام الحساب</h2>
+    <ul>
+      <li>تلتزم باستخدام المنصة لأغراض مشروعة فقط، وبعدم نشر محتوى مسيء أو عنصري أو مزيف أو مخالف للقوانين السارية في الجمهورية اليمنية.</li>
+      <li>يُمنع إرسال رسائل تجارية غير مرغوب بها، أو محاولة الوصول إلى حسابات أو بيانات مستخدمين آخرين، أو استغلال المنصة للاحتيال أو التحايل على الاشتراكات.</li>
+      <li>يجب إخطار إدارة المنصة فوراً عند اكتشاف أي استخدام غير مصرّح به لحسابك.</li>
+    </ul>
+  </section>
+
+  <section id="s5" class="legal-section">
+    <h2><span>5</span> إعلانات الوظائف وطلبات التوظيف</h2>
+    <ul>
+      <li>تكون بيانات الإعلان وطلب التوظيف المباشر مسؤولية ناشرها، ويجب أن تكون صحيحة وواضحة وغير مضللة، وأن تحدد المهنة والموقع والشروط الجوهرية بدقة.</li>
+      <li>يُمنع نشر وظائف وهمية، أو وظائف تتطلب رسوماً أو ضمانات مالية من المتقدمين، أو أي محتوى يميّز بين الأشخاص على أساس الجنس أو الدين أو القومية.</li>
+      <li>للمنصة تعليق أو حذف أي إعلان يخالف هذه القواعد، أو تنتهي مدة صلاحيته المحددة في إعدادات المنصة، دون إخلال بحق الناشر في التواصل مع الدعم.</li>
+    </ul>
+  </section>
+
+  <section id="s6" class="legal-section">
+    <h2><span>6</span> التقديم والردود</h2>
+    <ul>
+      <li>يمكّنك التقديم على وظيفة من إيصال بيانات ملفك الشخصية لصاحب العمل وفق القواعد المعلنة؛ ولا تُعرض بيانات التواصل الكاملة للمتقدمين إلا بعد قيام صاحب العمل بفتح الملف ضمن رصيده المتاح أو اشتراكه الفعّال.</li>
+      <li>لا يترتب على التقديم أي التزام على صاحب العمل بالرد أو القبول، ولا تضمن المنصة استمرار التواصل بين الطرفين.</li>
+      <li>تُحذف طلبات التوظيف المباشرة المنتهية تلقائياً وفق المدة المحددة في إعدادات المنصة.</li>
+    </ul>
+  </section>
+
+  <section id="s7" class="legal-section">
+    <h2><span>7</span> الاشتراكات والباقات والسداد</h2>
+    <ul>
+      <li>تمنح المنصة كل فئة فترة تجريبية وحصة مجانية محددة، وتظهر الحصص المتبقية للمستخدم داخل المنصة. بعد استنفادها يلزم تفعيل إحدى الباقات لمواصلة الاستفادة من الخدمات الإضافية.</li>
+      <li>يتم تأكيد السداد والتفعيل عبر التواصل مع رقم الدعم/واتساب المعلن في المنصة، ويُحدَّث رصيد الحساب بعد التحقق من الإيصال.</li>
+      <li>الأسعار والباقات قابلة للتعديل من إدارة المنصة، ولا يسري التعديل على باقة سارية إلا بعد انتهائها. لا تُسترد المبالغ بعد تفعيل الباقة إلا في حالات استثنائية تقدّرها الإدارة.</li>
+      <li>{{ platform_settings.subscription_terms_note }}</li>
+    </ul>
+  </section>
+
+  <section id="s8" class="legal-section">
+    <h2><span>8</span> المحتوى والملكية الفكرية</h2>
+    <ul>
+      <li>تحتفظ بحقوق ما تضيفه من محتوى (نصوص، صور، سيرة ذاتية، شهادات)، وتمنح المنصة ترخيصاً محدوداً لعرض هذا المحتوى داخل المنصة لتقديم خدماتها.</li>
+      <li>تُمنع إعادة نشر محتوى المنصة أو شعاراتها أو استخدامها خارج المنصة دون إذن كتابي من الإدارة.</li>
+    </ul>
+  </section>
+
+  <section id="s9" class="legal-section">
+    <h2><span>9</span> الإشعارات</h2>
+    <ul>
+      <li>تصلك تنبيهات داخل المنصة، ويمكنك تفعيل إشعارات المتصفح (Web Push) لتصل إلى شاشتك حتى وإن كان المتصفح مغلقاً طالما الجهاز متصل بالإنترنت.</li>
+      <li>يمكنك سحب إذن الإشعارات في أي وقت من إعدادات المتصفح، وستبقى الإشعارات ظاهرة داخل المنصة عند عودتها إليها.</li>
+      <li>تُعتبار زيارتك لمركز الإشعارات اطلاعاً عليها، فتُمسح علامات "جديد" ويختفي العداد بجانب أيقونة الجرس.</li>
+    </ul>
+  </section>
+
+  <section id="s10" class="legal-section">
+    <h2><span>10</span> التقييمات والآراء</h2>
+    <p>قد تظهر تقييمات أو آراء بين المستخدمين، وهي تعبّر عن رأي أصحابها ولا تمثل موقف المنصة. يُمنع استخدامها للإساءة أو التشهير، وللمنصة حذف أي تقييم مخالف بعد المراجعة.</p>
+  </section>
+
+  <section id="s11" class="legal-section">
+    <h2><span>11</span> التوقف عن الخدمة والحظر</h2>
+    <ul>
+      <li>يجوز للمنصة تعليق حسابك أو إيقافه إذا خالفت هذه الشروط، أو عند إشعار قانوني، أو لحماية مستخدمين آخرين.</li>
+      <li>يمكنك طلب إغلاق حسابك أو إيقافه مؤقتاً عبر وسائل التواصل المذكورة أدناه، مع ما يترتب على ذلك من إيقاف للوصول إلى بيانات الحساب.</li>
+    </ul>
+  </section>
+
+  <section id="s12" class="legal-section">
+    <h2><span>12</span> تحديد المسؤولية</h2>
+    <p>مِهنَتي وسيط تقني، ولا تضمن تحقيق فرصة عمل أو جودة أداء أي طرف، ولا تتحمل مسؤولية الخلافات أو الالتزامات التي تنشأ مباشرة بين المستخدمين. كما لا تتحمل مسؤولية الأضرار الناتجة عن انقطاع الخدمة لأسباب خارجة عن إرادتها، أو عن إدخال بيانات غير صحيحة من قِبل المستخدم.</p>
+  </section>
+
+  <section id="s13" class="legal-section">
+    <h2><span>13</span> تعديل الشروط</h2>
+    <p>قد تُعدَّل هذه الشروط لتطوير الخدمة أو الامتثال للمتطلبات القانونية، ويُحدَّث تاريخ آخر تعديل في أعلى الصفحة. استمرارك في استخدام المنصة بعد التعديل يُعد قبولاً للشروط الجديدة.</p>
+  </section>
+
+  <section id="s14" class="legal-section">
+    <h2><span>14</span> القانون المطبق وحل النزاعات</h2>
+    <p>تخضع هذه الشروط للقوانين النافذة في الجمهورية اليمنية. نسعى لحل أي خلاف ودّياً عبر قنوات الدعم أولاً، قبل اللجوء إلى الجهات المختصة.</p>
+  </section>
+
+  <section id="s15" class="legal-section">
+    <h2><span>15</span> التواصل معنا</h2>
+    <p>لأي استفسار عن هذه الشروط، تواصل مع إدارة المنصة عبر:</p>
+    <ul>
+      <li><i class="fa-brands fa-whatsapp" style="color:#25d366;"></i> واتساب: <a href="https://wa.me/{{ platform_settings.clean_whatsapp_number }}" target="_blank" rel="noopener">{{ platform_settings.clean_whatsapp_number }}</a></li>
+      <li><i class="fa-solid fa-phone"></i> الهاتف: <a href="tel:{{ platform_settings.support_phone|default:'771511800' }}">{{ platform_settings.support_phone|default:'771511800' }}</a></li>
+      <li><i class="fa-solid fa-circle-question"></i> أو عبر صفحة <a href="{% url 'accounts:help' %}">المساعدة</a> داخل المنصة.</li>
+    </ul>
+  </section>
+
+  <footer class="legal-foot">
+    <p>اطّلع أيضاً على <a href="{% url 'accounts:privacy' %}">سياسة الخصوصية</a> لتعرف كيف نجمع بياناتك ونستخدمها.</p>
+  </footer>
+</article>
+
+<style>
+.legal-doc{max-width:900px;margin:0 auto;padding:24px 18px 60px;color:#1e293b;line-height:1.9;}
+.legal-head{background:linear-gradient(135deg,#eff6ff,#ffffff);border:1px solid #bfdbfe;border-radius:18px;padding:28px;margin-bottom:22px;}
+.legal-eyebrow{display:inline-block;background:#dbeafe;color:#1d4ed8;font-size:.78rem;font-weight:800;padding:4px 12px;border-radius:20px;margin-bottom:12px;}
+.legal-head h1{margin:0 0 12px;font-size:1.9rem;font-weight:800;color:#0f172a;}
+.legal-lead{margin:0;font-size:.95rem;color:#475569;}
+.legal-updated{margin-top:16px;font-size:.82rem;color:#64748b;font-weight:700;}
+.legal-toc{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:18px 22px;margin-bottom:26px;}
+.legal-toc strong{display:block;margin-bottom:10px;color:#0f172a;}
+.legal-toc ol{margin:0;padding-inline-start:22px;columns:2;column-gap:30px;}
+.legal-toc li{margin:4px 0;break-inside:avoid;}
+.legal-toc a,.legal-section a,.legal-foot a{color:#2563eb;font-weight:700;text-decoration:none;}
+.legal-toc a:hover,.legal-section a:hover,.legal-foot a:hover{text-decoration:underline;}
+.legal-section{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px 24px;margin-bottom:16px;box-shadow:0 2px 8px rgba(15,23,42,.04);}
+.legal-section h2{margin:0 0 12px;font-size:1.15rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:10px;}
+.legal-section h2 span{background:#2563eb;color:#fff;width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0;}
+.legal-section p,.legal-section li{font-size:.92rem;color:#475569;margin:0 0 8px;}
+.legal-section ul,.legal-section ol{padding-inline-start:22px;margin:0;}
+.legal-section li::marker{color:#2563eb;}
+.legal-foot{background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:16px 20px;text-align:center;}
+.legal-foot p{margin:0;font-size:.9rem;color:#9a3412;}
+@media(max-width:600px){
+  .legal-head h1{font-size:1.5rem;}
+  .legal-toc ol{columns:1;}
+  .legal-section{padding:16px;}
+}
+</style>
+{% endblock %}

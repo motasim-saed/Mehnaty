@@ -1606,6 +1606,16 @@ def help_page(request):
     return render(request, "accounts/help.html", {"texts": texts})
 
 
+def terms_page(request):
+    """صفحة الشروط والأحكام — متاحة للجميع دون تسجيل دخول."""
+    return render(request, "accounts/terms.html")
+
+
+def privacy_page(request):
+    """صفحة سياسة الخصوصية — متاحة للجميع دون تسجيل دخول."""
+    return render(request, "accounts/privacy.html")
+
+
 @login_required
 @role_required("worker")
 def upload_cv(request):
