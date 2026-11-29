@@ -1127,29 +1127,15 @@ class ProfessionCategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Profession)
 class ProfessionAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "icon", "is_any_job", "related_count", "is_active", "code")
-    list_filter = ("category", "is_any_job", "is_active")
+    list_display = ("name", "category", "icon", "is_active", "code")
+    list_filter = ("category", "is_active")
     search_fields = ("name", "code")
-    list_editable = ("category", "is_active", "is_any_job")
-    filter_horizontal = ("related_professions",)
+    list_editable = ("category", "is_active",)
     fieldsets = (
         ("البيانات الأساسية", {
             "fields": ("name", "category", "icon", "code", "is_active"),
         }),
-        ("ربط المهن (أي عمل / بدون خبرة)", {
-            "fields": ("is_any_job", "related_professions"),
-            "description": "عند تفعيل 'أي عمل' وربط هذه المهنة بمهن أخرى، ستصل للمستخدمين المسجلين بها جميع الوظائف المعلنة لتلك المهن، وستظهر لهم جميع الأنشطة التجارية والوظائف الفرعية المرتبطة بها.",
-        }),
     )
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("related_professions")
-
-    @admin.display(description="المهن المرتبطة")
-    def related_count(self, obj):
-        count = obj.related_professions.count()
-        return f"🔗 {count} مهنة مرتبطة" if count else "—"
-
 
 class SkillInline(admin.TabularInline):
     model = Skill

@@ -135,9 +135,9 @@
   </a> -->
 
   {# زر عائم وحيد للنشر — مخفي في لوحة التحكم وطلباتي لأن زر النشر موجود فيهما #}
-  {% if user.is_authenticated and user.is_employer and user.is_verified and request.resolver_match.url_name != 'dashboard' and request.resolver_match.url_name != 'job_list' %}
+  <!-- {% if user.is_authenticated and user.is_employer and user.is_verified and request.resolver_match.url_name != 'dashboard' and request.resolver_match.url_name != 'job_list' %}
     <a href="{% url 'jobs:job_create' %}" class="fab" aria-label="نشر وظيفة جديدة">+</a>
-  {% endif %}
+  {% endif %} -->
 
   {# نافذة وشارة الانتظار الشاملة (Full-Screen Blocking Loading Overlay) #}
   <div id="global-loading-overlay" class="global-loading-overlay" aria-hidden="true" role="dialog" aria-modal="true">

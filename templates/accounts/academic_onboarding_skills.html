@@ -203,7 +203,12 @@
         </button>
         {% endif %}
 
-        {# زر السابق للشاشة 1: يعود لصفحة المهن السابقة #}
+        <button type="button" class="btn-action-back" id="skipBtn">
+          <i class="fa-solid fa-forward"></i>
+          <span>تخطي</span>
+        </button>
+
+        {# زر السابق للشاشة 1 #}
         <a href="{% url 'accounts:academic_onboarding' %}" class="btn-action-back" id="backToFirstStepLink" title="العودة لشاشة المهن">
           <i class="fa-solid fa-arrow-right"></i>
           <span>السابق</span>
@@ -350,7 +355,7 @@
   font-weight: 800;
   margin-bottom: 1rem;
 }
-.screen-badge-icon { font-size: 1.1rem; }
+.screen-badge-icon { font-size: 1.1rem; display: none; }
 .screen-badge-type {
   background: #ede9fe;
   color: #6d28d9;
@@ -394,7 +399,7 @@
 }
 
 /* Normal Chips */
-.skills-grid { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+.skills-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
 .skill-chip { position: relative; display: inline-block; cursor: pointer; margin: 0; user-select: none; }
 .skill-input { position: absolute; opacity: 0; pointer-events: none; }
 .skill-chip-body {
@@ -402,36 +407,24 @@
   align-items: center;
   gap: 0.45rem;
   background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 999px;
-  padding: 0.55rem 0.95rem;
-  font-size: 0.88rem;
-  font-weight: 700;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 600;
   color: #334155;
-  transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.skill-chip:hover .skill-chip-body { border-color: #c4b5fd; transform: translateY(-1px); }
+.skill-chip:hover .skill-chip-body { border-color: #93c5fd; }
 .skill-icon { font-size: 1rem; line-height: 1; }
 .skill-name { line-height: 1.2; }
-.skill-check-badge {
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  background: #e2e8f0;
-  color: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.65rem;
-  transition: all 0.2s ease;
-}
+.skill-check-badge { display: none; }
 .skill-chip.is-checked .skill-chip-body {
-  background: #f5f3ff;
+  background: #eff6ff;
   border-color: var(--ob-purple);
-  color: #5b21b6;
-  box-shadow: 0 3px 8px rgba(124,58,237,0.15);
+  color: #1d4ed8;
 }
-.skill-chip.is-checked .skill-check-badge { background: var(--ob-purple); color: #ffffff; }
+.skill-chip.is-checked .skill-check-badge { display: none; }
 
 /* Standalone Card */
 .standalone-skill-card {
@@ -519,7 +512,18 @@
 .option-chip.is-checked .skill-check-badge { background: var(--ob-purple); color: #fff; }
 .option-text-item { font-size: 0.85rem; color: #475569; padding: 0.4rem 0.6rem; background: #f8fafc; border-radius: 8px; }
 
-/* No Results */
+.selected-skill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #f5f3ff;
+  border: 1.5px solid #c4b5fd;
+  color: #5b21b6;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
 .no-results-msg { text-align: center; padding: 2.5rem 1rem; background: #fff; border-radius: 14px; border: 1px dashed #cbd5e1; color: #64748b; width: 100%; }
 .no-results-msg i { font-size: 2rem; color: #94a3b8; margin-bottom: 0.5rem; }
 .no-results-msg p { margin: 0; font-size: 0.9rem; }
@@ -673,7 +677,19 @@ document.addEventListener("DOMContentLoaded", function () {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // أحداث أزرار التالي والسابق
+  const skipBtn = document.getElementById("skipBtn");
+
+  if (skipBtn) {
+    skipBtn.addEventListener("click", function() {
+      if (currentScreen < totalScreens) {
+        showScreen(currentScreen + 1);
+      } else {
+        // last screen: submit form
+        const form = document.getElementById("skillsForm");
+        if (form) form.submit();
+      }
+    });
+  }
   if (nextPageBtn) {
     nextPageBtn.addEventListener("click", function() {
       if (currentScreen < totalScreens) {
@@ -699,7 +715,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   /* ===== عداد المهارات المحددة ===== */
   function updateCounter() {
-    const checked = document.querySelectorAll(".skill-input:checked, .option-input:checked");
+    const checked = document.querySelectorAll(".skill-input:checked");
     const count = checked.length;
     if (countEl) countEl.textContent = count;
     if (previewText) {

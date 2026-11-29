@@ -14,6 +14,8 @@ from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -1208,7 +1210,7 @@ def academic_onboarding_skills(request):
 
     # ---- 3. المعالجة عند الحفظ (POST) ----
     if request.method == "POST":
-        skill_ids = list(
+        submitted_skill_ids = list(
             Skill.objects.filter(
                 pk__in=request.POST.getlist("skills"), is_active=True
             ).values_list("pk", flat=True)
@@ -1219,20 +1221,61 @@ def academic_onboarding_skills(request):
             if key.startswith("skill_option_"):
                 option_ids.extend(vals)
 
+        chosen_options = []
         if option_ids:
-            parent_skill_ids = list(
-                SkillOption.objects.filter(
-                    pk__in=option_ids
-                ).values_list("skill_id", flat=True).distinct()
+            chosen_options = list(
+                SkillOption.objects.filter(pk__in=option_ids).order_by("order", "id")
             )
-            for sid in parent_skill_ids:
-                if sid not in skill_ids:
-                    skill_ids.append(sid)
+
+        # كل خيار مختار لمهارة نوع "سؤال" يُعتبر مهارة مستقلة بحد ذاته
+        # ننشئ مهارة مستقلة باسم الخيار لتظهر في الملف الشخصي كمهارة فرعية منفصلة
+        question_skill_ids = {
+            str(o.skill_id) for o in chosen_options
+        }
+        question_parent_ids = set(question_skill_ids)
+
+        skill_ids = [sid for sid in submitted_skill_ids if str(sid) not in question_parent_ids]
+
+        for opt in chosen_options:
+            label = (opt.label or "").strip()
+            if not label:
+                continue
+            skill, _created = Skill.objects.get_or_create(
+                name=label,
+                defaults={
+                    "is_active": True,
+                    "display_mode": Skill.DisplayMode.NORMAL,
+                    "icon": opt.icon or "",
+                },
+            )
+            # المهارة المنشأة من الخيار ترث نفس التخصصات والمهن التابعة للمهارة الأصلية (السؤال)
+            parent = opt.skill
+            if parent:
+                spec_ids = list(parent.specializations.values_list("pk", flat=True))
+                prof_ids = list(parent.professions.values_list("pk", flat=True))
+                if spec_ids:
+                    skill.specializations.add(*spec_ids)
+                if prof_ids:
+                    skill.professions.add(*prof_ids)
+            if skill.pk not in skill_ids:
+                skill_ids.append(skill.pk)
+
+        # حفظ إجابات المهارات (نص) للمهارات من نوع سؤال
+        answers = {}
+        for key, vals in request.POST.lists():
+            if key.startswith("skill_option_"):
+                sid = key.replace("skill_option_", "")
+                labels = list(
+                    SkillOption.objects.filter(pk__in=vals).values_list("label", flat=True)
+                )
+                if labels:
+                    answers[sid] = labels
+        profile.skill_answers = answers
 
         profile.skills.set(skill_ids)
         from django.utils import timezone
         profile.skills_last_saved_at = timezone.now()
-        profile.save(update_fields=["skills_last_saved_at"])
+        profile.save(update_fields=["skill_answers", "skills_last_saved_at"])
         messages.success(request, "✅ تم حفظ المهارات بنجاح!")
         action = request.POST.get("action", "save")
         if action == "view_cv":
@@ -1316,16 +1359,18 @@ def academic_onboarding_skills(request):
 
     selected_skills = set(profile.skills.values_list("pk", flat=True))
     selected_options = set()
+    saved_answers = getattr(profile, "skill_answers", {}) or {}
     if selected_skills:
-        question_skill_ids = list(
-            Skill.objects.filter(pk__in=selected_skills, display_mode="question")
-            .values_list("pk", flat=True)
-        )
-        if question_skill_ids:
-            selected_options = set(
-                SkillOption.objects.filter(skill_id__in=question_skill_ids)
+            question_skill_ids = list(
+                Skill.objects.filter(pk__in=selected_skills, display_mode="question")
                 .values_list("pk", flat=True)
             )
+            if question_skill_ids:
+                opts = SkillOption.objects.filter(skill_id__in=question_skill_ids)
+                for o in opts:
+                    labels = saved_answers.get(str(o.skill_id), [])
+                    if o.label in labels:
+                        selected_options.add(o.pk)
 
     return render(
         request,
@@ -2220,8 +2265,6 @@ def admin_dashboard(request):
         elif action == "add_profession":
             name = (request.POST.get("name") or "").strip()
             icon = (request.POST.get("icon") or "").strip()
-            is_any_job = request.POST.get("is_any_job") in ("on", "true", "1")
-            related_ids = request.POST.getlist("related_professions")
 
             if not name:
                 messages.error(request, "يرجى كتابة اسم المهنة.")
@@ -2233,11 +2276,8 @@ def admin_dashboard(request):
                     name=name,
                     icon=icon,
                     code=code,
-                    is_any_job=is_any_job,
                     is_active=True,
                 )
-                if related_ids:
-                    prof.related_professions.set(related_ids)
                 cache.delete("admin_dashboard_metrics")
                 cache.delete("admin_profession_count_lookups")
                 messages.success(request, f"تمت إضافة المهنة «{prof.name}» بنجاح!")
@@ -2290,9 +2330,9 @@ def admin_dashboard(request):
         total_seek = DirectJobSeekRequest.objects.count()
 
         professions = list(
-            Profession.objects.prefetch_related("related_professions")
+            Profession.objects
             .annotate(c=Count("primary_workers"))
-            .order_by("-is_any_job", "-c", "name")
+            .order_by("-c", "name")
         )
         any_job_professions_count = sum(1 for p in professions if p.is_any_job)
         all_active_professions = sorted([p for p in professions if p.is_active], key=lambda x: x.name)
@@ -2384,10 +2424,12 @@ def admin_relations(request):
                 prof_ids = [i for i in request.POST.getlist("professions") if i.isdigit()]
                 spec_ids = [i for i in request.POST.getlist("specializations") if i.isdigit()]
                 skill_ids = [i for i in request.POST.getlist("skills") if i.isdigit()]
+                skill_option_ids = [i for i in request.POST.getlist("skill_options") if i.isdigit()]
 
                 role.professions.set(prof_ids)
                 role.specializations.set(spec_ids)
                 role.skills.set(skill_ids)
+                role.skill_options.set(skill_option_ids)
 
                 first_prof = role.professions.first()
                 first_spec = role.specializations.first()
@@ -2571,6 +2613,7 @@ def admin_relations(request):
                     "professions": {p.pk for p in edit_role.linked_profession_objs()},
                     "specializations": {s.pk for s in edit_role.linked_specialization_objs()},
                     "skills": {s.pk for s in edit_role.linked_skill_objs()},
+                    "skill_options": {o.pk for o in edit_role.skill_options.all()},
                 }
         elif tab == "professions":
             edit_profession = Profession.objects.filter(pk=edit_pk).first()

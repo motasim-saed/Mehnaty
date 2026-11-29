@@ -36,6 +36,9 @@
   <form method="post" id="profForm" class="onboard-form">
     {% csrf_token %}
 
+    {# المهن المختارة — تظهر في الأعلى #}
+    <div class="selected-profs-top" id="selectedProfsTop"></div>
+
     {# شريط البحث السريع #}
     <div class="search-box-wrap">
       <i class="fa-solid fa-magnifying-glass search-ico"></i>
@@ -74,18 +77,8 @@
                value="{{ p.pk }}" 
                class="prof-input"
                {% if p.pk in selected_professions %}checked{% endif %} />
-        
         <div class="prof-card-body">
-          <div class="prof-top-row">
-            <span class="prof-icon">{{ p.icon|default:"💼" }}</span>
-            <span class="prof-check-indicator">
-              <i class="fa-solid fa-check"></i>
-            </span>
-          </div>
-          <div class="prof-title">{{ p.name }}</div>
-          {% if p.category %}
-          <div class="prof-cat-label">{{ p.category.name }}</div>
-          {% endif %}
+          <span class="prof-title">{{ p.name }}</span>
         </div>
       </label>
       {% empty %}
@@ -356,16 +349,36 @@
   color: #ffffff;
 }
 
+/* Selected professions at top */
+.selected-profs-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.selected-profs-top:empty { display: none; }
+.selected-prof-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 /* Professions Grid */
 .profs-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
 }
 
 @media (min-width: 600px) {
   .profs-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
@@ -384,79 +397,38 @@
 }
 
 .prof-card-body {
-  background: #ffffff;
-  border: 2px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 0.85rem 0.8rem;
-  min-height: 100px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-}
-
-.prof-card:hover .prof-card-body {
-  border-color: #bfdbfe;
-  transform: translateY(-2px);
-}
-
-.prof-top-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.5rem;
-}
-
-.prof-icon {
-  font-size: 1.35rem;
-  line-height: 1;
-}
-
-.prof-check-indicator {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1.5px solid #cbd5e1;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
-  color: transparent;
-  transition: all 0.2s ease;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.45rem 0.4rem;
+  min-height: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.prof-card:hover .prof-card-body {
+  border-color: #93c5fd;
 }
 
 .prof-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #1e293b;
-  line-height: 1.35;
-  margin-bottom: 0.25rem;
-}
-
-.prof-cat-label {
-  font-size: 0.72rem;
-  color: #94a3b8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.3;
 }
 
 /* Checked State */
 .prof-card.is-checked .prof-card-body {
   border-color: var(--ob-primary);
   background: #eff6ff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
-}
-
-.prof-card.is-checked .prof-check-indicator {
-  background: var(--ob-primary);
-  border-color: var(--ob-primary);
-  color: #ffffff;
 }
 
 .prof-card.is-checked .prof-title {
   color: #1d4ed8;
+  font-weight: 700;
 }
 
 /* No Results Message */
@@ -620,6 +592,18 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
+  // التحديث عند تغيير الاختيار: تحديث العداد + المهن المختارة في الأعلى
+  const selectedTop = document.getElementById("selectedProfsTop");
+  function renderSelectedTop() {
+    if (!selectedTop) return;
+    const checked = Array.from(document.querySelectorAll(".prof-input:checked"));
+    selectedTop.innerHTML = checked.map(function(cb) {
+      const card = cb.closest(".prof-card");
+      const name = card ? (card.getAttribute("data-name") || "") : "";
+      return '<span class="selected-prof-chip">' + name + '</span>';
+    }).join("");
+  }
+
   // التحكم باختيار المهن وفرض الحد الأقصى (3 مهن)
   cards.forEach((card) => {
     const checkbox = card.querySelector(".prof-input");
@@ -628,6 +612,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (checked.length > MAX_PROFESSIONS) {
         this.checked = false;
         alert("تنبيه: يمكنك اختيار حتى 3 مهن فقط كحد أقصى.");
+        renderSelectedTop();
         return;
       }
 
@@ -637,6 +622,7 @@ document.addEventListener("DOMContentLoaded", function () {
         card.classList.remove("is-checked");
       }
       updateCounter();
+      renderSelectedTop();
     });
   });
 
@@ -663,6 +649,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // تشغيل التصفية والعداد عند تحميل الصفحة
   updateCounter();
+  renderSelectedTop();
   applyFilter();
 });
 </script>

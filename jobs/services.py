@@ -155,7 +155,8 @@ def _loose_term_role_match(term, role_name):
 
 def worker_all_profession_ids(profile):
     """
-    معرّفات مهن العامل المباشرة والمرتبطة بها (مثل مهنة أي عمل).
+    معرّفات مهن العامل المباشرة فقط.
+    تم إلغاء ربط المهن ببعضها — كل مهنة منفصلة ولا يُضاف لها أي شيء مرتبط.
     ترجع (direct_ids, all_ids) مع كاش خفيف لتسريع استجابة النظام.
     """
     if profile is None:
@@ -169,10 +170,6 @@ def worker_all_profession_ids(profile):
     if p_ids:
         direct_ids.update(p_ids)
         all_ids.update(p_ids)
-        from accounts.models import Profession
-        for p in Profession.objects.filter(id__in=p_ids).prefetch_related("related_professions"):
-            for rp in p.related_professions.all():
-                all_ids.add(rp.id)
 
     result = (direct_ids, all_ids)
     setattr(profile, "_cached_prof_ids", result)
@@ -181,8 +178,9 @@ def worker_all_profession_ids(profile):
 
 def worker_profession_names(profile, include_related=True):
     """
-    أسماء مهن العامل:
-    - إذا include_related=True: المهن الرئيسية أولاً، ثم المهن المرتبطة بمهنته (مثل مهنة أي عمل).
+    أسماء مهن العامل (المهن الرئيسية فقط).
+    تم إلغاء ربط المهن ببعضها — كل مهنة منفصلة ولا يُضاف لها أي مهنة مرتبطة.
+    - المعامل include_related مُتروك للتوافق ولا يغيّر السلوك.
     - سريعة جداً وتستخدم كاش في الذاكرة لتفادي الاستعلامات المتكررة.
     """
     if profile is None:
@@ -193,24 +191,9 @@ def worker_profession_names(profile, include_related=True):
         return getattr(profile, cache_key)
 
     names = []
-    p_ids = [pid for pid in (profile.profession_id, profile.profession_2_id, profile.profession_3_id) if pid]
-    if not p_ids:
-        setattr(profile, cache_key, names)
-        return names
-
-    from accounts.models import Profession
-    if include_related:
-        profs = list(Profession.objects.filter(id__in=p_ids).prefetch_related("related_professions"))
-        for p in profs:
-            if p.name and p.name not in names:
-                names.append(p.name)
-            for rp in p.related_professions.all():
-                if rp.name and rp.name not in names:
-                    names.append(rp.name)
-    else:
-        for p in (profile.profession, profile.profession_2, profile.profession_3):
-            if p and getattr(p, "name", None) and p.name not in names:
-                names.append(p.name)
+    for p in (profile.profession, profile.profession_2, profile.profession_3):
+        if p and getattr(p, "name", None) and p.name not in names:
+            names.append(p.name)
 
     setattr(profile, cache_key, names)
     return names

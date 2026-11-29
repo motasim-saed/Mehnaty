@@ -172,8 +172,6 @@
         <thead>
           <tr>
             <th>المهنة</th>
-            <th>نوع المهنة</th>
-            <th>المهن المرتبطة بها (تصلها الفرص تلقائياً)</th>
             <th>المهنيين المسجلين</th>
             <th>إجراءات</th>
           </tr>
@@ -184,24 +182,6 @@
             <td>
               <strong style="font-size: 1rem;">{{ p.icon }} {{ p.name }}</strong>
               <div style="font-size: 0.75rem; color: #94a3b8; font-family: monospace;">{{ p.code }}</div>
-            </td>
-            <td>
-              {% if p.is_any_job %}
-                <span class="adm-badge badge-amber"><i class="fa-solid fa-asterisk"></i> مهنة عامة (أي عمل)</span>
-              {% else %}
-                <span class="adm-badge badge-teal">مهنة تخصصية</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if p.related_professions.all %}
-                <div style="max-width: 380px;">
-                  {% for rel in p.related_professions.all %}
-                    <span class="pill-tag">{{ rel.icon }} {{ rel.name }}</span>
-                  {% endfor %}
-                </div>
-              {% else %}
-                <span style="color: #94a3b8; font-size: 0.82rem;">لا توجد مهن مرتبطة</span>
-              {% endif %}
             </td>
             <td>
               <span class="adm-badge badge-primary">{{ p.c }} مهني</span>
@@ -438,28 +418,7 @@
           </div>
         </div>
 
-        <div class="adm-form-group">
-          <label class="checkbox-group">
-            <input type="checkbox" name="is_any_job" id="prof_any_job" onchange="toggleRelatedProfessions(this.checked)">
-            <div>
-              <strong style="color:#0f172a;">مهنة عامة (أي عمل / بدون متطلبات سابقة)</strong>
-              <div style="font-size:0.78rem; color:#64748b;">تتيح ربط هذه المهنة بعدة مهن أخرى لتصل كل فرصها إلى العامل مباشرة</div>
-            </div>
-          </label>
-        </div>
-
-        <div class="adm-form-group" id="relatedProfessionsContainer">
-          <label>المهن المرتبطة بها (التي ستتاح للعامل):</label>
-          <div class="related-professions-box">
-            {% for item in all_active_professions %}
-            <label class="related-item">
-              <input type="checkbox" name="related_professions" value="{{ item.id }}">
-              <span>{{ item.icon }} {{ item.name }}</span>
-            </label>
-            {% endfor %}
-          </div>
-          <div class="hint">حدد المهن التي لا تتطلب خبرة ليتم تدبير عمل للشخص في أي منها تلقائياً.</div>
-        </div>
+        <div class="adm-form-group" id="relatedProfessionsContainer" style="display:none;"></div>
       </div>
       <div class="adm-modal-foot">
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddProfession')">إلغاء</button>

@@ -412,7 +412,10 @@
           <div class="skills-cv-cloud">
             {% for item in worker_skills %}
             <div class="skill-cv-chip">
-              <span class="sk-name">{{ item.skill.name }}</span>
+              <span class="sk-name">{{ item.display_name }}</span>
+              {% if item.chosen_options %}
+              <span class="sk-options">{{ item.chosen_options|join:"، " }}</span>
+              {% endif %}
               {% if item.matching_label %}
               <span class="sk-cat">{{ item.matching_label }}</span>
               {% endif %}

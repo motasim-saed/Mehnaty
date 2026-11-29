@@ -387,11 +387,22 @@
         </div>
         <div class="rel-check-grid">
           {% for sk in all_skills %}
+          {% if sk.display_mode == "question" and sk.skill_options.all %}
+            {# ترتيب: اسم المهارة → الخيار الأول → اسم المهارة → الخيار الثاني → ... (كل خيار منفصل وقابل للربط) #}
+            {% for opt in sk.skill_options.all %}
+            <label class="rel-check">
+              <input type="checkbox" name="skill_options" value="{{ opt.id }}" data-group="skill_options"
+                     {% if opt.id in edit_role_selected.skill_options %}checked{% endif %}>
+              <span>{{ opt.icon|default:sk.icon }} {{ sk.name }} — {{ opt.label }}</span>
+            </label>
+            {% endfor %}
+          {% else %}
           <label class="rel-check">
             <input type="checkbox" name="skills" value="{{ sk.id }}" data-group="skills"
                    {% if sk.id in edit_role_selected.skills %}checked{% endif %}>
             <span>{{ sk.icon }} {{ sk.name }}</span>
           </label>
+          {% endif %}
           {% empty %}
           <span class="rel-empty">لا توجد مهارات مسجلة.</span>
           {% endfor %}
@@ -661,6 +672,41 @@
         </thead>
         <tbody>
           {% for row in skill_rows %}
+          {% if row.obj.display_mode == "question" and row.obj.skill_options.all %}
+            {# ترتيب: اسم المهارة → الخيار الأول → اسم المهارة → الخيار الثاني → ... (كل خيار منفصل) #}
+            {% for opt in row.obj.skill_options.all %}
+          <tr>
+            <td><strong style="font-size:0.95rem;">{{ opt.icon|default:row.obj.icon }} {{ row.obj.name }} — {{ opt.label }}</strong></td>
+            <td>
+              {% if row.specializations or row.professions %}
+              <div class="rel-pills">
+                {% for s in row.specializations %}<span class="rel-pill spec">{{ s.icon }} {{ s.name }}</span>{% endfor %}
+                {% for p in row.professions %}<span class="rel-pill prof">{{ p.icon }} {{ p.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">—</span>{% endif %}
+            </td>
+            <td>
+              {% if row.roles %}
+              <div class="rel-pills">
+                {% for r in row.roles %}<span class="rel-pill">{{ r.icon }} {{ r.name }}</span>{% endfor %}
+              </div>
+              {% else %}<span class="rel-empty">لا توجد وظائف مرتبطة</span>{% endif %}
+            </td>
+            <td>
+              {% if row.linked %}
+              <span class="adm-badge badge-emerald">✓ مرتبطة</span>
+              {% else %}
+              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="?type=skills&edit={{ row.obj.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if link_filter and link_filter != 'all' %}&link={{ link_filter }}{% endif %}" class="btn-sm-action">
+                <i class="fa-solid fa-link"></i> ربط / تعديل
+              </a>
+            </td>
+          </tr>
+            {% endfor %}
+          {% else %}
           <tr>
             <td><strong style="font-size:0.95rem;">{{ row.obj.icon }} {{ row.obj.name }}</strong></td>
             <td>
@@ -691,6 +737,7 @@
               </a>
             </td>
           </tr>
+          {% endif %}
           {% empty %}
           <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد مهارات مطابقة للفلترة الحالية.</td></tr>
           {% endfor %}

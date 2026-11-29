@@ -1747,6 +1747,11 @@ class Skill(models.Model):
     def __str__(self):
         return f"{self.icon} {self.name}".strip() if self.icon else self.name
 
+    @property
+    def display_name(self):
+        """اسم المهارة للعرض — للمهارة المركبة (سؤال) نعرض اسم الخيارات المختارة."""
+        return self.name
+
     def save(self, *args, **kwargs):
         if not self.code:
             import uuid
@@ -1908,6 +1913,13 @@ class ActivityRole(models.Model):
         related_name="linked_roles",
         verbose_name="المهارات المرتبطة (متعدد)",
         help_text="يمكن ربط الوظيفة الفرعية بأكثر من مهارة.",
+    )
+    skill_options = models.ManyToManyField(
+        "SkillOption",
+        blank=True,
+        related_name="linked_roles",
+        verbose_name="خيارات المهارات المرتبطة (منفصلة)",
+        help_text="ربط خيارات منفصلة لمهارات من نوع 'سؤال' بهذه الوظيفة الفرعية.",
     )
     is_academic = models.BooleanField(
         default=False,
@@ -2118,6 +2130,7 @@ class WorkerProfile(models.Model):
     )
     experience_years = models.PositiveIntegerField(default=0, blank=True, verbose_name="سنوات الخبرة")
     skills = models.ManyToManyField("Skill", blank=True, related_name="workers", verbose_name="المهارات (فرعية)")
+    skill_answers = models.JSONField(default=dict, blank=True, verbose_name="إجابات المهارات (نص)")
     skills_last_saved_at = models.DateTimeField(
         null=True, blank=True,
         verbose_name="تاريخ آخر حفظ للمهارات",
@@ -2203,7 +2216,22 @@ class WorkerProfile(models.Model):
                 user_prof_ids.add(p_id)
 
         result = []
-        skills = self.skills.prefetch_related("specializations", "professions").all()
+        skills = self.skills.prefetch_related("specializations", "professions", "skill_options").all()
+        saved_answers = self.skill_answers or {}
+
+        # خريطة عكسية: اسم الخيار المختار -> اسم المهارة (الأصل) التي تنتمي لها
+        # لعرض اسم المهارة مع الخيار (مثال: "لغات برمجة بايثون") بدلاً من الخيار وحده
+        parent_ids = [int(k) for k in saved_answers.keys() if str(k).isdigit()]
+        parent_names = {
+            s.pk: s.name
+            for s in Skill.objects.filter(pk__in=parent_ids).only("pk", "name")
+        }
+        option_parent_map = {}
+        for key, labels in saved_answers.items():
+            parent_name = parent_names.get(int(key)) if str(key).isdigit() else None
+            for lbl in labels or []:
+                option_parent_map.setdefault(lbl, parent_name)
+
         for sk in skills:
             matched_labels = []
             # تخصصات تطابق حساب العامل فقط
@@ -2217,9 +2245,20 @@ class WorkerProfile(models.Model):
                     matched_labels.append(p.name)
 
             label = "، ".join(matched_labels) if matched_labels else ""
+            chosen_options = saved_answers.get(str(sk.pk), [])
+
+            # اسم العرض: اسم المهارة مع الخيار المختار إن كان الخيار مشتقاً من مهارة من نوع "سؤال"
+            display_name = sk.name
+            if not chosen_options and sk.display_mode != Skill.DisplayMode.QUESTION:
+                parent_name = option_parent_map.get(sk.name)
+                if parent_name:
+                    display_name = f"{parent_name} {sk.name}".strip()
+
             result.append({
                 "skill": sk,
                 "matching_label": label,
+                "chosen_options": chosen_options,
+                "display_name": display_name,
             })
         return result
 
