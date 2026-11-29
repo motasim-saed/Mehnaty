@@ -2,139 +2,527 @@
 {% load static %}
 {% block title %}مركز الإشعارات والتنبيهات — مِهنَتي{% endblock %}
 
+{% block extra_head %}
+<style>
+.notifications-page-wrap {
+  max-width: 880px;
+  margin: 1.5rem auto 4rem;
+  padding: 0 1rem;
+  direction: rtl;
+  font-family: inherit;
+}
+
+/* الترويسة العليا */
+.notifications-header {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 1.4rem 1.6rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.notif-header-title-box {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.notif-header-icon {
+  width: 52px;
+  height: 52px;
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  color: #2563eb;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+}
+
+.notif-header-text h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.notif-header-text p {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.notif-actions-group {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-mark-all-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1.5px solid #cbd5e1;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-mark-all-read:hover {
+  background: #e2e8f0;
+}
+
+.btn-delete-all-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #ffffff;
+  color: #dc2626;
+  border: 1.5px solid #fecaca;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-delete-all-read:hover {
+  background: #fee2e2;
+}
+
+/* أزرار الفرز (تبويبات) */
+.notif-tabs-container {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.notif-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.notif-tab:hover {
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.notif-tab.is-active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+
+.notif-tab-count {
+  font-size: 0.78rem;
+  background: rgba(0, 0, 0, 0.08);
+  padding: 1px 7px;
+  border-radius: 10px;
+}
+
+.notif-tab.is-active .notif-tab-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.notif-tab-count.unread-badge {
+  background: #ef4444;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* قائمة وبطاقات الإشعارات */
+.notifications-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.notif-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1.5px solid #e2e8f0;
+  padding: 1.25rem 1.4rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.notif-card.is-unread {
+  background: linear-gradient(to left, #ffffff, #f0f7ff);
+  border-color: #bfdbfe;
+  border-right: 5px solid #2563eb;
+}
+
+.notif-card-inner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.notif-body-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex: 1;
+  min-width: 250px;
+}
+
+/* أيقونات المصدر */
+.notif-source-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.notif-source-icon.src-application {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.notif-source-icon.src-seek {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.notif-source-icon.src-admin {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.notif-source-icon.src-job {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.notif-content-col {
+  flex: 1;
+}
+
+.notif-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+
+.notif-meta-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.badge-new {
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 10px;
+}
+
+.badge-source {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.badge-source.src-admin {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.notif-message-text {
+  margin: 0 0 0.75rem;
+  color: #334155;
+  font-size: 0.93rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.notif-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.notif-time {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.notif-btn-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #2563eb;
+  color: #ffffff;
+  padding: 0.4rem 0.9rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+.notif-btn-open:hover {
+  background: #1d4ed8;
+}
+
+.notif-btn-mark-read {
+  color: #64748b;
+  text-decoration: underline;
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.notif-btn-delete {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+}
+.notif-btn-delete:hover {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+/* حالة الفراغ */
+.notif-empty-state {
+  background: #ffffff;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 18px;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+  color: #64748b;
+}
+
+.notif-empty-icon {
+  font-size: 3rem;
+  margin-bottom: 0.75rem;
+  opacity: 0.6;
+}
+
+.notif-empty-title {
+  margin: 0 0 0.5rem;
+  color: #1e293b;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.notif-empty-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #94a3b8;
+}
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="notifications-page-wrap" style="max-width: 860px; margin: 1.5rem auto 4rem; padding: 0 1rem; direction: rtl; font-family: inherit;">
+<div class="notifications-page-wrap">
 
   {# الترويسة العليا #}
-  <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 18px; padding: 1.5rem 1.75rem; margin-bottom: 1.5rem; box-shadow: 0 4px 16px rgba(15,23,42,0.04); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-    <div style="display: flex; align-items: center; gap: 0.85rem;">
-      <div style="width: 52px; height: 52px; background: linear-gradient(135deg, #fef3c7, #fde68a); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: #d97706; box-shadow: 0 4px 12px rgba(217,119,6,0.15);">
+  <!-- <div class="notifications-header">
+    <div class="notif-header-title-box">
+      <div class="notif-header-icon">
         <i class="fa-solid fa-bell"></i>
       </div>
-      <div>
-        <h1 style="margin: 0; font-size: 1.35rem; font-weight: 800; color: #0f172a;">مركز التنبيهات والإشعارات</h1>
-        <p style="margin: 0.25rem 0 0; color: #64748b; font-size: 0.88rem;">
-          تابع أحدث الأخبار، التحديثات، والتنبيهات الموجهة إليك من إدارة المنصة
-        </p>
+      <div class="notif-header-text">
+        <h1>مركز التنبيهات والإشعارات</h1>
+        <p>متابعة فورية للوظائف المطابقة، والردود على طلباتك، ورسائل إدارة المنصة</p>
       </div>
-    </div>
+    </div> -->
 
-    {% if unread_count > 0 %}
-    <form method="post" action="{% url 'accounts:notifications_mark_all_read' %}">
-      {% csrf_token %}
-      <button type="submit" style="display: inline-flex; align-items: center; gap: 0.45rem; background: #f1f5f9; color: #334155; border: 1.5px solid #cbd5e1; padding: 0.6rem 1.15rem; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: all 0.2s ease;">
-        <i class="fa-solid fa-check-double" style="color: #059669;"></i> تحديد الكل كمقروء
-      </button>
-    </form>
-    {% endif %}
+    {# الإجراءات الجماعية #}
+    <div class="notif-actions-group">
+      {% if unread_count > 0 %}
+      <form method="post" action="{% url 'accounts:notifications_mark_all_read' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-mark-all-read">
+          <i class="fa-solid fa-check-double" style="color: #059669;"></i> تحديد الكل كمقروء
+        </button>
+      </form>
+      {% endif %}
+
+      {% if total_count > unread_count %}
+      <form method="post" action="{% url 'accounts:notifications_delete_all_read' %}" onsubmit="return confirm('هل أنت متأكد من رغبتك في حذف كافة الإشعارات المقروءة من حسابك؟');">
+        {% csrf_token %}
+        <button type="submit" class="btn-delete-all-read">
+          <i class="fa-solid fa-trash-can"></i> حذف المقروءة
+        </button>
+      </form>
+      {% endif %}
+    </div>
   </div>
 
   {# أزرار الفرز (تبويبات) #}
-  <div style="display: flex; gap: 0.6rem; margin-bottom: 1.25rem;">
-    <a href="{% url 'accounts:notifications' %}"
-       style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.25rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-decoration: none; transition: all 0.2s ease; {% if status_filter != 'unread' %}background: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.25);{% else %}background: #fff; color: #475569; border: 1px solid #cbd5e1;{% endif %}">
+  <div class="notif-tabs-container">
+    <a href="{% url 'accounts:notifications' %}" class="notif-tab {% if status_filter == 'all' %}is-active{% endif %}">
       <span>الكل</span>
-      <span style="font-size: 0.8rem; background: rgba(0,0,0,0.1); padding: 1px 7px; border-radius: 10px;">{{ total_count }}</span>
+      <span class="notif-tab-count">{{ total_count }}</span>
     </a>
 
-    <a href="{% url 'accounts:notifications' %}?filter=unread"
-       style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.25rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-decoration: none; transition: all 0.2s ease; {% if status_filter == 'unread' %}background: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.25);{% else %}background: #fff; color: #475569; border: 1px solid #cbd5e1;{% endif %}">
+    <a href="{% url 'accounts:notifications' %}?filter=jobs" class="notif-tab {% if status_filter == 'jobs' %}is-active{% endif %}">
+      <span><i class="fa-solid fa-briefcase"></i> الوظائف والطلبات </span>
+      <span class="notif-tab-count">{{ jobs_count }}</span>
+    </a>
+
+    <a href="{% url 'accounts:notifications' %}?filter=admin" class="notif-tab {% if status_filter == 'admin' %}is-active{% endif %}">
+      <span><i class="fa-solid fa-shield-halved"></i> إشعارات الإدارة</span>
+      <span class="notif-tab-count">{{ admin_count }}</span>
+    </a>
+
+    <a href="{% url 'accounts:notifications' %}?filter=unread" class="notif-tab {% if status_filter == 'unread' %}is-active{% endif %}">
       <span>غير المقروءة</span>
       {% if unread_count > 0 %}
-      <span style="font-size: 0.8rem; background: #ef4444; color: #fff; padding: 1px 7px; border-radius: 10px; font-weight: 800;">{{ unread_count }}</span>
+      <span class="notif-tab-count unread-badge">{{ unread_count }}</span>
       {% else %}
-      <span style="font-size: 0.8rem; background: rgba(0,0,0,0.06); padding: 1px 7px; border-radius: 10px;">0</span>
+      <span class="notif-tab-count">0</span>
       {% endif %}
     </a>
   </div>
 
   {# قائمة الإشعارات #}
-  <div class="notifications-list" style="display: flex; flex-direction: column; gap: 1rem;">
+  <div class="notifications-list">
     {% for item in notifications %}
     {% with n=item.notification %}
-    <div style="background: #ffffff; border-radius: 16px; border: 1.5px solid {% if not item.is_read %}#bfdbfe{% else %}#e2e8f0{% endif %}; padding: 1.25rem 1.5rem; box-shadow: 0 2px 8px rgba(15,23,42,0.03); position: relative; transition: all 0.2s ease; {% if not item.is_read %}background: linear-gradient(to left, #ffffff, #f0f7ff); border-right: 5px solid #2563eb;{% endif %}">
-
-      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
-        <div style="display: flex; align-items: flex-start; gap: 0.85rem; flex: 1; min-width: 250px;">
-          {# أيقونة النوع #}
-          <div style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
-            {% if n.notification_type == 'success' %}
-              background: #dcfce7; color: #15803d;
-            {% elif n.notification_type == 'warning' %}
-              background: #fef3c7; color: #b45309;
-            {% elif n.notification_type == 'urgent' %}
-              background: #fee2e2; color: #b91c1c;
-            {% else %}
-              background: #e0f2fe; color: #0284c7;
-            {% endif %}">
-            {% if n.notification_type == 'success' %}
+    <div class="notif-card {% if not item.is_read %}is-unread{% endif %}">
+      <div class="notif-card-inner">
+        <div class="notif-body-row">
+          {# أيقونة المصدر / النوع #}
+          <div class="notif-source-icon src-{{ n.source|default:'job' }}">
+            {% if n.source == 'application' %}
               <i class="fa-solid fa-circle-check"></i>
-            {% elif n.notification_type == 'warning' %}
-              <i class="fa-solid fa-triangle-exclamation"></i>
-            {% elif n.notification_type == 'urgent' %}
-              <i class="fa-solid fa-bell"></i>
+            {% elif n.source == 'seek' %}
+              <i class="fa-solid fa-crosshairs"></i>
+            {% elif n.source == 'admin' %}
+              <i class="fa-solid fa-shield-halved"></i>
             {% else %}
-              <i class="fa-solid fa-circle-info"></i>
+              <i class="fa-solid fa-briefcase"></i>
             {% endif %}
           </div>
 
-          <div style="flex: 1;">
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.35rem;">
-              <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a;">{{ n.title }}</h3>
+          <div class="notif-content-col">
+            <div class="notif-meta-row">
+              <h3 class="notif-meta-title">{{ n.title }}</h3>
+
               {% if not item.is_read %}
-                <span style="background: #2563eb; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">جديد</span>
+                <span class="badge-new">جديد</span>
               {% endif %}
-              <span style="font-size: 11px; padding: 2px 8px; border-radius: 8px; font-weight: 700;
-                {% if n.notification_type == 'success' %}
-                  background: #f0fdf4; color: #166534;
-                {% elif n.notification_type == 'warning' %}
-                  background: #fffbeb; color: #92400e;
-                {% elif n.notification_type == 'urgent' %}
-                  background: #fef2f2; color: #991b1b;
+
+              {# شارة المصدر: محلي vs إدارة #}
+              <span class="badge-source {% if n.source == 'admin' %}src-admin{% else %}src-local{% endif %}">
+                {% if n.source == 'admin' %}
+                  <i class="fa-solid fa-cloud" style="font-size: 10px;"></i> إشعار إدارة
+                {% elif n.source == 'job' %}
+                  <i class="fa-solid fa-briefcase" style="font-size: 10px;"></i> وظيفة مطابقة
+                {% elif n.source == 'application' %}
+                  <i class="fa-solid fa-file-signature" style="font-size: 10px;"></i> تقديم وتوظيف
+                {% elif n.source == 'seek' %}
+                  <i class="fa-solid fa-crosshairs" style="font-size: 10px;"></i> طلب مباشر
                 {% else %}
-                  background: #f0f9ff; color: #0369a1;
-                {% endif %}">
-                {{ n.get_notification_type_display }}
+                  إشعار محلي
+                {% endif %}
               </span>
             </div>
 
-            <p style="margin: 0 0 0.75rem; color: #334155; font-size: 0.93rem; line-height: 1.6; white-space: pre-line;">{{ n.message }}</p>
+            <p class="notif-message-text">{{ n.message }}</p>
 
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.8rem; color: #94a3b8;">
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <div class="notif-footer-row">
+              <div class="notif-time">
                 <i class="fa-regular fa-clock"></i>
                 <span>{{ item.created_at|date:"Y-m-d — h:i A" }}</span>
               </div>
 
+              {# أزرار التفاعل والحذف #}
               <div style="display: flex; align-items: center; gap: 0.6rem;">
                 {% if n.link %}
-                <a href="{% url 'accounts:notification_mark_read' item.pk %}"
-                   style="display: inline-flex; align-items: center; gap: 0.35rem; background: #2563eb; color: #fff; padding: 0.4rem 0.9rem; border-radius: 8px; font-weight: 700; font-size: 0.82rem; text-decoration: none;">
+                <a href="{% url 'accounts:notification_mark_read' item.pk %}" class="notif-btn-open">
                   <span>فتح الرابط</span>
                   <i class="fa-solid fa-arrow-left"></i>
                 </a>
                 {% elif not item.is_read %}
-                <a href="{% url 'accounts:notification_mark_read' item.pk %}"
-                   style="color: #64748b; text-decoration: underline; font-weight: 600; font-size: 0.82rem;">
+                <a href="{% url 'accounts:notification_mark_read' item.pk %}" class="notif-btn-mark-read">
                   تحديد كمقروء
                 </a>
                 {% endif %}
+
+                {# زر الحذف المستقل للإشعار #}
+                <form method="post" action="{% url 'accounts:notification_delete' item.pk %}" style="display: inline; margin: 0;" onsubmit="return confirm('هل تريد بالتأكيد حذف هذا الإشعار من حسابك؟');">
+                  {% csrf_token %}
+                  <button type="submit" title="حذف هذا الإشعار نهائياً من حسابي" class="notif-btn-delete">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </form>
               </div>
             </div>
           </div>
         </div>
       </div>
-
     </div>
     {% endwith %}
     {% empty %}
-    <div style="background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 18px; padding: 3.5rem 1.5rem; text-align: center; color: #64748b;">
-      <div style="font-size: 3rem; margin-bottom: 0.75rem; opacity: 0.6;">📭</div>
-      <h3 style="margin: 0 0 0.5rem; color: #1e293b; font-size: 1.15rem; font-weight: 800;">
-        {% if status_filter == 'unread' %}لا توجد إشعارات غير مقروءة حالياً{% else %}لا توجد أي إشعارات حتى الآن{% endif %}
+    <div class="notif-empty-state">
+      <div class="notif-empty-icon">📭</div>
+      <h3 class="notif-empty-title">
+        {% if status_filter == 'unread' %}
+          لا توجد إشعارات غير مقروءة حالياً
+        {% elif status_filter == 'jobs' %}
+          لا توجد إشعارات وظائف أو طلبات حالياً
+        {% elif status_filter == 'admin' %}
+          لا توجد إشعارات من الإدارة حالياً
+        {% else %}
+          لا توجد أي إشعارات حتى الآن
+        {% endif %}
       </h3>
-      <p style="margin: 0; font-size: 0.9rem; color: #94a3b8;">
-        ستصلك هنا التنبيهات ورسائل التحديثات من إدارة المنصة فور إرسالها.
+      <p class="notif-empty-desc">
+        ستصلك هنا التنبيهات المباشرة فور مطابقة الوظائف أو استلام ردود أو رسائل الإدارة.
       </p>
     </div>
     {% endfor %}
@@ -142,4 +530,3 @@
 
 </div>
 {% endblock %}
-

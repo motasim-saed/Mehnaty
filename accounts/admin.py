@@ -41,6 +41,7 @@ from .models import (
     SubscriptionPlan,
     User,
     UserSubscription,
+    WebPushDevice,
     WorkerProfile,
 )
 
@@ -510,11 +511,18 @@ class UserSubscriptionAdmin(BaseSubscriptionAdmin):
 # ================= أكشنات التوثيق (فورمات جانغو الأصلية — بدون صفحات مخصصة) =================
 @admin.action(description="اعتماد وتوثيق الحسابات المحددة")
 def mark_users_as_verified(modeladmin, request, queryset):
-    updated = queryset.update(
-        verification_status=User.VerificationStatus.VERIFIED,
-        verified_at=timezone.now(),
-    )
-    modeladmin.message_user(request, f"تم اعتماد وتوثيق {updated} حساب بنجاح.")
+    count = 0
+    for u in queryset:
+        u.verification_status = User.VerificationStatus.VERIFIED
+        u.verified_at = timezone.now()
+        u.verification_rejection_reason = ""
+        u.verification_issue_field = ""
+        u.save(update_fields=[
+            "verification_status", "verified_at", "verification_rejection_reason", "verification_issue_field",
+        ])
+        u.clear_verification_images()
+        count += 1
+    modeladmin.message_user(request, f"تم اعتماد وتوثيق {count} حساب بنجاح، وحذف الصور والوثائق المرفوعة تلقائياً.")
 
 
 @admin.action(description="⏳ إعادة الحسابات المحددة إلى قيد المراجعة")
@@ -944,7 +952,8 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
                 target.save(update_fields=[
                     "verification_status", "verified_at", "verification_rejection_reason",
                 ])
-                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح", messages.SUCCESS)
+                target.clear_verification_images()
+                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح، وحذف الصور والوثائق المرفوعة", messages.SUCCESS)
                 return redirect("admin:accounts_pendingverificationuser_changelist")
             if decision == "reject":
                 target.verification_status = User.VerificationStatus.REJECTED
@@ -1563,8 +1572,8 @@ class NotificationAdmin(admin.ModelAdmin):
 class NotificationRecipientAdmin(admin.ModelAdmin):
     """سجل تسليم وقراءة الإشعارات للمستخدمين."""
 
-    list_display = ("notification", "user", "is_read_badge", "read_at", "created_at")
-    list_filter = ("is_read", "created_at")
+    list_display = ("notification", "user", "is_read_badge", "is_deleted_badge", "read_at", "created_at")
+    list_filter = ("is_read", "is_deleted", "notification__source", "created_at")
     search_fields = ("user__username", "user__full_name", "user__phone", "notification__title")
     raw_id_fields = ("notification", "user")
     date_hierarchy = "created_at"
@@ -1575,5 +1584,28 @@ class NotificationRecipientAdmin(admin.ModelAdmin):
         if obj.is_read:
             return badge("تمت القراءة", bg="#059669")
         return badge("جديد غير مقروء", bg="#d97706")
+
+    @admin.display(description="الحذف من المستخدم")
+    def is_deleted_badge(self, obj):
+        if obj.is_deleted:
+            return badge("محذوف", bg="#dc2626")
+        return badge("نشط", bg="#10b981")
+
+
+@admin.register(WebPushDevice)
+class WebPushDeviceAdmin(admin.ModelAdmin):
+    """أجهزة اشتراكات إشعارات المتصفح الفورية للمستخدمين."""
+
+    list_display = ("user", "endpoint_preview", "is_active", "created_at", "updated_at")
+    list_filter = ("is_active", "created_at")
+    search_fields = ("user__username", "user__full_name", "user__phone", "endpoint", "user_agent")
+    raw_id_fields = ("user",)
+    date_hierarchy = "created_at"
+    list_per_page = 30
+
+    @admin.display(description="الرابط (Endpoint)")
+    def endpoint_preview(self, obj):
+        ep = obj.endpoint or ""
+        return ep[:50] + ("..." if len(ep) > 50 else "")
 
 

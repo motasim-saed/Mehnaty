@@ -53,17 +53,11 @@
           <a href="{% url 'admin:index' %}" class="bottom-nav-item" title="لوحة الإدارة" hx-boost="false">
             <span class="ico"><i class="fa-solid fa-shield-halved"></i></span><span>الإدارة</span>
           </a>
+          <a href="{% url 'accounts:worker_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}" title="المستخدمين">
+            <span class="ico"><i class="fa-solid fa-users"></i></span><span>المستخدمين</span>
+          </a>
           <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}" title="الوظائف">
             <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>الوظائف</span>
-          </a>
-          <a href="{% url 'accounts:notifications' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" title="الإشعارات" style="position: relative;">
-            <span class="ico" style="position: relative; display: inline-block;">
-              <i class="fa-solid fa-bell"></i>
-              {% if unread_notifications_count > 0 %}
-                <span class="bottom-nav-badge">{{ unread_notifications_count }}</span>
-              {% endif %}
-            </span>
-            <span>الإشعارات</span>
           </a>
           <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}" title="ملفي">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
@@ -78,14 +72,8 @@
           <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_detail' or request.resolver_match.url_name == 'job_apply' %}active{% endif %}" title="الوظائف">
             <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>الوظائف</span>
           </a>
-          <a href="{% url 'accounts:notifications' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" title="الإشعارات" style="position: relative;">
-            <span class="ico" style="position: relative; display: inline-block;">
-              <i class="fa-solid fa-bell"></i>
-              {% if unread_notifications_count > 0 %}
-                <span class="bottom-nav-badge">{{ unread_notifications_count }}</span>
-              {% endif %}
-            </span>
-            <span>الإشعارات</span>
+          <a href="{% url 'jobs:my_seek_requests' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'my_seek_requests' or request.resolver_match.url_name == 'my_applications' %}active{% endif %}" title="طلباتي">
+            <span class="ico"><i class="fa-solid fa-file-lines"></i></span><span>طلباتي</span>
           </a>
           <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}" title="ملفي">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
@@ -100,14 +88,8 @@
           <a href="{% url 'jobs:employer_applicants' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'employer_applicants' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}" title="المتقدمون">
             <span class="ico"><i class="fa-solid fa-inbox"></i></span><span>المتقدمون</span>
           </a>
-          <a href="{% url 'accounts:notifications' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" title="الإشعارات" style="position: relative;">
-            <span class="ico" style="position: relative; display: inline-block;">
-              <i class="fa-solid fa-bell"></i>
-              {% if unread_notifications_count > 0 %}
-                <span class="bottom-nav-badge">{{ unread_notifications_count }}</span>
-              {% endif %}
-            </span>
-            <span>الإشعارات</span>
+          <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' or request.resolver_match.url_name == 'job_create' %}active{% endif %}" title="وظائفي">
+            <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>وظائفي</span>
           </a>
           <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}" title="ملفي">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
@@ -118,15 +100,6 @@
           </a>
           <a href="{% url 'jobs:job_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'job_list' %}active{% endif %}">
             <span class="ico"><i class="fa-solid fa-briefcase"></i></span><span>الوظائف</span>
-          </a>
-          <a href="{% url 'accounts:notifications' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" style="position: relative;">
-            <span class="ico" style="position: relative; display: inline-block;">
-              <i class="fa-solid fa-bell"></i>
-              {% if unread_notifications_count > 0 %}
-                <span class="bottom-nav-badge">{{ unread_notifications_count }}</span>
-              {% endif %}
-            </span>
-            <span>الإشعارات</span>
           </a>
           <a href="{% url 'accounts:profile_detail' user.username %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_detail' and request.resolver_match.kwargs.username == user.username %}active{% endif %}">
             <span class="ico"><i class="fa-solid fa-user"></i></span><span>ملفي</span>
@@ -187,8 +160,10 @@
   <script src="{% static 'js/base.js' %}?v=7.7" defer></script>
   <script src="{% static 'js/toast.js' %}?v=7.5" defer></script>
   {% if user.is_authenticated %}
+  {% include 'partials/notification_prompts.html' %}
   <script src="{% static 'js/live_counters.js' %}?v=1.0" defer></script>
   <script src="{% static 'js/live_status.js' %}?v=1.0" defer></script>
+  <script src="{% static 'js/notifications_live.js' %}?v=1.0" defer></script>
   {% endif %}
   {% block extra_js %}{% endblock %}
 

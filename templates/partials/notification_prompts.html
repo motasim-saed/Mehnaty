@@ -1,0 +1,247 @@
+{% load static %}
+{# نافذة تنبيه طلب إذن الإشعارات الفورية عند دخول المنصة #}
+<div id="pushNotificationPromptModal" class="push-prompt-modal" style="display: none;" aria-hidden="true" role="dialog">
+  <div class="push-prompt-card">
+    <div class="push-prompt-icon-wrap">
+      <div class="push-prompt-icon-ring"></div>
+      <i class="fa-solid fa-bell push-prompt-bell-icon"></i>
+    </div>
+    <div class="push-prompt-body">
+      <h3 class="push-prompt-title">تفعيل إشعارات مِهنَتي الفورية</h3>
+      <p class="push-prompt-text">
+        هل ترغب في وصول تنبيهات فورية بالوظائف الجديدة المطابقة لمجالك، ونتائج قبول طلباتك، ورسائل الإدارة حتى عند إغلاق المتصفح؟
+      </p>
+    </div>
+    <div class="push-prompt-actions">
+      <button type="button" id="btnEnablePushNotifications" class="push-prompt-btn-allow">
+        <i class="fa-solid fa-bell"></i>
+        <span>نعم، تفعيل الإشعارات</span>
+      </button>
+      <button type="button" id="btnDismissPushNotifications" class="push-prompt-btn-later">
+        <span>إشعارات داخلية فقط</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+{# حاوية الإشعارات الداخلية المنبثقة الحية أثناء تصفح المنصة (In-App Floating Toasts) #}
+<div id="mehnatyInAppToastContainer" class="in-app-toast-container" aria-live="polite"></div>
+
+<style>
+/* نافذة طلب الإذن بالإشعارات */
+.push-prompt-modal {
+  position: fixed;
+  bottom: 80px;
+  right: 20px;
+  left: 20px;
+  max-width: 440px;
+  margin: 0 auto;
+  z-index: 99999;
+  animation: slideUpPrompt 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slideUpPrompt {
+  from { transform: translateY(100px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.push-prompt-card {
+  background: #ffffff;
+  border: 1.5px solid #3b82f6;
+  border-radius: 18px;
+  padding: 1.25rem 1.4rem;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(59, 130, 246, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  direction: rtl;
+  text-align: right;
+}
+
+.push-prompt-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #dbeafe, #eff6ff);
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  position: relative;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+}
+
+.push-prompt-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.push-prompt-text {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.push-prompt-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.push-prompt-btn-allow {
+  flex: 1.4;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+.push-prompt-btn-allow:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.push-prompt-btn-later {
+  flex: 1;
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.push-prompt-btn-later:hover {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+/* حاوية الإشعارات الداخلية المنبثقة */
+.in-app-toast-container {
+  position: fixed;
+  top: 75px;
+  left: 16px;
+  right: 16px;
+  max-width: 420px;
+  margin: 0 auto;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  pointer-events: none;
+  direction: rtl;
+}
+
+.in-app-toast-card {
+  pointer-events: auto;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1.5px solid #bfdbfe;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+  padding: 1rem 1.15rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  animation: slideDownToast 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  border-right: 5px solid #2563eb;
+}
+
+@keyframes slideDownToast {
+  from { transform: translateY(-50px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.in-app-toast-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.in-app-toast-icon.job { background: #eff6ff; color: #2563eb; }
+.in-app-toast-icon.application { background: #dcfce7; color: #15803d; }
+.in-app-toast-icon.seek { background: #fef3c7; color: #d97706; }
+.in-app-toast-icon.admin { background: #fee2e2; color: #b91c1c; }
+
+.in-app-toast-body {
+  flex: 1;
+  text-align: right;
+}
+
+.in-app-toast-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.in-app-toast-message {
+  margin: 0 0 0.5rem;
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.in-app-toast-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #2563eb;
+  color: #ffffff;
+  padding: 0.35rem 0.85rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.in-app-toast-close {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.in-app-toast-close:hover {
+  color: #0f172a;
+}
+
+@media (max-width: 480px) {
+  .push-prompt-modal {
+    bottom: 75px;
+    right: 12px;
+    left: 12px;
+  }
+  .in-app-toast-container {
+    top: 65px;
+    left: 10px;
+    right: 10px;
+  }
+}
+</style>
+

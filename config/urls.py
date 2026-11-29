@@ -12,9 +12,11 @@ from accounts.views import (
     admin_role_requests,
     discovery_stats_view,
     referrals_dashboard_view,
+    service_worker,
 )
 
 urlpatterns = [
+    path("sw.js", service_worker, name="service_worker"),
     path(".well-known/appspecific/com.chrome.devtools.json", lambda r: JsonResponse({})),
     path("supermehnaty/dashboard/", admin_dashboard, name="admin_dashboard"),
     path("supermehnaty/relations/", admin_relations, name="admin_relations"),

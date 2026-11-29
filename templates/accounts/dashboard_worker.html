@@ -124,28 +124,33 @@
   </div>
   {% endif %}
 
-  {# 1) Hero Banner — شريط ترحيب مدمج وأنيق مناسب للجوال واللابتوب #}
-  <div class="wdash-hero">
-    <div class="wdash-hero-left">
-      <span class="wdash-hero-greeting">👋 مرحباً بعودتك</span>
-      <div class="wdash-hero-title-row">
-        <h1 class="wdash-hero-name">{{ user.display_name }}</h1>
+  {# 1) Hero Banner — بطاقة ترحيبية صغيرة ومميزة وجذابة #}
+  <div class="wdash-hero" style="background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #3b82f6 100%); border-radius: 14px; padding: 0.65rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; box-shadow: 0 4px 14px rgba(37,99,235,0.18); position: relative; overflow: hidden;">
+    <div style="display: flex; align-items: center; gap: 0.65rem;">
+      <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.2); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.05rem; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.25);">
+        {% if profile.worker_type == 'academic' %}
+          <i class="fa-solid fa-graduation-cap"></i>
+        {% else %}
+          <i class="fa-solid fa-screwdriver-wrench"></i>
+        {% endif %}
+      </div>
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+          <h1 style="font-size: 1.05rem; font-weight: 800; color: #ffffff; margin: 0; line-height: 1.2;">{{ user.display_name }}</h1>
+          {% if profile.worker_type == 'academic' %}
+            <span style="background: rgba(255,255,255,0.22); color: #ffffff; font-size: 0.72rem; padding: 1px 7px; border-radius: 6px; font-weight: 700;">أكاديمي</span>
+          {% elif profile.profession %}
+            <span style="background: rgba(255,255,255,0.22); color: #ffffff; font-size: 0.72rem; padding: 1px 7px; border-radius: 6px; font-weight: 700;">{{ profile.profession.name }}</span>
+          {% endif %}
+        </div>
+        <p style="margin: 0.1rem 0 0; font-size: 0.75rem; color: rgba(255,255,255,0.85); font-weight: 600;">👋 مرحباً بعودتك إلى منصة مِهنَتي</p>
       </div>
     </div>
-    <div style="display: flex; gap: 0.5rem; align-items: center; z-index: 1; flex-wrap: wrap;">
-      <a href="{% url 'accounts:profile_detail' user.username %}" style="background: rgba(255,255,255,0.18); color: #fff; padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); display: inline-flex; align-items: center; gap: 0.35rem;">
-        <i class="fa-solid fa-user"></i> ملفي
-      </a>
-      <a href="{% url 'accounts:change_password' %}" style="background: rgba(255,255,255,0.18); color: #fff; padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); display: inline-flex; align-items: center; gap: 0.35rem;">
-        <i class="fa-solid fa-key"></i> كلمة المرور
-      </a>
-      <a href="{% url 'accounts:notifications' %}" style="background: rgba(255,255,255,0.18); color: #fff; padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); display: inline-flex; align-items: center; gap: 0.35rem;">
-        <i class="fa-solid fa-bell"></i>
-        {% if unread_notifications_count > 0 %}
-        <span style="background: #ef4444; color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 10px; font-weight: 800;">{{ unread_notifications_count }}</span>
-        {% endif %}
-      </a>
-    </div>
+    {% if user.is_verified %}
+      <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; font-weight: 800; background: rgba(255,255,255,0.18); color: #ffffff; padding: 0.28rem 0.65rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); white-space: nowrap;">
+        <i class="fa-solid fa-circle-check" style="color: #86efac;"></i> موثّق
+      </span>
+    {% endif %}
   </div>
 
   {# تنبيه التوثيق #}

@@ -36,17 +36,6 @@
     {# -------------------------------------------------------- #}
     <header class="cv-header">
       <div class="cv-header-content">
-        {# الصورة الشخصية #}
-        <div class="cv-avatar-wrapper">
-          {% if wp.profile_picture %}
-            <img src="{{ wp.profile_picture.url }}" alt="{{ profile_user.display_name }}" class="cv-avatar-img" />
-          {% else %}
-            <div class="cv-avatar-fallback">
-              <span class="avatar-letter">{{ profile_user.display_name|first|upper }}</span>
-            </div>
-          {% endif %}
-        </div>
-
         {# بيانات الهوية والمسمى الأكاديمي (خالٍ من المهن هنا) #}
         <div class="cv-identity-box">
           <div class="cv-name-row">

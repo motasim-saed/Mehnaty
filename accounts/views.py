@@ -905,23 +905,37 @@ def change_password_view(request):
 
 @login_required
 def notifications_list_view(request):
-    """شاشة استعراض إشعارات المستخدم والتنبيهات الموجهة من الإدارة."""
+    """شاشة استعراض إشعارات المستخدم والتنبيهات الموجهة من الإدارة والمحلية بين المستخدمين."""
     user = request.user
     status_filter = request.GET.get("filter", "all")
 
-    qs = NotificationRecipient.objects.filter(user=user).select_related("notification")
+    qs = NotificationRecipient.objects.filter(user=user, is_deleted=False).select_related("notification")
+
     if status_filter == "unread":
         qs = qs.filter(is_read=False)
+    elif status_filter == "jobs":
+        qs = qs.filter(notification__source__in=["job", "application", "seek"])
+    elif status_filter == "admin":
+        qs = qs.filter(notification__source="admin")
 
     notifications = qs.order_by("-created_at")
-    unread_count = NotificationRecipient.objects.filter(user=user, is_read=False).count()
-    total_count = NotificationRecipient.objects.filter(user=user).count()
+
+    unread_count = NotificationRecipient.objects.filter(user=user, is_read=False, is_deleted=False).count()
+    total_count = NotificationRecipient.objects.filter(user=user, is_deleted=False).count()
+    jobs_count = NotificationRecipient.objects.filter(
+        user=user, is_deleted=False, notification__source__in=["job", "application", "seek"]
+    ).count()
+    admin_count = NotificationRecipient.objects.filter(
+        user=user, is_deleted=False, notification__source="admin"
+    ).count()
 
     context = {
         "notifications": notifications,
         "status_filter": status_filter,
         "unread_count": unread_count,
         "total_count": total_count,
+        "jobs_count": jobs_count,
+        "admin_count": admin_count,
     }
     return render(request, "accounts/notifications.html", context)
 
@@ -930,7 +944,7 @@ def notifications_list_view(request):
 def mark_all_notifications_read(request):
     """تحديد كافة إشعارات المستخدم كمقروءة دفعة واحدة."""
     if request.method == "POST":
-        NotificationRecipient.objects.filter(user=request.user, is_read=False).update(
+        NotificationRecipient.objects.filter(user=request.user, is_read=False, is_deleted=False).update(
             is_read=True, read_at=timezone.now()
         )
         messages.success(request, "تم تحديد جميع الإشعارات كمقروءة.")
@@ -940,12 +954,167 @@ def mark_all_notifications_read(request):
 @login_required
 def mark_notification_read(request, pk):
     """تحديد إشعار فردي كمقروء وتوجيهه للرابط إن وجد."""
-    recipient = get_object_or_404(NotificationRecipient, pk=pk, user=request.user)
+    recipient = get_object_or_404(NotificationRecipient, pk=pk, user=request.user, is_deleted=False)
     recipient.mark_as_read()
     link = recipient.notification.link
     if link:
         return redirect(link)
     return redirect("accounts:notifications")
+
+
+@login_required
+def delete_notification(request, pk):
+    """حذف إشعار فردي من حساب المستخدم (سواء محلي بين المستخدمين أو من الإدارة)."""
+    recipient = get_object_or_404(NotificationRecipient, pk=pk, user=request.user)
+    recipient.soft_delete()
+
+    if request.headers.get("x-requested-with") == "XMLHttpRequest" or "application/json" in request.headers.get("Accept", ""):
+        return JsonResponse({"ok": True, "message": "تم حذف الإشعار بنجاح."})
+
+    messages.success(request, "تم حذف الإشعار من حسابك بنجاح.")
+    return redirect("accounts:notifications")
+
+
+@login_required
+def delete_all_read_notifications(request):
+    """حذف جميع الإشعارات المقروءة دفعة واحدة من حساب المستخدم."""
+    if request.method == "POST":
+        count = NotificationRecipient.objects.filter(
+            user=request.user, is_read=True, is_deleted=False
+        ).update(is_deleted=True, deleted_at=timezone.now())
+        if count > 0:
+            messages.success(request, f"تم حذف {count} من الإشعارات المقروءة بنجاح.")
+        else:
+            messages.info(request, "لا توجد إشعارات مقروءة لحذفها.")
+    return redirect("accounts:notifications")
+
+
+@login_required
+def api_live_notifications(request):
+    """واجهة JSON لجلب الإشعارات الجديدة لحظياً لعرضها كتنبيهات داخلية منبثقة ولتحديث العداد."""
+    user = request.user
+    since_id = request.GET.get("since_id")
+
+    base_qs = NotificationRecipient.objects.filter(
+        user=user, is_deleted=False
+    ).select_related("notification")
+
+    unread_count = base_qs.filter(is_read=False).count()
+
+    new_items_qs = base_qs.filter(is_read=False)
+    if since_id and since_id.isdigit():
+        new_items_qs = new_items_qs.filter(pk__gt=int(since_id))
+
+    new_items = []
+    for item in new_items_qs.order_by("created_at")[:5]:
+        n = item.notification
+        new_items.append({
+            "id": item.pk,
+            "title": n.title,
+            "message": n.message,
+            "type": n.notification_type,
+            "source": n.source,
+            "is_system": n.is_system,
+            "link": n.link or reverse("accounts:notification_mark_read", kwargs={"pk": item.pk}),
+            "time": item.created_at.strftime("%I:%M %p"),
+        })
+
+    return JsonResponse({
+        "ok": True,
+        "unread_count": unread_count,
+        "new_notifications": new_items,
+    })
+
+
+@login_required
+def api_push_subscribe(request):
+    """تسجيل اشتراك المتصفح في إشعارات الويب (Push Notifications)."""
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required"}, status=405)
+
+    import json
+    from accounts.models import WebPushDevice
+
+    try:
+        body = json.loads(request.body)
+        endpoint = (body.get("endpoint") or "").strip()
+        if not endpoint:
+            return JsonResponse({"ok": False, "error": "No endpoint"}, status=400)
+
+        keys = body.get("keys") or {}
+        p256dh = keys.get("p256dh", "")
+        auth = keys.get("auth", "")
+        ua = request.META.get("HTTP_USER_AGENT", "")[:250]
+
+        device, created = WebPushDevice.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                "user": request.user,
+                "p256dh": p256dh,
+                "auth": auth,
+                "user_agent": ua,
+                "is_active": True,
+            }
+        )
+        return JsonResponse({"ok": True, "created": created})
+    except Exception as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+
+
+def service_worker(request):
+    """خدمة ملف Service Worker لدعم إشعارات الويب خارج المتصفح (Web Push)."""
+    from django.http import HttpResponse
+    content = """
+self.addEventListener('install', function(event) {
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', function(event) {
+    event.waitUntil(clients.claim());
+});
+
+self.addEventListener('push', function(event) {
+    let data = { title: 'مِهنَتي', message: 'لديك إشعار جديد في منصة مهنتي', url: '/accounts/notifications/' };
+    if (event.data) {
+        try {
+            data = event.data.json();
+        } catch (e) {
+            data.message = event.data.text();
+        }
+    }
+    const options = {
+        body: data.message,
+        icon: '/static/images/favicon.png',
+        badge: '/static/images/favicon.png',
+        vibrate: [100, 50, 100],
+        data: { url: data.url || '/accounts/notifications/' },
+        dir: 'rtl',
+        lang: 'ar'
+    };
+    event.waitUntil(self.registration.showNotification(data.title, options));
+});
+
+self.addEventListener('notificationclick', function(event) {
+    event.notification.close();
+    const targetUrl = event.notification.data ? event.notification.data.url : '/accounts/notifications/';
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+            for (let i = 0; i < clientList.length; i++) {
+                let client = clientList[i];
+                if (client.url.indexOf(targetUrl) !== -1 && 'focus' in client) {
+                    return client.focus();
+                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
+            }
+        })
+    );
+});
+"""
+    response = HttpResponse(content.strip(), content_type="application/javascript")
+    response["Service-Worker-Allowed"] = "/"
+    return response
 
 
 @login_required
@@ -1299,6 +1468,8 @@ def review_applicant(request, pk):
                 "verification_issue_field",
                 "verified_at",
             ])
+            # حذف الصور المرسلة والوثائق فور الاعتماد والتوثيق من الإدارة
+            user.clear_verification_images()
             msg = f"تم اعتماد وتوثيق حساب {user.display_name} بنجاح."
             status_val = "verified"
             status_label = "موثّق ومعتمد"

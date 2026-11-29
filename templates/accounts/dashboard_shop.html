@@ -1,15 +1,29 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-header flex-between">
-  <div>
-    <h2> {{ user.display_name }}</h2>
-    <p>طلبات الوظائف الخاصة بك  </p>
+<div class="dash-compact-header" style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 0.65rem 1.15rem; margin-bottom: 1.25rem; box-shadow: 0 2px 10px rgba(15,23,42,0.03); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;">
+  <div style="display: flex; align-items: center; gap: 0.7rem;">
+    <div style="width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #f0fdf4, #dcfce7); color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; box-shadow: 0 2px 6px rgba(22,163,74,0.12);">
+      <i class="fa-solid fa-shop"></i>
+    </div>
+    <div>
+      <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+        <span style="font-size: 0.74rem; color: #64748b; font-weight: 700;">اسم الحساب:</span>
+        <h2 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a; line-height: 1.2;">{{ user.shop_profile.shop_name|default:user.display_name }}</h2>
+        {% if shop_activity %}
+          <span style="font-size: 0.72rem; background: #e0f2fe; color: #0369a1; padding: 1px 7px; border-radius: 6px; font-weight: 700;">{{ shop_activity.name }}</span>
+        {% endif %}
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; margin-top: 0.15rem;">
+        <span style="font-size: 0.72rem; color: #94a3b8; font-weight: 600;">اسم المسئول:</span>
+        <span style="font-weight: 700; color: #334155;">{{ user.full_name|default:user.display_name }}</span>
+      </div>
+    </div>
   </div>
-  <div class="flex-gap">
-    <a class="btn btn-outline btn-sm" href="{% url 'accounts:change_password' %}"><i class="fa-solid fa-key"></i> كلمة المرور</a>
-    <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' user.username %}"> ملف المحل</a>
-    <a class="btn btn-primary btn-sm" href="{% url 'jobs:job_create' %}">+ نشر وظيفة</a>
-  </div>
+  {% if user.is_verified %}
+    <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; font-weight: 800; background: #dcfce7; color: #15803d; padding: 0.28rem 0.65rem; border-radius: 8px; border: 1px solid #bbf7d0;">
+      <i class="fa-solid fa-circle-check"></i> موثّق
+    </span>
+  {% endif %}
 </div>
 
 {% include 'partials/verification_banner.html' %}

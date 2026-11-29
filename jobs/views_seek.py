@@ -626,6 +626,15 @@ def seek_job_submit(request):
         return _seek_redirect(track)
     request.user.use_seek_request_quota()
 
+    # إشعار أصحاب الأعمال والأنشطة والوظائف الفرعية بطلب الباحث الجديد
+    try:
+        from accounts.services.notifications import notify_matching_employers_for_seek_request
+        latest_seek = request.user.direct_job_requests.order_by("-id").first()
+        if latest_seek:
+            notify_matching_employers_for_seek_request(latest_seek)
+    except Exception:
+        pass
+
     messages.success(
         request,
         f"تم نشر طلبك حسب {track_label} بنجاح لـ {created_count} جهة."
@@ -889,6 +898,15 @@ def seek_decision(request, pk, decision):
         return redirect("jobs:seek_inbox")
 
     req.save(update_fields=fields_to_update)
+
+    # إشعار العامل بتفاعل صاحب العمل (تواصل أو توظيف)
+    if decision in ("contact", "hire"):
+        try:
+            from accounts.services.notifications import notify_worker_seek_decision
+            notify_worker_seek_decision(req, decision, request.user)
+        except Exception:
+            pass
+
     return redirect("jobs:seek_inbox")
 
 

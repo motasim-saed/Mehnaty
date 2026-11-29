@@ -158,6 +158,14 @@ def job_create(request):
 
             job.save()
             request.user.use_job_post_quota()
+
+            # إشعار الكوادر المطابقين للوظيفة (مشترك: تصفح | غير مشترك: اشترك للاطلاع)
+            try:
+                from accounts.services.notifications import notify_matching_workers_for_job
+                notify_matching_workers_for_job(job)
+            except Exception:
+                pass
+
             messages.success(request, "تم نشر طلب الوظيفة — سيظهر الآن للعمال والأكاديميين المسجلين بنفس المهنة/التخصص فقط.")
             return redirect("jobs:job_list")
     else:
@@ -255,6 +263,13 @@ def job_apply(request, pk):
             app.worker = request.user
             app.save()
 
+            # إشعار صاحب العمل بوجود متقدم جديد
+            try:
+                from accounts.services.notifications import notify_employer_new_applicant
+                notify_employer_new_applicant(app)
+            except Exception:
+                pass
+
             # خصم وظيفة واحدة من رصيد الفتح/التقديم أو تسجيلها بالاشتراك
             request.user.use_job_application_quota()
 
@@ -344,6 +359,14 @@ def application_decision(request, pk, decision):
         app.status = Application.Status.REJECTED
         messages.info(request, "تم رفض التقديم.")
     app.save()
+
+    # إشعار العامل بقرار القبول أو الاعتذار
+    try:
+        from accounts.services.notifications import notify_worker_application_decision
+        notify_worker_application_decision(app, decision)
+    except Exception:
+        pass
+
     return redirect("jobs:received_applications", pk=app.job.pk)
 
 

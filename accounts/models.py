@@ -684,6 +684,72 @@ class User(AbstractUser):
         """هل تم إرجاع الحساب لوجود خلل في البيانات يحتاج تصحيح؟"""
         return self.verification_status == self.VerificationStatus.REJECTED
 
+    def clear_verification_images(self):
+        """حذف كافة الصور والوثائق المرسلة من قاعدة البيانات والتخزين عند اعتماد وتوثيق الحساب."""
+        try:
+            wp = getattr(self, "worker_profile", None)
+            if wp:
+                updated = []
+                if wp.id_image:
+                    try:
+                        wp.id_image.delete(save=False)
+                    except Exception:
+                        pass
+                    wp.id_image = ""
+                    updated.append("id_image")
+                if wp.profile_picture:
+                    try:
+                        wp.profile_picture.delete(save=False)
+                    except Exception:
+                        pass
+                    wp.profile_picture = ""
+                    updated.append("profile_picture")
+                if updated:
+                    wp.save(update_fields=updated)
+
+            sp = getattr(self, "shop_profile", None)
+            if sp:
+                updated = []
+                if sp.id_image:
+                    try:
+                        sp.id_image.delete(save=False)
+                    except Exception:
+                        pass
+                    sp.id_image = ""
+                    updated.append("id_image")
+                if sp.shop_image:
+                    try:
+                        sp.shop_image.delete(save=False)
+                    except Exception:
+                        pass
+                    sp.shop_image = ""
+                    updated.append("shop_image")
+                if updated:
+                    sp.save(update_fields=updated)
+
+            ip = getattr(self, "institution_profile", None)
+            if ip:
+                updated = []
+                if ip.id_image:
+                    try:
+                        ip.id_image.delete(save=False)
+                    except Exception:
+                        pass
+                    ip.id_image = ""
+                    updated.append("id_image")
+                if ip.institution_image:
+                    try:
+                        ip.institution_image.delete(save=False)
+                    except Exception:
+                        pass
+                    ip.institution_image = ""
+                    updated.append("institution_image")
+                if updated:
+                    ip.save(update_fields=updated)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).error(f"[User Verification] خطأ أثناء حذف صور المستخدم {self.pk}: {e}")
+
     def get_active_subscription(self):
         """الحصول على الاشتراك الفعال الساري للمستخدم (الأحدث نهايةً إن وُجد أكثر من واحد)."""
         sub = (
@@ -2482,6 +2548,12 @@ def _on_skill_relations_changed(sender, instance, action, **kwargs):
 class Notification(models.Model):
     """إشعار موجه من إدارة المنصة للمستخدمين أو فئات محددة."""
 
+    class Source(models.TextChoices):
+        ADMIN = "admin", "إدارة المنصة"
+        JOB = "job", "وظائف ومطابقة"
+        APPLICATION = "application", "تقديم وقبول وتوظيف"
+        SEEK = "seek", "طلب توظيف مباشر"
+
     class TargetGroup(models.TextChoices):
         ALL = "all", "جميع المستخدمين"
         PROFESSIONAL = "professional", "المهنيين والحرفيين فقط"
@@ -2496,6 +2568,18 @@ class Notification(models.Model):
         WARNING = "warning", "تنبيه هام"
         URGENT = "urgent", "إشعار عاجل"
 
+    source = models.CharField(
+        max_length=20,
+        choices=Source.choices,
+        default=Source.ADMIN,
+        db_index=True,
+        verbose_name="مصدر الإشعار",
+    )
+    is_system = models.BooleanField(
+        default=True,
+        db_index=True,
+        verbose_name="إشعار إدارة / نظام",
+    )
     title = models.CharField(max_length=200, verbose_name="عنوان الإشعار")
     message = models.TextField(verbose_name="نص الإشعار")
     notification_type = models.CharField(
@@ -2577,7 +2661,7 @@ class Notification(models.Model):
 
 
 class NotificationRecipient(models.Model):
-    """سجل استلام الإشعار وقراءته لكل مستخدم."""
+    """سجل استلام الإشعار وقراءته وحذفه لكل مستخدم."""
 
     notification = models.ForeignKey(
         Notification,
@@ -2593,6 +2677,8 @@ class NotificationRecipient(models.Model):
     )
     is_read = models.BooleanField(default=False, db_index=True, verbose_name="تمت القراءة")
     read_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ القراءة")
+    is_deleted = models.BooleanField(default=False, db_index=True, verbose_name="تم الحذف من حساب المستخدم")
+    deleted_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ الحذف")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الاستلام")
 
     class Meta:
@@ -2612,5 +2698,37 @@ class NotificationRecipient(models.Model):
             self.is_read = True
             self.read_at = timezone.now()
             self.save(update_fields=["is_read", "read_at"])
+
+    def soft_delete(self):
+        if not self.is_deleted:
+            self.is_deleted = True
+            self.deleted_at = timezone.now()
+            self.save(update_fields=["is_deleted", "deleted_at"])
+
+
+class WebPushDevice(models.Model):
+    """بيانات اشتراك المتصفح في إشعارات الويب الفورية (Push Notifications)."""
+
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="push_devices",
+        verbose_name="المستخدم",
+    )
+    endpoint = models.TextField(unique=True, verbose_name="رابط الاشتراك (Endpoint)")
+    p256dh = models.CharField(max_length=255, blank=True, default="", verbose_name="مفتاح p256dh")
+    auth = models.CharField(max_length=255, blank=True, default="", verbose_name="رمز auth")
+    user_agent = models.CharField(max_length=255, blank=True, default="", verbose_name="معلومات المتصفح")
+    is_active = models.BooleanField(default=True, verbose_name="نشط")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ التسجيل")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="آخر تحديث")
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "جهاز إشعارات ويب"
+        verbose_name_plural = "أجهزة إشعارات الويب (Push Devices)"
+
+    def __str__(self):
+        return f"PushDevice: {self.user.display_name} ({self.created_at.strftime('%Y-%m-%d')})"
 
 

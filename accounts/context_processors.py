@@ -21,7 +21,7 @@ def platform_settings(request):
         try:
             from accounts.models import NotificationRecipient
             unread_notifications_count = NotificationRecipient.objects.filter(
-                user=user, is_read=False
+                user=user, is_read=False, is_deleted=False
             ).count()
         except Exception:
             unread_notifications_count = 0
