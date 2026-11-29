@@ -279,18 +279,6 @@ class BaseWorkerRegisterForm(forms.ModelForm):
         widget=forms.TextInput(attrs={"placeholder": "مثال: جبلة "}),
     )
 
-    national_id = forms.CharField(
-        max_length=20, label="رقم البطاقة الشخصية *",
-        widget=forms.TextInput(attrs={"placeholder": "رقم البطاقة الوطنية", "inputmode": "numeric", "dir": "ltr"}),
-        help_text="يُستخدم للتوثيق وزيادة الثقة — لا يظهر علناً.",
-    )
-
-    profile_picture = forms.ImageField(
-        required=False,
-        label="الصورة الشخصية",
-        help_text="صورة شخصية  — يزيد من موثوقية ملفك وفرص قبولك.",
-    )
-
     id_image = forms.ImageField(
         label="صورة البطاقة الشخصية *",
         help_text="صورة واضحة  للبطاقة الشخصية",
@@ -340,17 +328,6 @@ class BaseWorkerRegisterForm(forms.ModelForm):
 
         return _validate_phone(w, "رقم الواتساب")
 
-    def clean_national_id(self):
-        v = re.sub(r"[\s\-]", "", (self.cleaned_data.get("national_id") or ""))
-
-        if not re.fullmatch(r"\d{6,20}", v):
-            raise forms.ValidationError("رقم البطاقة غير صحيح — أدخل أرقاماً فقط (6 إلى 20 رقماً).")
-
-        if WorkerProfile.objects.filter(national_id=v).exists():
-            raise forms.ValidationError("رقم البطاقة هذا مسجل مسبقاً.")
-
-        return v
-
     def _clean_image(self, field_name, max_mb=5, required=True):
         f = self.cleaned_data.get(field_name)
 
@@ -371,9 +348,6 @@ class BaseWorkerRegisterForm(forms.ModelForm):
 
     def clean_id_image(self):
         return self._clean_image("id_image", max_mb=5, required=True)
-
-    def clean_profile_picture(self):
-        return self._clean_image("profile_picture", max_mb=5, required=False)
 
     def clean(self):
         cleaned = super().clean()
@@ -512,6 +486,12 @@ class AcademicWorkerRegisterForm(BaseWorkerRegisterForm):
         required=False,
         widget=forms.NumberInput(attrs={"placeholder": "مثال: 2022", "inputmode": "numeric", "dir": "ltr"}),
         help_text="بين 1960 وسنة اليوم — تُترك فارغة إذا كنت مازلت تدرس.",
+    )
+
+    experience_years = forms.IntegerField(
+        min_value=0, max_value=60, initial=0, label="سنوات الخبرة *",
+        widget=forms.NumberInput(attrs={"min": 0, "max": 60, "inputmode": "numeric", "placeholder": "مثال: 5"}),
+        required=True,
     )
 
     cv_file = forms.FileField(required=False, label="السيرة الذاتية (CV) (اختياري)", help_text="PDF أو Word بحد أقصى 10MB.")

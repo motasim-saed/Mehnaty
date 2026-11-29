@@ -210,9 +210,8 @@ def _register_worker(request, worker_type_fixed):
                         worker_type=worker_type,
                         gender=cd.get("gender", ""),
                         bio=cd.get("bio", ""),
-                        national_id=cd["national_id"],
+                        national_id=cd.get("national_id") or "",
                         id_image=cd["id_image"],
-                        profile_picture=cd.get("profile_picture"),
                         how_heard=disc_source.name[:50] if disc_source else how_heard_raw[:50],
                         discovery_source=disc_source,
                         district=cd.get("district", ""),
@@ -235,11 +234,13 @@ def _register_worker(request, worker_type_fixed):
                         specs = cd.get("spec_objs", [])
                         is_studying = bool(cd.get("is_studying"))
                         profile_kwargs.update(
+                            degree=cd.get("degree") or "",
                             spec_main=specs[0] if len(specs) > 0 else None,
                             spec_second=specs[1] if len(specs) > 1 else None,
                             university=cd.get("university", ""),
                             is_studying=is_studying,
                             graduation_year=None if is_studying else cd.get("graduation_year"),
+                            experience_years=cd.get("experience_years", 0) or 0,
                             cv_file=cd.get("cv_file"),
                         )
                     _profile = WorkerProfile.objects.create(**profile_kwargs)
