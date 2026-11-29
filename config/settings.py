@@ -80,6 +80,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "accounts.context_processors.platform_settings",
+                "accounts.context_processors.push_config",
             ],
         },
     },
@@ -247,6 +248,11 @@ OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://dtulgengvuujagntdeld.supabase.co")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_secret_Vln7_w9528dCTzYiGv_bcg_DRdV3tbh")
 GATEWAY_SECRET_TOKEN = os.getenv("GATEWAY_SECRET_TOKEN", "Mehna!$%notfication_771")
+
+# ---------- Web Push (VAPID) ----------
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+VAPID_CLAIMS_EMAIL = os.getenv("VAPID_CLAIMS_EMAIL", "admin@mehnaty.com")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

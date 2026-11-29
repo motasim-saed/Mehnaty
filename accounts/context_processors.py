@@ -1,4 +1,12 @@
 from accounts.models import PlatformSettings
+from django.conf import settings as django_settings
+
+
+def push_config(request):
+    """يمرر مفتاح VAPID العام لجميع القوالب لتفعيل Web Push."""
+    return {
+        "VAPID_PUBLIC_KEY": getattr(django_settings, "VAPID_PUBLIC_KEY", ""),
+    }
 
 
 def platform_settings(request):

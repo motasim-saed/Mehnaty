@@ -1,47 +1,94 @@
-self.addEventListener('install', function(event) {
-    self.skipWaiting();
+/**
+ * sw.js — Service Worker لمنصة مِهنَتي
+ * يعالج Web Push حتى مع إغلاق المتصفح تماماً
+ */
+
+var CACHE_NAME = 'mehnaty-sw-v1';
+
+// ── تثبيت الـ Service Worker ──────────────────────────────────────────────
+self.addEventListener('install', function (event) {
+  self.skipWaiting(); // تفعيل فوري بدون انتظار
 });
 
-self.addEventListener('activate', function(event) {
-    event.waitUntil(clients.claim());
+// ── تفعيل الـ Service Worker ──────────────────────────────────────────────
+self.addEventListener('activate', function (event) {
+  event.waitUntil(clients.claim()); // السيطرة الفورية على جميع الصفحات
 });
 
-self.addEventListener('push', function(event) {
-    let data = { title: 'مِهنَتي', message: 'لديك إشعار جديد في منصة مهنتي', url: '/accounts/notifications/' };
-    if (event.data) {
-        try {
-            data = event.data.json();
-        } catch (e) {
-            data.message = event.data.text();
-        }
+// ── استقبال الـ Push من الخادم ────────────────────────────────────────────
+self.addEventListener('push', function (event) {
+  var data = {
+    title: 'مِهنَتي',
+    body: 'لديك إشعار جديد',
+    url: '/',
+    icon: '/static/images/mehnaty.jpg',
+    badge: '/static/images/mehnaty.jpg',
+  };
+
+  if (event.data) {
+    try {
+      var parsed = event.data.json();
+      data.title = parsed.title || data.title;
+      data.body  = parsed.body  || data.body;
+      data.url   = parsed.url   || data.url;
+      data.icon  = parsed.icon  || data.icon;
+      data.badge = parsed.badge || data.badge;
+    } catch (e) {
+      // إذا لم يكن JSON — استخدم النص كـ body
+      data.body = event.data.text() || data.body;
     }
-    const options = {
-        body: data.message,
-        icon: '/static/images/favicon.png',
-        badge: '/static/images/favicon.png',
-        vibrate: [100, 50, 100],
-        data: { url: data.url || '/accounts/notifications/' },
-        dir: 'rtl',
-        lang: 'ar'
-    };
-    event.waitUntil(self.registration.showNotification(data.title, options));
+  }
+
+  var options = {
+    body:    data.body,
+    icon:    data.icon,
+    badge:   data.badge,
+    dir:     'rtl',
+    lang:    'ar',
+    vibrate: [200, 100, 200],
+    data:    { url: data.url },
+    actions: [
+      { action: 'open', title: 'فتح' },
+      { action: 'close', title: 'تجاهل' }
+    ]
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, options)
+  );
 });
 
-self.addEventListener('notificationclick', function(event) {
-    event.notification.close();
-    const targetUrl = event.notification.data ? event.notification.data.url : '/accounts/notifications/';
-    event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
-            for (let i = 0; i < clientList.length; i++) {
-                let client = clientList[i];
-                if (client.url.indexOf(targetUrl) !== -1 && 'focus' in client) {
-                    return client.focus();
-                }
-            }
-            if (clients.openWindow) {
-                return clients.openWindow(targetUrl);
-            }
-        })
-    );
+// ── النقر على الإشعار ─────────────────────────────────────────────────────
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+
+  if (event.action === 'close') return;
+
+  var targetUrl = (event.notification.data && event.notification.data.url)
+    ? event.notification.data.url
+    : '/';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(function (clientList) {
+        // إذا كان التطبيق مفتوحاً — ركّز عليه وانتقل للصفحة
+        for (var i = 0; i < clientList.length; i++) {
+          var c = clientList[i];
+          if ('focus' in c) {
+            c.focus();
+            if ('navigate' in c) c.navigate(targetUrl);
+            return;
+          }
+        }
+        // إذا لم يكن مفتوحاً — افتح تبويباً جديداً
+        if (clients.openWindow) {
+          return clients.openWindow(targetUrl);
+        }
+      })
+  );
 });
 
+// ── إغلاق الإشعار ─────────────────────────────────────────────────────────
+self.addEventListener('notificationclose', function (event) {
+  // يمكن هنا إرسال تحليلات أو تتبع إغلاق الإشعار مستقبلاً
+});

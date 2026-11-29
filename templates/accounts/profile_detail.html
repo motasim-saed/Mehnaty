@@ -12,14 +12,14 @@
     {% include 'partials/verification_banner.html' %}
   </div>
 
-  {% if profile_user.role == 'worker' and profile_user.worker_profile.worker_type == 'academic' %}
+  <!-- {% if profile_user.role == 'worker' and profile_user.worker_profile.worker_type == 'academic' %}
   {# زر تعديل المهارات للأكاديمي فقط #}
   <div class="no-print" style="margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: flex-end;">
     <a href="{% url 'accounts:academic_onboarding_skills' %}" class="btn btn-sm" style="display: inline-flex; align-items: center; gap: 0.45rem; background: #f1f5f9; color: #334155; border: 1.5px solid #e2e8f0; font-weight: 700; border-radius: 10px; padding: 0.55rem 1rem; text-decoration: none;">
       <i class="fa-solid fa-pen-to-square"></i> تعديل المهارات
     </a>
   </div>
-  {% endif %}
+  {% endif %} -->
   {% endif %}
 
   {# ======================================================== #}

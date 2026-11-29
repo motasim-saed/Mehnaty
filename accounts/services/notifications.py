@@ -35,6 +35,12 @@ def create_user_notification(
             is_read=False,
             is_deleted=False,
         )
+        # ── إرسال Web Push حقيقي للمستخدم (يصل حتى لو المتصفح مغلق) ──
+        try:
+            from accounts.services.push_sender import send_web_push
+            send_web_push(user, title=title, body=message, url=link or "/")
+        except Exception as push_err:
+            logger.warning(f"[WebPush] فشل إرسال Push للمستخدم {user.pk}: {push_err}")
         return recipient
     except Exception as e:
         logger.error(f"[Notification Engine] فشل إنشاء الإشعار للمستخدم {user.pk}: {e}")

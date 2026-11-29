@@ -10,3 +10,4 @@ django-storages
 boto3
 
 django-htmx==1.29.0
+pywebpush>=2.0.0

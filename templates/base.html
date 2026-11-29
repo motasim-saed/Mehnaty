@@ -1,4 +1,4 @@
-{% load static %}
+﻿{% load static %}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -25,7 +25,7 @@
   <script src="{% static 'js/htmx.min.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
-<body{% if not debug %} hx-boost="true"{% endif %} hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' data-live-status-url="{% url 'jobs:live_job_status' %}">
+<body{% if not debug %} hx-boost="true"{% endif %} hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' data-live-status-url="{% url 'jobs:live_job_status' %}" data-vapid-public-key="{{ VAPID_PUBLIC_KEY }}">
   <div class="htmx-indicator-bar" id="htmx-indicator"></div>
 
   {# الهيدر العلوي #}
@@ -169,3 +169,4 @@
 
 </body>
 </html>
+
