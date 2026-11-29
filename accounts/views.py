@@ -882,15 +882,18 @@ def change_password_view(request):
             user.save(update_fields=["password"])
             update_session_auth_hash(request, user)
             messages.success(request, "تم تغيير كلمة المرور بنجاح! تم تأمين حسابك بكلمة المرور الجديدة.")
-            # إشعار داخلي في المنصة
+            # إشعار داخلي + Web Push عبر محرك الإشعارات الموحّد
             try:
-                notif = Notification.objects.create(
+                from .services.notifications import create_user_notification
+
+                create_user_notification(
+                    user=user,
                     title="تغيير كلمة المرور",
                     message="تم تحديث كلمة المرور لحسابك بنجاح. إذا لم تكن أنت من قام بهذا الإجراء، يرجى مراجعة الإدارة فوراً.",
                     notification_type=Notification.NotificationType.INFO,
-                    target_group=Notification.TargetGroup.SPECIFIC,
+                    source=Notification.Source.ADMIN,
+                    is_system=True,
                 )
-                NotificationRecipient.objects.create(notification=notif, user=user)
             except Exception:
                 pass
             return redirect("accounts:profile_detail", username=user.username)
@@ -913,6 +916,11 @@ def notifications_list_view(request):
     status_filter = request.GET.get("filter", "all")
 
     qs = NotificationRecipient.objects.filter(user=user, is_deleted=False).select_related("notification")
+
+    # زيارة مركز الإشعارات = الاطلاع عليها: تُمسح التنبيهات ويختفي العداد بجانب الجرس.
+    NotificationRecipient.objects.filter(user=user, is_read=False, is_deleted=False).update(
+        is_read=True, read_at=timezone.now()
+    )
 
     if status_filter == "unread":
         qs = qs.filter(is_read=False)
@@ -1067,56 +1075,96 @@ def api_push_subscribe(request):
 def service_worker(request):
     """خدمة ملف Service Worker لدعم إشعارات الويب خارج المتصفح (Web Push)."""
     from django.http import HttpResponse
-    content = """
-self.addEventListener('install', function(event) {
+    content = r"""
+self.addEventListener('install', function (event) {
     self.skipWaiting();
 });
 
-self.addEventListener('activate', function(event) {
-    event.waitUntil(clients.claim());
+self.addEventListener('activate', function (event) {
+    event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener('push', function(event) {
-    let data = { title: 'مِهنَتي', message: 'لديك إشعار جديد في منصة مهنتي', url: '/accounts/notifications/' };
-    if (event.data) {
-        try {
-            data = event.data.json();
-        } catch (e) {
-            data.message = event.data.text();
-        }
+function readPushPayload(event) {
+    var data = {
+        title: 'مِهنَتي',
+        body: 'لديك إشعار جديد في منصة مِهنَتي',
+        url: '/accounts/notifications/',
+        icon: '/static/images/mehnaty.jpg',
+        badge: '/static/images/mehnaty.jpg',
+        tag: ''
+    };
+    if (!event.data) return data;
+
+    var parsed = null;
+    try {
+        parsed = event.data.json();
+    } catch (e) {
+        parsed = null;
     }
-    const options = {
-        body: data.message,
-        icon: '/static/images/favicon.png',
-        badge: '/static/images/favicon.png',
-        vibrate: [100, 50, 100],
-        data: { url: data.url || '/accounts/notifications/' },
+
+    if (parsed && typeof parsed === 'object') {
+        data.title = parsed.title || data.title;
+        // الخادم يرسل "body"، ونسخ قديمة من الـ SW كانت تقرأ "message" — ندعم الاثنين.
+        data.body = parsed.body || parsed.message || data.body;
+        data.url = parsed.url || data.url;
+        data.icon = parsed.icon || data.icon;
+        data.badge = parsed.badge || data.badge;
+        data.tag = parsed.tag || '';
+    } else {
+        try {
+            data.body = event.data.text() || data.body;
+        } catch (e) {}
+    }
+    return data;
+}
+
+self.addEventListener('push', function (event) {
+    var data = readPushPayload(event);
+    var options = {
+        body: data.body,
+        icon: data.icon,
+        badge: data.badge,
         dir: 'rtl',
-        lang: 'ar'
+        lang: 'ar',
+        vibrate: [200, 100, 200],
+        data: { url: data.url },
+        tag: data.tag || 'mehnaty-notification',
+        renotify: true,
+        actions: [
+            { action: 'open', title: 'فتح' },
+            { action: 'close', title: 'تجاهل' }
+        ]
     };
     event.waitUntil(self.registration.showNotification(data.title, options));
 });
 
-self.addEventListener('notificationclick', function(event) {
+self.addEventListener('notificationclick', function (event) {
     event.notification.close();
-    const targetUrl = event.notification.data ? event.notification.data.url : '/accounts/notifications/';
+    if (event.action === 'close') return;
+
+    var notificationData = event.notification.data || {};
+    var targetUrl = notificationData.url || '/accounts/notifications/';
+
     event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
-            for (let i = 0; i < clientList.length; i++) {
-                let client = clientList[i];
-                if (client.url.indexOf(targetUrl) !== -1 && 'focus' in client) {
-                    return client.focus();
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+            for (var i = 0; i < clientList.length; i++) {
+                var client = clientList[i];
+                if ('focus' in client) {
+                    client.focus();
+                    if ('navigate' in client) return client.navigate(targetUrl);
+                    return;
                 }
             }
-            if (clients.openWindow) {
-                return clients.openWindow(targetUrl);
+            if (self.clients.openWindow) {
+                return self.clients.openWindow(targetUrl);
             }
         })
     );
 });
 """
-    response = HttpResponse(content.strip(), content_type="application/javascript")
+    response = HttpResponse(content.strip(), content_type="application/javascript; charset=utf-8")
     response["Service-Worker-Allowed"] = "/"
+    response["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return response
 
 

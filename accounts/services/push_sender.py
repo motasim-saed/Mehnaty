@@ -21,7 +21,7 @@ def send_web_push(user, title: str, body: str, url: str = "/") -> int:
         logger.warning("[WebPush] VAPID_PRIVATE_KEY غير محدد — تم تخطي الإرسال.")
         return 0
 
-    devices = WebPushDevice.objects.filter(user=user)
+    devices = WebPushDevice.objects.filter(user=user, is_active=True)
     if not devices.exists():
         return 0
 
@@ -46,9 +46,12 @@ def send_web_push(user, title: str, body: str, url: str = "/") -> int:
                     {
                         "title": title,
                         "body": body,
+                        # نسخة قديمة من الـ SW كانت تقرأ "message" — نرسل الاثنين لضمان الظهور.
+                        "message": body,
                         "url": url,
                         "icon": "/static/images/mehnaty.jpg",
                         "badge": "/static/images/mehnaty.jpg",
+                        "tag": f"mehnaty-{user.pk}",
                     },
                     ensure_ascii=False,
                 ),

@@ -2697,6 +2697,22 @@ class Notification(models.Model):
         ]
         if recipients:
             NotificationRecipient.objects.bulk_create(recipients, ignore_conflicts=True)
+            # إيصال إشعارات الإدارة للشاشة حتى مع إغلاق المتصفح (Web Push).
+            try:
+                from accounts.services.push_sender import send_web_push
+
+                for recipient in recipients:
+                    try:
+                        send_web_push(
+                            recipient.user,
+                            title=self.title,
+                            body=self.message,
+                            url=self.link or "/accounts/notifications/",
+                        )
+                    except Exception:
+                        continue
+            except Exception:
+                pass
 
 
 class NotificationRecipient(models.Model):

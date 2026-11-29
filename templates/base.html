@@ -159,11 +159,12 @@
 
   <script src="{% static 'js/base.js' %}?v=7.7" defer></script>
   <script src="{% static 'js/toast.js' %}?v=7.5" defer></script>
-  {% if user.is_authenticated %}
+  {# المدير هو من يرسل الإشعارات — لا شارة ولا نافذة إذن ولا محرك إشعارات لحسابه #}
+  {% if user.is_authenticated and not user.is_staff and not user.is_superuser %}
   {% include 'partials/notification_prompts.html' %}
   <script src="{% static 'js/live_counters.js' %}?v=1.0" defer></script>
   <script src="{% static 'js/live_status.js' %}?v=1.0" defer></script>
-  <script src="{% static 'js/notifications_live.js' %}?v=1.0" defer></script>
+  <script src="{% static 'js/notifications_live.js' %}?v=1.1" defer></script>
   {% endif %}
   {% block extra_js %}{% endblock %}
 

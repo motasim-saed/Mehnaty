@@ -26,13 +26,14 @@ def platform_settings(request):
             live_counters = user.get_live_counters(info=subscription_info)
         except Exception:
             subscription_info = None
-        try:
-            from accounts.models import NotificationRecipient
-            unread_notifications_count = NotificationRecipient.objects.filter(
-                user=user, is_read=False, is_deleted=False
-            ).count()
-        except Exception:
-            unread_notifications_count = 0
+        if not (getattr(user, "is_staff", False) or getattr(user, "is_superuser", False)):
+            try:
+                from accounts.models import NotificationRecipient
+                unread_notifications_count = NotificationRecipient.objects.filter(
+                    user=user, is_read=False, is_deleted=False
+                ).count()
+            except Exception:
+                unread_notifications_count = 0
     return {
         "platform_settings": settings,
         "subscription_info": subscription_info,
