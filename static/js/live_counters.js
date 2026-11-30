@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var POLL_INTERVAL_MS = 15000;
+  var POLL_INTERVAL_MS = 30000;
   var FETCHING = false;
 
   function getBanner() {
@@ -57,17 +57,24 @@
   }
 
   function refresh() {
+    if (document.hidden) return;
     var banner = getBanner();
     if (!banner || FETCHING) return;
     var url = banner.getAttribute("data-live-counters-url");
     if (!url) return;
 
     FETCHING = true;
-    fetch(url, {
+    var request = window.mehnatyFetch ? window.mehnatyFetch(url, {
       method: "GET",
       credentials: "same-origin",
       headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" }
-    })
+    }, { silentTimeout: true }) : fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" }
+    });
+
+    request
       .then(function (res) {
         if (!res.ok) throw new Error("bad response");
         return res.json();
@@ -85,18 +92,18 @@
       });
   }
 
+  var refreshSoon = window.mehnatyDebounce ? window.mehnatyDebounce(refresh, 600) : refresh;
+
   document.addEventListener("DOMContentLoaded", function () {
     refresh();
     window.setInterval(refresh, POLL_INTERVAL_MS);
   });
 
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") refresh();
+    if (document.visibilityState === "visible") refreshSoon();
   });
 
-  window.addEventListener("focus", refresh);
+  window.addEventListener("focus", refreshSoon);
 
-  document.body && document.body.addEventListener("htmx:afterSwap", function () {
-    refresh();
-  });
+  document.body && document.body.addEventListener("htmx:afterSwap", refreshSoon);
 })();

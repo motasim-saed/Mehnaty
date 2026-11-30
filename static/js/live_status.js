@@ -2,7 +2,7 @@
   "use strict";
 
   var TICK_MS = 1000;
-  var POLL_MS = 20000;
+  var POLL_MS = 30000;
   var FETCHING = false;
 
   function formatCountdown(ms) {
@@ -81,17 +81,24 @@
   }
 
   function refreshJobStatus() {
+    if (document.hidden) return;
     var ids = collectJobIds();
     if (!ids.length || FETCHING) return;
     var url = document.body && document.body.getAttribute("data-live-status-url");
     if (!url) return;
 
     FETCHING = true;
-    fetch(url + "?ids=" + encodeURIComponent(ids.join(",")), {
+    var requestUrl = url + "?ids=" + encodeURIComponent(ids.join(","));
+    var requestOptions = {
       method: "GET",
       credentials: "same-origin",
       headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" }
-    })
+    };
+    var request = window.mehnatyFetch
+      ? window.mehnatyFetch(requestUrl, requestOptions, { silentTimeout: true })
+      : fetch(requestUrl, requestOptions);
+
+    request
       .then(function (res) {
         if (!res.ok) throw new Error("bad response");
         return res.json();
@@ -107,6 +114,10 @@
       });
   }
 
+  var refreshSoon = window.mehnatyDebounce
+    ? window.mehnatyDebounce(refreshJobStatus, 600)
+    : refreshJobStatus;
+
   document.addEventListener("DOMContentLoaded", function () {
     tickCountdowns();
     window.setInterval(tickCountdowns, TICK_MS);
@@ -117,17 +128,17 @@
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
       tickCountdowns();
-      refreshJobStatus();
+      refreshSoon();
     }
   });
 
   window.addEventListener("focus", function () {
     tickCountdowns();
-    refreshJobStatus();
+    refreshSoon();
   });
 
   document.body && document.body.addEventListener("htmx:afterSwap", function () {
     tickCountdowns();
-    refreshJobStatus();
+    refreshSoon();
   });
 })();

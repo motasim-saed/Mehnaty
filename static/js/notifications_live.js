@@ -8,9 +8,10 @@
 (function () {
   'use strict';
 
-  var POLL_INTERVAL_MS = 5000;
+  var POLL_INTERVAL_MS = 10000;
   var lastSeenId = parseInt(localStorage.getItem('mehnaty_last_notif_id') || '0', 10);
   var fetching = false;
+  var lastSubSyncAt = 0;
 
   var promptModal = document.getElementById('pushNotificationPromptModal');
   var btnAllow = document.getElementById('btnEnablePushNotifications');
@@ -99,10 +100,7 @@
   }
 
   function getCsrfToken() {
-    var input = document.querySelector('[name=csrfmiddlewaretoken]');
-    if (input && input.value) return input.value;
-    var match = document.cookie.match(/csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
+    return window.mehnatyGetCsrfToken ? window.mehnatyGetCsrfToken() : '';
   }
 
   // ── 3. تسجيل الـ Service Worker والاشتراك في الـ Push (VAPID) ────────────
@@ -151,7 +149,7 @@
       var raw = subscription.toJSON();
       if (!raw.keys || !raw.keys.p256dh || !raw.keys.auth) return Promise.resolve(false);
 
-      return fetch('/accounts/api/push/subscribe/', {
+      var request = window.mehnatyFetch ? window.mehnatyFetch('/accounts/api/push/subscribe/', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -159,7 +157,18 @@
           'X-CSRFToken': getCsrfToken()
         },
         body: JSON.stringify(raw)
-      }).then(function (res) {
+      }, { silentTimeout: true }) : fetch('/accounts/api/push/subscribe/', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify(raw)
+      });
+
+      return request.then(function (res) {
+        if (res.ok) lastSubSyncAt = Date.now();
         return res.ok;
       }).catch(function () {
         return false;
@@ -261,11 +270,11 @@
     }
   }
 
-  function postUnsubscribe(endpoints) {
+  function postUnsubscribe(endpoints, silent) {
     var url = pushCard && pushCard.dataset.unsubscribeUrl
       ? pushCard.dataset.unsubscribeUrl
       : '/accounts/api/push/unsubscribe/';
-    return fetch(url, {
+    var options = {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -274,7 +283,11 @@
         'X-CSRFToken': getCsrfToken()
       },
       body: JSON.stringify({ endpoints: endpoints || [] })
-    }).then(function (res) {
+    };
+    var request = window.mehnatyFetch
+      ? window.mehnatyFetch(url, options, { silentTimeout: !!silent })
+      : fetch(url, options);
+    return request.then(function (res) {
       return res.ok;
     }).catch(function () {
       return false;
@@ -285,10 +298,15 @@
     if (!pushCard) return Promise.resolve();
     var statusUrl = pushCard.dataset.statusUrl || '/accounts/api/push/status/';
 
-    return fetch(statusUrl, {
+    var statusOptions = {
       credentials: 'same-origin',
       headers: { 'Accept': 'application/json' }
-    })
+    };
+    var statusRequest = window.mehnatyFetch
+      ? window.mehnatyFetch(statusUrl, statusOptions, { silentTimeout: true })
+      : fetch(statusUrl, statusOptions);
+
+    return statusRequest
       .then(function (res) {
         if (!res.ok) throw new Error('network error');
         return res.json();
@@ -311,6 +329,11 @@
             var clientSubscribed = !!subscription;
 
             if (clientSubscribed && !serverSubscribed) {
+              if (Date.now() - lastSubSyncAt < 30000) {
+                renderPushCard(true, Math.max(devicesCount, 1));
+                clearCancelReason();
+                return;
+              }
               return sendSubscriptionToServer(subscription).then(function (ok) {
                 if (ok) {
                   renderPushCard(true, Math.max(devicesCount, 1));
@@ -322,7 +345,7 @@
             }
 
             if (!clientSubscribed && serverSubscribed) {
-              return postUnsubscribe([]).then(function () {
+              return postUnsubscribe([], true).then(function () {
                 if (!keepReason) showCancelReason('expired');
                 renderPushCard(false, 0);
               });
@@ -519,13 +542,19 @@
 
   // ── 7. الاستعلام اللحظي عن الإشعارات الجديدة ────────────────────────────
   function pollLiveNotifications() {
-    if (fetching) return;
+    if (document.hidden || fetching) return;
     fetching = true;
 
-    fetch('/accounts/api/notifications/live/?since_id=' + lastSeenId, {
+    var pollUrl = '/accounts/api/notifications/live/?since_id=' + lastSeenId;
+    var pollOptions = {
       credentials: 'same-origin',
       headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-    })
+    };
+    var pollRequest = window.mehnatyFetch
+      ? window.mehnatyFetch(pollUrl, pollOptions, { silentTimeout: true })
+      : fetch(pollUrl, pollOptions);
+
+    pollRequest
       .then(function (res) {
         if (!res.ok) throw new Error('Network error');
         return res.json();
@@ -559,16 +588,20 @@
   }
 
   function start() {
+    var refreshSoon = window.mehnatyDebounce
+      ? window.mehnatyDebounce(pollLiveNotifications, 600)
+      : pollLiveNotifications;
+
     initPushSettings();
     checkPushPermissionPrompt();
     pollLiveNotifications();
     setInterval(pollLiveNotifications, POLL_INTERVAL_MS);
 
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') pollLiveNotifications();
+      if (document.visibilityState === 'visible') refreshSoon();
     });
-    window.addEventListener('focus', pollLiveNotifications);
-    document.body && document.body.addEventListener('htmx:afterSwap', pollLiveNotifications);
+    window.addEventListener('focus', refreshSoon);
+    document.body && document.body.addEventListener('htmx:afterSwap', refreshSoon);
   }
 
   if (document.readyState === 'loading') {

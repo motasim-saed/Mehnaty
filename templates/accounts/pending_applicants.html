@@ -1292,7 +1292,7 @@
       </h2>
       <button type="button" class="hub-modal-close" onclick="closeRejectModal()">&times;</button>
     </div>
-    <form id="rejectForm" onsubmit="submitRejectAjax(event)">
+    <form id="rejectForm" onsubmit="submitRejectAjax(event)" data-no-loader>
       {% csrf_token %}
       <input type="hidden" name="user_id" id="rejectUserId" value="">
       <div class="hub-modal-body">
@@ -1363,7 +1363,10 @@ function showToast(message, type = 'success') {
 }
 
 // AJAX Accept / Approve Action
+const pendingDecisions = new Set();
 function handleDecisionAjax(userId, action) {
+  if (pendingDecisions.has(userId)) return;
+  pendingDecisions.add(userId);
   const card = document.getElementById(`card-user-${userId}`);
   const statusBadge = document.getElementById(`badge-status-${userId}`);
 
@@ -1371,7 +1374,7 @@ function handleDecisionAjax(userId, action) {
   formData.append('action', action);
   formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
 
-  fetch(`/accounts/pending-applicants/${userId}/review/`, {
+  window.mehnatyFetch(`/accounts/pending-applicants/${userId}/review/`, {
     method: 'POST',
     body: formData,
     headers: {
@@ -1402,23 +1405,10 @@ function handleDecisionAjax(userId, action) {
   })
   .catch(err => {
     console.error(err);
-    // Fallback normal form submission if network error
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `/accounts/pending-applicants/${userId}/review/`;
-    const csrf = document.createElement('input');
-    csrf.type = 'hidden';
-    csrf.name = 'csrfmiddlewaretoken';
-    csrf.value = '{{ csrf_token }}';
-    form.appendChild(csrf);
-    const act = document.createElement('input');
-    act.type = 'hidden';
-    act.name = 'action';
-    act.value = action;
-    form.appendChild(act);
-    document.body.appendChild(form);
-    form.submit();
-  });
+    if (err && err.name === 'TimeoutError') return;
+    showToast('تعذر تنفيذ الإجراء بسبب مشكلة في الاتصال، حاول مرة أخرى.', 'error');
+  })
+  .finally(() => pendingDecisions.delete(userId));
 }
 
 // Reject Modal Handlers
@@ -1445,7 +1435,7 @@ function submitRejectAjax(e) {
   formData.append('reason', reason);
   formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
 
-  fetch(`/accounts/pending-applicants/${userId}/review/`, {
+  window.mehnatyFetch(`/accounts/pending-applicants/${userId}/review/`, {
     method: 'POST',
     body: formData,
     headers: {
@@ -1475,7 +1465,8 @@ function submitRejectAjax(e) {
   })
   .catch(err => {
     console.error(err);
-    document.getElementById('rejectForm').submit();
+    if (err && err.name === 'TimeoutError') return;
+    showToast('تعذر إرسال الطلب بسبب مشكلة في الاتصال، حاول مرة أخرى.', 'error');
   });
 }
 

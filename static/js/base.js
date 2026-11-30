@@ -8,6 +8,125 @@
   var y = document.getElementById('year');
   if (y) y.textContent = new Date().getFullYear();
 
+  // ========================================================
+  // طبقة الطلبات الموحدة: مهلة قصوى 15 ثانية لكل طلب
+  // ========================================================
+  var REQUEST_TIMEOUT_MS = 15000;
+  var CSRF_COOKIE_NAME = 'mehnaty_csrftoken';
+
+  window.mehnatyRequestTimeout = REQUEST_TIMEOUT_MS;
+
+  window.mehnatyGetCsrfToken = function () {
+    var input = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (input && input.value) return input.value;
+    var match = document.cookie.match(new RegExp('(?:^|;\\s*)' + CSRF_COOKIE_NAME + '=([^;]+)'));
+    if (!match) match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  };
+
+  window.mehnatyDebounce = function (fn, wait) {
+    var timer = null;
+    return function () {
+      var ctx = this;
+      var args = arguments;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        timer = null;
+        fn.apply(ctx, args);
+      }, wait || 300);
+    };
+  };
+
+  window.mehnatyToast = function (message, type, key) {
+    if (!message) return;
+    var container = document.getElementById('toastContainer');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toastContainer';
+      container.className = 'toast-container';
+      container.setAttribute('role', 'alert');
+      container.setAttribute('aria-live', 'polite');
+      document.body.appendChild(container);
+    }
+    if (key && container.querySelector('[data-toast-key="' + key + '"]')) return;
+
+    var kind = type || 'error';
+    var icon = kind === 'success' ? 'fa-circle-check'
+      : kind === 'warning' ? 'fa-triangle-exclamation'
+      : kind === 'info' ? 'fa-circle-info' : 'fa-circle-xmark';
+
+    var toast = document.createElement('div');
+    toast.className = 'toast-item toast-' + kind;
+    if (key) toast.setAttribute('data-toast-key', key);
+    toast.innerHTML =
+      '<span class="toast-icon"><i class="fa-solid ' + icon + '"></i></span>' +
+      '<span class="toast-msg"></span>' +
+      '<button class="toast-close" type="button" aria-label="إغلاق">&times;</button>';
+    toast.querySelector('.toast-msg').textContent = message;
+    container.appendChild(toast);
+
+    requestAnimationFrame(function () { toast.classList.add('toast-show'); });
+    var dismiss = function () {
+      toast.classList.add('toast-hide');
+      setTimeout(function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 400);
+    };
+    toast.querySelector('.toast-close').addEventListener('click', dismiss);
+    setTimeout(dismiss, 7000);
+  };
+
+  window.mehnatyNotifyTimeout = function () {
+    window.mehnatyToast(
+      'استغرق الطلب أكثر من 15 ثانية، تم إيقاف الانتظار. حاول مرة أخرى أو تحقق من اتصالك بالإنترنت.',
+      'warning',
+      'request-timeout'
+    );
+  };
+
+  window.mehnatyFetch = function (url, options, settings) {
+    options = options || {};
+    settings = settings || {};
+    var timeout = settings.timeout || REQUEST_TIMEOUT_MS;
+    var controller = ('AbortController' in window) ? new AbortController() : null;
+    var timedOut = false;
+    var timer = null;
+
+    var headers = Object.assign({}, options.headers || {});
+    if (settings.csrf) {
+      var token = window.mehnatyGetCsrfToken();
+      if (token) headers['X-CSRFToken'] = token;
+    }
+    var init = Object.assign({}, options, { headers: headers });
+    if (controller) init.signal = controller.signal;
+
+    return new Promise(function (resolve, reject) {
+      if (controller) {
+        timer = setTimeout(function () {
+          timedOut = true;
+          controller.abort();
+          if (!settings.silentTimeout) window.mehnatyNotifyTimeout();
+          if (typeof settings.onTimeout === 'function') settings.onTimeout();
+        }, timeout);
+      }
+
+      fetch(url, init)
+        .then(function (res) { resolve(res); })
+        .catch(function (err) {
+          if (timedOut) {
+            var timeoutError = new Error('Request timeout');
+            timeoutError.name = 'TimeoutError';
+            reject(timeoutError);
+          } else {
+            reject(err);
+          }
+        })
+        .finally(function () {
+          if (timer) clearTimeout(timer);
+        });
+    });
+  };
+
   // تفعيل التمييز التلقائي للقسم النشط أثناء التمرير
   var sectionDefs = [
     { id: 'lp-hero', el: document.getElementById('lp-hero') },
@@ -61,7 +180,7 @@
     updateScrollSpy();
   }
 
-  // تسريع فوري للتنقل بين الصفحات (Prefetch)
+  // Prefetch خفيف: يعمل فقط خارج وضع HTMX وبالصفحة الظاهرة لتجنب الطلبات المزدوجة
   var prefetched = new Set();
   function prefetch(url) {
     if (!url || prefetched.has(url) || url.startsWith('#') || url.startsWith('javascript:')) return;
@@ -73,15 +192,10 @@
   }
 
   document.addEventListener('mouseover', function (e) {
+    if (document.hidden) return;
+    if (document.body && document.body.hasAttribute('hx-boost')) return;
     var a = e.target.closest('a');
-    if (a && a.origin === window.location.origin && !a.hasAttribute('download')) {
-      prefetch(a.href);
-    }
-  }, { passive: true });
-
-  document.addEventListener('touchstart', function (e) {
-    var a = e.target.closest('a');
-    if (a && a.origin === window.location.origin && !a.hasAttribute('download')) {
+    if (a && a.origin === window.location.origin && !a.hash && !a.hasAttribute('download')) {
       prefetch(a.href);
     }
   }, { passive: true });
@@ -92,8 +206,10 @@
   var overlay = document.getElementById('global-loading-overlay');
   var overlayTitle = document.getElementById('global-loading-title');
   var overlayDesc = document.getElementById('global-loading-desc');
+  var loaderTimer = null;
+  var activeSubmitForm = null;
 
-  window.showGlobalLoader = function (customTitle, customDesc) {
+  window.showGlobalLoader = function (customTitle, customDesc, form) {
     if (!overlay) overlay = document.getElementById('global-loading-overlay');
     if (!overlay) return;
     if (customTitle && overlayTitle) overlayTitle.textContent = customTitle;
@@ -101,9 +217,31 @@
     overlay.classList.add('active');
     overlay.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+
+    if (loaderTimer) clearTimeout(loaderTimer);
+    if (form) activeSubmitForm = form;
+    loaderTimer = setTimeout(function () {
+      var timedOutForm = activeSubmitForm;
+      window.hideGlobalLoader();
+      window.mehnatyNotifyTimeout();
+      // النماذج العادية (غير HTMX) تُوقف فعلياً عبر زر إيقاف التحميل في المتصفح
+      if (timedOutForm && typeof window.stop === 'function') {
+        var boosted = document.body && document.body.hasAttribute('hx-boost')
+          && timedOutForm.getAttribute('hx-boost') !== 'false';
+        if (!boosted) window.stop();
+      }
+    }, REQUEST_TIMEOUT_MS);
   };
 
   window.hideGlobalLoader = function () {
+    if (loaderTimer) {
+      clearTimeout(loaderTimer);
+      loaderTimer = null;
+    }
+    if (activeSubmitForm) {
+      activeSubmitForm.dataset.submitting = 'false';
+      activeSubmitForm = null;
+    }
     if (!overlay) overlay = document.getElementById('global-loading-overlay');
     if (!overlay) return;
     overlay.classList.remove('active');
@@ -188,12 +326,7 @@
       }
     }
 
-    window.showGlobalLoader(title, desc);
-
-    // حماية في حال تأخر الاستجابة أو انقطاع الاتصال لإعادة تفعيل الإرسال
-    setTimeout(function () {
-      form.dataset.submitting = 'false';
-    }, 45000);
+    window.showGlobalLoader(title, desc, form);
   });
 
   // دعم تفعيل شارة الانتظار لأي زر أو رابط يحمل السمة data-loader
@@ -216,10 +349,7 @@
       ? form.querySelector('[name=csrfmiddlewaretoken]')
       : document.querySelector('[name=csrfmiddlewaretoken]');
     var token = tokenInput ? tokenInput.value : '';
-    if (!token) {
-      var match = document.cookie.match(/csrftoken=([^;]+)/);
-      if (match) token = match[1];
-    }
+    if (!token) token = window.mehnatyGetCsrfToken();
     if (token) {
       evt.detail.headers['X-CSRFToken'] = token;
     }
@@ -235,12 +365,15 @@
   document.addEventListener('htmx:responseError', function () {
     window.hideGlobalLoader();
   });
-  if (window.htmx && window.htmx.config) { window.htmx.config.timeout = 0; }
+  if (window.htmx && window.htmx.config) {
+    window.htmx.config.timeout = REQUEST_TIMEOUT_MS;
+  }
   document.addEventListener('htmx:sendError', function () {
     window.hideGlobalLoader();
   });
   document.addEventListener('htmx:timeout', function () {
     window.hideGlobalLoader();
+    window.mehnatyNotifyTimeout();
   });
 
   // ========================================================
