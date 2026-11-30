@@ -17,6 +17,16 @@
   var btnLater = document.getElementById('btnDismissPushNotifications');
   var toastContainer = document.getElementById('mehnatyInAppToastContainer');
 
+  var pushCard = document.getElementById('pushSettingsCard');
+  var btnPushToggle = document.getElementById('btnPushToggle');
+  var pushStatusBadge = document.getElementById('pushStatusBadge');
+  var pushStatusIcon = document.getElementById('pushStatusIcon');
+  var pushStatusText = document.getElementById('pushStatusText');
+  var pushDevicesNote = document.getElementById('pushDevicesNote');
+  var pushCancelReason = document.getElementById('pushCancelReason');
+  var btnPushToggleIcon = document.getElementById('btnPushToggleIcon');
+  var btnPushToggleText = document.getElementById('btnPushToggleText');
+
   // ── VAPID: تحويل المفتاح العام من Base64Url إلى Uint8Array ──────────────
   function urlBase64ToUint8Array(base64String) {
     if (!base64String) return null;
@@ -88,9 +98,18 @@
     }
   }
 
+  function getCsrfToken() {
+    var input = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (input && input.value) return input.value;
+    var match = document.cookie.match(/csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+
   // ── 3. تسجيل الـ Service Worker والاشتراك في الـ Push (VAPID) ────────────
   function registerServiceWorkerAndSubscribe() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return Promise.resolve(null);
+    }
 
     var vapidPublicKey = document.body
       ? document.body.dataset.vapidPublicKey || ''
@@ -99,52 +118,55 @@
 
     if (!applicationServerKey) {
       console.debug('[Push] VAPID public key غير متوفر — تم تخطي الاشتراك.');
-      return;
+      return Promise.resolve(null);
     }
 
-    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    return navigator.serviceWorker.register('/sw.js', { scope: '/' })
       .then(function (registration) {
         return registration.pushManager.getSubscription().then(function (subscription) {
           if (subscription) {
-            sendSubscriptionToServer(subscription);
-            return subscription;
+            return sendSubscriptionToServer(subscription).then(function () {
+              return subscription;
+            });
           }
           return registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: applicationServerKey
           }).then(function (newSub) {
-            sendSubscriptionToServer(newSub);
-            return newSub;
+            return sendSubscriptionToServer(newSub).then(function () {
+              return newSub;
+            });
           });
         });
       })
       .catch(function (err) {
         console.debug('[Push] تعذر تفعيل اشتراك المتصفح:', err);
+        return null;
       });
   }
 
   function sendSubscriptionToServer(subscription) {
-    if (!subscription) return;
+    if (!subscription) return Promise.resolve(false);
     try {
       var raw = subscription.toJSON();
-      if (!raw.keys || !raw.keys.p256dh || !raw.keys.auth) return;
+      if (!raw.keys || !raw.keys.p256dh || !raw.keys.auth) return Promise.resolve(false);
 
-      var csrfToken = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value;
-      if (!csrfToken) {
-        var match = document.cookie.match(/csrftoken=([^;]+)/);
-        if (match) csrfToken = match[1];
-      }
-
-      fetch('/accounts/api/push/subscribe/', {
+      return fetch('/accounts/api/push/subscribe/', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'X-CSRFToken': csrfToken || ''
+          'X-CSRFToken': getCsrfToken()
         },
         body: JSON.stringify(raw)
-      }).catch(function () {});
-    } catch (e) {}
+      }).then(function (res) {
+        return res.ok;
+      }).catch(function () {
+        return false;
+      });
+    } catch (e) {
+      return Promise.resolve(false);
+    }
   }
 
   // ── 4. أزرار نافذة الإذن ────────────────────────────────────────────────
@@ -157,7 +179,10 @@
       Notification.requestPermission().then(function (permission) {
         if (promptModal) promptModal.style.display = 'none';
         if (permission === 'granted') {
-          registerServiceWorkerAndSubscribe();
+          registerServiceWorkerAndSubscribe().then(function () {
+            clearCancelReason();
+            refreshPushStatus();
+          });
           showInAppToast({
             title: '✅ تم تفعيل الإشعارات الفورية',
             message: 'ستصلك التنبيهات فوراً حتى عند إغلاق المتصفح، طالما الجهاز متصل بالإنترنت.',
@@ -177,6 +202,233 @@
       if (promptModal) promptModal.style.display = 'none';
       sessionStorage.setItem('mehnaty_push_declined', 'true');
     });
+  }
+
+  // ── 4ب. بطاقة حالة الاشتراك: تفعيل / إلغاء وحذف بيانات الجهاز ────────────
+  var CANCEL_REASONS = {
+    manual: 'نوع الإلغاء: إلغاء يدوي منك — تم حذف بيانات جهازك وإيقاف الإشعارات خارج المتصفح.',
+    permission_denied: 'نوع الإلغاء: رفض إذن الإشعارات في المتصفح — الإشعارات خارج المتصفح غير مفعّلة.',
+    expired: 'نوع الإلغاء: انتهاء صلاحية الاشتراك — تم حذف بيانات الجهاز تلقائياً.',
+    failed: 'نوع الإلغاء: تعذّر تفعيل الاشتراك — يرجى المحاولة مرة أخرى.',
+    unsupported: 'نوع الإلغاء: هذا المتصفح لا يدعم الإشعارات خارج المتصفح.'
+  };
+
+  function showCancelReason(reason, skipStore) {
+    if (!pushCancelReason || !CANCEL_REASONS[reason]) return;
+    pushCancelReason.textContent = CANCEL_REASONS[reason];
+    pushCancelReason.hidden = false;
+    if (!skipStore) localStorage.setItem('mehnaty_push_cancel_reason', reason);
+  }
+
+  function clearCancelReason() {
+    if (pushCancelReason) {
+      pushCancelReason.textContent = '';
+      pushCancelReason.hidden = true;
+    }
+    localStorage.removeItem('mehnaty_push_cancel_reason');
+  }
+
+  function renderPushCard(subscribed, devicesCount) {
+    if (!pushCard) return;
+    pushCard.dataset.subscribed = subscribed ? '1' : '0';
+    pushCard.classList.toggle('is-off', !subscribed);
+
+    if (pushStatusBadge) {
+      pushStatusBadge.classList.toggle('is-on', subscribed);
+      pushStatusBadge.classList.toggle('is-off', !subscribed);
+    }
+    if (pushStatusIcon) {
+      pushStatusIcon.className = 'fa-solid ' + (subscribed ? 'fa-circle-check' : 'fa-circle-xmark');
+    }
+    if (pushStatusText) {
+      pushStatusText.textContent = subscribed ? 'مشترك حالياً' : 'غير مشترك حالياً';
+    }
+    if (pushDevicesNote) {
+      pushDevicesNote.textContent = subscribed
+        ? devicesCount + ' جهاز مسجّل باسمك'
+        : 'لا توجد أجهزة مسجّلة';
+    }
+    if (btnPushToggle) {
+      btnPushToggle.classList.toggle('is-disable', subscribed);
+      btnPushToggle.classList.toggle('is-enable', !subscribed);
+      btnPushToggle.setAttribute('aria-pressed', subscribed ? 'true' : 'false');
+    }
+    if (btnPushToggleIcon) {
+      btnPushToggleIcon.className = 'fa-solid ' + (subscribed ? 'fa-bell-slash' : 'fa-bell');
+    }
+    if (btnPushToggleText) {
+      btnPushToggleText.textContent = subscribed ? 'إلغاء الاشتراك' : 'تفعيل الإشعارات';
+    }
+  }
+
+  function postUnsubscribe(endpoints) {
+    var url = pushCard && pushCard.dataset.unsubscribeUrl
+      ? pushCard.dataset.unsubscribeUrl
+      : '/accounts/api/push/unsubscribe/';
+    return fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
+      body: JSON.stringify({ endpoints: endpoints || [] })
+    }).then(function (res) {
+      return res.ok;
+    }).catch(function () {
+      return false;
+    });
+  }
+
+  function refreshPushStatus(keepReason) {
+    if (!pushCard) return Promise.resolve();
+    var statusUrl = pushCard.dataset.statusUrl || '/accounts/api/push/status/';
+
+    return fetch(statusUrl, {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('network error');
+        return res.json();
+      })
+      .then(function (data) {
+        var serverSubscribed = !!data.subscribed;
+        var devicesCount = data.devices_count || 0;
+
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+          renderPushCard(serverSubscribed, devicesCount);
+          return;
+        }
+
+        return navigator.serviceWorker.getRegistration()
+          .then(function (registration) {
+            if (!registration || !registration.pushManager) return null;
+            return registration.pushManager.getSubscription();
+          })
+          .then(function (subscription) {
+            var clientSubscribed = !!subscription;
+
+            if (clientSubscribed && !serverSubscribed) {
+              return sendSubscriptionToServer(subscription).then(function (ok) {
+                if (ok) {
+                  renderPushCard(true, Math.max(devicesCount, 1));
+                  clearCancelReason();
+                } else {
+                  renderPushCard(false, devicesCount);
+                }
+              });
+            }
+
+            if (!clientSubscribed && serverSubscribed) {
+              return postUnsubscribe([]).then(function () {
+                if (!keepReason) showCancelReason('expired');
+                renderPushCard(false, 0);
+              });
+            }
+
+            if (serverSubscribed && clientSubscribed && !keepReason) {
+              clearCancelReason();
+            }
+            renderPushCard(serverSubscribed && clientSubscribed, devicesCount);
+          });
+      })
+      .catch(function () {
+        // نُبقي على الحالة المرسلة من الخادم إن تعذّر تحديثها.
+      });
+  }
+
+  function enablePushFromCard() {
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      showCancelReason('unsupported');
+      renderPushCard(false, 0);
+      return Promise.resolve();
+    }
+    if (Notification.permission === 'denied') {
+      showCancelReason('permission_denied');
+      renderPushCard(false, 0);
+      return Promise.resolve();
+    }
+
+    var askPermission = Notification.permission === 'granted'
+      ? Promise.resolve(true)
+      : Notification.requestPermission().then(function (permission) {
+          return permission === 'granted';
+        });
+
+    return askPermission
+      .then(function (granted) {
+        if (!granted) {
+          showCancelReason('permission_denied');
+          return refreshPushStatus(true);
+        }
+        sessionStorage.removeItem('mehnaty_push_declined');
+        return registerServiceWorkerAndSubscribe().then(function (subscription) {
+          if (!subscription) {
+            showCancelReason('failed');
+            return;
+          }
+          clearCancelReason();
+          return refreshPushStatus();
+        });
+      })
+      .catch(function () {
+        showCancelReason('failed');
+      });
+  }
+
+  function disablePushFromCard() {
+    var tasks = [];
+
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      tasks.push(navigator.serviceWorker.getRegistration()
+        .then(function (registration) {
+          if (!registration || !registration.pushManager) return null;
+          return registration.pushManager.getSubscription();
+        })
+        .then(function (subscription) {
+          if (!subscription) return null;
+          return subscription.unsubscribe().then(function () {
+            return subscription.endpoint;
+          });
+        })
+        .catch(function () {
+          return null;
+        }));
+    }
+
+    return Promise.all(tasks).then(function (results) {
+      var endpoints = results.filter(Boolean);
+      return postUnsubscribe(endpoints).then(function () {
+        showCancelReason('manual');
+        return refreshPushStatus(true);
+      });
+    });
+  }
+
+  function initPushSettings() {
+    if (!pushCard) return;
+
+    var savedReason = localStorage.getItem('mehnaty_push_cancel_reason');
+    if (savedReason) showCancelReason(savedReason, true);
+
+    if (btnPushToggle) {
+      btnPushToggle.addEventListener('click', function () {
+        if (btnPushToggle.disabled) return;
+        btnPushToggle.disabled = true;
+        var action = pushCard.dataset.subscribed === '1'
+          ? disablePushFromCard()
+          : enablePushFromCard();
+        Promise.resolve(action).then(function () {
+          btnPushToggle.disabled = false;
+        }).catch(function () {
+          btnPushToggle.disabled = false;
+        });
+      });
+    }
+
+    refreshPushStatus();
   }
 
   // ── 5. إشعار داخلي منبثق فور وصول الإشعار ───────────────────────────────
@@ -307,6 +559,7 @@
   }
 
   function start() {
+    initPushSettings();
     checkPushPermissionPrompt();
     pollLiveNotifications();
     setInterval(pollLiveNotifications, POLL_INTERVAL_MS);

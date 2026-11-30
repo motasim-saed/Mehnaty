@@ -143,10 +143,25 @@
   <section id="s15" class="legal-section">
     <h2><span>15</span> التواصل معنا</h2>
     <p>لأي استفسار عن هذه الشروط، تواصل مع إدارة المنصة عبر:</p>
-    <ul>
-      <li><i class="fa-brands fa-whatsapp" style="color:#25d366;"></i> واتساب: <a href="https://wa.me/{{ platform_settings.clean_whatsapp_number }}" target="_blank" rel="noopener">{{ platform_settings.clean_whatsapp_number }}</a></li>
-      <li><i class="fa-solid fa-phone"></i> الهاتف: <a href="tel:{{ platform_settings.support_phone|default:'771511800' }}">{{ platform_settings.support_phone|default:'771511800' }}</a></li>
-      <li><i class="fa-solid fa-circle-question"></i> أو عبر صفحة <a href="{% url 'accounts:help' %}">المساعدة</a> داخل المنصة.</li>
+    <ul class="legal-contact-links">
+      <li>
+        <a class="legal-contact-icon whatsapp" href="{{ platform_settings.whatsapp_url|default:'https://wa.me/967771511800' }}" target="_blank" rel="noopener" aria-label="التواصل عبر واتساب" title="واتساب">
+          <i class="fa-brands fa-whatsapp"></i>
+        </a>
+        <span class="legal-contact-label">واتساب</span>
+      </li>
+      <li>
+        <a class="legal-contact-icon phone" href="tel:{{ platform_settings.support_phone|default:'771511800' }}" aria-label="الاتصال بالدعم" title="اتصال هاتفي">
+          <i class="fa-solid fa-phone"></i>
+        </a>
+        <span class="legal-contact-label">اتصال هاتفي</span>
+      </li>
+      <li>
+        <a class="legal-contact-icon help" href="{% url 'accounts:help' %}" aria-label="صفحة المساعدة" title="المساعدة">
+          <i class="fa-solid fa-circle-question"></i>
+        </a>
+        <span class="legal-contact-label">صفحة المساعدة</span>
+      </li>
     </ul>
   </section>
 
@@ -174,6 +189,14 @@
 .legal-section p,.legal-section li{font-size:.92rem;color:#475569;margin:0 0 8px;}
 .legal-section ul,.legal-section ol{padding-inline-start:22px;margin:0;}
 .legal-section li::marker{color:#2563eb;}
+.legal-contact-links{list-style:none!important;padding:0!important;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin-top:8px!important;}
+.legal-contact-links li{display:inline-flex;align-items:center;gap:8px;margin:0!important;}
+.legal-section a.legal-contact-icon{width:38px;height:38px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease;}
+.legal-section a.legal-contact-icon:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(15,23,42,.14);}
+.legal-section a.legal-contact-icon.whatsapp{background:#dcfce7;color:#16a34a;}
+.legal-section a.legal-contact-icon.phone{background:#dbeafe;color:#2563eb;}
+.legal-section a.legal-contact-icon.help{background:#ffedd5;color:#c2410c;}
+.legal-contact-label{font-size:.88rem;font-weight:700;color:#475569;}
 .legal-foot{background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:16px 20px;text-align:center;}
 .legal-foot p{margin:0;font-size:.9rem;color:#9a3412;}
 @media(max-width:600px){

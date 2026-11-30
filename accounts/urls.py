@@ -37,6 +37,8 @@ urlpatterns = [
     path("notifications/<int:pk>/delete/", views.delete_notification, name="notification_delete"),
     path("api/notifications/live/", views.api_live_notifications, name="api_live_notifications"),
     path("api/push/subscribe/", views.api_push_subscribe, name="api_push_subscribe"),
+    path("api/push/status/", views.api_push_status, name="api_push_status"),
+    path("api/push/unsubscribe/", views.api_push_unsubscribe, name="api_push_unsubscribe"),
     path("logout/", LogoutView.as_view(next_page="home"), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("upload-cv/", views.upload_cv, name="upload_cv"),

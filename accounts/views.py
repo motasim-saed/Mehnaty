@@ -1,4 +1,5 @@
 from .models import Rating as _Rating, Skill
+import json
 import random
 import re
 import secrets
@@ -66,6 +67,7 @@ from .models import (
     SubscriptionPlan,
     User,
     UserSubscription,
+    WebPushDevice,
     WorkerProfile,
 )
 
@@ -940,6 +942,8 @@ def notifications_list_view(request):
         user=user, is_deleted=False, notification__source="admin"
     ).count()
 
+    push_devices_count = WebPushDevice.objects.filter(user=user, is_active=True).count()
+
     context = {
         "notifications": notifications,
         "status_filter": status_filter,
@@ -947,6 +951,8 @@ def notifications_list_view(request):
         "total_count": total_count,
         "jobs_count": jobs_count,
         "admin_count": admin_count,
+        "push_subscribed": push_devices_count > 0,
+        "push_devices_count": push_devices_count,
     }
     return render(request, "accounts/notifications.html", context)
 
@@ -1043,11 +1049,8 @@ def api_push_subscribe(request):
     if request.method != "POST":
         return JsonResponse({"ok": False, "error": "POST required"}, status=405)
 
-    import json
-    from accounts.models import WebPushDevice
-
     try:
-        body = json.loads(request.body)
+        body = json.loads(request.body or b"{}")
         endpoint = (body.get("endpoint") or "").strip()
         if not endpoint:
             return JsonResponse({"ok": False, "error": "No endpoint"}, status=400)
@@ -1070,6 +1073,45 @@ def api_push_subscribe(request):
         return JsonResponse({"ok": True, "created": created})
     except Exception as e:
         return JsonResponse({"ok": False, "error": str(e)}, status=400)
+
+
+@login_required
+def api_push_status(request):
+    """واجهة JSON تعيد حالة اشتراك المستخدم في الإشعارات خارج المتصفح."""
+    devices = WebPushDevice.objects.filter(user=request.user, is_active=True)
+    return JsonResponse({
+        "ok": True,
+        "subscribed": devices.exists(),
+        "devices_count": devices.count(),
+    })
+
+
+@login_required
+def api_push_unsubscribe(request):
+    """إلغاء الاشتراك: حذف بيانات أجهزة الإشعارات من قاعدة البيانات نهائياً."""
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "POST required"}, status=405)
+
+    try:
+        body = json.loads(request.body or b"{}")
+    except (ValueError, TypeError):
+        body = {}
+
+    endpoints = body.get("endpoints") or []
+    if isinstance(endpoints, str):
+        endpoints = [endpoints]
+    elif not isinstance(endpoints, (list, tuple)):
+        endpoints = []
+    if body.get("endpoint"):
+        endpoints.append(body["endpoint"])
+
+    devices = WebPushDevice.objects.filter(user=request.user)
+    endpoints = [str(item).strip() for item in endpoints if str(item).strip()]
+    if endpoints:
+        devices = devices.filter(endpoint__in=endpoints)
+    deleted, _ = devices.delete()
+
+    return JsonResponse({"ok": True, "deleted": deleted, "reason": "manual"})
 
 
 def service_worker(request):
