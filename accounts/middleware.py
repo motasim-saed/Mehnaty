@@ -1,9 +1,18 @@
+from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
+from .auth_flow import (
+    PENDING_FLOW_COOKIE,
+    PENDING_FLOW_MAX_AGE,
+    encode_pending_flow_cookie,
+    is_safe_resume_path,
+    save_user_progress,
+)
+
 
 class SubscriptionStatusMiddleware:
-    """التحقق من حالة الاشتراك الفعلية عند كل طلب/حدث ومزامنتها مع الحساب."""
+    """التحقق من حالة الاشتراك الفعلية ومزامنتها، مع حفظ تقدم المستخدم واستعادة التدفق المعلّق."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -28,4 +37,44 @@ class SubscriptionStatusMiddleware:
         except Exception:
             pass
 
-        return self.get_response(request)
+        response = self.get_response(request)
+
+        # تطبيق الكوكي الموقّع للتدفق المعلّق (OTP / تعيين كلمة المرور) على الاستجابة
+        pending_action = getattr(request, "_pending_flow_action", None)
+        if pending_action == "CLEAR":
+            response.delete_cookie(PENDING_FLOW_COOKIE, path="/")
+        elif isinstance(pending_action, dict) and pending_action.get("uid"):
+            try:
+                cookie_val = encode_pending_flow_cookie(
+                    pending_action["uid"], pending_action.get("step", "")
+                )
+                response.set_cookie(
+                    PENDING_FLOW_COOKIE,
+                    cookie_val,
+                    max_age=PENDING_FLOW_MAX_AGE,
+                    httponly=True,
+                    samesite="Lax",
+                    secure=not settings.DEBUG,
+                    path="/",
+                )
+            except Exception:
+                pass
+
+        # حفظ آخر شاشة زارها المستخدم المسجّل لإعادته إليها عند الخروج والعودة
+        if (
+            user is not None
+            and getattr(user, "is_authenticated", False)
+            and request.method == "GET"
+            and response.status_code == 200
+            and "text/html" in response.get("Content-Type", "")
+            and (not request.headers.get("HX-Request") or request.headers.get("HX-Boosted"))
+            and request.headers.get("X-Requested-With") != "XMLHttpRequest"
+        ):
+            full_path = request.get_full_path()
+            if is_safe_resume_path(full_path):
+                try:
+                    save_user_progress(user, url=full_path)
+                except Exception:
+                    pass
+
+        return response

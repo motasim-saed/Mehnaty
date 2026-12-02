@@ -23,6 +23,16 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from jobs.models import Application, Job
 
+from .auth_flow import (
+    clear_pending_flow_cookie,
+    clear_pending_session,
+    find_user_by_phone,
+    mark_pending_flow_cookie,
+    read_pending_flow_cookie,
+    resolve_pending_user,
+    save_user_progress,
+    sync_otp_session_from_user,
+)
 from .decorators import role_required
 from .services.sms_gateway import (
     get_gateway_sim_info,
@@ -84,7 +94,35 @@ def csrf_failure_view(request, reason=""):
 
 
 def home(request):
-    """شاشة تعريفية بالمنصة + إحصائيات سريعة مع كاش متين وفوري."""
+    """شاشة تعريفية بالمنصة + استعادة تقدم المستخدم تلقائياً عند العودة للمتصفح."""
+    if request.GET.get("clear_flow") == "1":
+        clear_pending_session(request)
+        clear_pending_flow_cookie(request)
+    elif request.GET.get("home") != "1":
+        if request.user.is_authenticated:
+            return redirect(request.user.get_resume_url())
+
+        pending_user = resolve_pending_user(request)
+        if pending_user is not None:
+            if (
+                pending_user.auth_progress_step == User.AuthProgressStep.SET_PASSWORD
+                and (not pending_user.has_usable_password() or pending_user.password_reset_pending)
+            ):
+                request.session["set_password_user_id"] = pending_user.pk
+                mark_pending_flow_cookie(
+                    request, pending_user.pk, User.AuthProgressStep.SET_PASSWORD
+                )
+                return redirect("accounts:set_password")
+            if pending_user.auth_progress_step == User.AuthProgressStep.VERIFY_OTP and (
+                pending_user.pending_otp_code
+                or get_phone_lockout_status(pending_user.phone or pending_user.username).get("is_locked")
+            ):
+                sync_otp_session_from_user(request, pending_user)
+                mark_pending_flow_cookie(
+                    request, pending_user.pk, User.AuthProgressStep.VERIFY_OTP
+                )
+                return redirect("accounts:verify_otp")
+
     stats = cache.get("home_stats")
     if stats is None:
         try:
@@ -173,11 +211,9 @@ def _register_worker(request, worker_type_fixed):
             "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
             existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
             if existing:
-                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
+                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — استعادة الرمز الفعال أو إرسال رمز جديد
                 if not existing.is_active and existing.role == User.Roles.WORKER:
-                    _issue_otp(request, existing, purpose="register")
-                    messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
-                    return redirect("accounts:verify_otp")
+                    return _resume_or_issue_register_otp(request, existing)
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
             "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
@@ -297,8 +333,8 @@ def _increment_daily_otp_count(phone):
 
 
 def _issue_otp(request, user, purpose="register"):
-    """إصدار رمز وتخزينه في الجلسة مع صلاحية 10 دقائق وفحص الحد اليومي وقفل الأمان."""
-    phone = user.phone or ""
+    """إصدار رمز وتخزينه في قاعدة البيانات والجلسة والكاش مع صلاحية 10 دقائق وفحص الحد اليومي وقفل الأمان."""
+    phone = user.phone or user.username or ""
     lockout = get_phone_lockout_status(phone)
     if lockout.get("is_locked"):
         return None
@@ -314,27 +350,47 @@ def _issue_otp(request, user, purpose="register"):
     expires_at = now_dt + timedelta(minutes=expiry_minutes)
 
     digits = re.sub(r"\D", "", str(phone or ""))
-    request.session["otp_user_id"] = user.pk
-    request.session["otp_phone"] = user.phone
-    request.session["otp_code"] = code
-    request.session["otp_purpose"] = purpose
-    request.session["otp_expires_at"] = expires_at.isoformat()
-    request.session["otp_issued_at"] = now_dt.isoformat()
 
-    # حفظ تقدم التحقق في الكاش ( keyed by phone ) لاستعادته بعد إغلاق الصفحة
-    cache.set(f"otp_state_{digits}", {
-        "user_id": user.pk,
-        "phone": user.phone,
-        "code": code,
-        "purpose": purpose,
-        "expires_at": expires_at.isoformat(),
-        "issued_at": now_dt.isoformat(),
-    }, timeout=86400)
+    # حفظ الرمز وحالة التقدم في قاعدة البيانات بشكل دائم
+    user.pending_otp_code = code
+    user.pending_otp_purpose = purpose
+    user.pending_otp_issued_at = now_dt
+    user.pending_otp_expires_at = expires_at
+    user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
+    user.last_visited_url = reverse("accounts:verify_otp")
+    user.save(
+        update_fields=[
+            "pending_otp_code",
+            "pending_otp_purpose",
+            "pending_otp_issued_at",
+            "pending_otp_expires_at",
+            "auth_progress_step",
+            "last_visited_url",
+        ]
+    )
 
-    _increment_daily_otp_count(user.phone)
+    sync_otp_session_from_user(request, user)
+    mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+
+    # حفظ تقدم التحقق في الكاش كطبقة مساعدة سريعة
+    if digits:
+        cache.set(
+            f"otp_state_{digits}",
+            {
+                "user_id": user.pk,
+                "phone": phone,
+                "code": code,
+                "purpose": purpose,
+                "expires_at": expires_at.isoformat(),
+                "issued_at": now_dt.isoformat(),
+            },
+            timeout=86400,
+        )
+
+    _increment_daily_otp_count(phone)
 
     # إرسال الرسالة النصية فوراً إلى بوابة الرسائل (Mehnaty SMS Gateway)
-    send_sms_otp(user.phone, code)
+    send_sms_otp(phone, code)
 
     return code
 
@@ -344,16 +400,124 @@ def _clear_otp(request):
         request.session.pop(key, None)
 
 
+def _resume_or_issue_register_otp(request, existing):
+    """استعادة رمز التحقق الفعال لحساب غير مفعّل أو إرسال رمز جديد دون إهدار الرصيد اليومي."""
+    if existing.has_active_pending_otp():
+        sync_otp_session_from_user(request, existing)
+        mark_pending_flow_cookie(request, existing.pk, User.AuthProgressStep.VERIFY_OTP)
+        messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+        return redirect("accounts:verify_otp")
+
+    code = _issue_otp(request, existing, purpose="register")
+    if code:
+        messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+    else:
+        sync_otp_session_from_user(request, existing)
+        mark_pending_flow_cookie(request, existing.pk, User.AuthProgressStep.VERIFY_OTP)
+        messages.warning(request, "لديك حساب غير موثّق بهذا الرقم — يرجى مراجعة شاشة التحقق.")
+    return redirect("accounts:verify_otp")
+
+
+def _complete_otp_verification(request, user, phone, code):
+    """إتمام التحقق بالرمز والانتقال إما لشاشة تعيين كلمة المرور أو للوحة التحكم."""
+    reset_phone_lockout(phone)
+    mark_sms_verified(phone, code)
+
+    purpose = (
+        user.pending_otp_purpose
+        or request.session.get("otp_purpose")
+        or ("reset_password" if user.password_reset_pending else "register")
+    )
+
+    if not user.is_active:
+        user.is_active = True
+
+    user.clear_pending_otp(save=False)
+    _clear_otp(request)
+
+    digits = re.sub(r"\D", "", str(phone or user.username or ""))
+    if digits:
+        cache.delete(f"otp_state_{digits}")
+
+    needs_password_screen = (
+        purpose in ("register", "reset_password", "set_password")
+        or not user.has_usable_password()
+        or user.password_reset_pending
+    )
+
+    if needs_password_screen:
+        user.auth_progress_step = User.AuthProgressStep.SET_PASSWORD
+        user.last_visited_url = reverse("accounts:set_password")
+        user.save(
+            update_fields=[
+                "is_active",
+                "pending_otp_code",
+                "pending_otp_purpose",
+                "pending_otp_issued_at",
+                "pending_otp_expires_at",
+                "auth_progress_step",
+                "last_visited_url",
+            ]
+        )
+        request.session["set_password_user_id"] = user.pk
+        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.SET_PASSWORD)
+        if purpose == "register":
+            messages.success(
+                request,
+                f"أهلاً بك يا {user.display_name}! تم تأكيد رقم جوالك، يرجى الآن تعيين كلمة السر لحسابك.",
+            )
+        else:
+            messages.success(
+                request,
+                f"أهلاً بك يا {user.display_name}! تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر الجديدة.",
+            )
+        return redirect("accounts:set_password")
+
+    user.save(
+        update_fields=[
+            "is_active",
+            "pending_otp_code",
+            "pending_otp_purpose",
+            "pending_otp_issued_at",
+            "pending_otp_expires_at",
+        ]
+    )
+    login(request, user)
+    clear_pending_flow_cookie(request)
+    messages.success(request, f"مرحباً بك يا {user.display_name}! تم تسجيل الدخول بنجاح.")
+    return redirect(user.get_resume_url())
+
+
 @never_cache
 @ensure_csrf_cookie
 def verify_otp(request):
     """شاشة التحقق: صلاحية 10 دقائق، مهلة إعادة إرسال 60 ثانية، وقفل أمني تصاعدي عند تكرار الأخطاء (5، 10، 15 محاولة)."""
-    user_id = request.session.get("otp_user_id")
-    phone = request.session.get("otp_phone", "") or request.session.get("locked_phone", "")
-    # استعادة التقدم من الكاش في حال فقدان الجلسة (إغلاق الصفحة)
-    if not user_id:
-        lookup_phone = request.POST.get("phone") or request.GET.get("phone") or phone
-        digits = re.sub(r"\D", "", str(lookup_phone or ""))
+    phone_hint = (
+        request.POST.get("phone")
+        or request.GET.get("phone")
+        or request.session.get("otp_phone", "")
+        or request.session.get("locked_phone", "")
+    )
+    user = resolve_pending_user(request, phone_hint=phone_hint)
+
+    # إذا كان المستخدم قد تجاوز مرحلة OTP وينتظر شاشة تعيين كلمة المرور، أعده إليها مباشرة
+    if (
+        user is not None
+        and user.auth_progress_step == User.AuthProgressStep.SET_PASSWORD
+        and not user.pending_otp_code
+        and (not user.has_usable_password() or user.password_reset_pending)
+    ):
+        request.session["set_password_user_id"] = user.pk
+        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.SET_PASSWORD)
+        return redirect("accounts:set_password")
+
+    phone = ""
+    if user is not None:
+        phone = user.phone or user.username or phone_hint
+        sync_otp_session_from_user(request, user)
+        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+    elif phone_hint:
+        digits = re.sub(r"\D", "", str(phone_hint))
         state = cache.get(f"otp_state_{digits}") if digits else None
         if state:
             request.session["otp_user_id"] = state["user_id"]
@@ -363,53 +527,57 @@ def verify_otp(request):
             request.session["otp_expires_at"] = state["expires_at"]
             if "issued_at" in state:
                 request.session["otp_issued_at"] = state["issued_at"]
-            user_id = state["user_id"]
+            user = User.objects.select_related(
+                "worker_profile", "shop_profile", "institution_profile"
+            ).filter(pk=state["user_id"]).first()
             phone = state["phone"]
-        elif digits:
-            # فحص إذا كان الرقم تحت قفل أمني (5 أو 10 أو 15 محاولة) لإبقاء شاشة الحظر
-            lockout_chk = get_phone_lockout_status(digits)
-            if lockout_chk.get("is_locked"):
-                phone = digits
-                user_obj = User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
-                if user_obj:
-                    user_id = user_obj.pk
-                    request.session["otp_user_id"] = user_id
-                    request.session["otp_phone"] = phone
-        if not user_id and not phone:
-            messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
-            return redirect("accounts:otp_login")
-    user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id) if user_id else None
+        elif digits and get_phone_lockout_status(digits).get("is_locked"):
+            phone = digits
+
+    if not user and not phone:
+        messages.error(request, "لا يوجد تحقق معلّق — أدخل رقم جوالك أولاً.")
+        return redirect("accounts:login")
+
     dev_mode = getattr(settings, "OTP_DEV_MODE", False)
 
     # فحص القفل الأمني التصاعدي
     lockout = get_phone_lockout_status(phone)
 
-    expires_raw = request.session.get("otp_expires_at")
     remaining_seconds = 0
-    if expires_raw:
-        try:
-            from datetime import datetime as _dt
-            exp = _dt.fromisoformat(expires_raw)
-            if timezone.is_naive(exp):
-                exp = timezone.make_aware(exp, timezone.get_current_timezone())
-            remaining_seconds = max(0, int((exp - timezone.now()).total_seconds()))
-        except Exception:
-            remaining_seconds = 0
+    if user is not None and user.pending_otp_expires_at:
+        remaining_seconds = max(
+            0, int((user.pending_otp_expires_at - timezone.now()).total_seconds())
+        )
+    else:
+        expires_raw = request.session.get("otp_expires_at")
+        if expires_raw:
+            try:
+                from datetime import datetime as _dt
+                exp = _dt.fromisoformat(expires_raw)
+                if timezone.is_naive(exp):
+                    exp = timezone.make_aware(exp, timezone.get_current_timezone())
+                remaining_seconds = max(0, int((exp - timezone.now()).total_seconds()))
+            except Exception:
+                remaining_seconds = 0
 
     # مهلة إعادة الإرسال (دقيقة واحدة = 60 ثانية)
     cooldown_seconds = getattr(settings, "OTP_RESEND_COOLDOWN_SECONDS", 60)
-    issued_raw = request.session.get("otp_issued_at")
     resend_cooldown_remaining = 0
-    if issued_raw:
-        try:
-            from datetime import datetime as _dt
-            issued_dt = _dt.fromisoformat(issued_raw)
-            if timezone.is_naive(issued_dt):
-                issued_dt = timezone.make_aware(issued_dt, timezone.get_current_timezone())
-            elapsed = (timezone.now() - issued_dt).total_seconds()
-            resend_cooldown_remaining = max(0, int(cooldown_seconds - elapsed))
-        except Exception:
-            resend_cooldown_remaining = 0
+    if user is not None and user.pending_otp_issued_at:
+        elapsed = (timezone.now() - user.pending_otp_issued_at).total_seconds()
+        resend_cooldown_remaining = max(0, int(cooldown_seconds - elapsed))
+    else:
+        issued_raw = request.session.get("otp_issued_at")
+        if issued_raw:
+            try:
+                from datetime import datetime as _dt
+                issued_dt = _dt.fromisoformat(issued_raw)
+                if timezone.is_naive(issued_dt):
+                    issued_dt = timezone.make_aware(issued_dt, timezone.get_current_timezone())
+                elapsed = (timezone.now() - issued_dt).total_seconds()
+                resend_cooldown_remaining = max(0, int(cooldown_seconds - elapsed))
+            except Exception:
+                resend_cooldown_remaining = 0
 
     max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
     current_count = _get_daily_otp_count(phone)
@@ -448,40 +616,21 @@ def verify_otp(request):
             return render(request, "accounts/verify_otp.html", context)
 
         code = re.sub(r"\D", "", request.POST.get("code", ""))
-        expected = str(request.session.get("otp_code", ""))
+        expected = str(
+            (user.pending_otp_code if user is not None else "")
+            or request.session.get("otp_code", "")
+        )
 
         if remaining_seconds <= 0:
             messages.error(request, "انتهت صلاحية الرمز (10 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
             return render(request, "accounts/verify_otp.html", context)
 
-        if code and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
-            # تصفير المحاولات الخاطئة عند إدخال الكود الصحيح
+        if code and expected and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
+            if user is not None:
+                return _complete_otp_verification(request, user, phone, code)
             reset_phone_lockout(phone)
-
-            # تحديث حالة السجل في سوبابيس ليظهر في شاشة وسجل تطبيق الجوال
             mark_sms_verified(phone, code)
-
-            if user and not user.is_active:
-                user.is_active = True
-                user.save(update_fields=["is_active"])
-
-            purpose = request.session.get("otp_purpose", "register")
             _clear_otp(request)
-
-            if purpose in ("register", "reset_password", "set_password"):
-                if user:
-                    request.session["set_password_user_id"] = user.pk
-                    if purpose == "register":
-                        messages.success(request, f"أهلاً بك يا {user.display_name}! تم تأكيد رقم جوالك، يرجى الآن تعيين كلمة السر لحسابك.")
-                    else:
-                        messages.success(request, f"أهلاً بك يا {user.display_name}! تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر الجديدة.")
-                return redirect("accounts:set_password")
-
-            if user:
-                login(request, user)
-                display_name = user.display_name
-                messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
-                return redirect("accounts:dashboard")
             return redirect("accounts:login")
 
         # عند إدخال كود خاطئ: تسجيل المحاولة في نظام القفل الأمني التصاعدي
@@ -489,9 +638,11 @@ def verify_otp(request):
         context["lockout"] = fail_status
 
         if fail_status.get("is_locked"):
-            # تم القفل! إبطال الكود فوراً من الجلسة لمنع التخمين
+            # تم القفل! إبطال الكود فوراً من الجلسة وقاعدة البيانات لمنع التخمين
             request.session.pop("otp_code", None)
             request.session["locked_phone"] = phone
+            if user is not None:
+                user.clear_pending_otp(save=True)
             tier = fail_status.get("tier", 1)
             if fail_status.get("is_permanent") or tier == 3:
                 messages.error(request, "تم إيقاف التحقق لهذا الحساب لحماية بياناتك من التخمين. يرجى التواصل مع خدمة العملاء لفك الحظر.")
@@ -510,19 +661,12 @@ def resend_otp(request):
     """إعادة إرسال الرمز للجلسة المعلّقة (بعد انقضاء مهلة الدقيقة الواحدة وبشرط عدم وجود قفل أمني والالتزام بحد الـ 3 محاولات)."""
     if request.method != "POST":
         return redirect("accounts:verify_otp")
-    user_id = request.session.get("otp_user_id")
-    phone = request.session.get("otp_phone", "") or request.session.get("locked_phone", "")
-    if not user_id and phone:
-        digits = re.sub(r"\D", "", str(phone))
-        user_obj = User.objects.filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
-        if user_obj:
-            user_id = user_obj.pk
-            request.session["otp_user_id"] = user_id
-    if not user_id:
+    phone_hint = request.session.get("otp_phone", "") or request.session.get("locked_phone", "")
+    user = resolve_pending_user(request, phone_hint=phone_hint)
+    if not user:
         messages.error(request, "لا يوجد تحقق معلّق.")
-        return redirect("accounts:otp_login")
-    user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
-    phone = user.phone or phone
+        return redirect("accounts:login")
+    phone = user.phone or user.username or phone_hint
 
     # فحص القفل الأمني
     lockout = get_phone_lockout_status(phone)
@@ -542,22 +686,34 @@ def resend_otp(request):
 
     # فحص مهلة الدقيقة الواحدة (60 ثانية) بين طلبات الإرسال
     cooldown_seconds = getattr(settings, "OTP_RESEND_COOLDOWN_SECONDS", 60)
-    issued_raw = request.session.get("otp_issued_at")
-    if issued_raw:
-        try:
-            from datetime import datetime as _dt
-            issued_dt = _dt.fromisoformat(issued_raw)
-            if timezone.is_naive(issued_dt):
-                issued_dt = timezone.make_aware(issued_dt, timezone.get_current_timezone())
-            elapsed = (timezone.now() - issued_dt).total_seconds()
-            if elapsed < cooldown_seconds:
-                wait_sec = int(cooldown_seconds - elapsed)
-                messages.warning(request, f"يرجى الانتظار {wait_sec} ثانية قبل إعادة إرسال الرمز.")
-                return redirect("accounts:verify_otp")
-        except Exception:
-            pass
+    if user.pending_otp_issued_at:
+        elapsed = (timezone.now() - user.pending_otp_issued_at).total_seconds()
+        if elapsed < cooldown_seconds:
+            wait_sec = int(cooldown_seconds - elapsed)
+            messages.warning(request, f"يرجى الانتظار {wait_sec} ثانية قبل إعادة إرسال الرمز.")
+            return redirect("accounts:verify_otp")
+    else:
+        issued_raw = request.session.get("otp_issued_at")
+        if issued_raw:
+            try:
+                from datetime import datetime as _dt
+                issued_dt = _dt.fromisoformat(issued_raw)
+                if timezone.is_naive(issued_dt):
+                    issued_dt = timezone.make_aware(issued_dt, timezone.get_current_timezone())
+                elapsed = (timezone.now() - issued_dt).total_seconds()
+                if elapsed < cooldown_seconds:
+                    wait_sec = int(cooldown_seconds - elapsed)
+                    messages.warning(request, f"يرجى الانتظار {wait_sec} ثانية قبل إعادة إرسال الرمز.")
+                    return redirect("accounts:verify_otp")
+            except Exception:
+                pass
 
-    purpose = request.session.get("otp_purpose", "register")
+    purpose = (
+        user.pending_otp_purpose
+        or ("reset_password" if user.password_reset_pending else None)
+        or request.session.get("otp_purpose")
+        or ("register" if not user.is_active else "login")
+    )
     code = _issue_otp(request, user, purpose=purpose)
     if code:
         remaining_resends = max(0, max_daily - _get_daily_otp_count(phone))
@@ -576,14 +732,25 @@ def otp_login(request):
     """الدخول برمز التحقق: أدخل رقم الجوال → نرسل الرمز → شاشة التحقق (للعمال وأصحاب المحلات والمؤسسات)."""
     if request.method == "POST":
         raw = request.POST.get("phone", "")
-        digits = re.sub(r"\D", "", raw or "")
-        user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=digits).first() or \
-            User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+        user = find_user_by_phone(raw)
         if not user or user.role not in (User.Roles.WORKER, User.Roles.SHOP_OWNER, User.Roles.INSTITUTION):
             messages.error(request, "لا يوجد حساب بهذا الرقم — أنشئ حساباً جديداً أولاً.")
             return render(request, "accounts/otp_login.html", {})
-        _issue_otp(request, user, purpose="login")
-        messages.success(request, "تم إرسال رمز التحقق إلى جوالك.")
+        if user.password_reset_pending:
+            purpose = "reset_password"
+        elif not user.is_active:
+            purpose = "register"
+        elif not user.has_usable_password():
+            purpose = "set_password"
+        else:
+            purpose = "login"
+        code = _issue_otp(request, user, purpose=purpose)
+        if code:
+            messages.success(request, "تم إرسال رمز التحقق إلى جوالك.")
+        else:
+            sync_otp_session_from_user(request, user)
+            mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+            messages.warning(request, "تعذر إرسال رمز جديد حالياً (تم بلوغ الحد اليومي أو الحساب مقفل) — يمكنك استخدام الرمز السابق إن كان سارياً.")
         return redirect("accounts:verify_otp")
     return render(request, "accounts/otp_login.html", {})
 
@@ -626,11 +793,9 @@ def register_shop(request):
                 return render(request, "accounts/register_shop.html", {"form": form})
             existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
             if existing:
-                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — نعيد إرسال الرمز بدل الخطأ
+                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — استعادة الرمز الفعال أو إرسال رمز جديد
                 if not existing.is_active and existing.role == User.Roles.SHOP_OWNER:
-                    _issue_otp(request, existing, purpose="register")
-                    messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
-                    return redirect("accounts:verify_otp")
+                    return _resume_or_issue_register_otp(request, existing)
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_shop.html", {"form": form})
             try:
@@ -689,9 +854,7 @@ def register_institution(request):
             existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
             if existing:
                 if not existing.is_active and existing.role == User.Roles.INSTITUTION:
-                    _issue_otp(request, existing, purpose="register")
-                    messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
-                    return redirect("accounts:verify_otp")
+                    return _resume_or_issue_register_otp(request, existing)
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_institution.html", {"form": form})
             try:
@@ -740,70 +903,186 @@ def register_institution(request):
 @never_cache
 @ensure_csrf_cookie
 def login_view(request):
-    """شاشة تسجيل الدخول الموحدة لجميع المستخدمين برقم الجوال وكلمة السر."""
+    """شاشة تسجيل الدخول الموحدة: تدعم الدخول بكلمة السر أو برمز التحقق من قاعدة البيانات."""
     if request.user.is_authenticated:
-        return redirect("accounts:dashboard")
+        return redirect(request.user.get_resume_url())
+
+    pending_banner = None
+    if request.method == "GET":
+        pending_user = resolve_pending_user(request)
+        if pending_user is not None:
+            if (
+                pending_user.auth_progress_step == User.AuthProgressStep.SET_PASSWORD
+                and (not pending_user.has_usable_password() or pending_user.password_reset_pending)
+            ):
+                request.session["set_password_user_id"] = pending_user.pk
+                pending_banner = {
+                    "type": "set_password",
+                    "phone": pending_user.phone or pending_user.username,
+                    "url": reverse("accounts:set_password"),
+                    "text": "تم التحقق من رقم جوالك مسبقاً — أكمل تعيين كلمة السر لحسابك.",
+                    "btn": "الانتقال إلى شاشة إنشاء كلمة المرور",
+                }
+            elif pending_user.has_active_pending_otp():
+                sync_otp_session_from_user(request, pending_user)
+                pending_banner = {
+                    "type": "verify_otp",
+                    "phone": pending_user.phone or pending_user.username,
+                    "url": reverse("accounts:verify_otp"),
+                    "text": "لديك رمز تحقق معلّق — يمكنك إدخاله في خانة كلمة السر هنا أو الانتقال لشاشة التحقق.",
+                    "btn": "الانتقال إلى شاشة إدخال كود التحقق",
+                }
+
+    pending_verify_url = None
 
     if request.method == "POST":
-        # السماح بإدخال رمز التحقق في شاشة تسجيل الدخول (في حال لم يصل الرمز في الوقت)
-        entered_code = re.sub(r"\D", "", request.POST.get("code", ""))
-        phone_raw = request.POST.get("phone", "")
-        digits = re.sub(r"\D", "", phone_raw or "")
-        if entered_code and digits:
-            state = cache.get(f"otp_state_{digits}")
-            if state and str(state.get("code")) == entered_code:
-                user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(pk=state["user_id"]).first()
-                if user:
-                    purpose = state.get("purpose", "login")
-                    _clear_otp(request)
-                    cache.delete(f"otp_state_{digits}")
-                    if purpose in ("register", "reset_password", "set_password"):
-                        request.session["set_password_user_id"] = user.pk
-                        messages.success(request, "تم التحقق من الرمز، يمكنك الآن تعيين كلمة السر.")
-                        return redirect("accounts:set_password")
-                    login(request, user)
-                    messages.success(request, "تم تسجيل الدخول بنجاح.")
-                    return redirect("accounts:dashboard")
         form = UserLoginForm(request.POST)
         if form.is_valid():
-            # إذا كان الحساب مسجلاً قديماً بدون كلمة سر
-            if hasattr(form, "user_needs_password_set"):
-                user = form.user_needs_password_set
-                code = _issue_otp(request, user, purpose="set_password")
-                if code:
-                    messages.info(request, "حسابك يحتاج إلى تعيين كلمة سر — تم إرسال رمز التحقق إلى جوالك للمتابعة.")
-                    return redirect("accounts:verify_otp")
-                else:
-                    messages.error(request, "تم استنفاد الحد الأقصى لإرسال الرمز لهذا اليوم (3 مرات).")
-                    return render(request, "accounts/login.html", {"form": form})
+            user = getattr(form, "found_user", None)
+            entered_secret = form.cleaned_data.get("password", "")
 
-            # إذا كان الحساب غير مفعّل
-            if hasattr(form, "user_needs_verification"):
+            # 1) تطابق كلمة المرور الطبيعية
+            if hasattr(form, "user_cache") and form.user_cache is not None:
+                user = form.user_cache
+                if user.pending_otp_code or user.password_reset_pending:
+                    user.clear_pending_otp(save=False)
+                    user.password_reset_pending = False
+                    user.save(
+                        update_fields=[
+                            "pending_otp_code",
+                            "pending_otp_purpose",
+                            "pending_otp_issued_at",
+                            "pending_otp_expires_at",
+                            "password_reset_pending",
+                        ]
+                    )
+                login(request, user)
+                clear_pending_flow_cookie(request)
+                messages.success(request, f"مرحباً بك يا {user.display_name}! تم تسجيل الدخول بنجاح.")
+                next_url = request.GET.get("next") or user.get_resume_url()
+                return redirect(next_url)
+
+            # 2) كلمة المرور صحيحة لكن الحساب غير مفعّل
+            if hasattr(form, "user_needs_verification") and form.user_needs_verification is not None:
                 user = form.user_needs_verification
-                code = _issue_otp(request, user, purpose="register")
-                if code:
-                    messages.info(request, "حسابك غير موثّق بعد — تم إرسال رمز التحقق إلى جوالك لتأكيد الحساب.")
-                    return redirect("accounts:verify_otp")
-                else:
-                    messages.error(request, "تم استنفاد الحد الأقصى لإرسال الرمز لهذا اليوم (3 مرات).")
-                    return render(request, "accounts/login.html", {"form": form})
+                return _resume_or_issue_register_otp(request, user)
 
-            user = form.user_cache
-            login(request, user)
-            display_name = user.display_name
-            messages.success(request, f"مرحباً بك يا {display_name}! تم تسجيل الدخول بنجاح.")
-            next_url = request.GET.get("next") or "accounts:dashboard"
-            return redirect(next_url)
+            # 3) لم تتطابق كلمة المرور — التحقق من قاعدة البيانات إذا كان المدخل هو رمز التحقق (OTP)
+            if user is not None:
+                phone_for_otp = user.phone or user.username or ""
+                cleaned_code = re.sub(r"[\s\-]", "", str(entered_secret or ""))
+                is_code_format = bool(re.fullmatch(r"\d{4,6}", cleaned_code))
+                dev_mode = getattr(settings, "OTP_DEV_MODE", False)
+                dev_code = str(getattr(settings, "OTP_DEV_CODE", "1234"))
+                lockout = get_phone_lockout_status(phone_for_otp)
+
+                if lockout.get("is_locked") and is_code_format:
+                    sync_otp_session_from_user(request, user)
+                    mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                    messages.error(request, "شاشة التحقق مقفلة حالياً لهذا الرقم — يرجى مراجعة التفاصيل أدناه.")
+                    return redirect("accounts:verify_otp")
+
+                # مطابقة الرمز المدخل مع رمز التحقق المخزّن في قاعدة البيانات
+                if user.pending_otp_code and (
+                    cleaned_code == user.pending_otp_code
+                    or (dev_mode and cleaned_code == dev_code)
+                ):
+                    if user.pending_otp_expires_at and user.pending_otp_expires_at < timezone.now():
+                        sync_otp_session_from_user(request, user)
+                        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                        messages.error(
+                            request,
+                            "انتهت صلاحية رمز التحقق (10 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.",
+                        )
+                        return redirect("accounts:verify_otp")
+                    return _complete_otp_verification(request, user, phone_for_otp, cleaned_code)
+
+                # 4) الرمز المدخل لا يطابق لا كلمة المرور ولا رمز التحقق
+                if user.password_reset_pending:
+                    # تم حذف كلمة المرور السابقة عند طلب نسيت كلمة المرور
+                    if user.has_active_pending_otp():
+                        if is_code_format:
+                            fail_status = record_failed_attempt(phone_for_otp)
+                            if fail_status.get("is_locked"):
+                                user.clear_pending_otp(save=True)
+                                sync_otp_session_from_user(request, user)
+                                request.session["locked_phone"] = phone_for_otp
+                                mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                                messages.error(request, "تم قفل شاشة التحقق مؤقتاً بسبب تكرار إدخال رمز غير صحيح.")
+                                return redirect("accounts:verify_otp")
+                        sync_otp_session_from_user(request, user)
+                        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                        pending_verify_url = reverse("accounts:verify_otp")
+                        form.add_error(
+                            None,
+                            "تم طلب كود تحقق لاستعادة كلمة المرور مسبقاً وتم إلغاء كلمة المرور السابقة. يرجى إدخال كود التحقق المرسل إلى جوالك في خانة كلمة السر أو الانتقال لشاشة التحقق.",
+                        )
+                    else:
+                        sync_otp_session_from_user(request, user)
+                        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                        pending_verify_url = reverse("accounts:verify_otp")
+                        form.add_error(
+                            None,
+                            "تم طلب كود تحقق لاستعادة كلمة المرور مسبقاً وتم إلغاء كلمة المرور السابقة، وقد انتهت صلاحية الكود السابق. انتقل لشاشة التحقق لطلب كود جديد.",
+                        )
+                elif not user.has_usable_password():
+                    if user.has_active_pending_otp():
+                        if is_code_format:
+                            fail_status = record_failed_attempt(phone_for_otp)
+                            if fail_status.get("is_locked"):
+                                user.clear_pending_otp(save=True)
+                                sync_otp_session_from_user(request, user)
+                                request.session["locked_phone"] = phone_for_otp
+                                mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                                messages.error(request, "تم قفل شاشة التحقق مؤقتاً بسبب تكرار إدخال رمز غير صحيح.")
+                                return redirect("accounts:verify_otp")
+                        sync_otp_session_from_user(request, user)
+                        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                        pending_verify_url = reverse("accounts:verify_otp")
+                        form.add_error(
+                            None,
+                            "تم طلب كود تحقق مسبقاً لإتمام تسجيل حسابك. أدخل كود التحقق المرسل إلى جوالك في خانة كلمة السر أو انتقل لشاشة التحقق.",
+                        )
+                    else:
+                        purpose = "register" if not user.is_active else "set_password"
+                        code = _issue_otp(request, user, purpose=purpose)
+                        if code:
+                            messages.info(request, "حسابك يحتاج إلى تعيين كلمة سر — تم إرسال رمز التحقق إلى جوالك للمتابعة.")
+                            return redirect("accounts:verify_otp")
+                        form.add_error(None, "تم استنفاد الحد الأقصى لإرسال الرمز لهذا اليوم (3 مرات) أو الحساب مقفل.")
+                else:
+                    if user.has_active_pending_otp() and is_code_format:
+                        fail_status = record_failed_attempt(phone_for_otp)
+                        if fail_status.get("is_locked"):
+                            user.clear_pending_otp(save=True)
+                            sync_otp_session_from_user(request, user)
+                            request.session["locked_phone"] = phone_for_otp
+                            mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                            messages.error(request, "تم قفل شاشة التحقق مؤقتاً بسبب تكرار إدخال رمز غير صحيح.")
+                            return redirect("accounts:verify_otp")
+                        sync_otp_session_from_user(request, user)
+                        pending_verify_url = reverse("accounts:verify_otp")
+                        form.add_error(None, "كلمة السر أو رمز التحقق المدخل غير صحيح.")
+                    else:
+                        form.add_error(None, "كلمة السر غير صحيحة. يرجى التأكد وإعادة المحاولة أو استعادة كلمة السر.")
     else:
         form = UserLoginForm()
 
-    return render(request, "accounts/login.html", {"form": form})
+    return render(
+        request,
+        "accounts/login.html",
+        {
+            "form": form,
+            "pending_banner": pending_banner,
+            "pending_verify_url": pending_verify_url,
+        },
+    )
 
 
 @never_cache
 @ensure_csrf_cookie
 def forgot_password_view(request):
-    """شاشة نسيت كلمة السر — إرسال رمز التحقق إلى رقم الجوال بنفس مدة الرمز وحد الـ 3 مرات."""
+    """شاشة نسيت كلمة السر — حذف كلمة المرور السابقة وإرسال رمز التحقق إلى رقم الجوال."""
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
 
@@ -811,24 +1090,43 @@ def forgot_password_view(request):
         form = ForgotPasswordForm(request.POST)
         if form.is_valid():
             phone = form.cleaned_data["phone"]
-            digits = re.sub(r"\D", "", phone)
-            user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=digits).first() or \
-                    User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone=phone).first() or \
-                    User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
+            user = find_user_by_phone(phone)
 
             if not user:
                 form.add_error("phone", "لا يوجد حساب مسجل برقم الجوال هذا. يرجى التأكد أو إنشاء حساب جديد.")
                 return render(request, "accounts/forgot_password.html", {"form": form})
 
+            target_phone = user.phone or phone
+            lockout = get_phone_lockout_status(target_phone)
+            if lockout.get("is_locked"):
+                sync_otp_session_from_user(request, user)
+                mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                messages.error(request, "التحقق مقفل حالياً لهذا الرقم — يرجى مراجعة شاشة التحقق.")
+                return redirect("accounts:verify_otp")
+
             max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
-            current_count = _get_daily_otp_count(user.phone or phone)
+            current_count = _get_daily_otp_count(target_phone)
             if current_count >= max_daily:
                 messages.error(request, f"لقد استنفدت الحد الأقصى لطلب الرمز ({max_daily} مرات في اليوم). يرجى المحاولة غداً أو التواصل مع الدعم.")
                 return render(request, "accounts/forgot_password.html", {"form": form})
 
+            # حذف كلمة المرور السابقة فوراً وتفعيل حالة انتظار استعادة كلمة المرور
+            user.set_unusable_password()
+            user.password_reset_pending = True
+            user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
+            user.last_visited_url = reverse("accounts:verify_otp")
+            user.save(
+                update_fields=[
+                    "password",
+                    "password_reset_pending",
+                    "auth_progress_step",
+                    "last_visited_url",
+                ]
+            )
+
             code = _issue_otp(request, user, purpose="reset_password")
             if code:
-                messages.success(request, "تم إرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
+                messages.success(request, "تم إلغاء كلمة المرور السابقة وإرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
                 return redirect("accounts:verify_otp")
             else:
                 messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
@@ -842,29 +1140,79 @@ def forgot_password_view(request):
 @ensure_csrf_cookie
 def set_password_view(request):
     """شاشة تعيين كلمة السر وتأكيدها بعد التحقق من رقم الجوال."""
+    user = None
     user_id = request.session.get("set_password_user_id")
     if user_id:
-        user = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), pk=user_id)
+        user = User.objects.select_related(
+            "worker_profile", "shop_profile", "institution_profile"
+        ).filter(pk=user_id).first()
     elif request.user.is_authenticated:
         user = request.user
     else:
+        cookie_data = read_pending_flow_cookie(request)
+        if cookie_data and cookie_data.get("step") == User.AuthProgressStep.SET_PASSWORD:
+            candidate = User.objects.select_related(
+                "worker_profile", "shop_profile", "institution_profile"
+            ).filter(pk=cookie_data["uid"]).first()
+            if (
+                candidate is not None
+                and candidate.auth_progress_step == User.AuthProgressStep.SET_PASSWORD
+                and (not candidate.has_usable_password() or candidate.password_reset_pending)
+            ):
+                user = candidate
+                request.session["set_password_user_id"] = user.pk
+
+    if user is None:
         messages.error(request, "انتهت الجلسة — يرجى تسجيل الدخول أو تأكيد رقم الجوال أولاً.")
         return redirect("accounts:login")
+
+    if not request.user.is_authenticated:
+        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.SET_PASSWORD)
 
     if request.method == "POST":
         form = SetNewPasswordForm(request.POST)
         if form.is_valid():
             new_password = form.cleaned_data["password1"]
+            was_reset = user.password_reset_pending
             user.set_password(new_password)
-            user.save(update_fields=["password"])
-            request.session.pop("set_password_user_id", None)
-            login(request, user)
-            display_name = user.display_name
-            if user.is_worker():
+            user.password_reset_pending = False
+            user.clear_pending_otp(save=False)
+            if not user.is_active:
+                user.is_active = True
+
+            needs_onboarding = user.is_worker() and not user.onboarding_completed and not was_reset
+            if needs_onboarding:
                 if getattr(user.worker_profile, "worker_type", None) == WorkerProfile.WorkerType.ACADEMIC:
-                    return redirect("accounts:academic_onboarding")
-                return redirect("accounts:academic_onboarding_skills")
-            return redirect("accounts:dashboard")
+                    next_step = User.AuthProgressStep.ACADEMIC_ONBOARDING
+                    next_url = reverse("accounts:academic_onboarding")
+                else:
+                    next_step = User.AuthProgressStep.ACADEMIC_ONBOARDING_SKILLS
+                    next_url = reverse("accounts:academic_onboarding_skills")
+            else:
+                user.onboarding_completed = True
+                next_step = User.AuthProgressStep.COMPLETED
+                next_url = reverse("accounts:dashboard")
+
+            user.auth_progress_step = next_step
+            user.last_visited_url = next_url
+            user.save(
+                update_fields=[
+                    "password",
+                    "password_reset_pending",
+                    "pending_otp_code",
+                    "pending_otp_purpose",
+                    "pending_otp_issued_at",
+                    "pending_otp_expires_at",
+                    "is_active",
+                    "onboarding_completed",
+                    "auth_progress_step",
+                    "last_visited_url",
+                ]
+            )
+            request.session.pop("set_password_user_id", None)
+            clear_pending_flow_cookie(request)
+            login(request, user)
+            return redirect(next_url)
     else:
         form = SetNewPasswordForm()
 
@@ -1231,8 +1579,19 @@ def academic_onboarding(request):
         profile.profession_2 = ordered[1] if len(ordered) > 1 else None
         profile.profession_3 = ordered[2] if len(ordered) > 2 else None
         profile.save()
+        save_user_progress(
+            request.user,
+            step=User.AuthProgressStep.ACADEMIC_ONBOARDING_SKILLS,
+            url=reverse("accounts:academic_onboarding_skills"),
+        )
         messages.success(request, "تم حفظ المهن بنجاح! الآن اختر مهاراتك.")
         return redirect("accounts:academic_onboarding_skills")
+
+    save_user_progress(
+        request.user,
+        step=User.AuthProgressStep.ACADEMIC_ONBOARDING,
+        url=request.get_full_path(),
+    )
 
     return render(
         request,
@@ -1369,8 +1728,22 @@ def academic_onboarding_skills(request):
         messages.success(request, "✅ تم حفظ المهارات بنجاح!")
         action = request.POST.get("action", "save")
         if action == "view_cv":
-            return redirect("accounts:profile_detail", username=request.user.username)
-        return redirect("accounts:dashboard")
+            target_url = reverse("accounts:profile_detail", username=request.user.username)
+        else:
+            target_url = reverse("accounts:dashboard")
+        save_user_progress(
+            request.user,
+            step=User.AuthProgressStep.COMPLETED,
+            url=target_url,
+            onboarding_completed=True,
+        )
+        return redirect(target_url)
+
+    save_user_progress(
+        request.user,
+        step=User.AuthProgressStep.ACADEMIC_ONBOARDING_SKILLS,
+        url=request.get_full_path(),
+    )
 
     # ---- 4. بناء تسلسل الشاشات (Screens Sequence) ----
     screens = []
@@ -1725,6 +2098,13 @@ def _seek_role_summary(inbox):
 def dashboard(request):
     if request.user.is_staff or request.user.is_superuser:
         return redirect("admin_dashboard")
+
+    save_user_progress(
+        request.user,
+        step=User.AuthProgressStep.COMPLETED,
+        url=request.get_full_path(),
+        onboarding_completed=True,
+    )
 
     if request.user.is_worker():
         # لوحة العامل: بطاقة طلب وظيفة + إحصائيات + تخصصي + طلباتي الأخيرة

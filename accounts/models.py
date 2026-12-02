@@ -559,6 +559,14 @@ class User(AbstractUser):
         LICENSE = "license", "السجل التجاري  "
         OTHER = "other", "ملاحظة أخرى"
 
+    class AuthProgressStep(models.TextChoices):
+        NONE = "", "لم يبدأ"
+        VERIFY_OTP = "verify_otp", "التحقق من الرمز"
+        SET_PASSWORD = "set_password", "تعيين كلمة المرور"
+        ACADEMIC_ONBOARDING = "academic_onboarding", "اختيار المهن"
+        ACADEMIC_ONBOARDING_SKILLS = "academic_onboarding_skills", "اختيار المهارات"
+        COMPLETED = "completed", "مكتمل"
+
     role = models.CharField(max_length=20, choices=Roles.choices, verbose_name="نوع الحساب")
     full_name = models.CharField(max_length=150, blank=True, verbose_name="الاسم الكامل")
     phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
@@ -630,6 +638,94 @@ class User(AbstractUser):
         related_name="users",
         verbose_name="كيف تعرفت على المنصة؟",
     )
+
+    # تتبع تقدم المستخدم وحفظ رمز التحقق في قاعدة البيانات للاستمرارية بعد الخروج من المتصفح
+    auth_progress_step = models.CharField(
+        max_length=40,
+        choices=AuthProgressStep.choices,
+        default=AuthProgressStep.NONE,
+        blank=True,
+        db_index=True,
+        verbose_name="مرحلة التقدم الحالية",
+    )
+    last_visited_url = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="آخر شاشة زارها المستخدم",
+    )
+    onboarding_completed = models.BooleanField(
+        default=False,
+        verbose_name="اكتمل الإعداد الأولي",
+    )
+    password_reset_pending = models.BooleanField(
+        default=False,
+        verbose_name="بانتظار إعادة تعيين كلمة المرور",
+    )
+    pending_otp_code = models.CharField(
+        max_length=12,
+        blank=True,
+        default="",
+        verbose_name="رمز التحقق المعلق",
+    )
+    pending_otp_purpose = models.CharField(
+        max_length=30,
+        blank=True,
+        default="",
+        verbose_name="غرض رمز التحقق",
+    )
+    pending_otp_issued_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="وقت إرسال رمز التحقق",
+    )
+    pending_otp_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="وقت انتهاء رمز التحقق",
+    )
+
+    def has_active_pending_otp(self):
+        """هل يوجد رمز تحقق فعال وغير منتهي الصلاحية في قاعدة البيانات؟"""
+        return bool(
+            self.pending_otp_code
+            and self.pending_otp_expires_at
+            and self.pending_otp_expires_at > timezone.now()
+        )
+
+    def clear_pending_otp(self, save=True):
+        """تنظيف بيانات رمز التحقق المعلق من قاعدة البيانات."""
+        self.pending_otp_code = ""
+        self.pending_otp_purpose = ""
+        self.pending_otp_issued_at = None
+        self.pending_otp_expires_at = None
+        if save:
+            self.save(
+                update_fields=[
+                    "pending_otp_code",
+                    "pending_otp_purpose",
+                    "pending_otp_issued_at",
+                    "pending_otp_expires_at",
+                ]
+            )
+
+    def get_resume_url(self):
+        """إرجاع رابط آخر شاشة محفوظة للمستخدم لاستئناف تقدمه بعد إغلاق المتصفح."""
+        from django.urls import reverse
+        from .auth_flow import is_safe_resume_path
+
+        if not self.onboarding_completed and self.is_worker():
+            if self.auth_progress_step == self.AuthProgressStep.ACADEMIC_ONBOARDING:
+                return reverse("accounts:academic_onboarding")
+            if self.auth_progress_step == self.AuthProgressStep.ACADEMIC_ONBOARDING_SKILLS:
+                return reverse("accounts:academic_onboarding_skills")
+
+        if self.last_visited_url and is_safe_resume_path(self.last_visited_url):
+            return self.last_visited_url
+
+        if self.is_staff or self.is_superuser:
+            return reverse("admin_dashboard")
+        return reverse("accounts:dashboard")
 
     def is_worker(self):
         return self.role == self.Roles.WORKER

@@ -2,6 +2,7 @@ import datetime
 import re
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from .auth_flow import find_user_by_phone
 from .models import (
     InstitutionProfile,
     InstitutionType,
@@ -67,30 +68,20 @@ class UserLoginForm(forms.Form):
         password = cleaned_data.get("password")
 
         if phone and password:
-            digits = re.sub(r"\D", "", phone)
-            user = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=digits).first() or \
-                   User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone=phone).first() or \
-                   User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(phone__endswith=digits[-7:] if len(digits) >= 7 else digits).first()
-
+            user = find_user_by_phone(phone)
             if not user:
                 raise forms.ValidationError("لا يوجد حساب مسجل برقم الجوال هذا. يرجى التأكد من الرقم.")
 
-            if not user.has_usable_password():
-                # الحساب لم يعيّن كلمة سر بعد
-                self.user_needs_password_set = user
+            self.found_user = user
+            if user.has_usable_password():
+                from django.contrib.auth import authenticate
 
-                return cleaned_data
-            from django.contrib.auth import authenticate
-            authenticated_user = authenticate(username=user.username, password=password)
-
-            if authenticated_user is None:
-                raise forms.ValidationError("كلمة السر غير صحيحة. يرجى التأكد وإعادة المحاولة أو استعادة كلمة السر.")
-
-            if not authenticated_user.is_active:
-                self.user_needs_verification = authenticated_user
-
-                return cleaned_data
-            self.user_cache = authenticated_user
+                authenticated_user = authenticate(username=user.username, password=password)
+                if authenticated_user is not None:
+                    if not authenticated_user.is_active:
+                        self.user_needs_verification = authenticated_user
+                    else:
+                        self.user_cache = authenticated_user
 
         return cleaned_data
 

@@ -618,11 +618,16 @@ document.addEventListener("DOMContentLoaded", function () {
   const pageDots           = document.querySelectorAll(".page-dot");
   const screens            = document.querySelectorAll(".skills-screen");
   const totalScreens       = screens.length || 1;
+  const screenStorageKey   = "mehnaty_skills_screen_{{ request.user.pk|default:'guest' }}";
   let currentScreen        = 1;
 
   /* ===== وظيفة التبديل بين الشاشات ===== */
   function showScreen(num) {
     if (num < 1 || num > totalScreens) return;
+
+    try {
+      localStorage.setItem(screenStorageKey, String(num));
+    } catch (e) {}
 
     // إخفاء جميع الشاشات وإظهار الشاشة المطلوبة فقط
     screens.forEach(function(scr) { scr.style.display = "none"; });
@@ -795,8 +800,21 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // التهيئة الأولية
-  showScreen(1);
+  // التهيئة الأولية مع استعادة آخر شاشة مهارات وصل إليها المستخدم
+  let initialScreen = 1;
+  try {
+    const saved = parseInt(localStorage.getItem(screenStorageKey) || "1", 10);
+    if (saved >= 1 && saved <= totalScreens) {
+      initialScreen = saved;
+    }
+  } catch (e) {}
+  const skillsFormEl = document.getElementById("skillsForm");
+  if (skillsFormEl) {
+    skillsFormEl.addEventListener("submit", function () {
+      try { localStorage.removeItem(screenStorageKey); } catch (e) {}
+    });
+  }
+  showScreen(initialScreen);
   updateCounter();
 });
 </script>

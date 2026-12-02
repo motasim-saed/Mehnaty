@@ -203,6 +203,11 @@
       <p class="otp-note">
         إذا لم يصل الرمز الآن، يمكنك إدخاله لاحقاً في شاشة تسجيل الدخول.
       </p>
+      <div style="margin-top: 10px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 0.85rem;">
+        <a href="{% url 'accounts:login' %}" class="auth-footer-link">الذهاب إلى تسجيل الدخول</a>
+        <span style="color: #cbd5e1;">|</span>
+        <a href="{% url 'home' %}?clear_flow=1" class="auth-footer-link" style="color: #64748b;">العودة للرئيسية</a>
+      </div>
     </div>
     {% endif %}
 
