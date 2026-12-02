@@ -2189,9 +2189,7 @@ def dashboard(request):
         role_interest, interested_total, role_breakdown = [], 0, {}
         institution = getattr(request.user, "institution_profile", None)
         if institution is not None:
-            linked_roles = institution.roles.filter(is_active=True)
-            if not linked_roles.exists() and institution.institution_type_id:
-                linked_roles = institution.institution_type.all_active_roles()
+            linked_roles = institution.get_activity_roles()
             role_interest, interested_total, role_breakdown = get_available_workers_by_roles(request.user, linked_roles)
 
         return render(
@@ -2229,9 +2227,7 @@ def dashboard(request):
 
         role_interest, interested_total, role_breakdown = [], 0, {}
         if shop is not None:
-            linked_roles = shop.roles.filter(is_active=True)
-            if not linked_roles.exists() and shop_activity is not None:
-                linked_roles = shop_activity.all_active_roles()
+            linked_roles = shop.get_activity_roles()
             role_interest, interested_total, role_breakdown = get_available_workers_by_roles(request.user, linked_roles)
 
         matching_workers = []
@@ -2368,10 +2364,7 @@ def worker_list(request):
             shop = None
 
         if shop is not None:
-            linked_roles = shop.roles.filter(is_active=True)
-            if not linked_roles.exists() and getattr(shop, "activity_id", None):
-                linked_roles = shop.activity.all_active_roles()
-            scoped_roles = list(linked_roles)
+            scoped_roles = list(shop.get_activity_roles())
             if shop.activity_id:
                 activity = shop.activity
                 employer_scope_name = activity.name if activity else ""
@@ -2381,10 +2374,7 @@ def worker_list(request):
             except Exception:
                 institution = None
             if institution is not None:
-                linked_roles = institution.roles.filter(is_active=True)
-                if not linked_roles.exists() and institution.institution_type_id:
-                    linked_roles = institution.institution_type.all_active_roles()
-                scoped_roles = list(linked_roles)
+                scoped_roles = list(institution.get_activity_roles())
                 if institution.institution_type_id:
                     employer_scope_name = institution.institution_type.name
 
@@ -2672,13 +2662,16 @@ def subscription_counters(request):
     """واجهة JSON لعدادات الباقة الحية — تُستخدم للتحديث اللحظي بدون إعادة تحميل."""
     from django.http import JsonResponse
 
+    request.user.refresh_subscription_status()
     info = request.user.get_subscription_details()
+    expires_at = info.get("expires_at")
     return JsonResponse({
         "ok": True,
         "state": info.get("state"),
         "account_type": info.get("account_type"),
         "plan_name": info.get("plan_name"),
         "remaining_days": info.get("remaining_days"),
+        "expires_at_display": timezone.localtime(expires_at).strftime("%Y/%m/%d") if expires_at else "",
         "is_active": info.get("is_active"),
         "counters": request.user.get_live_counters(info=info),
     })

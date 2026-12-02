@@ -8,7 +8,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.auth_flow import PENDING_FLOW_COOKIE
-from accounts.models import User, WebPushDevice, WorkerProfile
+from accounts.models import (
+    PlatformSettings,
+    ShopProfile,
+    SubscriptionPlan,
+    User,
+    UserSubscription,
+    WebPushDevice,
+    WorkerProfile,
+)
 
 
 class WebPushSubscriptionTests(TestCase):
@@ -291,3 +299,235 @@ class AuthProgressAndOtpFlowTests(TestCase):
         home_resp = self.client.get(reverse("home") + "?clear_flow=1")
         self.assertEqual(home_resp.status_code, 200)
         self.assertEqual(home_resp.cookies[PENDING_FLOW_COOKIE].value, "")
+
+
+class SubscriptionVisibilityAndCounterResetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.gift_worker_plan = SubscriptionPlan.objects.create(
+            name="باقة الهدية للكوادر",
+            target_role=SubscriptionPlan.TargetRole.WORKER,
+            duration_days=7,
+            price=0,
+            is_free=True,
+            job_requests_limit=3,
+            direct_seek_limit=2,
+            is_active=True,
+            order=1,
+        )
+        self.paid_worker_plan = SubscriptionPlan.objects.create(
+            name="الباقة الذهبية للكوادر",
+            target_role=SubscriptionPlan.TargetRole.WORKER,
+            duration_days=30,
+            price=5000,
+            is_free=False,
+            job_requests_limit=20,
+            direct_seek_limit=10,
+            is_active=True,
+            order=2,
+        )
+        self.gift_employer_plan = SubscriptionPlan.objects.create(
+            name="باقة الهدية للمنشآت",
+            target_role=SubscriptionPlan.TargetRole.EMPLOYER,
+            duration_days=7,
+            price=0,
+            is_free=True,
+            job_posts_limit=4,
+            applicant_unlocks_limit=6,
+            is_active=True,
+            order=1,
+        )
+        self.paid_employer_plan = SubscriptionPlan.objects.create(
+            name="باقة الأعمال المفتوحة",
+            target_role=SubscriptionPlan.TargetRole.EMPLOYER,
+            duration_days=30,
+            price=10000,
+            is_free=False,
+            job_posts_limit=0,
+            applicant_unlocks_limit=0,
+            is_active=True,
+            order=2,
+        )
+        ps = PlatformSettings.get_settings()
+        ps.free_mode_enabled = False
+        ps.default_plan_professional = self.gift_worker_plan
+        ps.default_plan_shop = self.gift_employer_plan
+        ps.save()
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def _make_worker(self, phone="778000001"):
+        user = User.objects.create_user(
+            username=phone,
+            phone=phone,
+            password="test-pass-123",
+            role=User.Roles.WORKER,
+            full_name="عامل تجريبي",
+            is_active=True,
+            onboarding_completed=True,
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        WorkerProfile.objects.create(user=user, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
+        user.start_free_trial("professional")
+        user.apply_default_plan("professional")
+        return user
+
+    def _make_shop_owner(self, phone="778000002"):
+        user = User.objects.create_user(
+            username=phone,
+            phone=phone,
+            password="test-pass-123",
+            role=User.Roles.SHOP_OWNER,
+            full_name="صاحب محل تجريبي",
+            is_active=True,
+            onboarding_completed=True,
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        ShopProfile.objects.create(user=user, shop_name="محل تجريبي")
+        user.start_free_trial()
+        user.apply_default_plan()
+        return user
+
+    def test_gift_plan_appears_once_while_active_then_disappears_and_zeros_counters_on_expiry(self):
+        worker = self._make_worker("778100001")
+        self.client.force_login(worker)
+
+        # أثناء السريان: تظهر باقة الهدية مرة واحدة كاشتراك حالي والعدادات مفعلة
+        plans_url = reverse("jobs:subscription_plans")
+        active_plans_resp = self.client.get(plans_url)
+        self.assertEqual(active_plans_resp.status_code, 200)
+        worker_plan_ids = [p.id for p in active_plans_resp.context["worker_plans"]]
+        self.assertIn(self.gift_worker_plan.id, worker_plan_ids)
+        self.assertIn(self.paid_worker_plan.id, worker_plan_ids)
+
+        dash_resp = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertContains(dash_resp, 'data-counter-value="job_requests">3<')
+        self.assertContains(dash_resp, 'data-counter-value="direct_seek">2<')
+
+        # عند انتهاء الباقة المجانية
+        sub = worker.subscriptions.first()
+        sub.end_date = timezone.now() - timedelta(hours=1)
+        sub.save()
+
+        # 1) تختفي الباقة المجانية من قائمة الاشتراكات ومن الحساب
+        expired_plans_resp = self.client.get(plans_url)
+        self.assertEqual(expired_plans_resp.status_code, 200)
+        expired_worker_plan_ids = [p.id for p in expired_plans_resp.context["worker_plans"]]
+        self.assertNotIn(self.gift_worker_plan.id, expired_worker_plan_ids)
+        self.assertIn(self.paid_worker_plan.id, expired_worker_plan_ids)
+        self.assertFalse(expired_plans_resp.context["subscription_info"]["is_active"])
+
+        # 2) تصفير العدادات في شاشة الاشتراكات (البطاقة المخصصة للاشتراك)
+        self.assertContains(expired_plans_resp, '<span data-counter-value="job_requests">0</span> متبقي')
+        self.assertContains(expired_plans_resp, '<span data-counter-value="direct_seek">0</span> متبقي')
+
+        # 3) تصفير العدادات في البطاقة العلوية الدائمة على أي صفحة
+        expired_dash_resp = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(expired_dash_resp.status_code, 200)
+        self.assertContains(expired_dash_resp, 'data-counter-value="job_requests">0<')
+        self.assertContains(expired_dash_resp, 'data-counter-value="direct_seek">0<')
+
+        # 4) واجهة التحديث اللحظي تعيد تصفير العدادات وتحدّث الحالة في قاعدة البيانات
+        counters_resp = self.client.get(reverse("accounts:subscription_counters")).json()
+        self.assertFalse(counters_resp["is_active"])
+        self.assertEqual(
+            {c["key"]: c["remaining"] for c in counters_resp["counters"]},
+            {"job_requests": 0, "direct_seek": 0},
+        )
+        worker.refresh_from_db()
+        sub.refresh_from_db()
+        self.assertFalse(worker.is_subscribed)
+        self.assertEqual(sub.status, UserSubscription.Status.EXPIRED)
+        self.assertFalse(worker.has_job_application_quota())
+        self.assertFalse(worker.has_seek_request_quota())
+
+    def test_employer_paid_unlimited_plan_expiry_zeros_unlocks_and_jobs_counters(self):
+        shop = self._make_shop_owner("778100002")
+        # إنهاء الباقة الهدية السابقة وتفعيل باقة مدفوعة غير محدودة فوق حساب صاحب المحل
+        shop.subscriptions.update(
+            end_date=timezone.now() - timedelta(days=1),
+            status=UserSubscription.Status.EXPIRED,
+        )
+        paid_sub = UserSubscription.objects.create(
+            user=shop,
+            plan=self.paid_employer_plan,
+            start_date=timezone.now() - timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=29),
+            status=UserSubscription.Status.ACTIVE,
+            is_paid=True,
+        )
+        self.client.force_login(shop)
+
+        # قبل الانتهاء: العداد غير محدود وباقة الهدية مخفية لأن لديه باقة مدفوعة نشطة
+        plans_active = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertNotIn(self.gift_employer_plan.id, [p.id for p in plans_active.context["employer_plans"]])
+        self.assertTrue(plans_active.context["subscription_info"]["is_active"])
+
+        # انتهاء الباقة المدفوعة (مع إبقاء الحالة ACTIVE في DB لاختبار المزامنة التلقائية)
+        UserSubscription.objects.filter(pk=paid_sub.pk).update(
+            end_date=timezone.now() - timedelta(minutes=5),
+            status=UserSubscription.Status.ACTIVE,
+        )
+
+        # التحقق من البطاقة العلوية الدائمة (فتح ملفات/بطائق + إعلانات الوظائف = 0)
+        dash_resp = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertContains(dash_resp, 'data-counter-value="job_posts">0<')
+        self.assertContains(dash_resp, 'data-counter-value="unlocks">0<')
+
+        # التحقق من شاشة الاشتراكات (تصفير العدادات وعدم عودة الباقة المجانية)
+        plans_expired = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertEqual(plans_expired.status_code, 200)
+        self.assertNotIn(self.gift_employer_plan.id, [p.id for p in plans_expired.context["employer_plans"]])
+        self.assertContains(plans_expired, '<span data-counter-value="job_posts">0</span> متبقي')
+        self.assertContains(plans_expired, '<span data-counter-value="unlocks">0</span> متبقي')
+
+        # التحقق من API العدادات الحية وصلاحيات الحساب
+        counters_resp = self.client.get(reverse("accounts:subscription_counters")).json()
+        self.assertFalse(counters_resp["is_active"])
+        self.assertEqual(
+            {c["key"]: c["remaining"] for c in counters_resp["counters"]},
+            {"job_posts": 0, "unlocks": 0},
+        )
+        self.assertFalse(shop.can_post_job())
+        self.assertFalse(shop.has_full_directory_access())
+        self.assertEqual(shop.get_directory_unlock_stats()["remaining"], 0)
+
+    def test_free_trial_without_default_plan_hides_gift_and_zeros_counters_on_expiry(self):
+        ps = PlatformSettings.get_settings()
+        ps.default_plan_professional = None
+        ps.save()
+
+        worker = User.objects.create_user(
+            username="778100003",
+            phone="778100003",
+            password="test-pass-123",
+            role=User.Roles.WORKER,
+            full_name="عامل تجربة مجانية",
+            is_active=True,
+            onboarding_completed=True,
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        WorkerProfile.objects.create(user=worker, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
+        worker.start_free_trial("professional")
+
+        self.client.force_login(worker)
+        # أثناء التجربة المجانية: تظهر الباقة الهدية مرة واحدة
+        plans_active = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertIn(self.gift_worker_plan.id, [p.id for p in plans_active.context["worker_plans"]])
+
+        # بعد انتهاء وقت التجربة المجانية
+        worker.free_trial_expires_at = timezone.now() - timedelta(minutes=1)
+        worker.save(update_fields=["free_trial_expires_at"])
+
+        plans_expired = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertNotIn(self.gift_worker_plan.id, [p.id for p in plans_expired.context["worker_plans"]])
+        self.assertContains(plans_expired, '<span data-counter-value="job_requests">0</span> متبقي')
+        self.assertContains(plans_expired, '<span data-counter-value="direct_seek">0</span> متبقي')
+
+        dash_expired = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dash_expired, 'data-counter-value="job_requests">0<')
+        self.assertContains(dash_expired, 'data-counter-value="direct_seek">0<')

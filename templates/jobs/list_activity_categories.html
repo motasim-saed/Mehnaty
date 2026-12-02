@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}فئات الأنشطة التجارية — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="browse-wrapper">
+  <header class="browse-header">
+    <h1 class="browse-title">
+      <span>🏪</span>
+      <span>فئات الأنشطة التجارية</span>
+    </h1>
+    <p class="browse-sub">اختر فئة نشاط لعرض الوظائف الفرعية المتاحة والمحلات المرتبطة بها</p>
+  </header>
+
+  {% if categories_data %}
+    <div class="browse-grid">
+      {% for item in categories_data %}
+        <a href="{% url 'jobs:browse_activity_category' item.category.pk %}" class="browse-card">
+          <div class="browse-card-icon">{{ item.category.icon|default:"🏢" }}</div>
+          <div class="browse-card-content">
+            <h3 class="browse-card-name">{{ item.category.name }}</h3>
+            <div class="browse-card-meta">
+              <span class="meta-pill">{{ item.roles_count }} وظيفة فرعية</span>
+            </div>
+          </div>
+          <span class="browse-card-arrow">←</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="browse-empty">
+      <div class="browse-empty-icon">🏪</div>
+      <h3>لا توجد فئات أنشطة مفعّلة</h3>
+      <p>تواصل مع الإدارة لإضافة فئات أنشطة تجارية.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

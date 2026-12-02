@@ -2,7 +2,7 @@
 <div class="user-sub-unified-banner" data-subscription-state="{% if not subscription_info.is_active %}free{% else %}{{ subscription_info.state }}{% endif %}"
      data-live-counters-url="{% url 'accounts:subscription_counters' %}">
   <div class="user-sub-banner-info">
-    <span class="user-sub-banner-icon">
+    <span class="user-sub-banner-icon" data-live-field="banner_icon">
       {% if not subscription_info.is_active %}⚠️
       {% elif subscription_info.state == 'subscribed' %}⭐
       {% elif subscription_info.state == 'trial' %}🎁
@@ -37,12 +37,12 @@
     {% for c in live_counters %}
       <span class="user-sub-counter" data-counter-key="{{ c.key }}" title="{{ c.label }}">
         <span class="user-sub-counter-label">{{ c.label }}</span>
-        <strong class="user-sub-counter-value" data-counter-value="{{ c.key }}">{% if c.unlimited %}∞{% else %}{{ c.remaining }}{% endif %}</strong>
+        <strong class="user-sub-counter-value" data-counter-value="{{ c.key }}">{% if not subscription_info.is_active and not subscription_info.is_free_mode %}0{% elif c.unlimited %}∞{% else %}{{ c.remaining }}{% endif %}</strong>
       </span>
     {% endfor %}
   </div>
 
-  <a class="user-sub-banner-link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
+  <a class="user-sub-banner-link" data-live-field="banner_link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
     {% if not subscription_info.is_active or subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
   </a>
 </div>

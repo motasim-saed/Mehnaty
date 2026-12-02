@@ -1129,8 +1129,9 @@ class ProfessionCategoryAdmin(admin.ModelAdmin):
 class ProfessionAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "icon", "is_active", "code")
     list_filter = ("category", "is_active")
-    search_fields = ("name", "code")
-    list_editable = ("category", "is_active",)
+    search_fields = ("name", "code", "category__name")
+    list_editable = ("is_active",)
+    ordering = ("category__name", "name")
     fieldsets = (
         ("البيانات الأساسية", {
             "fields": ("name", "category", "icon", "code", "is_active"),
@@ -1152,17 +1153,23 @@ class SpecializationInline(admin.TabularInline):
 
 @admin.register(College)
 class CollegeAdmin(admin.ModelAdmin):
-    list_display = ("name", "is_active")
+    list_display = ("name", "specializations_count", "is_active")
     search_fields = ("name",)
     inlines = [SpecializationInline]
+
+    @admin.display(description="عدد التخصصات")
+    def specializations_count(self, obj):
+        count = obj.specializations.count()
+        return f"{count} تخصص" if count else "—"
 
 
 @admin.register(Specialization)
 class SpecializationAdmin(admin.ModelAdmin):
     list_display = ("name", "college", "code", "icon", "is_active")
     list_filter = ("college", "is_active")
-    search_fields = ("name", "code")
+    search_fields = ("name", "code", "college__name")
     list_editable = ("is_active",)
+    ordering = ("college__name", "name")
 
 
 class SkillOptionInline(admin.TabularInline):
@@ -1174,14 +1181,49 @@ class SkillOptionInline(admin.TabularInline):
     verbose_name_plural = "الاختيارات (كل خيار = مهنة فرعية)"
 
 
+def _grouped_m2m_field(db_field, field):
+    """تنسيق عناصر قوائم الربط المتعدد في الإدارة لتظهر مصنفة باسم الفئة أو الكلية أو النشاط."""
+    if field is None:
+        return field
+    name = db_field.name
+    if name == "activities":
+        field.queryset = field.queryset.select_related("category").order_by("category__name", "name")
+        field.label_from_instance = lambda obj: f"[{obj.category.name}] {obj.name}" if obj.category_id else obj.name
+    elif name == "specializations":
+        field.queryset = field.queryset.select_related("college").order_by("college__name", "name")
+        field.label_from_instance = lambda obj: f"[{obj.college.name}] {obj.name}" if obj.college_id else obj.name
+    elif name == "professions":
+        field.queryset = field.queryset.select_related("category").order_by("category__name", "name")
+        field.label_from_instance = lambda obj: f"[{obj.category.name}] {obj.name}" if obj.category_id else obj.name
+    elif name == "shops":
+        field.queryset = field.queryset.select_related("activity").order_by("activity__name", "shop_name")
+        field.label_from_instance = lambda obj: f"[{obj.activity.name}] {obj.shop_name}" if obj.activity_id else obj.shop_name
+    elif name == "institutions":
+        field.queryset = field.queryset.select_related("institution_type").order_by("institution_type__name", "institution_name")
+        field.label_from_instance = lambda obj: f"[{obj.institution_type.name}] {obj.institution_name}" if obj.institution_type_id else obj.institution_name
+    elif name == "skills":
+        field.queryset = field.queryset.prefetch_related("specializations", "professions").order_by("name")
+        def _skill_label(obj):
+            groups = [s.name for s in obj.specializations.all()[:2]] + [p.name for p in obj.professions.all()[:2]]
+            return f"[{'، '.join(groups)}] {obj.name}" if groups else obj.name
+        field.label_from_instance = _skill_label
+    elif name == "skill_options":
+        field.queryset = field.queryset.select_related("skill").order_by("skill__name", "order", "label")
+        field.label_from_instance = lambda obj: f"[{obj.skill.name}] {obj.label}" if obj.skill_id else obj.label
+    return field
+
+
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
     list_display  = ("name", "code", "icon", "question_short", "is_active")
-    list_filter   = ("is_active", "specializations", "professions")
+    list_filter   = ("is_active", "specializations__college", "specializations", "professions__category", "professions")
     search_fields = ("name", "code", "question")
     list_editable = ("is_active",)
     filter_horizontal = ("specializations", "professions")
     inlines = [SkillOptionInline]
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
     fieldsets = (
         ("المعلومات الأساسية", {
             "fields": ("name", "code", "icon", "is_active"),
@@ -1240,7 +1282,7 @@ class ShopActivityInline(admin.TabularInline):
 
 @admin.register(ShopActivityCategory)
 class ShopActivityCategoryAdmin(admin.ModelAdmin):
-    list_display = ("name", "activities_count", "is_active")
+    list_display = ("name", "activities_count", "roles_count", "is_active")
     search_fields = ("name",)
     inlines = [ShopActivityInline]
 
@@ -1249,27 +1291,58 @@ class ShopActivityCategoryAdmin(admin.ModelAdmin):
         count = obj.activities.count()
         return f"{count} نشاط" if count else "—"
 
+    @admin.display(description="الوظائف الفرعية")
+    def roles_count(self, obj):
+        from django.db.models import Q
+
+        act_ids = list(obj.activities.values_list("pk", flat=True))
+        q = Q(activity_categories=obj)
+        if act_ids:
+            q |= Q(activity_id__in=act_ids) | Q(activities__id__in=act_ids) | Q(shops__activity_id__in=act_ids)
+        count = ActivityRole.objects.filter(q, is_active=True).distinct().count()
+        return f"{count} وظيفة" if count else "—"
+
 
 @admin.register(ShopActivity)
 class ShopActivityAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "icon", "roles_count", "is_active", "created_at")
     list_filter = ("category", "is_active",)
-    search_fields = ("name", "description")
+    search_fields = ("name", "description", "category__name")
+    ordering = ("category__name", "name")
     inlines = [ActivityRoleInline]
 
     @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
-        return obj.roles.count()
+        from django.db.models import Q
+
+        q = Q(activity=obj) | Q(activities=obj) | Q(shops__activity=obj)
+        if obj.category_id:
+            q |= Q(activity_categories=obj.category_id)
+        return ActivityRole.objects.filter(q, is_active=True).distinct().count()
 
 
 @admin.register(ActivityRole)
 class ActivityRoleAdmin(admin.ModelAdmin):
     list_display = ("name", "owner_display", "icon", "is_academic_badge", "is_teaching", "is_active", "created_at")
-    list_filter = ("activity", "institution_type", "is_academic", "is_teaching", "is_active")
-    search_fields = ("name", "activity__name", "institution_type__name", "description")
+    list_filter = ("activity_categories", "activities", "institution_types", "is_academic", "is_teaching", "is_active")
+    search_fields = ("name", "activity__name", "activities__name", "activity_categories__name", "institution_type__name", "institution_types__name", "description")
     list_editable = ("is_active", "is_teaching")
+    exclude = ("activity", "institution_type")
 
-    filter_horizontal = ("activities", "institution_types", "professions", "specializations", "skills")
+    filter_horizontal = (
+        "activity_categories",
+        "activities",
+        "shops",
+        "institution_types",
+        "institutions",
+        "professions",
+        "specializations",
+        "skills",
+        "skill_options",
+    )
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
 
     @admin.display(description="الجهة التابعة لها")
     def owner_display(self, obj):
@@ -1292,7 +1365,12 @@ class InstitutionTypeAdmin(admin.ModelAdmin):
 
     @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
-        return obj.roles.count()
+        from django.db.models import Q
+
+        return ActivityRole.objects.filter(
+            Q(institution_type=obj) | Q(institution_types=obj) | Q(institutions__institution_type=obj),
+            is_active=True,
+        ).distinct().count()
 
 
 @admin.register(DirectoryUnlock)

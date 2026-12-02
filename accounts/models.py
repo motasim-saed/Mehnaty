@@ -274,13 +274,17 @@ class PlatformSettings(models.Model):
 
     def resolve_default_plan(self, role, worker_type=None):
         """إرجاع الباقة الافتراضية المناسبة لفئة الحساب التي يحددها الأدمن."""
-        if role == "worker":
-            if worker_type == "academic":
-                return self.default_plan_academic
-            return self.default_plan_professional
-        if role == "institution":
-            return self.default_plan_institution
-        return self.default_plan_shop
+        try:
+            if role == "worker":
+                if worker_type == "academic":
+                    return self.default_plan_academic
+                return self.default_plan_professional
+            if role == "institution":
+                return self.default_plan_institution
+            return self.default_plan_shop
+        except SubscriptionPlan.DoesNotExist:
+            cache.delete("platform_settings")
+            return None
 
     @property
     def clean_whatsapp_number(self):
@@ -519,7 +523,17 @@ class UserSubscription(models.Model):
             u.save(update_fields=["is_subscribed", "subscription_expires_at"])
         elif not u.subscriptions.filter(status=self.Status.ACTIVE, end_date__gte=timezone.now()).exists():
             u.is_subscribed = False
-            u.save(update_fields=["is_subscribed"])
+            u.free_jobs_quota = 0
+            u.free_seek_quota = 0
+            u.free_posts_quota = 0
+            u.free_unlocks_quota = 0
+            u.save(update_fields=[
+                "is_subscribed",
+                "free_jobs_quota",
+                "free_seek_quota",
+                "free_posts_quota",
+                "free_unlocks_quota",
+            ])
 
 
 class PlatformDiscoverySource(models.Model):
@@ -848,24 +862,30 @@ class User(AbstractUser):
 
     def get_active_subscription(self):
         """الحصول على الاشتراك الفعال الساري للمستخدم (الأحدث نهايةً إن وُجد أكثر من واحد)."""
+        now = timezone.now()
         sub = (
             self.subscriptions.filter(
                 status=UserSubscription.Status.ACTIVE,
-                end_date__gte=timezone.now(),
+                end_date__gte=now,
             )
             .order_by("-end_date")
             .first()
         )
         if sub is not None:
             return sub
-        # منح الباقة الافتراضية تلقائياً للحسابات التي لم يسبق لها الحصول على اشتراك
-        if not self.is_superuser and not self.is_staff and not self.subscriptions.exists():
+        # منح الباقة الافتراضية تلقائياً للحسابات التي لم يسبق لها الحصول على اشتراك ولم تنتهِ فترتها المجانية
+        if (
+            not self.is_superuser
+            and not self.is_staff
+            and not self.subscriptions.exists()
+            and self.is_trial_period_active()
+        ):
             plan = self.apply_default_plan()
             if plan:
                 return (
                     self.subscriptions.filter(
                         status=UserSubscription.Status.ACTIVE,
-                        end_date__gte=timezone.now(),
+                        end_date__gte=now,
                     )
                     .order_by("-end_date")
                     .first()
@@ -875,11 +895,17 @@ class User(AbstractUser):
     def refresh_subscription_status(self):
         """مزامنة حالة الاشتراك مع سجلات الاشتراكات الفعلية عند كل فتح أو حدث.
 
+        - تحويل الاشتراكات النشطة المنتهية زمنياً إلى منتهية الصلاحية في قاعدة البيانات.
         - إن وُجد اشتراك نشط ساري: تفعيل is_subscribed وتحديث تاريخ الانتهاء.
-        - إن لم يوجد أي اشتراك ساري: إلغاء التفعيل إذا كان التاريخ منتهياً.
+        - إن لم يوجد أي اشتراك ساري: إلغاء التفعيل وتصفير الأرصدة المجانية عند انتهاء الباقة أو الفترة التجريبية.
         لا تتم أي كتابة إلا عند وجود اختلاف فعلي لتجنب إثقال قاعدة البيانات.
         """
         now = timezone.now()
+        self.subscriptions.filter(
+            status=UserSubscription.Status.ACTIVE,
+            end_date__lt=now,
+        ).update(status=UserSubscription.Status.EXPIRED)
+
         sub = (
             self.subscriptions.filter(
                 status=UserSubscription.Status.ACTIVE,
@@ -900,23 +926,47 @@ class User(AbstractUser):
                 self.save(update_fields=fields)
             return True
 
-        if (
-            self.is_subscribed
-            and self.subscription_expires_at is not None
-            and self.subscription_expires_at < now
+        fields_to_clear = []
+        has_sub_history = self.subscriptions.exists()
+        if self.is_subscribed and (
+            has_sub_history
+            or (self.subscription_expires_at is not None and self.subscription_expires_at < now)
         ):
             self.is_subscribed = False
-            self.save(update_fields=["is_subscribed"])
+            fields_to_clear.append("is_subscribed")
+
+        if has_sub_history or not self.is_trial_period_active():
+            for q_field in ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota"):
+                if getattr(self, q_field, 0) != 0:
+                    setattr(self, q_field, 0)
+                    fields_to_clear.append(q_field)
+
+        if fields_to_clear:
+            self.save(update_fields=fields_to_clear)
         return False
 
     def is_trial_period_active(self):
         """هل الفترة التجريبية الزمنية ما زالت سارية؟
 
-        - تاريخ فارغ = لا حد زمني (حسابات قديمة أو إعداد 0).
-        - تاريخ مستقبلي = سارية.
+        - إذا سبق للمستخدم الحصول على أي اشتراك (باقة مجانية أو مدفوعة): لا تعود الفترة التجريبية بعد انتهائه.
+        - تاريخ محدد مستقبلي = سارية.
         - تاريخ ماضٍ = انتهت.
+        - تاريخ فارغ = يُفحص من تاريخ التسجيل حسب مدة التجربة (0 = بلا حد زمني).
         """
-        return self.free_trial_expires_at is None or self.free_trial_expires_at >= timezone.now()
+        if self.subscriptions.exists():
+            return False
+        now = timezone.now()
+        if self.free_trial_expires_at is not None:
+            return self.free_trial_expires_at >= now
+        if self.date_joined:
+            settings = PlatformSettings.get_settings()
+            profile = getattr(self, "worker_profile", None)
+            worker_type = getattr(profile, "worker_type", None)
+            trial_cfg = settings.resolve_trial(self.role, worker_type)
+            trial_days = trial_cfg.get("days")
+            if trial_days and trial_days > 0:
+                return (self.date_joined + timedelta(days=trial_days)) >= now
+        return True
 
     def start_free_trial(self, worker_type=None):
         """تطبيق الفترة التجريبية على الحساب حسب فئته الدقيقة من إعدادات الإدارة."""
@@ -966,8 +1016,8 @@ class User(AbstractUser):
             return None
         if not plan.matches_user(self, worker_type):
             return None
-        # لا تُمنح الباقة إن كان لدى الحساب اشتراك ساري مسبقاً
-        if self.subscriptions.filter(status=UserSubscription.Status.ACTIVE, end_date__gte=timezone.now()).exists():
+        # لا تُمنح الباقة إن كان لدى الحساب أي اشتراك سابق أو حالي
+        if self.subscriptions.exists():
             return None
         now = timezone.now()
         end_date = now + timedelta(days=max(1, plan.duration_days))
@@ -980,6 +1030,16 @@ class User(AbstractUser):
             is_paid=plan.is_free or plan.price == 0,
             notes="باقة افتراضية تُمنح تلقائياً عند إنشاء الحساب",
         )
+        # الاعتماد كلياً على حدود الباقة الممنوحة وعدم ترك رصيد تجربة احتياطي بعد انتهائها
+        self.free_jobs_quota = 0
+        self.free_seek_quota = 0
+        self.free_posts_quota = 0
+        self.free_unlocks_quota = 0
+        self.free_trial_expires_at = None
+        self.save(update_fields=[
+            "free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota",
+            "free_trial_expires_at",
+        ])
         return plan
 
     def get_live_counters(self, info=None):
@@ -987,6 +1047,7 @@ class User(AbstractUser):
 
         تعيد قائمة موحدة لكل الفئات: المهني/الأكاديمي (الطلبات المتاحة)،
         والمحل/المؤسسة (إعلانات الوظائف + الملفات  المفتوحة).
+        عند انتهاء أي باقة أو فترة تجريبية يتم تصفير جميع العدادات فوراً.
         """
         if info is None:
             info = self.get_subscription_details()
@@ -1002,10 +1063,20 @@ class User(AbstractUser):
             }
 
         is_free_mode = bool(info.get("is_free_mode"))
+        is_active = bool(info.get("is_active"))
         sub = info.get("sub")
         # اشتراك نشط بلا باقة محددة (مخصص) أو باقة قديمة = بلا حدود
         plan_unlimited = bool(sub and not sub.plan) or bool(info.get("has_package") and sub is None)
         counters = []
+
+        if not is_active and not is_free_mode:
+            if self.is_worker():
+                counters.append(_counter("job_requests", "التقديم على الوظائف", 0, 0, 0))
+                counters.append(_counter("direct_seek", "طلبات التوظيف ", 0, 0, 0))
+            else:
+                counters.append(_counter("job_posts", "إعلانات الوظائف", 0, 0, 0))
+                counters.append(_counter("unlocks", "فتح ملفات", 0, 0, 0))
+            return counters
 
         if self.is_worker():
             remaining = info.get("plan_job_requests_remaining")
@@ -1046,7 +1117,7 @@ class User(AbstractUser):
         counters.append(_counter(
             "unlocks",
             "فتح ملفات",
-            unlock.get("remaining"),
+            unlock.get("remaining", 0) if not (is_free_mode or unlock.get("unlimited")) else unlock.get("remaining"),
             unlock.get("limit", 0) or 0,
             unlock.get("used", 0) or 0,
             bool(is_free_mode or unlock.get("unlimited")),
@@ -1067,7 +1138,11 @@ class User(AbstractUser):
             if not sub.plan or sub.plan.job_requests_limit == 0:
                 return True
             return sub.job_requests_used < sub.plan.job_requests_limit
-        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+        if (
+            not self.subscriptions.exists()
+            and self.is_subscribed
+            and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
+        ):
             return True
         return self.is_trial_period_active() and self.free_jobs_quota > 0
 
@@ -1085,7 +1160,11 @@ class User(AbstractUser):
             sub.job_requests_used += 1
             sub.save(update_fields=["job_requests_used"])
             return True
-        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+        if (
+            not self.subscriptions.exists()
+            and self.is_subscribed
+            and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
+        ):
             return True
         if self.is_trial_period_active() and self.free_jobs_quota > 0:
             self.free_jobs_quota -= 1
@@ -1107,7 +1186,11 @@ class User(AbstractUser):
             if not sub.plan or sub.plan.direct_seek_limit == 0:
                 return True
             return sub.direct_seek_used < sub.plan.direct_seek_limit
-        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+        if (
+            not self.subscriptions.exists()
+            and self.is_subscribed
+            and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
+        ):
             return True
         return self.is_trial_period_active() and self.free_seek_quota > 0
 
@@ -1125,7 +1208,11 @@ class User(AbstractUser):
             sub.direct_seek_used += 1
             sub.save(update_fields=["direct_seek_used"])
             return True
-        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+        if (
+            not self.subscriptions.exists()
+            and self.is_subscribed
+            and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
+        ):
             return True
         if self.is_trial_period_active() and self.free_seek_quota > 0:
             self.free_seek_quota -= 1
@@ -1186,11 +1273,13 @@ class User(AbstractUser):
             return True
         if self.get_active_subscription() is not None:
             return True
-        if self.is_subscribed and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now()):
+        if (
+            not self.subscriptions.exists()
+            and self.is_subscribed
+            and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
+        ):
             return True
-        if self.free_trial_expires_at and self.free_trial_expires_at >= timezone.now():
-            return True
-        # الباقة التجريبية (الرصيد المجاني) تُعتبر فعّالة فقط ضمن مدتها الزمنية
+        # الباقة التجريبية (الرصيد المجاني) تُعتبر فعّالة فقط ضمن مدتها الزمنية ومع بقاء رصيد
         if not self.is_trial_period_active():
             return False
         if self.is_worker():
@@ -1318,13 +1407,15 @@ class User(AbstractUser):
         sub = self.get_active_subscription()
 
         is_free_mode = settings.free_mode_enabled
+        has_sub_history = self.subscriptions.exists()
         legacy_package = bool(
-            self.is_subscribed
+            not has_sub_history
+            and self.is_subscribed
             and (self.subscription_expires_at is None or self.subscription_expires_at >= now)
         )
         has_package = sub is not None or legacy_package
 
-        trial_time_active = self.free_trial_expires_at is None or self.free_trial_expires_at >= now
+        trial_time_active = (not has_package) and self.is_trial_period_active()
         if self.is_worker():
             has_role_trial = trial_time_active and (self.free_jobs_quota > 0 or self.free_seek_quota > 0)
             role_type_label = "حساب كادر / باحث عن عمل"
@@ -1338,13 +1429,11 @@ class User(AbstractUser):
             has_role_trial = trial_time_active and (self.free_jobs_quota > 0 or self.free_posts_quota > 0)
             role_type_label = "حساب مستخدم"
 
-        is_trial = bool(
-            self.free_trial_expires_at and self.free_trial_expires_at >= now
-        ) or (not has_package and has_role_trial)
+        is_trial = (not is_free_mode) and (not has_package) and has_role_trial
 
         is_active = is_free_mode or has_package or is_trial
-        account_type = "حساب مجاني"
-        plan_name = "لا يوجد اشتراك نشط"
+        account_type = "بدون اشتراك"
+        plan_name = "ليس لديك باقة اشتراك"
         status_badge = "badge-expired"
         state = "free"
         expires_at = None
@@ -1377,29 +1466,34 @@ class User(AbstractUser):
                 expires_at = self.free_trial_expires_at
                 remaining_days = max(0, (expires_at - now).days + 1)
             elif self.free_trial_expires_at is None and self.date_joined:
-                trial_cfg = settings.resolve_trial(self.role)
-                trial_days = trial_cfg.get("days", settings.default_free_days) or 5
-                computed_expiry = self.date_joined + timedelta(days=trial_days)
-                if computed_expiry >= now:
-                    expires_at = computed_expiry
-                    remaining_days = max(0, (computed_expiry - now).days + 1)
-                else:
-                    remaining_days = 0
-                    is_active = False
-                    account_type = "بدون اشتراك"
-                    plan_name = "ليس لديك باقة اشتراك"
-                    status_badge = "badge-expired"
-                    state = "free"
+                profile = getattr(self, "worker_profile", None)
+                worker_type = getattr(profile, "worker_type", None)
+                trial_cfg = settings.resolve_trial(self.role, worker_type)
+                trial_days = trial_cfg.get("days")
+                if trial_days and trial_days > 0:
+                    computed_expiry = self.date_joined + timedelta(days=trial_days)
+                    if computed_expiry >= now:
+                        expires_at = computed_expiry
+                        remaining_days = max(0, (computed_expiry - now).days + 1)
+                    else:
+                        remaining_days = 0
+                        is_active = False
+                        is_trial = False
+                        has_role_trial = False
+                        account_type = "بدون اشتراك"
+                        plan_name = "ليس لديك باقة اشتراك"
+                        status_badge = "badge-expired"
+                        state = "free"
         else:
             account_type = "بدون اشتراك"
             plan_name = "ليس لديك باقة اشتراك"
             status_badge = "badge-expired"
             state = "free"
 
-        has_quota = is_free_mode or has_package or has_role_trial
+        has_quota = is_free_mode or has_package or (is_trial and has_role_trial)
         has_directory_access = bool(self.is_superuser or self.is_staff or is_active)
 
-        # حساب الرصيد المتبقي بدقة للاشتراك النشط
+        # حساب الرصيد المتبقي بدقة للاشتراك النشط (وعند انتهاء الباقة تُصفّر جميع العدادات)
         plan_job_requests_remaining = None
         plan_direct_seek_remaining = None
         plan_job_posts_remaining = None
@@ -1419,9 +1513,14 @@ class User(AbstractUser):
             else:
                 plan_job_posts_remaining = "unlimited"
 
-        unlock_stats = self.get_directory_unlock_stats() if self.is_employer() else {
-            "limit": 0, "used": 0, "remaining": 0, "unlimited": False,
-        }
+        if is_active or is_free_mode:
+            unlock_stats = self.get_directory_unlock_stats() if self.is_employer() else {
+                "limit": 0, "used": 0, "remaining": 0, "unlimited": False,
+            }
+        else:
+            unlock_stats = {"limit": 0, "used": 0, "remaining": 0, "unlimited": False}
+
+        show_trial_quotas = is_active and not has_package and not is_free_mode
 
         return {
             "is_active": is_active,
@@ -1440,9 +1539,9 @@ class User(AbstractUser):
             "expires_at": expires_at,
             "remaining_days": remaining_days,
             "sub": sub,
-            "free_jobs_quota": self.free_jobs_quota if self.is_worker() else 0,
-            "free_seek_quota": self.free_seek_quota if self.is_worker() else 0,
-            "free_posts_quota": self.free_posts_quota if self.is_employer() else 0,
+            "free_jobs_quota": self.free_jobs_quota if (self.is_worker() and show_trial_quotas) else 0,
+            "free_seek_quota": self.free_seek_quota if (self.is_worker() and show_trial_quotas) else 0,
+            "free_posts_quota": self.free_posts_quota if (self.is_employer() and show_trial_quotas) else 0,
             "plan_job_requests_remaining": plan_job_requests_remaining,
             "plan_direct_seek_remaining": plan_direct_seek_remaining,
             "plan_job_posts_remaining": plan_job_posts_remaining,
@@ -1913,10 +2012,11 @@ class ShopActivity(models.Model):
         return self.roles.filter(is_active=True)
 
     def all_active_roles(self):
-        """كل الوظائف الفرعية المفعّلة المرتبطة بالنشاط (مفرد + متعدد)."""
-        return ActivityRole.objects.filter(
-            Q(is_active=True) & (Q(activity=self) | Q(activities=self))
-        ).distinct()
+        """كل الوظائف الفرعية المفعّلة المرتبطة بالنشاط أو بفئته (مفرد + متعدد)."""
+        q = Q(activity=self) | Q(activities=self)
+        if self.category_id:
+            q |= Q(activity_categories__id=self.category_id)
+        return ActivityRole.objects.filter(Q(is_active=True) & q).distinct()
 
 
 class ActivityRole(models.Model):
@@ -1939,6 +2039,13 @@ class ActivityRole(models.Model):
         blank=True,
         related_name="roles_m2m",
         verbose_name="الأنشطة التجارية (متعدد)",
+    )
+    activity_categories = models.ManyToManyField(
+        ShopActivityCategory,
+        blank=True,
+        related_name="roles",
+        verbose_name="فئات الأنشطة التجارية (متعدد)",
+        help_text="ربط الوظيفة بفئة نشاط كاملة فيأخذها كل نشاط ومحل مسجل ضمن الفئة.",
     )
     shops = models.ManyToManyField(
         "ShopProfile",
@@ -2051,20 +2158,22 @@ class ActivityRole(models.Model):
         return f"{icon_part}{self.name} ({owner})" if owner else f"{icon_part}{self.name}"
 
     def clean(self):
-        from django.core.exceptions import ValidationError
-
         super().clean()
-        if bool(self.activity_id) == bool(self.institution_type_id):
-            raise ValidationError(
-                "الوظيفة الفرعية يجب أن تتبع جهة واحدة فقط: نشاطاً تجارياً أو نوع مؤسسة تعليمية."
-            )
 
     def owner_name(self):
+        parts = []
         if self.activity_id and self.activity:
-            return self.activity.name
+            parts.append(self.activity.name)
         if self.institution_type_id and self.institution_type:
-            return self.institution_type.name
-        return "—"
+            parts.append(self.institution_type.name)
+        if not parts and self.pk:
+            for c in self.activity_categories.all()[:2]:
+                parts.append(f"فئة: {c.name}")
+            for a in self.activities.all()[:2]:
+                parts.append(a.name)
+            for it in self.institution_types.all()[:2]:
+                parts.append(it.name)
+        return " • ".join(parts) if parts else "—"
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -2427,11 +2536,13 @@ class ShopProfile(models.Model):
         return ""
 
     def get_activity_roles(self):
-        """الوظائف الفرعية التابعة لنشاط المحل أو المرتبطة بالمحل مباشرة."""
+        """الوظائف الفرعية التابعة لنشاط المحل أو فئته أو المرتبطة بالمحل مباشرة."""
         from django.db.models import Q
         q = Q()
         if self.activity_id:
             q |= Q(activity_id=self.activity_id) | Q(activities__id=self.activity_id)
+            if getattr(self.activity, "category_id", None):
+                q |= Q(activity_categories__id=self.activity.category_id)
         q |= Q(shops=self)
         if not q:
             return ActivityRole.objects.none()

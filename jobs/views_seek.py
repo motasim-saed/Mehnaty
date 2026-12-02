@@ -76,9 +76,15 @@ def seek_job_step1(request):
     else:
         selected_track = default_track
 
-    all_roles = list(ActivityRole.objects.filter(is_active=True).only(
-        "pk", "name", "is_academic", "specialization_id", "profession_id"
-    ))
+    all_roles = list(
+        ActivityRole.objects.filter(is_active=True)
+        .only(
+            "pk", "name", "is_academic", "is_teaching",
+            "specialization_id", "profession_id", "skill_id",
+            "activity_id", "institution_type_id",
+        )
+        .prefetch_related("skills", "skill_options", "professions", "specializations")
+    )
     matched_by_track = worker_matching_role_ids_by_track(worker_profile, roles=all_roles)
     all_matched_ids = matched_by_track["professional"] | matched_by_track["academic"]
 
@@ -86,48 +92,45 @@ def seek_job_step1(request):
     institution_cards_by_track = {"professional": [], "academic": []}
 
     if all_matched_ids:
+        from django.db.models import Q
+
         shops = (
-            ShopProfile.objects.filter(
-                user__verification_status="verified",
-                roles__id__in=all_matched_ids,
-                roles__is_active=True,
-                user__posted_jobs__isnull=False,
+            ShopProfile.objects.filter(user__verification_status="verified")
+            .filter(
+                Q(roles__id__in=all_matched_ids, roles__is_active=True)
+                | Q(activity__roles__id__in=all_matched_ids, activity__roles__is_active=True)
+                | Q(activity__roles_m2m__id__in=all_matched_ids, activity__roles_m2m__is_active=True)
+                | Q(activity__category__roles__id__in=all_matched_ids, activity__category__roles__is_active=True)
             )
-            .select_related("user", "activity")
-            .prefetch_related("roles")
+            .select_related("user", "activity", "activity__category")
             .distinct()
         )
         for shop in shops:
             roles_by_track = {"professional": [], "academic": []}
-            for role in shop.roles.all():
-                if not role.is_active:
-                    continue
-                track = role_track(role)
-                if role.pk in matched_by_track[track]:
-                    roles_by_track[track].append(role)
+            for role in shop.get_activity_roles():
+                for track in ("professional", "academic"):
+                    if role.pk in matched_by_track[track]:
+                        roles_by_track[track].append(role)
             for track, roles in roles_by_track.items():
                 if roles:
                     shop_cards_by_track[track].append({"shop": shop, "roles": roles})
 
         institutions = (
-            InstitutionProfile.objects.filter(
-                user__verification_status="verified",
-                roles__id__in=all_matched_ids,
-                roles__is_active=True,
-                user__posted_jobs__isnull=False,
+            InstitutionProfile.objects.filter(user__verification_status="verified")
+            .filter(
+                Q(roles__id__in=all_matched_ids, roles__is_active=True)
+                | Q(institution_type__roles__id__in=all_matched_ids, institution_type__roles__is_active=True)
+                | Q(institution_type__roles_m2m__id__in=all_matched_ids, institution_type__roles_m2m__is_active=True)
             )
             .select_related("user", "institution_type")
-            .prefetch_related("roles")
             .distinct()
         )
         for institution in institutions:
             roles_by_track = {"professional": [], "academic": []}
-            for role in institution.roles.all():
-                if not role.is_active:
-                    continue
-                track = role_track(role)
-                if role.pk in matched_by_track[track]:
-                    roles_by_track[track].append(role)
+            for role in institution.get_activity_roles():
+                for track in ("professional", "academic"):
+                    if role.pk in matched_by_track[track]:
+                        roles_by_track[track].append(role)
             for track, roles in roles_by_track.items():
                 if roles:
                     institution_cards_by_track[track].append({
@@ -429,10 +432,8 @@ def seek_job_submit(request):
             )
         except ShopProfile.DoesNotExist:
             continue
-        role = shop.roles.filter(pk=role_id, is_active=True).first()
-        if role is None or role_track(role) != track:
-            continue
-        if not worker_matches_role(worker_profile, role, track):
+        role = shop.get_activity_roles().filter(pk=role_id).first()
+        if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         try:
@@ -461,10 +462,8 @@ def seek_job_submit(request):
             )
         except InstitutionProfile.DoesNotExist:
             continue
-        role = institution.roles.filter(pk=role_id, is_active=True).first()
-        if role is None or role_track(role) != track:
-            continue
-        if not worker_matches_role(worker_profile, role, track):
+        role = institution.get_activity_roles().filter(pk=role_id).first()
+        if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         try:
@@ -491,10 +490,10 @@ def seek_job_submit(request):
             activity = ShopActivity.objects.get(pk=act_id, is_active=True)
         except ShopActivity.DoesNotExist:
             continue
-        role = ActivityRole.objects.filter(pk=role_id, is_active=True).first()
-        if role is None or role_track(role) != track:
-            continue
-        if not worker_matches_role(worker_profile, role, track):
+        role = activity.all_active_roles().filter(pk=role_id).first() or ActivityRole.objects.filter(
+            pk=role_id, is_active=True
+        ).first()
+        if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         try:
@@ -520,10 +519,10 @@ def seek_job_submit(request):
             inst_type = InstitutionType.objects.get(pk=it_id, is_active=True)
         except InstitutionType.DoesNotExist:
             continue
-        role = inst_type.all_active_roles().filter(pk=role_id).first()
-        if role is None or role_track(role) != track:
-            continue
-        if not worker_matches_role(worker_profile, role, track):
+        role = inst_type.all_active_roles().filter(pk=role_id).first() or ActivityRole.objects.filter(
+            pk=role_id, is_active=True, institutions__institution_type=inst_type
+        ).first()
+        if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         try:
@@ -929,52 +928,55 @@ def subscription_plans(request):
     current_plan_id = None
 
     if request.user.is_authenticated:
+        request.user.refresh_subscription_status()
         subscription_info = request.user.get_subscription_details()
         active_sub = subscription_info.get("sub") or request.user.get_active_subscription()
-        if active_sub and active_sub.plan_id:
-            current_plan_id = active_sub.plan_id
-        elif subscription_info.get("is_trial"):
-            worker_type = getattr(getattr(request.user, "worker_profile", None), "worker_type", None)
-            default_p = settings.resolve_default_plan(request.user.role, worker_type)
-            if default_p:
-                current_plan_id = default_p.id
-            else:
-                free_p = plans.filter(is_free=True).first()
-                if free_p:
-                    current_plan_id = free_p.id
 
-        # التحقق مما إذا كان المستخدم قد استهلك باقة مجانية وانتهت مدتها
-        # (الباقة المجانية تظهر مرة واحدة فقط أثناء سريانها ثم تختفي للأبد بعد انتهائها)
-        now = timezone.now()
-        has_consumed_free = (
-            request.user.subscriptions.filter(plan__is_free=True)
-            .exclude(id=(active_sub.id if active_sub else 0))
-            .exists()
-            or (
-                not subscription_info.get("is_active")
-                and (
-                    request.user.subscriptions.filter(plan__is_free=True).exists()
-                    or (request.user.free_trial_expires_at and request.user.free_trial_expires_at < now)
-                )
-            )
-        )
-
-        # تصفية الباقات لفئة المستخدم الدقيقة (مهني/أكاديمي/محل/مؤسسة)
+        # تصفية الباقات لفئة المستخدم الدقيقة (مهني/أكاديمي/محل/مؤسسة) قبل تحديد الباقة الحالية
         if not (request.user.is_staff or request.user.is_superuser):
             worker_plans = [p for p in worker_plans if p.matches_user(request.user)]
             employer_plans = [p for p in employer_plans if p.matches_user(request.user)]
 
+        role_plans = worker_plans if request.user.is_worker() else employer_plans
+        if active_sub and active_sub.plan_id:
+            current_plan_id = active_sub.plan_id
+        elif subscription_info.get("is_trial") and subscription_info.get("is_active"):
+            worker_type = getattr(getattr(request.user, "worker_profile", None), "worker_type", None)
+            default_p = settings.resolve_default_plan(request.user.role, worker_type)
+            if default_p and default_p.is_active and default_p.matches_user(request.user, worker_type):
+                current_plan_id = default_p.id
+            else:
+                free_p = next((p for p in role_plans if p.is_free or p.price == 0), None)
+                if free_p:
+                    current_plan_id = free_p.id
+
+        # التحقق مما إذا كان المستخدم قد استهلك الباقة المجانية / الهدية عند إنشاء الحساب
+        # الباقة المجانية تظهر لمرة واحدة فقط أثناء سريانها ثم تختفي نهائياً من الحساب وقائمة الاشتراكات بعد انتهائها
+        now = timezone.now()
+        if request.user.is_staff or request.user.is_superuser:
+            has_consumed_free = False
+        else:
+            has_consumed_free = (
+                not subscription_info.get("is_free_mode")
+                and (
+                    request.user.subscriptions.exists()
+                    or bool(subscription_info.get("is_trial"))
+                    or not subscription_info.get("is_active")
+                    or bool(request.user.free_trial_expires_at and request.user.free_trial_expires_at < now)
+                )
+            )
+
         def _decorate_and_filter(plan_list):
             decorated = []
             for p in plan_list:
-                is_current = (p.id == current_plan_id)
+                is_current = bool(subscription_info.get("is_active") and p.id == current_plan_id)
                 p.is_current_active = is_current
                 p.active_sub = active_sub if is_current else None
                 is_free_plan = bool(p.is_free or p.price == 0)
                 p.is_gift = is_free_plan
                 if is_free_plan:
                     p.gift_badge = "هدية مجانية عند إنشاء الحساب"
-                    # تظهر إذا كان مشتركاً فيها حالياً أو لم يسبق له استهلاك الباقة المجانية
+                    # تظهر فقط إذا كانت هي الباقة النشطة حالياً أو لم يسبق للمستخدم استهلاك الباقة المجانية
                     if is_current or not has_consumed_free:
                         decorated.append(p)
                 else:
@@ -1049,7 +1051,6 @@ def api_get_shops_for_activity(request, activity_id):
     shops = ShopProfile.objects.filter(
         activity_id=activity_id,
         user__verification_status="verified",
-        user__posted_jobs__isnull=False,
     ).select_related("user").values(
         "id", "shop_name", "user__city", "address", "user__full_name"
     )
@@ -1063,6 +1064,164 @@ def api_get_shops_for_activity(request, activity_id):
             "type": "shop",
         })
     return JsonResponse(data, safe=False)
+
+
+def _role_employer_counts(role):
+    """حساب عدد المحلات والمؤسسات الموثقة المرتبطة بالوظيفة الفرعية (مباشرةً أو عبر النشاط/الفئة/نوع المؤسسة)."""
+    from django.db.models import Q
+
+    shop_q = Q(roles=role)
+    act_ids = set()
+    if role.activity_id:
+        act_ids.add(role.activity_id)
+    act_ids.update(role.activities.values_list("pk", flat=True))
+    if act_ids:
+        shop_q |= Q(activity_id__in=act_ids)
+    cat_ids = list(role.activity_categories.values_list("pk", flat=True))
+    if cat_ids:
+        shop_q |= Q(activity__category_id__in=cat_ids)
+
+    inst_q = Q(roles=role)
+    type_ids = set()
+    if role.institution_type_id:
+        type_ids.add(role.institution_type_id)
+    type_ids.update(role.institution_types.values_list("pk", flat=True))
+    if type_ids:
+        inst_q |= Q(institution_type_id__in=type_ids)
+
+    shops_count = ShopProfile.objects.filter(user__verification_status="verified").filter(shop_q).distinct().count()
+    institutions_count = InstitutionProfile.objects.filter(user__verification_status="verified").filter(inst_q).distinct().count()
+    return shops_count, institutions_count
+
+
+@login_required
+def browse_activity_category(request, category_id):
+    """تصفح الوظائف الفرعية لفئة نشاط تجاري معين."""
+    from django.db.models import Q
+    from accounts.models import ShopActivityCategory, ActivityRole
+
+    category = get_object_or_404(ShopActivityCategory, pk=category_id, is_active=True)
+    activities = category.activities.filter(is_active=True).prefetch_related("roles", "roles_m2m")
+
+    # جمع كل الوظائف الفرعية للفئة نفسها أو لأنشطتها أو لمحلات أنشطتها
+    activity_ids = list(activities.values_list("pk", flat=True))
+    role_q = Q(activity_categories=category)
+    if activity_ids:
+        role_q |= Q(activity_id__in=activity_ids) | Q(activities__id__in=activity_ids) | Q(shops__activity_id__in=activity_ids)
+
+    roles = (
+        ActivityRole.objects.filter(role_q, is_active=True)
+        .distinct()
+        .select_related("activity")
+        .prefetch_related("shops", "institutions", "activities", "activity_categories", "institution_types")
+        .order_by("name")
+    )
+
+    roles_data = []
+    for role in roles:
+        shops_count, institutions_count = _role_employer_counts(role)
+        roles_data.append({
+            "role": role,
+            "shops_count": shops_count,
+            "institutions_count": institutions_count,
+            "total_employers": shops_count + institutions_count,
+        })
+
+    return render(request, "jobs/browse_activity_category.html", {
+        "category": category,
+        "activities": activities,
+        "roles_data": roles_data,
+    })
+
+
+@login_required
+def browse_institution_type(request, type_id):
+    """تصفح الوظائف الفرعية لنوع مؤسسة تعليمية معين."""
+    from django.db.models import Q
+    from accounts.models import InstitutionType, ActivityRole
+
+    inst_type = get_object_or_404(InstitutionType, pk=type_id, is_active=True)
+
+    roles = (
+        ActivityRole.objects.filter(
+            Q(institution_type=inst_type)
+            | Q(institution_types=inst_type)
+            | Q(institutions__institution_type=inst_type),
+            is_active=True,
+        )
+        .distinct()
+        .select_related("institution_type")
+        .prefetch_related("shops", "institutions", "activities", "activity_categories", "institution_types")
+        .order_by("name")
+    )
+
+    roles_data = []
+    for role in roles:
+        shops_count, institutions_count = _role_employer_counts(role)
+        roles_data.append({
+            "role": role,
+            "shops_count": shops_count,
+            "institutions_count": institutions_count,
+            "total_employers": shops_count + institutions_count,
+        })
+
+    return render(request, "jobs/browse_institution_type.html", {
+        "inst_type": inst_type,
+        "roles_data": roles_data,
+    })
+
+
+@login_required
+def list_activity_categories(request):
+    """قائمة فئات الأنشطة التجارية مع عدد الوظائف الفرعية لكل فئة."""
+    from django.db.models import Q
+    from accounts.models import ShopActivityCategory
+
+    categories = ShopActivityCategory.objects.filter(is_active=True).prefetch_related("activities")
+
+    categories_data = []
+    for cat in categories:
+        activity_ids = list(cat.activities.filter(is_active=True).values_list("pk", flat=True))
+        role_q = Q(activity_categories=cat)
+        if activity_ids:
+            role_q |= (
+                Q(activity_id__in=activity_ids)
+                | Q(activities__id__in=activity_ids)
+                | Q(shops__activity_id__in=activity_ids)
+            )
+        roles_count = ActivityRole.objects.filter(role_q, is_active=True).distinct().count()
+        categories_data.append({
+            "category": cat,
+            "roles_count": roles_count,
+        })
+
+    return render(request, "jobs/list_activity_categories.html", {
+        "categories_data": categories_data,
+    })
+
+
+@login_required
+def list_institution_types(request):
+    """قائمة أنواع المؤسسات التعليمية مع عدد الوظائف الفرعية لكل نوع."""
+    from django.db.models import Q
+    from accounts.models import InstitutionType, ActivityRole
+
+    types = InstitutionType.objects.filter(is_active=True)
+
+    types_data = []
+    for t in types:
+        roles_count = ActivityRole.objects.filter(
+            Q(institution_type=t) | Q(institution_types=t) | Q(institutions__institution_type=t),
+            is_active=True,
+        ).distinct().count()
+        types_data.append({
+            "inst_type": t,
+            "roles_count": roles_count,
+        })
+
+    return render(request, "jobs/list_institution_types.html", {
+        "types_data": types_data,
+    })
 
 
 @login_required

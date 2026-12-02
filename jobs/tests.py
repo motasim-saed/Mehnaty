@@ -190,3 +190,147 @@ class SeekGroupingAndDisplayTests(TestCase):
         self.assertIn("محل تجاري", content)
         self.assertIn("مؤسستين تعليميتين", content)
         self.assertIn("حارس", content)
+
+
+class SkillAndCategoryMatchingTests(TestCase):
+    """اختبارات مطابقة المهارات والربط المباشر والربط بفئات الأنشطة والمؤسسات المتعددة."""
+
+    def setUp(self):
+        from accounts.models import ShopActivityCategory, Skill, Specialization
+
+        self.spec = Specialization.objects.create(name="رياضيات", is_active=True, code="spec_math")
+        self.skill = Skill.objects.create(name="إدارة الصف التفاعلي", is_active=True)
+
+        self.academic_user = User.objects.create_user(
+            username="acad_teacher",
+            phone="777100001",
+            password="password123",
+            full_name="أستاذ رياضيات",
+            role=User.Roles.WORKER,
+            verification_status="verified",
+            city="صنعاء",
+        )
+        self.acad_profile = WorkerProfile.objects.create(
+            user=self.academic_user,
+            worker_type=WorkerProfile.WorkerType.ACADEMIC,
+            spec_main=self.spec,
+        )
+        self.acad_profile.skills.add(self.skill)
+
+        # مدرسة مرتبطة بنوع مؤسسة فقط (بدون ربط يدوي للوظيفة في inst.roles)
+        self.school_type = InstitutionType.objects.create(name="مدرسة أهلية", icon="🏫")
+        self.school_user = User.objects.create_user(
+            username="school_cat",
+            phone="777100002",
+            password="password123",
+            full_name="مدرسة النور",
+            role=User.Roles.INSTITUTION,
+            verification_status="verified",
+            city="صنعاء",
+        )
+        self.school = InstitutionProfile.objects.create(
+            user=self.school_user,
+            institution_name="مدرسة النور الأهلية",
+            institution_type=self.school_type,
+        )
+
+        # وظيفة فرعية اسمها لا يطابق نص التخصص ("رياضيات")، لكنها مربوطة بالمهارة وبنوع المؤسسة
+        self.teaching_role = ActivityRole.objects.create(
+            name="تدريس ثانوي وابتدائي واعدادي",
+            institution_type=self.school_type,
+            is_academic=True,
+            is_teaching=True,
+            is_active=True,
+        )
+        self.teaching_role.skills.add(self.skill)
+
+        # فئة نشاط تجاري ومحل مسجل تحت نشاط ضمن هذه الفئة
+        self.category = ShopActivityCategory.objects.create(name="فئة التعليم والخدمات")
+        self.activity = ShopActivity.objects.create(name="مركز تدريبي", category=self.category)
+        self.shop_user = User.objects.create_user(
+            username="shop_cat",
+            phone="777100003",
+            password="password123",
+            full_name="مركز الأفق",
+            role=User.Roles.SHOP_OWNER,
+            verification_status="verified",
+            city="صنعاء",
+        )
+        self.shop = ShopProfile.objects.create(
+            user=self.shop_user,
+            shop_name="مركز الأفق التدريبي",
+            activity=self.activity,
+        )
+
+        # وظيفة فرعية مربوطة بالفئة كاملة فقط (بدون FK مفرد) ومربوطة بالمهارة
+        self.category_role = ActivityRole(
+            name="مدرب مهارات",
+            is_active=True,
+        )
+        self.category_role.full_clean()  # لا يتطلب نشاطاً مفرداً أو نوع مؤسسة مفرداً
+        self.category_role.save()
+        self.category_role.activity_categories.add(self.category)
+        self.category_role.skills.add(self.skill)
+
+        self.client = Client()
+        self.client.force_login(self.academic_user)
+
+    def test_skill_match_shows_school_and_category_shop_in_seek_step1(self):
+        """المهارة المرتبطة بوظيفة تقبل مباشرة وتظهر المدرسة والمحل التابع للفئة في شاشة طلب وظيفة."""
+        response = self.client.get(reverse("jobs:seek_step1"))
+        self.assertEqual(response.status_code, 200)
+
+        inst_cards = response.context["institution_cards"]
+        shop_cards = response.context["shop_cards"]
+
+        self.assertEqual(len(inst_cards), 1)
+        self.assertEqual(inst_cards[0]["label"], "مدرسة أهلية")
+        self.assertIn("تدريس ثانوي وابتدائي واعدادي", inst_cards[0]["role_names"])
+
+        self.assertEqual(len(shop_cards), 1)
+        self.assertEqual(shop_cards[0]["label"], "مركز تدريبي")
+        self.assertIn("مدرب مهارات", shop_cards[0]["role_names"])
+
+    def test_shop_inherits_category_roles(self):
+        """أي محل مسجل ضمن فئة محددة يأخذ جميع الوظائف الفرعية التابعة للفئة."""
+        roles = list(self.shop.get_activity_roles())
+        self.assertIn(self.category_role, roles)
+
+    def test_submit_seek_request_with_skill_matched_role(self):
+        """تقديم طلب وظيفة على وظيفة متطابقة بالمهارة ينجح بدون اشتراط تطابق النص."""
+        res = self.client.post(
+            reverse("jobs:seek_submit"),
+            {
+                "track": "academic",
+                "city": "صنعاء",
+                "institution_type_role_pairs": [f"{self.school_type.pk}:{self.teaching_role.pk}"],
+                "activity_role_pairs": [f"{self.activity.pk}:{self.category_role.pk}"],
+            },
+            follow=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        from jobs.models import DirectJobSeekRequest
+
+        self.assertEqual(DirectJobSeekRequest.objects.filter(user=self.academic_user).count(), 2)
+
+    def test_browse_category_and_institution_type_counters(self):
+        """التحقق من ظهور العداد في شاشة فئة النشاط التجاري وشاشة نوع المؤسسة التعليمية."""
+        # ربط الوظيفة الفرعية مباشرة بمحلات ومؤسسات إضافية
+        self.category_role.institutions.add(self.school)
+        self.teaching_role.shops.add(self.shop)
+
+        res_cat = self.client.get(reverse("jobs:browse_activity_category", args=[self.category.pk]))
+        self.assertEqual(res_cat.status_code, 200)
+        cat_roles = {item["role"].pk: item for item in res_cat.context["roles_data"]}
+        self.assertIn(self.category_role.pk, cat_roles)
+        self.assertEqual(cat_roles[self.category_role.pk]["shops_count"], 1)
+        self.assertEqual(cat_roles[self.category_role.pk]["institutions_count"], 1)
+        self.assertEqual(cat_roles[self.category_role.pk]["total_employers"], 2)
+
+        res_inst = self.client.get(reverse("jobs:browse_institution_type", args=[self.school_type.pk]))
+        self.assertEqual(res_inst.status_code, 200)
+        inst_roles = {item["role"].pk: item for item in res_inst.context["roles_data"]}
+        self.assertIn(self.teaching_role.pk, inst_roles)
+        self.assertEqual(inst_roles[self.teaching_role.pk]["shops_count"], 1)
+        self.assertEqual(inst_roles[self.teaching_role.pk]["institutions_count"], 1)
+        self.assertEqual(inst_roles[self.teaching_role.pk]["total_employers"], 2)

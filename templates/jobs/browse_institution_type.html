@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ inst_type.name }} — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="browse-wrapper">
+  <header class="browse-header">
+    <a href="{% url 'jobs:list_institution_types' %}" class="browse-back-link">
+      <span>←</span>
+      <span>العودة للأنواع</span>
+    </a>
+    <h1 class="browse-title">
+      <span>{{ inst_type.icon|default:"🏫" }}</span>
+      <span>{{ inst_type.name }}</span>
+    </h1>
+    <p class="browse-sub">الوظائف الفرعية المتاحة لهذا النوع من المؤسسات</p>
+  </header>
+
+  {% if roles_data %}
+    <div class="roles-grid">
+      {% for item in roles_data %}
+        <article class="role-card">
+          <div class="role-card-header">
+            <div class="role-icon">{{ item.role.icon|default:"👷" }}</div>
+            <div class="role-info">
+              <h3 class="role-name">{{ item.role.name }}</h3>
+              <div class="role-tags">
+                {% if item.role.is_teaching %}
+                  <span class="tag teaching">📚 تدريس</span>
+                {% endif %}
+                {% if item.role.is_academic %}
+                  <span class="tag academic">🎓 أكاديمي</span>
+                {% else %}
+                  <span class="tag professional">💼 مهني</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          
+          {% if item.role.description %}
+            <p class="role-description">{{ item.role.description }}</p>
+          {% endif %}
+          
+          <div class="role-employers">
+            {% if item.total_employers > 0 %}
+              <div class="employers-summary">
+                {% if item.shops_count > 0 %}
+                  <span class="employer-pill shop">
+                    🏪 {{ item.shops_count }} محل
+                  </span>
+                {% endif %}
+                {% if item.institutions_count > 0 %}
+                  <span class="employer-pill institution">
+                    🏫 {{ item.institutions_count }} مؤسسة
+                  </span>
+                {% endif %}
+              </div>
+              <a href="{% url 'jobs:seek_step1' %}?activity_role={{ item.role.pk }}" class="btn-role-apply">
+                <span>طلب وظيفة ←</span>
+              </a>
+            {% else %}
+              <span class="no-employers">لا توجد جهات مرتبطة حالياً</span>
+            {% endif %}
+          </div>
+          
+          {% if item.role.institution_type %}
+            <div class="role-activity">
+              <span class="activity-label">{{ item.role.institution_type.icon|default:"🏫" }} نوع المؤسسة: {{ item.role.institution_type.name }}</span>
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="browse-empty">
+      <div class="browse-empty-icon">👷</div>
+      <h3>لا توجد وظائف فرعية لهذا النوع</h3>
+      <p>سيظهر هنا أي وظيفة فرعية تُضاف لهذا النوع من المؤسسات.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

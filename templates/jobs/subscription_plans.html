@@ -24,18 +24,18 @@
   {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
     <section class="user-sub-status-card" data-live-counters-url="{% url 'accounts:subscription_counters' %}">
       <div class="user-status-main">
-        <div class="status-avatar-ico">
+        <div class="status-avatar-ico" data-live-field="status_icon">
           {% if subscription_info.is_active %}⭐{% else %}⚠️{% endif %}
         </div>
         <div class="user-status-info">
           {% if subscription_info.is_active %}
             <h3>
               <span>حسابك الحالي:</span>
-              <span class="badge-tier-tag badge-tier-active">
+              <span class="badge-tier-tag badge-tier-active" data-live-field="status_badge">
                 {{ subscription_info.account_type }}
               </span>
             </h3>
-            <p>
+            <p data-live-field="status_subtitle">
               <strong> مشترك في:</strong> {{ subscription_info.plan_name }}
               {% if subscription_info.remaining_days > 0 or subscription_info.expires_at %}
                 — <span style="color: #15803d; font-weight:700;">{% if subscription_info.expires_at %}ينتهي في: {{ subscription_info.expires_at|date:"Y/m/d" }} — {% endif %} متبقي {{ subscription_info.remaining_days }} يوم</span>
@@ -44,11 +44,11 @@
           {% else %}
             <h3>
               <span>حسابك الحالي:</span>
-              <span class="badge-tier-tag badge-tier-free" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;">
+              <span class="badge-tier-tag badge-tier-free" data-live-field="status_badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;">
                 ليس لديك باقة اشتراك
               </span>
             </h3>
-            <p style="color:#b91c1c; font-weight:700;">
+            <p data-live-field="status_subtitle" style="color:#b91c1c; font-weight:700;">
               انتهت صلاحية اشتراكك — يرجى تفعيل إحدى الباقات للاستفادة من خدمات المنصة.
             </p>
           {% endif %}
@@ -60,15 +60,19 @@
           <div class="quota-pill">
             <span>فتح الوظائف:</span>
             <strong>
-              {% if subscription_info.sub and subscription_info.sub.plan.job_requests_limit == 0 %}
-                غير محدود ∞
+              {% if subscription_info.is_free_mode %}
+                <span data-counter-value="job_requests">غير محدود ∞</span>
+              {% elif not subscription_info.is_active %}
+                <span data-counter-value="job_requests">0</span> متبقي
+              {% elif subscription_info.sub and subscription_info.sub.plan and subscription_info.sub.plan.job_requests_limit == 0 %}
+                <span data-counter-value="job_requests">غير محدود ∞</span>
               {% elif subscription_info.sub %}
                 {% if subscription_info.plan_job_requests_remaining == 'unlimited' %}
-                  غير محدود ∞
+                  <span data-counter-value="job_requests">غير محدود ∞</span>
                 {% elif subscription_info.plan_job_requests_remaining is not None %}
-                  <span data-counter-value="job_requests">{{ subscription_info.plan_job_requests_remaining }}</span> متبقي (من {{ subscription_info.sub.plan.job_requests_limit }})
+                  <span data-counter-value="job_requests">{{ subscription_info.plan_job_requests_remaining }}</span> متبقي <span data-counter-limit="job_requests">(من {{ subscription_info.sub.plan.job_requests_limit }})</span>
                 {% else %}
-                  {{ subscription_info.sub.plan.job_requests_limit }}
+                  <span data-counter-value="job_requests">0</span> متبقي
                 {% endif %}
               {% else %}
                 <span data-counter-value="job_requests">{{ subscription_info.free_jobs_quota }}</span> متبقي
@@ -78,15 +82,19 @@
           <div class="quota-pill">
             <span>طلبات التوظيف :</span>
             <strong>
-              {% if subscription_info.sub and subscription_info.sub.plan.direct_seek_limit == 0 %}
-                غير محدود ∞
+              {% if subscription_info.is_free_mode %}
+                <span data-counter-value="direct_seek">غير محدود ∞</span>
+              {% elif not subscription_info.is_active %}
+                <span data-counter-value="direct_seek">0</span> متبقي
+              {% elif subscription_info.sub and subscription_info.sub.plan and subscription_info.sub.plan.direct_seek_limit == 0 %}
+                <span data-counter-value="direct_seek">غير محدود ∞</span>
               {% elif subscription_info.sub %}
                 {% if subscription_info.plan_direct_seek_remaining == 'unlimited' %}
-                  غير محدود ∞
+                  <span data-counter-value="direct_seek">غير محدود ∞</span>
                 {% elif subscription_info.plan_direct_seek_remaining is not None %}
-                  <span data-counter-value="direct_seek">{{ subscription_info.plan_direct_seek_remaining }}</span> متبقي (من {{ subscription_info.sub.plan.direct_seek_limit }})
+                  <span data-counter-value="direct_seek">{{ subscription_info.plan_direct_seek_remaining }}</span> متبقي <span data-counter-limit="direct_seek">(من {{ subscription_info.sub.plan.direct_seek_limit }})</span>
                 {% else %}
-                  {{ subscription_info.sub.plan.direct_seek_limit }}
+                  <span data-counter-value="direct_seek">0</span> متبقي
                 {% endif %}
               {% else %}
                 <span data-counter-value="direct_seek">{{ subscription_info.free_seek_quota }}</span> متبقي
@@ -97,15 +105,19 @@
           <div class="quota-pill">
             <span>إعلانات الوظائف:</span>
             <strong>
-              {% if subscription_info.sub and subscription_info.sub.plan.job_posts_limit == 0 %}
-                غير محدود ∞
+              {% if subscription_info.is_free_mode %}
+                <span data-counter-value="job_posts">غير محدود ∞</span>
+              {% elif not subscription_info.is_active %}
+                <span data-counter-value="job_posts">0</span> متبقي
+              {% elif subscription_info.sub and subscription_info.sub.plan and subscription_info.sub.plan.job_posts_limit == 0 %}
+                <span data-counter-value="job_posts">غير محدود ∞</span>
               {% elif subscription_info.sub %}
                 {% if subscription_info.plan_job_posts_remaining == 'unlimited' %}
-                  غير محدود ∞
+                  <span data-counter-value="job_posts">غير محدود ∞</span>
                 {% elif subscription_info.plan_job_posts_remaining is not None %}
-                  <span data-counter-value="job_posts">{{ subscription_info.plan_job_posts_remaining }}</span> متبقي (من {{ subscription_info.sub.plan.job_posts_limit }})
+                  <span data-counter-value="job_posts">{{ subscription_info.plan_job_posts_remaining }}</span> متبقي <span data-counter-limit="job_posts">(من {{ subscription_info.sub.plan.job_posts_limit }})</span>
                 {% else %}
-                  {{ subscription_info.sub.plan.job_posts_limit }}
+                  <span data-counter-value="job_posts">0</span> متبقي
                 {% endif %}
               {% else %}
                 <span data-counter-value="job_posts">{{ subscription_info.free_posts_quota }}</span> متبقي
@@ -115,10 +127,14 @@
           <div class="quota-pill">
             <span> فتح ملفات اشخاص :</span>
             <strong>
-              {% if subscription_info.unlock_stats.unlimited %}
-                غير محدود ∞
+              {% if subscription_info.is_free_mode %}
+                <span data-counter-value="unlocks">غير محدود ∞</span>
+              {% elif not subscription_info.is_active %}
+                <span data-counter-value="unlocks">0</span> متبقي
+              {% elif subscription_info.unlock_stats.unlimited %}
+                <span data-counter-value="unlocks">غير محدود ∞</span>
               {% else %}
-                <span data-counter-value="unlocks">{{ subscription_info.unlock_stats.remaining }}</span> متبقي
+                <span data-counter-value="unlocks">{{ subscription_info.unlock_stats.remaining|default:0 }}</span> متبقي
               {% endif %}
             </strong>
           </div>

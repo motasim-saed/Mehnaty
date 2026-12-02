@@ -8,19 +8,27 @@
     return document.querySelector("[data-live-counters-url]");
   }
 
-  function formatRemaining(counter) {
+  function formatRemaining(counter, isStatusCard, isActive, state) {
+    if (!isActive && state !== "free_mode") return "0";
     if (!counter) return "0";
-    if (counter.unlimited) return "∞";
+    if (counter.unlimited) return isStatusCard ? "غير محدود ∞" : "∞";
     if (counter.remaining === null || counter.remaining === undefined) return "0";
     return String(counter.remaining);
   }
 
-  function updateCounterElements(counters) {
+  function updateCounterElements(counters, isActive, state) {
     if (!Array.isArray(counters)) return;
+    var expired = (isActive === false && state !== "free_mode");
     counters.forEach(function (counter) {
       var values = document.querySelectorAll('[data-counter-value="' + counter.key + '"]');
       values.forEach(function (el) {
-        el.textContent = formatRemaining(counter);
+        var isStatusCard = !!el.closest(".user-sub-status-card");
+        el.textContent = formatRemaining(counter, isStatusCard, isActive !== false, state);
+      });
+
+      var limitEls = document.querySelectorAll('[data-counter-limit="' + counter.key + '"]');
+      limitEls.forEach(function (el) {
+        el.style.display = expired ? "none" : "";
       });
 
       var boxes = document.querySelectorAll('[data-counter-key="' + counter.key + '"]');
@@ -31,8 +39,31 @@
   }
 
   function updateMetaFields(data) {
+    var banner = document.querySelector(".user-sub-unified-banner");
+    if (banner) {
+      banner.setAttribute("data-subscription-state", data.is_active ? (data.state || "free") : "free");
+    }
+
+    var bannerIconEls = document.querySelectorAll('[data-live-field="banner_icon"]');
+    if (data.is_active === false) {
+      bannerIconEls.forEach(function (el) { el.textContent = "⚠️"; });
+    } else if (data.state === "subscribed") {
+      bannerIconEls.forEach(function (el) { el.textContent = "⭐"; });
+    } else if (data.state === "trial") {
+      bannerIconEls.forEach(function (el) { el.textContent = "🎁"; });
+    } else if (data.state === "free_mode") {
+      bannerIconEls.forEach(function (el) { el.textContent = "🌐"; });
+    }
+
+    var bannerLinkEls = document.querySelectorAll('[data-live-field="banner_link"]');
+    bannerLinkEls.forEach(function (el) {
+      el.textContent = (data.is_active === false || data.state === "free") ? "اشترك الآن ←" : "إدارة الاشتراك ←";
+    });
+
     var planEls = document.querySelectorAll('[data-live-field="plan_name"]');
-    if (data.plan_name) {
+    if (data.is_active === false) {
+      planEls.forEach(function (el) { el.textContent = "ليس لديك باقة اشتراك"; });
+    } else if (data.plan_name) {
       planEls.forEach(function (el) { el.textContent = data.plan_name; });
     }
 
@@ -52,6 +83,28 @@
     } else if (data.state === "free_mode") {
       daysEls.forEach(function (el) {
         el.textContent = "✓ كل الخدمات مجانية";
+      });
+    } else if (data.state === "trial") {
+      daysEls.forEach(function (el) {
+        el.textContent = "باقة تجريبية فعالة";
+      });
+    }
+
+    if (data.is_active === false) {
+      document.querySelectorAll('[data-live-field="status_icon"]').forEach(function (el) {
+        el.textContent = "⚠️";
+      });
+      document.querySelectorAll('[data-live-field="status_badge"]').forEach(function (el) {
+        el.textContent = "ليس لديك باقة اشتراك";
+        el.className = "badge-tier-tag badge-tier-free";
+        el.style.background = "#fee2e2";
+        el.style.color = "#991b1b";
+        el.style.border = "1px solid #fca5a5";
+      });
+      document.querySelectorAll('[data-live-field="status_subtitle"]').forEach(function (el) {
+        el.textContent = "انتهت صلاحية اشتراكك — يرجى تفعيل إحدى الباقات للاستفادة من خدمات المنصة.";
+        el.style.color = "#b91c1c";
+        el.style.fontWeight = "700";
       });
     }
   }
@@ -82,7 +135,7 @@
       .then(function (data) {
         if (!data || !data.ok) return;
         updateMetaFields(data);
-        updateCounterElements(data.counters);
+        updateCounterElements(data.counters, data.is_active, data.state);
       })
       .catch(function () {
         /* تجاهل أخطاء الشبكة المؤقتة — سيُعاد المحاولة تلقائياً */

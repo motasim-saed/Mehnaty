@@ -215,6 +215,89 @@ def worker_academic_terms(profile):
     return terms
 
 
+def worker_all_specialization_ids(profile):
+    """معرّفات التخصصات الأكاديمية المسجلة للعامل (الأساسي والإضافي)."""
+    if profile is None:
+        return set()
+    ids = set()
+    for sid in (getattr(profile, "spec_main_id", None), getattr(profile, "spec_second_id", None)):
+        if sid:
+            ids.add(sid)
+    return ids
+
+
+def worker_skill_ids_and_answers(profile):
+    """معرّفات مهارات العامل وإجابات خيارات المهارات (مع كاش خفيف)."""
+    if profile is None:
+        return set(), {}
+    if not hasattr(profile, "_cached_skill_ids"):
+        try:
+            sids = set(profile.skills.values_list("pk", flat=True))
+        except Exception:
+            sids = set()
+        setattr(profile, "_cached_skill_ids", sids)
+    skill_ids = getattr(profile, "_cached_skill_ids")
+    skill_answers = getattr(profile, "skill_answers", None) or {}
+    return skill_ids, skill_answers
+
+
+def _role_direct_link_match(profile, role):
+    """فحص المطابقة المباشرة بالمعرّفات (مهارات، مهن، تخصصات) بين العامل والوظيفة الفرعية.
+
+    ترجع (matched_by_skill, matched_by_prof, matched_by_spec).
+    """
+    if profile is None or role is None:
+        return False, False, False
+
+    worker_skill_ids, skill_answers = worker_skill_ids_and_answers(profile)
+    matched_by_skill = False
+    if worker_skill_ids or skill_answers:
+        role_skill_ids = set()
+        if getattr(role, "skill_id", None):
+            role_skill_ids.add(role.skill_id)
+        try:
+            role_skill_ids.update(s.pk for s in role.skills.all())
+        except Exception:
+            pass
+        if worker_skill_ids and role_skill_ids and (worker_skill_ids & role_skill_ids):
+            matched_by_skill = True
+        elif skill_answers:
+            try:
+                for opt in role.skill_options.all():
+                    chosen = skill_answers.get(str(opt.skill_id)) or []
+                    if opt.label in chosen:
+                        matched_by_skill = True
+                        break
+            except Exception:
+                pass
+
+    _, worker_prof_ids = worker_all_profession_ids(profile)
+    matched_by_prof = False
+    if worker_prof_ids:
+        role_prof_ids = set()
+        if getattr(role, "profession_id", None):
+            role_prof_ids.add(role.profession_id)
+        try:
+            role_prof_ids.update(p.pk for p in role.professions.all())
+        except Exception:
+            pass
+        matched_by_prof = bool(worker_prof_ids & role_prof_ids)
+
+    worker_spec_ids = worker_all_specialization_ids(profile)
+    matched_by_spec = False
+    if worker_spec_ids:
+        role_spec_ids = set()
+        if getattr(role, "specialization_id", None):
+            role_spec_ids.add(role.specialization_id)
+        try:
+            role_spec_ids.update(s.pk for s in role.specializations.all())
+        except Exception:
+            pass
+        matched_by_spec = bool(worker_spec_ids & role_spec_ids)
+
+    return matched_by_skill, matched_by_prof, matched_by_spec
+
+
 def is_academic_worker(profile):
     return bool(profile) and getattr(profile, "worker_type", "") == "academic"
 
@@ -228,11 +311,11 @@ _TRACK_ACADEMIC = "academic"
 def role_track(role):
     """تحديد مسار الوظيفة الفرعية: مهنة (professional) أم تخصص (academic).
 
-    الأولوية لعلامة is_academic التي يضبطها الأدمن، ثم وجود ربط تخصص بلا ربط مهنة.
+    الأولوية لعلامة is_academic أو is_teaching، ثم وجود ربط تخصص بلا ربط مهنة.
     """
     if role is None:
         return _TRACK_PROFESSIONAL
-    if getattr(role, "is_academic", False):
+    if getattr(role, "is_academic", False) or getattr(role, "is_teaching", False):
         return _TRACK_ACADEMIC
     if getattr(role, "specialization_id", None) and not getattr(role, "profession_id", None):
         return _TRACK_ACADEMIC
@@ -255,10 +338,17 @@ def _term_matches_role(term, role, track):
 
 
 def worker_matches_role(profile, role, track=None):
-    """هل يطابق ملف العامل وظيفة فرعية في مسارها الصحيح فقط."""
+    """هل يطابق ملف العامل وظيفة فرعية (بالمهارة أو المهنة/التخصص المرتبطين مباشرةً، أو مطابقة النص كخطوة إضافية)."""
     if profile is None or role is None:
         return False
+    matched_by_skill, matched_by_prof, matched_by_spec = _role_direct_link_match(profile, role)
+    if matched_by_skill:
+        return True
     track = track or role_track(role)
+    if track == _TRACK_PROFESSIONAL and matched_by_prof:
+        return True
+    if track == _TRACK_ACADEMIC and matched_by_spec:
+        return True
     if role_track(role) != track:
         return False
     return any(
@@ -271,7 +361,30 @@ def worker_matched_term(profile, role, track=None):
     """أول مصطلح من ملف العامل يطابق الوظيفة الفرعية (لحفظه مع الطلب)."""
     if profile is None or role is None:
         return ""
+    matched_by_skill, matched_by_prof, matched_by_spec = _role_direct_link_match(profile, role)
+    if matched_by_skill:
+        worker_skill_ids, _ = worker_skill_ids_and_answers(profile)
+        for sk in role.skills.all():
+            if sk.pk in worker_skill_ids:
+                return sk.name
+        if getattr(role, "skill_id", None) and role.skill_id in worker_skill_ids and role.skill:
+            return role.skill.name
+        return role.name
     track = track or role_track(role)
+    if track == _TRACK_PROFESSIONAL and matched_by_prof:
+        _, worker_prof_ids = worker_all_profession_ids(profile)
+        for p in role.professions.all():
+            if p.pk in worker_prof_ids:
+                return p.name
+        if getattr(role, "profession_id", None) and role.profession_id in worker_prof_ids and role.profession:
+            return role.profession.name
+    if track == _TRACK_ACADEMIC and matched_by_spec:
+        worker_spec_ids = worker_all_specialization_ids(profile)
+        for s in role.specializations.all():
+            if s.pk in worker_spec_ids:
+                return s.name
+        if getattr(role, "specialization_id", None) and role.specialization_id in worker_spec_ids and role.specialization:
+            return role.specialization.name
     if role_track(role) != track:
         return ""
     for term in worker_terms_for_track(profile, track):
@@ -287,7 +400,11 @@ def worker_matches_any_role(profile, roles, track):
 
 
 def worker_matching_role_ids_by_track(profile, roles=None):
-    """معرّفات الأدوار المطابقة لكل مسار على حدة: {professional: set, academic: set}."""
+    """معرّفات الأدوار المطابقة لكل مسار على حدة: {professional: set, academic: set}.
+
+    الأولوية للربط المباشر بالمعرّفات (المهارات تقبل مباشرة بغض النظر عن نوع الوظيفة،
+    والمهن والتخصصات المرتبطة تقبل مباشرة)، وتبقى مطابقة النص خطوة إضافية.
+    """
     from accounts.models import ActivityRole
 
     result = {_TRACK_PROFESSIONAL: set(), _TRACK_ACADEMIC: set()}
@@ -296,21 +413,29 @@ def worker_matching_role_ids_by_track(profile, roles=None):
 
     if roles is None:
         roles = ActivityRole.objects.filter(is_active=True).only(
-            "pk", "name", "is_academic", "specialization_id", "profession_id"
-        )
+            "pk", "name", "is_academic", "is_teaching", "specialization_id", "profession_id", "skill_id"
+        ).prefetch_related("skills", "skill_options", "professions", "specializations")
 
     prof_prep = [_prep_term(t) for t in worker_profession_names(profile, include_related=True) if t]
     prof_prep = [pt for pt in prof_prep if pt]
     acad_terms = worker_academic_terms(profile)
+    primary_track = _TRACK_ACADEMIC if is_academic_worker(profile) else _TRACK_PROFESSIONAL
 
     for role in roles:
+        matched_by_skill, matched_by_prof, matched_by_spec = _role_direct_link_match(profile, role)
         track = role_track(role)
-        prep_r = _prep_role(role.name)
+
+        if matched_by_skill:
+            result[track].add(role.pk)
+            result[primary_track].add(role.pk)
+            continue
+
         if track == _TRACK_PROFESSIONAL:
-            if prof_prep and any(_fast_term_role_match(pt, prep_r) for pt in prof_prep):
+            if matched_by_prof or (prof_prep and any(_fast_term_role_match(pt, _prep_role(role.name)) for pt in prof_prep)):
                 result[_TRACK_PROFESSIONAL].add(role.pk)
-        elif acad_terms and any(_loose_term_role_match(t, role.name) for t in acad_terms):
-            result[_TRACK_ACADEMIC].add(role.pk)
+        else:
+            if matched_by_spec or (acad_terms and any(_loose_term_role_match(t, role.name) for t in acad_terms)):
+                result[_TRACK_ACADEMIC].add(role.pk)
     return result
 
 
@@ -602,15 +727,21 @@ def job_match_for_worker(job, profile, worker_city=""):
     )
 
     score = 0
+    matched_by_skill, matched_by_prof, matched_by_spec = _role_direct_link_match(profile, role)
 
-    if academic:
+    if matched_by_skill:
+        score += _SCORE_ROLE_EQUALS_PROFESSION
+        reasons.append("مطابق لمهارتك المسجلة")
+    elif academic:
         # المستخدم أكاديمي
         if is_academic_job:
             academic_terms = worker_academic_terms(profile)
-            if not academic_terms:
+            if matched_by_spec:
+                score += _SCORE_SPECIALIZATION_EQUALS_ROLE
+                reasons.append("مطابق لتخصصك الأكاديمي")
+            elif not academic_terms:
                 return 0, False, ["لم تحدد تخصصك الأكاديمي بعد"]
-
-            if role_name and any(_loose_term_role_match(t, role_name) for t in academic_terms):
+            elif role_name and any(_loose_term_role_match(t, role_name) for t in academic_terms):
                 score += _SCORE_SPECIALIZATION_EQUALS_ROLE
                 reasons.append("مطابق لتخصصك الأكاديمي")
             elif not role_name and getattr(job, "title", ""):
@@ -635,7 +766,11 @@ def job_match_for_worker(job, profile, worker_city=""):
                 return 0, False, ["وظيفة حرفية وأنت لم تسجل هذه المهنة في حسابك"]
 
             matched_prof = False
-            if job_prof_id and job_prof_id in direct_prof_ids:
+            if matched_by_prof:
+                score += _SCORE_PROFESSION_EXACT
+                reasons.append("مطابق لمهنتك الإضافية المسجلة")
+                matched_prof = True
+            elif job_prof_id and job_prof_id in direct_prof_ids:
                 score += _SCORE_PROFESSION_EXACT
                 reasons.append("مطابق لمهنتك الإضافية المسجلة")
                 matched_prof = True
@@ -644,7 +779,7 @@ def job_match_for_worker(job, profile, worker_city=""):
                 reasons.append("مهنة مرتبطة بمهنتك المسجلة")
                 matched_prof = True
 
-            if role_name:
+            if not matched_prof and role_name:
                 prep_r = _prep_role(role_name)
                 if any(_fast_term_role_match(_prep_term(pn), prep_r) for pn in direct_names):
                     score += _SCORE_ROLE_EQUALS_PROFESSION
@@ -687,7 +822,11 @@ def job_match_for_worker(job, profile, worker_city=""):
             return 0, False, ["لم تحدد مهنتك بعد"]
 
         matched_profession = False
-        if job_prof_id and job_prof_id in direct_prof_ids:
+        if matched_by_prof:
+            score += _SCORE_PROFESSION_EXACT
+            reasons.append("مهنتك مطلوبة مباشرة")
+            matched_profession = True
+        elif job_prof_id and job_prof_id in direct_prof_ids:
             score += _SCORE_PROFESSION_EXACT
             reasons.append("مهنتك مطلوبة مباشرة")
             matched_profession = True
@@ -1026,16 +1165,22 @@ def institution_role_names(institution_type):
 # ---------- 6) الأنشطة المناسبة لعامل (زر طلب وظيفة) ----------
 
 def _roles_by_activity():
-    """خريطة {activity_id: [ActivityRole]} تجمع الربط المفرد (FK) والمتعدد (M2M) باستعلام واحد."""
-    from accounts.models import ActivityRole
+    """خريطة {activity_id: [ActivityRole]} تجمع الربط المفرد (FK) والمتعدد (M2M) وفئات الأنشطة باستعلام واحد."""
+    from accounts.models import ActivityRole, ShopActivity
+
+    cat_activities = {}
+    for act_id, cat_id in ShopActivity.objects.filter(is_active=True, category_id__isnull=False).values_list("pk", "category_id"):
+        cat_activities.setdefault(cat_id, set()).add(act_id)
 
     mapping = {}
-    roles = ActivityRole.objects.filter(is_active=True).prefetch_related("activities")
+    roles = ActivityRole.objects.filter(is_active=True).prefetch_related("activities", "activity_categories")
     for r in roles:
         act_ids = set()
         if r.activity_id:
             act_ids.add(r.activity_id)
         act_ids.update(a.pk for a in r.activities.all())
+        for cat in r.activity_categories.all():
+            act_ids.update(cat_activities.get(cat.pk, ()))
         for aid in act_ids:
             mapping.setdefault(aid, []).append(r)
     return mapping

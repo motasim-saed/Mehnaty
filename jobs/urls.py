@@ -37,6 +37,11 @@ urlpatterns = [
     path("api/roles/<int:activity_id>/", views_seek.api_get_roles, name="api_get_roles"),
     path("api/shops/<int:activity_id>/", views_seek.api_get_shops_for_activity, name="api_get_shops"),
     path("api/live-status/", views.live_job_status, name="live_job_status"),
+    # — تصفح الوظائف الفرعية حسب الفئة/النوع —
+    path("categories/", views_seek.list_activity_categories, name="list_activity_categories"),
+    path("categories/<int:category_id>/", views_seek.browse_activity_category, name="browse_activity_category"),
+    path("institution-types/", views_seek.list_institution_types, name="list_institution_types"),
+    path("institution-types/<int:type_id>/", views_seek.browse_institution_type, name="browse_institution_type"),
     path("api/", include(router.urls)),
 ]
 

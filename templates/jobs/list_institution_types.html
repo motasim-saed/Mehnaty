@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}أنواع المؤسسات التعليمية — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="browse-wrapper">
+  <header class="browse-header">
+    <h1 class="browse-title">
+      <span>🏫</span>
+      <span>أنواع المؤسسات التعليمية</span>
+    </h1>
+    <p class="browse-sub">اختر نوع مؤسسة لعرض الوظائف الفرعية المتاحة والمؤسسات المرتبطة بها</p>
+  </header>
+
+  {% if types_data %}
+    <div class="browse-grid">
+      {% for item in types_data %}
+        <a href="{% url 'jobs:browse_institution_type' item.inst_type.pk %}" class="browse-card">
+          <div class="browse-card-icon">{{ item.inst_type.icon|default:"🏫" }}</div>
+          <div class="browse-card-content">
+            <h3 class="browse-card-name">{{ item.inst_type.name }}</h3>
+            <div class="browse-card-meta">
+              <span class="meta-pill">{{ item.roles_count }} وظيفة فرعية</span>
+            </div>
+          </div>
+          <span class="browse-card-arrow">←</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="browse-empty">
+      <div class="browse-empty-icon">🏫</div>
+      <h3>لا توجد أنواع مؤسسات مفعّلة</h3>
+      <p>تواصل مع الإدارة لإضافة أنواع مؤسسات تعليمية.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

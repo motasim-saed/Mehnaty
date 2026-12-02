@@ -120,13 +120,7 @@ class JobForm(forms.ModelForm):
                 if institution is not None and getattr(institution, "institution_type_id", None):
                     self.owner_institution_type = institution.institution_type
         if self.shop_activity is not None:
-            roles = self.owner_shop.roles.filter(is_active=True).distinct().select_related(
-                "activity"
-            )
-            if not roles.exists():
-                roles = ActivityRole.objects.filter(is_active=True).filter(
-                    Q(activity=self.shop_activity) | Q(activities=self.shop_activity)
-                ).distinct().select_related("activity")
+            roles = self.owner_shop.get_activity_roles().select_related("activity")
             self.fields["activity_role"].help_text = (
                 f"وظائف نشاطك ({self.shop_activity.name}) فقط — تصل لمن سجل نفس المهنة أو التخصص."
             )
@@ -135,32 +129,19 @@ class JobForm(forms.ModelForm):
                 Q(institution_type=self.owner_institution_type)
                 | Q(institution_types=self.owner_institution_type)
             )
-            owner_institution_roles = None
             if self.owner_institution is not None:
-                owner_institution_roles = self.owner_institution.roles.filter(is_active=True)
+                base_roles = self.owner_institution.get_activity_roles().select_related("institution_type")
+            else:
+                base_roles = ActivityRole.objects.filter(is_active=True).filter(owner_q).distinct().select_related("institution_type")
             if self.is_teacher_kind:
-                roles = (owner_institution_roles or ActivityRole.objects.none()).filter(
-                    is_teaching=True
-                ).distinct().select_related("institution_type")
-                if not roles.exists():
-                    roles = ActivityRole.objects.filter(
-                        is_active=True,
-                        is_teaching=True,
-                    ).filter(owner_q).distinct().select_related("institution_type")
+                roles = base_roles.filter(is_teaching=True)
                 self.fields["activity_role"].label = "المهمة التدريسية المطلوبة *"
                 self.fields["activity_role"].help_text = (
                     f"وظائف التدريس لنوع مؤسستك ({self.owner_institution_type.name}) —"
                     " حدد عدد الحصص ومدة الحصة."
                 )
             else:
-                roles = (owner_institution_roles or ActivityRole.objects.none()).filter(
-                    is_teaching=False
-                ).distinct().select_related("institution_type")
-                if not roles.exists():
-                    roles = ActivityRole.objects.filter(
-                        is_active=True,
-                        is_teaching=False,
-                    ).filter(owner_q).distinct().select_related("institution_type")
+                roles = base_roles.filter(is_teaching=False)
                 self.fields["activity_role"].label = "الموظف المطلوب *"
                 self.fields["activity_role"].help_text = (
                     f"وظائف التوظيف لنوع مؤسستك ({self.owner_institution_type.name}) —"
@@ -209,6 +190,10 @@ class JobForm(forms.ModelForm):
             if self.shop_activity is not None and not shop_role_allowed and not (
                 role.activity_id == self.shop_activity.id
                 or role.activities.filter(pk=self.shop_activity.id).exists()
+                or (
+                    self.shop_activity.category_id
+                    and role.activity_categories.filter(pk=self.shop_activity.category_id).exists()
+                )
             ):
                 self.add_error(
                     "activity_role",
