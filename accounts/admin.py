@@ -172,7 +172,14 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             "description": "التحكم في شريط مكافأة النشر بصفحة الباقات وعدد المستخدمين المطلوب تسجيلهم للحصول على باقة مجانية.",
         }),
         ("الدعم والسداد", {
-            "fields": ("support_phone", "support_whatsapp", "subscription_terms_note"),
+            "fields": (
+                "support_country_code",
+                "support_phone",
+                "support_whatsapp",
+                "support_telegram",
+                "subscription_terms_note",
+            ),
+            "description": "يمكن تغيير رمز الدولة (مثل 967 لليمن أو 966 للسعودية أو أي رمز دولة آخر) وإدخال رقم الدعم والواتساب وحساب التليجرام.",
         }),
     )
 
@@ -1224,6 +1231,10 @@ class SkillAdmin(admin.ModelAdmin):
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        form.instance.sync_option_skills()
     fieldsets = (
         ("المعلومات الأساسية", {
             "fields": ("name", "code", "icon", "is_active"),
@@ -1343,6 +1354,10 @@ class ActivityRoleAdmin(admin.ModelAdmin):
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        form.instance.sync_option_skills()
 
     @admin.display(description="الجهة التابعة لها")
     def owner_display(self, obj):

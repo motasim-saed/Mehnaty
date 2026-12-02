@@ -334,3 +334,47 @@ class SkillAndCategoryMatchingTests(TestCase):
         self.assertEqual(inst_roles[self.teaching_role.pk]["shops_count"], 1)
         self.assertEqual(inst_roles[self.teaching_role.pk]["institutions_count"], 1)
         self.assertEqual(inst_roles[self.teaching_role.pk]["total_employers"], 2)
+
+
+class ExpiredJobAutoDeleteTests(TestCase):
+    def setUp(self):
+        self.shop_owner = User.objects.create_user(
+            username="shop_expire_test",
+            phone="770000111",
+            password="pass",
+            role=User.Roles.SHOP_OWNER,
+            verification_status="verified",
+        )
+        self.client = Client()
+        self.client.force_login(self.shop_owner)
+
+    def test_expired_job_is_deleted_immediately(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from jobs.models import Job
+
+        now = timezone.now()
+        expired_job = Job.objects.create(
+            shop_owner=self.shop_owner,
+            title="وظيفة منتهية",
+            city="صنعاء",
+            expires_at=now - timedelta(minutes=5),
+        )
+        active_job = Job.objects.create(
+            shop_owner=self.shop_owner,
+            title="وظيفة سارية",
+            city="صنعاء",
+            expires_at=now + timedelta(days=5),
+        )
+        permanent_job = Job.objects.create(
+            shop_owner=self.shop_owner,
+            title="وظيفة دائمة",
+            city="صنعاء",
+            expires_at=None,
+        )
+
+        res = self.client.get(reverse("jobs:job_list"))
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Job.objects.filter(pk=expired_job.pk).exists())
+        self.assertTrue(Job.objects.filter(pk=active_job.pk).exists())
+        self.assertTrue(Job.objects.filter(pk=permanent_job.pk).exists())

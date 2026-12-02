@@ -55,6 +55,14 @@
               <span>تواصل مع الدعم عبر واتساب لفك الحظر</span>
             </a>
 
+            {% if support_telegram_url %}
+            <a href="{{ support_telegram_url }}"
+               target="_blank" rel="noopener" class="otp-btn-whatsapp" style="background:#0088cc;">
+              <i class="fa-brands fa-telegram" style="font-size: 1.35rem;"></i>
+              <span>تواصل مع الدعم عبر تيليجرام</span>
+            </a>
+            {% endif %}
+
             {% if support_phone %}
             <a href="tel:{{ support_phone }}" class="otp-btn-call">
               <i class="fa-solid fa-phone"></i>

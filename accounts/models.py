@@ -42,8 +42,34 @@ class PlatformSettings(models.Model):
         verbose_name="عدد المتقدمين المسموح لأصحاب العمل فتح أرقامهم مجاناً",
         help_text="الحد الأقصى لفتح بيانات وأرقام هواتف المتقدمين قبل الاشتراك.",
     )
-    support_phone = models.CharField(max_length=50, blank=True, default="771511800", verbose_name="هاتف الدعم والاشتراكات")
-    support_whatsapp = models.CharField(max_length=50, blank=True, default="771511800", verbose_name="واتساب الاشتراكات وتأكيد السداد")
+    support_country_code = models.CharField(
+        max_length=10,
+        blank=True,
+        default="967",
+        verbose_name="رمز الدولة لرقم الدعم",
+        help_text="رمز الدولة بدون + (مثال: 967 لليمن، 966 للسعودية، 971 للإمارات، 20 لمصر).",
+    )
+    support_phone = models.CharField(
+        max_length=50,
+        blank=True,
+        default="771511800",
+        verbose_name="هاتف الدعم والاشتراكات",
+        help_text="يمكن إدخال رقم يمني أو غير يمني (أو رقم دولي يبدأ بـ +).",
+    )
+    support_whatsapp = models.CharField(
+        max_length=50,
+        blank=True,
+        default="771511800",
+        verbose_name="واتساب الاشتراكات وتأكيد السداد",
+        help_text="يمكن إدخال رقم يمني أو غير يمني (يُدمج مع رمز الدولة أعلاه ما لم يبدأ بـ + أو 00).",
+    )
+    support_telegram = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        verbose_name="حساب أو رابط تليجرام للدعم والمساعدة",
+        help_text="أدخل معرف التليجرام (مثل @username أو username) أو الرابط الكامل (https://t.me/...).",
+    )
     max_shop_selections = models.PositiveIntegerField(
         default=3,
         verbose_name="أقصى عدد محلات/جهات يختارها العامل عند التقديم",
@@ -289,20 +315,51 @@ class PlatformSettings(models.Model):
     @property
     def clean_whatsapp_number(self):
         num = (self.support_whatsapp or self.support_phone or "").strip()
+        if not num:
+            cc = "".join(c for c in (self.support_country_code or "967") if c.isdigit()) or "967"
+            return f"{cc}771511800"
+        if num.startswith("+"):
+            digits = "".join(c for c in num[1:] if c.isdigit())
+            return digits or "967771511800"
+        if num.startswith("00"):
+            digits = "".join(c for c in num[2:] if c.isdigit())
+            return digits or "967771511800"
         digits = "".join(c for c in num if c.isdigit())
         if not digits:
             return "967771511800"
-        if not digits.startswith("967"):
-            digits = "967" + digits.lstrip("0")
-        return digits
+        cc = "".join(c for c in (self.support_country_code or "967") if c.isdigit()) or "967"
+        if digits.startswith(cc) and len(digits) > len(cc) + 5:
+            return digits
+        return cc + digits.lstrip("0")
 
     @property
     def whatsapp_url(self):
         return f"https://wa.me/{self.clean_whatsapp_number}"
 
     @property
+    def telegram_url(self):
+        raw = (self.support_telegram or "").strip()
+        if not raw:
+            return ""
+        if raw.startswith("http://") or raw.startswith("https://"):
+            return raw
+        if raw.startswith("t.me/"):
+            return f"https://{raw}"
+        username = raw.lstrip("@").strip()
+        return f"https://t.me/{username}" if username else ""
+
+    @property
     def support_phone_display(self):
-        return self.support_phone or self.support_whatsapp or ""
+        raw = (self.support_phone or self.support_whatsapp or "").strip()
+        if not raw:
+            return ""
+        if raw.startswith("+") or raw.startswith("00"):
+            return raw
+        cc = "".join(c for c in (self.support_country_code or "967") if c.isdigit()) or "967"
+        digits = "".join(c for c in raw if c.isdigit())
+        if digits.startswith(cc) and len(digits) > len(cc) + 5:
+            return f"+{digits}"
+        return f"+{cc}{digits.lstrip('0')}"
 
 
 class PaymentWallet(models.Model):
@@ -1948,10 +2005,18 @@ class Skill(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
+        is_existing = bool(self.pk)
         if not self.code:
             import uuid
             self.code = f"skill_{uuid.uuid4().hex[:12]}"
         super().save(*args, **kwargs)
+        if is_existing and not self.code.startswith("opt_") and self.skill_options.exists():
+            self.sync_option_skills()
+
+    def sync_option_skills(self):
+        """مزامنة جميع خيارات هذه المهارة كمهارات منفصلة في قاعدة البيانات."""
+        for opt in self.skill_options.all():
+            opt.sync_separate_skill()
 
 
 class SkillOption(models.Model):
@@ -1974,6 +2039,66 @@ class SkillOption(models.Model):
 
     def __str__(self):
         return f"{self.icon} {self.label}".strip() if self.icon else self.label
+
+    def sync_separate_skill(self):
+        """حفظ خيار المهارة كمهارة منفصلة في جدول المهارات باسم (نص المهارة — الخيار)."""
+        if not self.pk or not self.skill_id:
+            return None
+        parent = self.skill
+        label = (self.label or "").strip()
+        if not label:
+            return None
+        full_name = f"{parent.name} — {label}"[:100]
+        opt_code = f"opt_{self.pk}"
+        icon = self.icon or parent.icon or ""
+
+        skill = Skill.objects.filter(code=opt_code).first()
+        if skill is None:
+            skill = Skill.objects.filter(name=full_name).first()
+
+        if skill is None:
+            skill = Skill(
+                code=opt_code,
+                name=full_name,
+                icon=icon,
+                display_mode=Skill.DisplayMode.NORMAL,
+                is_active=parent.is_active,
+            )
+            skill.save()
+        else:
+            changed = False
+            if skill.code != opt_code and not Skill.objects.filter(code=opt_code).exclude(pk=skill.pk).exists():
+                skill.code = opt_code
+                changed = True
+            if skill.name != full_name and not Skill.objects.filter(name=full_name).exclude(pk=skill.pk).exists():
+                skill.name = full_name
+                changed = True
+            if skill.icon != icon:
+                skill.icon = icon
+                changed = True
+            if skill.is_active != parent.is_active:
+                skill.is_active = parent.is_active
+                changed = True
+            if skill.display_mode != Skill.DisplayMode.NORMAL:
+                skill.display_mode = Skill.DisplayMode.NORMAL
+                changed = True
+            if changed:
+                skill.save()
+
+        spec_ids = list(parent.specializations.values_list("pk", flat=True))
+        prof_ids = list(parent.professions.values_list("pk", flat=True))
+        skill.specializations.set(spec_ids)
+        skill.professions.set(prof_ids)
+        return skill
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        self.sync_separate_skill()
+
+    def delete(self, *args, **kwargs):
+        opt_code = f"opt_{self.pk}"
+        super().delete(*args, **kwargs)
+        Skill.objects.filter(code=opt_code).delete()
 
 
 class ShopActivityCategory(models.Model):
@@ -2454,10 +2579,10 @@ class WorkerProfile(models.Model):
 
             # اسم العرض: اسم المهارة مع الخيار المختار إن كان الخيار مشتقاً من مهارة من نوع "سؤال"
             display_name = sk.name
-            if not chosen_options and sk.display_mode != Skill.DisplayMode.QUESTION:
+            if not chosen_options and sk.display_mode != Skill.DisplayMode.QUESTION and not (sk.code or "").startswith("opt_"):
                 parent_name = option_parent_map.get(sk.name)
-                if parent_name:
-                    display_name = f"{parent_name} {sk.name}".strip()
+                if parent_name and not sk.name.startswith(f"{parent_name} — "):
+                    display_name = f"{parent_name} — {sk.name}".strip()
 
             result.append({
                 "skill": sk,

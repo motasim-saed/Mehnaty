@@ -2,7 +2,26 @@
 {% block title %}مساعدة — مِهنَتي{% endblock %}
 {% block content %}
 <div class="help-wrap">
-  <h2>المساعدة</h2>
+  <h2>المساعدة والدعم الفني</h2>
+
+  <div class="help-support-box">
+    <p class="help-support-desc">هل لديك استفسار أو تحتاج إلى مساعدة؟ تواصل معنا مباشرة عبر تيليجرام أو واتساب:</p>
+    <div class="help-support-actions">
+      <a href="{{ platform_settings.whatsapp_url|default:'https://wa.me/967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن حسابي{% endfilter %}"
+         target="_blank" rel="noopener" class="help-btn help-btn-wa">
+        <i class="fa-brands fa-whatsapp"></i>
+        <span>التواصل عبر واتساب</span>
+      </a>
+      {% if platform_settings.telegram_url %}
+      <a href="{{ platform_settings.telegram_url }}"
+         target="_blank" rel="noopener" class="help-btn help-btn-tg">
+        <i class="fa-brands fa-telegram"></i>
+        <span>التواصل عبر تيليجرام</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
   <div class="help-grid">
     {% for t in texts %}
       <div class="help-card">
@@ -16,6 +35,13 @@
 </div>
 <style>
 .help-wrap{max-width:900px;margin:0 auto;padding:20px;}
+.help-support-box{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px 20px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,.04);}
+.help-support-desc{margin:0 0 14px;color:#334155;font-weight:600;}
+.help-support-actions{display:flex;flex-wrap:wrap;gap:12px;}
+.help-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none;color:#fff;transition:opacity .15s;}
+.help-btn:hover{opacity:.9;}
+.help-btn-wa{background:#16a34a;}
+.help-btn-tg{background:#0284c7;}
 .help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;}
 .help-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.05);}
 .help-card h3{margin:0 0 8px;font-size:1.1rem;}

@@ -531,3 +531,121 @@ class SubscriptionVisibilityAndCounterResetTests(TestCase):
         dash_expired = self.client.get(reverse("accounts:dashboard"))
         self.assertContains(dash_expired, 'data-counter-value="job_requests">0<')
         self.assertContains(dash_expired, 'data-counter-value="direct_seek">0<')
+
+
+class QuestionSkillOptionSyncTests(TestCase):
+    def setUp(self):
+        from accounts.models import College, Skill, SkillOption, Specialization, WorkerProfile
+
+        self.college = College.objects.create(name="كلية الحاسوب")
+        self.spec = Specialization.objects.create(college=self.college, name="برمجة")
+        self.user = User.objects.create_user(
+            username="worker_skill_test",
+            phone="770000222",
+            password="pass",
+            role=User.Roles.WORKER,
+            verification_status="verified",
+        )
+        self.profile = WorkerProfile.objects.create(
+            user=self.user,
+            worker_type=WorkerProfile.WorkerType.ACADEMIC,
+            spec_main=self.spec,
+        )
+
+        self.q_skill = Skill.objects.create(
+            name="لغات برمجة",
+            question="ما لغات البرمجة التي تتقنها؟",
+            display_mode=Skill.DisplayMode.QUESTION,
+            is_active=True,
+        )
+        self.q_skill.specializations.add(self.spec)
+        self.opt_py = SkillOption.objects.create(skill=self.q_skill, label="بايثون", order=1)
+        self.opt_js = SkillOption.objects.create(skill=self.q_skill, label="جافاسكربت", order=2)
+
+        self.q_skill_ignored = Skill.objects.create(
+            name="قواعد بيانات",
+            question="أي قواعد بيانات تستخدم؟",
+            display_mode=Skill.DisplayMode.QUESTION,
+            is_active=True,
+        )
+        self.q_skill_ignored.specializations.add(self.spec)
+        self.opt_sql = SkillOption.objects.create(skill=self.q_skill_ignored, label="بوستجرس", order=1)
+
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def test_options_saved_as_separate_skills_with_parent_name(self):
+        from accounts.models import Skill
+
+        py_skill = Skill.objects.filter(code=f"opt_{self.opt_py.pk}").first()
+        js_skill = Skill.objects.filter(code=f"opt_{self.opt_js.pk}").first()
+        self.assertIsNotNone(py_skill)
+        self.assertIsNotNone(js_skill)
+        self.assertEqual(py_skill.name, "لغات برمجة — بايثون")
+        self.assertEqual(js_skill.name, "لغات برمجة — جافاسكربت")
+        self.assertIn(self.spec, py_skill.specializations.all())
+
+    def test_onboarding_saves_selected_options_ignores_unselected_and_persists_on_revisit(self):
+        from accounts.models import Skill
+
+        url = reverse("accounts:academic_onboarding_skills")
+        # المستخدم يختار خيارين من "لغات برمجة" ويتجاهل "قواعد بيانات"
+        res = self.client.post(
+            url,
+            {
+                "skills": [str(self.q_skill.pk), str(self.q_skill_ignored.pk)],
+                f"skill_option_{self.q_skill.pk}": [str(self.opt_py.pk), str(self.opt_js.pk)],
+                "action": "save",
+            },
+        )
+        self.assertEqual(res.status_code, 302)
+
+        saved_names = set(self.profile.skills.values_list("name", flat=True))
+        self.assertIn("لغات برمجة — بايثون", saved_names)
+        self.assertIn("لغات برمجة — جافاسكربت", saved_names)
+        self.assertNotIn("لغات برمجة", saved_names)
+        self.assertNotIn("قواعد بيانات", saved_names)
+        self.assertNotIn("قواعد بيانات — بوستجرس", saved_names)
+
+        # عرض المهارات للمستخدم يعرض نص المهارة مع الخيار
+        display_names = [item["display_name"] for item in self.profile.get_skills_with_matching_labels()]
+        self.assertIn("لغات برمجة — بايثون", display_names)
+        self.assertIn("لغات برمجة — جافاسكربت", display_names)
+
+        # إضافة مهارة جديدة والعودة لشاشة المهارات تحفظ الخيارات السابقة محددة
+        new_skill = Skill.objects.create(name="إدارة مشاريع", is_active=True)
+        new_skill.specializations.add(self.spec)
+
+        get_res = self.client.get(url)
+        self.assertEqual(get_res.status_code, 200)
+        selected_options = get_res.context["selected_options"]
+        self.assertIn(self.opt_py.pk, selected_options)
+        self.assertIn(self.opt_js.pk, selected_options)
+        self.assertNotIn(self.opt_sql.pk, selected_options)
+
+
+class SupportSettingsAndHelpTests(TestCase):
+    def test_country_code_and_telegram_support_links(self):
+        from accounts.models import PlatformSettings
+
+        settings_obj = PlatformSettings.get_settings()
+        settings_obj.support_country_code = "966"
+        settings_obj.support_phone = "0501234567"
+        settings_obj.support_whatsapp = "0501234567"
+        settings_obj.support_telegram = "@mehnaty_support"
+        settings_obj.save()
+
+        self.assertEqual(settings_obj.clean_whatsapp_number, "966501234567")
+        self.assertEqual(settings_obj.whatsapp_url, "https://wa.me/966501234567")
+        self.assertEqual(settings_obj.telegram_url, "https://t.me/mehnaty_support")
+        self.assertEqual(settings_obj.support_phone_display, "+966501234567")
+
+        # رقم دولي يبدأ بـ + يتجاوز رمز الدولة الافتراضي
+        settings_obj.support_whatsapp = "+971501112233"
+        settings_obj.save()
+        self.assertEqual(settings_obj.clean_whatsapp_number, "971501112233")
+
+        res = self.client.get(reverse("accounts:help"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "https://wa.me/971501112233")
+        self.assertContains(res, "https://t.me/mehnaty_support")

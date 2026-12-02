@@ -127,8 +127,16 @@
         </a>
         <span class="legal-contact-label">واتساب</span>
       </li>
+      {% if platform_settings.telegram_url %}
       <li>
-        <a class="legal-contact-icon phone" href="tel:{{ platform_settings.support_phone|default:'771511800' }}" aria-label="الاتصال بالدعم" title="اتصال هاتفي">
+        <a class="legal-contact-icon" style="background:#0088cc;color:#fff;" href="{{ platform_settings.telegram_url }}" target="_blank" rel="noopener" aria-label="التواصل عبر تيليجرام" title="تيليجرام">
+          <i class="fa-brands fa-telegram"></i>
+        </a>
+        <span class="legal-contact-label">تيليجرام</span>
+      </li>
+      {% endif %}
+      <li>
+        <a class="legal-contact-icon phone" href="tel:{{ platform_settings.support_phone_display|default:'771511800' }}" aria-label="الاتصال بالدعم" title="اتصال هاتفي">
           <i class="fa-solid fa-phone"></i>
         </a>
         <span class="legal-contact-label">اتصال هاتفي</span>

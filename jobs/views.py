@@ -9,7 +9,7 @@ from accounts.decorators import role_required
 
 from .forms import ApplicationForm, JobForm
 from .models import Application, Job
-from .services import get_jobs_for_worker, job_match_for_worker
+from .services import get_jobs_for_worker, job_match_for_worker, purge_expired_jobs
 
 
 @login_required
@@ -19,6 +19,7 @@ def job_list(request):
     - العامل: وظائف تخصصه ومهنته فقط.
     - صاحب العمل: وظائفه فقط.
     """
+    purge_expired_jobs()
     if request.user.is_staff or request.user.is_superuser:
         from django.db.models import Count, Q
 
@@ -183,6 +184,7 @@ def job_create(request):
 
 @login_required
 def job_detail(request, pk):
+    purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
     already_applied = (
         request.user.is_authenticated
@@ -233,6 +235,7 @@ def job_apply(request, pk):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
+    purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
 
     # التحقق من أن الوظيفة تقبل التقديم ولم تكتمل الطلبات

@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from .models import Application, Job
 from .serializers import ApplicationSerializer, JobSerializer
+from .services import purge_expired_jobs
 
 
 class JobViewSet(viewsets.ModelViewSet):
@@ -11,6 +12,7 @@ class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        purge_expired_jobs()
         user = self.request.user
         if user.is_worker():
             return Job.objects.filter(status=Job.Status.OPEN)

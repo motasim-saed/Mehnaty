@@ -448,6 +448,7 @@ def role_ids_with_demand():
 
     from .models import Job
 
+    purge_expired_jobs()
     now = timezone.now()
     shop_ids = set(
         ShopProfile.objects.filter(
@@ -614,6 +615,7 @@ def get_available_workers_by_roles(employer_user, roles):
         }
         return [], 0, empty_summary
 
+    purge_expired_jobs()
     now = timezone.now()
 
     # جلب جميع طلبات التوظيف المباشرة السارية وغير المنتهية للكوادر الموثقة
@@ -897,6 +899,7 @@ def get_jobs_for_worker(user, limit=None):
     from django.db.models import Q
     from django.utils import timezone
 
+    purge_expired_jobs()
     now = timezone.now()
     jobs = (
         Job.objects.filter(status__in=[Job.Status.OPEN, Job.Status.SUSPENDED])
@@ -1043,6 +1046,17 @@ def seek_match_for_employer(seek_request, employer_user):
     return score, is_match, reasons
 
 
+def purge_expired_jobs():
+    """حذف إعلانات الوظائف المنتهية الصلاحية من قاعدة البيانات مباشرة."""
+    from django.utils import timezone
+    from .models import Job
+
+    deleted, _ = Job.objects.filter(
+        expires_at__isnull=False, expires_at__lt=timezone.now()
+    ).delete()
+    return deleted
+
+
 def purge_expired_seek_requests():
     """حذف طلبات التوظيف المباشرة المنتهية إذا كان الحذف التلقائي مفعّلاً."""
     from accounts.models import PlatformSettings
@@ -1066,6 +1080,7 @@ def get_seek_inbox_for_employer(user):
     from django.utils import timezone
     from .models import DirectJobSeekRequest
 
+    purge_expired_jobs()
     now = timezone.now()
     reqs = (
         DirectJobSeekRequest.objects.filter(status__in=["pending", "contacted"])

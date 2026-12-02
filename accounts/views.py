@@ -587,9 +587,10 @@ def verify_otp(request):
     gateway_info = get_gateway_sim_info()
 
     # جلب إعدادات الدعم للتواصل
-    platform_settings = PlatformSettings.objects.first()
-    support_phone = getattr(platform_settings, "support_phone", "771511800") if platform_settings else "771511800"
-    support_wa = getattr(platform_settings, "support_whatsapp", "771511800") if platform_settings else "771511800"
+    platform_settings = PlatformSettings.get_settings()
+    support_phone = platform_settings.support_phone_display if platform_settings else "771511800"
+    support_wa = platform_settings.clean_whatsapp_number if platform_settings else "967771511800"
+    support_telegram_url = platform_settings.telegram_url if platform_settings else ""
 
     context = {
         "phone": phone,
@@ -602,6 +603,7 @@ def verify_otp(request):
         "lockout": lockout,
         "support_phone": support_phone,
         "support_whatsapp": support_wa,
+        "support_telegram_url": support_telegram_url,
     }
 
     if request.method == "POST":
@@ -1645,7 +1647,7 @@ def academic_onboarding_skills(request):
             "obj": spec,
             "name": spec.name,
             "icon": getattr(spec, "icon", None) or "🎓",
-            "skills_qs": Skill.objects.filter(is_active=True, specializations=spec),
+            "skills_qs": Skill.objects.filter(is_active=True, specializations=spec).exclude(code__startswith="opt_"),
         })
 
     for prof in worker_profs:
@@ -1654,7 +1656,7 @@ def academic_onboarding_skills(request):
             "obj": prof,
             "name": prof.name,
             "icon": getattr(prof, "icon", None) or "🛠️",
-            "skills_qs": Skill.objects.filter(is_active=True, professions=prof),
+            "skills_qs": Skill.objects.filter(is_active=True, professions=prof).exclude(code__startswith="opt_"),
         })
 
     # ---- 3. المعالجة عند الحفظ (POST) ----
@@ -1662,7 +1664,9 @@ def academic_onboarding_skills(request):
         submitted_skill_ids = list(
             Skill.objects.filter(
                 pk__in=request.POST.getlist("skills"), is_active=True
-            ).values_list("pk", flat=True)
+            )
+            .exclude(display_mode=Skill.DisplayMode.QUESTION)
+            .values_list("pk", flat=True)
         )
 
         option_ids = []
@@ -1673,40 +1677,18 @@ def academic_onboarding_skills(request):
         chosen_options = []
         if option_ids:
             chosen_options = list(
-                SkillOption.objects.filter(pk__in=option_ids).order_by("order", "id")
+                SkillOption.objects.filter(pk__in=option_ids)
+                .select_related("skill")
+                .order_by("order", "id")
             )
 
-        # كل خيار مختار لمهارة نوع "سؤال" يُعتبر مهارة مستقلة بحد ذاته
-        # ننشئ مهارة مستقلة باسم الخيار لتظهر في الملف الشخصي كمهارة فرعية منفصلة
-        question_skill_ids = {
-            str(o.skill_id) for o in chosen_options
-        }
-        question_parent_ids = set(question_skill_ids)
-
-        skill_ids = [sid for sid in submitted_skill_ids if str(sid) not in question_parent_ids]
+        # كل خيار مختار لمهارة نوع "سؤال" يُحفظ كمهارة مستقلة باسم (نص المهارة — الخيار)
+        # أما مهارة السؤال نفسها فلا تُحفظ في حساب المستخدم أبداً (وإن لم يحدد أي خيار يتم تجاهلها)
+        skill_ids = list(submitted_skill_ids)
 
         for opt in chosen_options:
-            label = (opt.label or "").strip()
-            if not label:
-                continue
-            skill, _created = Skill.objects.get_or_create(
-                name=label,
-                defaults={
-                    "is_active": True,
-                    "display_mode": Skill.DisplayMode.NORMAL,
-                    "icon": opt.icon or "",
-                },
-            )
-            # المهارة المنشأة من الخيار ترث نفس التخصصات والمهن التابعة للمهارة الأصلية (السؤال)
-            parent = opt.skill
-            if parent:
-                spec_ids = list(parent.specializations.values_list("pk", flat=True))
-                prof_ids = list(parent.professions.values_list("pk", flat=True))
-                if spec_ids:
-                    skill.specializations.add(*spec_ids)
-                if prof_ids:
-                    skill.professions.add(*prof_ids)
-            if skill.pk not in skill_ids:
+            skill = opt.sync_separate_skill()
+            if skill and skill.pk not in skill_ids:
                 skill_ids.append(skill.pk)
 
         # حفظ إجابات المهارات (نص) للمهارات من نوع سؤال
@@ -1823,17 +1805,19 @@ def academic_onboarding_skills(request):
     selected_skills = set(profile.skills.values_list("pk", flat=True))
     selected_options = set()
     saved_answers = getattr(profile, "skill_answers", {}) or {}
-    if selected_skills:
-            question_skill_ids = list(
-                Skill.objects.filter(pk__in=selected_skills, display_mode="question")
-                .values_list("pk", flat=True)
-            )
-            if question_skill_ids:
-                opts = SkillOption.objects.filter(skill_id__in=question_skill_ids)
-                for o in opts:
-                    labels = saved_answers.get(str(o.skill_id), [])
-                    if o.label in labels:
-                        selected_options.add(o.pk)
+
+    # استرجاع الخيارات المحددة سابقاً من المهارات المشتقة (opt_<id>) ومن skill_answers
+    for code in profile.skills.filter(code__startswith="opt_").values_list("code", flat=True):
+        raw_id = code[4:]
+        if raw_id.isdigit():
+            selected_options.add(int(raw_id))
+
+    answer_skill_ids = [int(k) for k in saved_answers.keys() if str(k).isdigit() and saved_answers.get(k)]
+    if answer_skill_ids:
+        for o in SkillOption.objects.filter(skill_id__in=answer_skill_ids):
+            labels = saved_answers.get(str(o.skill_id), [])
+            if o.label in labels:
+                selected_options.add(o.pk)
 
     return render(
         request,
@@ -2964,7 +2948,11 @@ def admin_relations(request):
     specializations = list(
         Specialization.objects.select_related("college").prefetch_related("skills").order_by("name")
     )
-    skills = list(Skill.objects.prefetch_related("specializations", "professions").order_by("name"))
+    skills = list(
+        Skill.objects.exclude(code__startswith="opt_")
+        .prefetch_related("specializations", "professions", "skill_options")
+        .order_by("name")
+    )
 
     prof_roles = defaultdict(list)
     spec_roles = defaultdict(list)
