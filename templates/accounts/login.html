@@ -13,15 +13,17 @@
     <p class="auth-sub">أدخل رقم الجوال وكلمة السر (أو رمز التحقق المرسل لجوالك) للوصول إلى حسابك</p>
 
     {% if pending_banner %}
-      <div class="alert alert-info auth-alert-gap" style="text-align: right; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
-        <div style="font-weight: 700; margin-bottom: 8px; font-size: 0.9rem;">
-          <i class="fa-solid fa-clock-rotate-left"></i>
-          {{ pending_banner.text }}
+      <div class="alert alert-info auth-alert-gap auth-alert-stack" role="status">
+        <div class="auth-alert-body">
+          <i class="fa-solid fa-clock-rotate-left auth-alert-icon" aria-hidden="true"></i>
+          <div class="auth-alert-text">{{ pending_banner.text }}</div>
         </div>
-        <a href="{{ pending_banner.url }}" class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;">
-          <span>{{ pending_banner.btn }}</span>
-          <span class="btn-arrow-gap">←</span>
-        </a>
+        <div class="auth-alert-actions">
+          <a href="{{ pending_banner.url }}" class="btn btn-outline btn-sm auth-alert-btn">
+            <span>{{ pending_banner.btn }}</span>
+            <span class="btn-arrow-gap">←</span>
+          </a>
+        </div>
       </div>
     {% endif %}
 
@@ -29,11 +31,14 @@
       {% csrf_token %}
 
       {% if form.non_field_errors %}
-        <div class="alert alert-error auth-alert-gap">
-          {{ form.non_field_errors }}
+        <div class="alert alert-error auth-alert-gap auth-alert-stack" role="alert">
+          <div class="auth-alert-body">
+            <i class="fa-solid fa-circle-exclamation auth-alert-icon" aria-hidden="true"></i>
+            <div class="auth-alert-text">{{ form.non_field_errors }}</div>
+          </div>
           {% if pending_verify_url %}
-            <div style="margin-top: 10px;">
-              <a href="{{ pending_verify_url }}" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+            <div class="auth-alert-actions">
+              <a href="{{ pending_verify_url }}" class="btn btn-primary btn-sm auth-alert-btn">
                 <span>الانتقال إلى شاشة إدخال كود التحقق</span>
                 <span class="btn-arrow-gap">←</span>
               </a>

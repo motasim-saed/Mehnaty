@@ -43,9 +43,12 @@ def seek_job_step1(request):
     has_quota = request.user.has_seek_request_quota()
     subscription_info = request.user.get_subscription_details()
 
+    import json
     from .services import (
+        _role_direct_link_match,
         role_track,
         worker_academic_terms,
+        worker_matched_term,
         worker_matching_role_ids_by_track,
         worker_profession_names,
         worker_terms_for_track,
@@ -138,7 +141,7 @@ def seek_job_step1(request):
                         "roles": roles,
                     })
 
-    def _build_groups(cards, kind):
+    def _build_groups(cards, kind, track_key):
         """دمج البطاقات: بطاقة واحدة لكل فئة (نشاط تجاري أو نوع مؤسسة).
 
         مثال: مدرستان أو وظيفتان فرعيتان بنفس الجهة («حارس» و«سائق») => بطاقة «مدرسة» واحدة فقط تظهر ويتم اختيارها.
@@ -166,6 +169,7 @@ def seek_job_step1(request):
                         "roles": [],
                         "role_ids": [],
                         "role_names": [],
+                        "role_items": [],
                         "cities": [],
                         "employer_ids": set(),
                         "employers_count": 0,
@@ -173,9 +177,20 @@ def seek_job_step1(request):
                     groups[key] = group
 
                 if role.pk not in group["role_ids"]:
+                    r_track = role_track(role)
+                    _, matched_by_prof, matched_by_spec = _role_direct_link_match(worker_profile, role)
+                    is_by_profession = (r_track == "professional") or (matched_by_prof and not matched_by_spec)
+                    m_term = worker_matched_term(worker_profile, role, track_key) or role.name
                     group["role_ids"].append(role.pk)
                     group["roles"].append(role)
                     group["role_names"].append(role.name)
+                    group["role_items"].append({
+                        "id": role.pk,
+                        "name": role.name,
+                        "matched_term": m_term,
+                        "is_by_profession": is_by_profession,
+                        "track": r_track,
+                    })
 
                 emp_id = getattr(employer, "pk", None)
                 if emp_id:
@@ -190,6 +205,7 @@ def seek_job_step1(request):
             group["employers_count"] = len(group.pop("employer_ids"))
             group["role_display"] = "، ".join(group["role_names"])
             group["pair_values_joined"] = ",".join(f"{group['category_id']}:{rid}" for rid in group["role_ids"])
+            group["roles_json"] = json.dumps(group["role_items"], ensure_ascii=False)
             cities = group["cities"]
             if not cities:
                 group["cities_display"] = ""
@@ -202,11 +218,11 @@ def seek_job_step1(request):
         return result
 
     shop_groups_by_track = {
-        key: _build_groups(shop_cards_by_track[key], "shop")
+        key: _build_groups(shop_cards_by_track[key], "shop", key)
         for key in ("professional", "academic")
     }
     institution_groups_by_track = {
-        key: _build_groups(institution_cards_by_track[key], "institution")
+        key: _build_groups(institution_cards_by_track[key], "institution", key)
         for key in ("professional", "academic")
     }
 
@@ -415,12 +431,22 @@ def seek_job_submit(request):
         inferred_role = ActivityRole.objects.filter(
             institution_type_id__in=selected_inst_type_ids, is_active=True
         ).first()
-    if inferred_role is not None:
-        track = role_track(inferred_role)
-    elif not track:
-        track = "academic" if (worker_profile and worker_profile.is_academic()) else "professional"
+    if not track:
+        if inferred_role is not None:
+            track = role_track(inferred_role)
+        else:
+            track = "academic" if (worker_profile and worker_profile.is_academic()) else "professional"
 
     track_label = "التخصص" if track == "academic" else "المهنة"
+
+    use_custom_per_skill = request.POST.get("custom_per_skill") == "1"
+
+    def _role_fields(role_obj):
+        if not use_custom_per_skill:
+            return qualification, notes
+        r_qual = request.POST.get(f"qualification_role_{role_obj.pk}", "").strip() or qualification
+        r_notes = request.POST.get(f"notes_role_{role_obj.pk}", "").strip() or notes
+        return r_qual, r_notes
 
     created_count = 0
 
@@ -436,6 +462,7 @@ def seek_job_submit(request):
         if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
+        role_qual, role_notes = _role_fields(role)
         try:
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -445,8 +472,8 @@ def seek_job_submit(request):
                 seek_track=track,
                 matched_term=matched_term,
                 city=city or request.user.city or "",
-                qualification_or_skills=qualification,
-                notes=notes,
+                qualification_or_skills=role_qual,
+                notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
                 expires_at=seek_expires_at,
             )
@@ -466,6 +493,7 @@ def seek_job_submit(request):
         if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
+        role_qual, role_notes = _role_fields(role)
         try:
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -475,8 +503,8 @@ def seek_job_submit(request):
                 seek_track=track,
                 matched_term=matched_term,
                 city=city or request.user.city or "",
-                qualification_or_skills=qualification,
-                notes=notes,
+                qualification_or_skills=role_qual,
+                notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
                 expires_at=seek_expires_at,
             )
@@ -496,6 +524,7 @@ def seek_job_submit(request):
         if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
+        role_qual, role_notes = _role_fields(role)
         try:
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -504,8 +533,8 @@ def seek_job_submit(request):
                 seek_track=track,
                 matched_term=matched_term,
                 city=city or request.user.city or "",
-                qualification_or_skills=qualification,
-                notes=notes,
+                qualification_or_skills=role_qual,
+                notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
                 expires_at=seek_expires_at,
             )
@@ -525,6 +554,7 @@ def seek_job_submit(request):
         if role is None or not worker_matches_role(worker_profile, role, track):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
+        role_qual, role_notes = _role_fields(role)
         try:
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -533,8 +563,8 @@ def seek_job_submit(request):
                 seek_track=track,
                 matched_term=matched_term,
                 city=city or request.user.city or "",
-                qualification_or_skills=qualification,
-                notes=notes,
+                qualification_or_skills=role_qual,
+                notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
                 expires_at=seek_expires_at,
             )
@@ -562,6 +592,7 @@ def seek_job_submit(request):
             if activity_role is None:
                 continue
             matched_term = worker_matched_term(worker_profile, activity_role, track) or activity_role.name
+            role_qual, role_notes = _role_fields(activity_role)
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -570,8 +601,8 @@ def seek_job_submit(request):
                 seek_track=track,
                 matched_term=matched_term,
                 city=city or request.user.city or "",
-                qualification_or_skills=qualification,
-                notes=notes,
+                qualification_or_skills=role_qual,
+                notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
                 expires_at=seek_expires_at,
             )
@@ -601,6 +632,7 @@ def seek_job_submit(request):
             if activity_role is None:
                 continue
             matched_term = worker_matched_term(worker_profile, activity_role, track) or activity_role.name
+            role_qual, role_notes = _role_fields(activity_role)
 
             DirectJobSeekRequest.objects.create(
                 user=request.user,
@@ -609,8 +641,8 @@ def seek_job_submit(request):
                 seek_track=track,
                 matched_term=matched_term,
                 city=city or request.user.city or "",
-                qualification_or_skills=qualification,
-                notes=notes,
+                qualification_or_skills=role_qual,
+                notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
                 expires_at=seek_expires_at,
             )

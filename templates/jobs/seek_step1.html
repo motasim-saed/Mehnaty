@@ -67,14 +67,21 @@
         {% for group in shop_cards %}
           <label class="seek-choice-card matched" for="shop_group_{{ group.category_id }}">
             <input type="checkbox" name="activity_role_pairs" value="{{ group.pair_values_joined }}"
-                   id="shop_group_{{ group.category_id }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+                   id="shop_group_{{ group.category_id }}" class="seek-checkbox"
+                   data-roles="{{ group.roles_json|escape }}"
+                   onchange="handleSelectionChange(this)">
             <div class="choice-custom-checkbox">✓</div>
             <div class="choice-icon">{{ group.icon }}</div>
             <div class="choice-content">
               <h4 class="choice-name">{{ group.icon }} {{ group.label }}</h4>
               <div class="choice-subroles-wrap">
-                {% for rname in group.role_names %}
-                  <span class="choice-subrole-badge">💼 {{ rname }}</span>
+                {% for ritem in group.role_items %}
+                  <span class="choice-subrole-badge">
+                    <span> {{ ritem.name }}</span>
+                    {% if ritem.is_by_profession %}
+                      <span class="subrole-prof-badge">حسب المهنة</span>
+                    {% endif %}
+                  </span>
                 {% endfor %}
               </div>
               <div class="choice-meta-row">
@@ -101,19 +108,26 @@
         {% for group in institution_cards %}
           <label class="seek-choice-card matched" for="inst_group_{{ group.category_id }}">
             <input type="checkbox" name="institution_type_role_pairs" value="{{ group.pair_values_joined }}"
-                   id="inst_group_{{ group.category_id }}" class="seek-checkbox" onchange="handleSelectionChange(this)">
+                   id="inst_group_{{ group.category_id }}" class="seek-checkbox"
+                   data-roles="{{ group.roles_json|escape }}"
+                   onchange="handleSelectionChange(this)">
             <div class="choice-custom-checkbox">✓</div>
             <div class="choice-icon">{{ group.icon }}</div>
             <div class="choice-content">
               <h4 class="choice-name">{{ group.icon }} {{ group.label }}</h4>
               <div class="choice-subroles-wrap">
-                {% for rname in group.role_names %}
-                  <span class="choice-subrole-badge">💼 {{ rname }}</span>
+                {% for ritem in group.role_items %}
+                  <span class="choice-subrole-badge">
+                    <span>{{ ritem.name }}</span>
+                    {% if ritem.is_by_profession %}
+                      <span class="subrole-prof-badge">حسب المهنة</span>
+                    {% endif %}
+                  </span>
                 {% endfor %}
               </div>
               <div class="choice-meta-row">
                 {% if group.employers_count > 1 %}
-                  <span class="choice-meta-pill">🏫 {{ group.employers_count }} مؤسسات</span>
+                  <span class="choice-meta-pill"> {{ group.employers_count }} مؤسسات</span>
                 {% endif %}
                 {% if group.cities_display %}
                   <span class="choice-meta-pill">📍 {{ group.cities_display }}</span>
@@ -148,24 +162,36 @@
       </h3>
 
       <div class="seek-form-grid">
-        <div class="seek-field-item">
+        <div class="seek-field-item full-width">
           <label for="id_city">📍 المدينة *</label>
-          <input type="text" name="city" id="id_city" class="seek-input" 
+          <input type="text" name="city" id="id_city" class="seek-input"
                  value="{{ user.city|default:'' }}" placeholder="صنعاء / عدن / تعز" required>
         </div>
 
-        <div class="seek-field-item">
-          <label for="id_qual">🎓 الخبرة  </label>
-          <input type="text" name="qualification" id="id_qual" class="seek-input" 
-                 placeholder="خبرة 2 سنوات / ">
-        </div>
+        <div id="singleSkillFields" class="seek-single-skill-grid full-width">
+          <div class="seek-field-item">
+            <label for="id_qual"> الخبرة</label>
+            <input type="text" name="qualification" id="id_qual" class="seek-input"
+                   placeholder="خبرة 2 سنوات / مؤهلك العملي">
+          </div>
 
-        <div class="seek-field-item full-width">
-          <label for="id_notes">{{ notes_label }}</label>
-          <textarea name="notes" id="id_notes" class="seek-input" 
-                    placeholder="{{ notes_placeholder }}"></textarea>
+          <div class="seek-field-item">
+            <label for="id_notes">{{ notes_label }}</label>
+            <textarea name="notes" id="id_notes" class="seek-input"
+                      placeholder="{{ notes_placeholder }}"></textarea>
+          </div>
         </div>
       </div>
+
+      <div id="customPerSkillToggleWrap" class="seek-per-skill-toggle-wrap" hidden>
+        <label for="id_custom_per_skill" class="seek-per-skill-toggle">
+          <input type="checkbox" name="custom_per_skill" value="1" id="id_custom_per_skill"
+                 onchange="renderSkillFields()">
+          <span>تخصيص خبرة ورسالة لكل مهارة </span>
+        </label>
+      </div>
+
+      <div id="multiSkillFields" class="seek-multi-skills-wrap" hidden></div>
 
       {% if has_quota %}
         <button type="submit" class="btn-submit-seek" id="submitSeekBtn" disabled>
@@ -186,6 +212,125 @@
 </div>
 
 <script>
+  const roleFieldValues = {};
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function saveCurrentMultiSkillInputs() {
+    const container = document.getElementById('multiSkillFields');
+    if (!container) return;
+    container.querySelectorAll('.seek-skill-card').forEach(card => {
+      const rid = card.dataset.roleId;
+      if (!rid) return;
+      const qualInput = card.querySelector('input[type="text"]');
+      const notesInput = card.querySelector('textarea');
+      roleFieldValues[rid] = {
+        qual: qualInput ? qualInput.value : '',
+        notes: notesInput ? notesInput.value : '',
+      };
+    });
+  }
+
+  function getSelectedUniqueRoles() {
+    const roleMap = new Map();
+    document.querySelectorAll('.seek-checkbox:checked').forEach(cb => {
+      const raw = cb.dataset.roles;
+      if (!raw) return;
+      try {
+        const items = JSON.parse(raw);
+        if (Array.isArray(items)) {
+          items.forEach(item => {
+            if (item && item.id && !roleMap.has(String(item.id))) {
+              roleMap.set(String(item.id), item);
+            }
+          });
+        }
+      } catch (err) {
+        // تجاهل البيانات غير الصالحة
+      }
+    });
+    return Array.from(roleMap.values());
+  }
+
+  function renderSkillFields() {
+    saveCurrentMultiSkillInputs();
+    const roles = getSelectedUniqueRoles();
+    const toggleWrap = document.getElementById('customPerSkillToggleWrap');
+    const toggleCb = document.getElementById('id_custom_per_skill');
+    const multiWrap = document.getElementById('multiSkillFields');
+
+    if (!multiWrap) return;
+
+    if (roles.length >= 2) {
+      if (toggleWrap) toggleWrap.hidden = false;
+    } else {
+      if (toggleWrap) toggleWrap.hidden = true;
+      if (toggleCb) toggleCb.checked = false;
+    }
+
+    if (roles.length >= 2 && toggleCb && toggleCb.checked) {
+      let html = `
+        <div class="seek-multi-skills-head">
+          <span> خبرة ورسالة مخصصة لكل مهارة (${roles.length}) </span>
+          <small>يمكنك ترك أي خانة فارغة وسيتم اعتماد الخبرة والرسالة العامة </small>
+        </div>
+      `;
+
+      roles.forEach((role, idx) => {
+        const rid = String(role.id);
+        const saved = roleFieldValues[rid] || {};
+        const rName = escapeHtml(role.name);
+        const rTerm = escapeHtml(role.matched_term || '');
+        const profBadge = role.is_by_profession
+          ? '<span class="subrole-prof-badge">حسب المهنة</span>'
+          : '';
+        const termPill = (rTerm && rTerm !== rName)
+          ? `<span class="seek-skill-term-pill">${rTerm}</span>`
+          : '';
+
+        html += `
+          <div class="seek-skill-card" data-role-id="${rid}">
+            <div class="seek-skill-card-head">
+              <span class="seek-skill-card-title">
+                <span class="seek-skill-num">${idx + 1}</span>
+                <span> ${rName}</span>
+                ${profBadge}
+              </span>
+              ${termPill}
+            </div>
+            <div class="seek-skill-card-fields">
+              <div class="seek-field-item">
+                <label for="id_qual_role_${rid}">🎓 الخبرة الخاصة بـ (${rName}) </label>
+                <input type="text" name="qualification_role_${rid}" id="id_qual_role_${rid}"
+                       class="seek-input" value="${escapeHtml(saved.qual || '')}"
+                       placeholder="اتركه فارغاً لاستخدام الخبرة العامة...">
+              </div>
+              <div class="seek-field-item">
+                <label for="id_notes_role_${rid}">💬 رسالة خاصة بـ (${rName}) </label>
+                <textarea name="notes_role_${rid}" id="id_notes_role_${rid}"
+                          class="seek-input"
+                          placeholder="اتركه فارغاً لاستخدام الرسالة العامة...">${escapeHtml(saved.notes || '')}</textarea>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      multiWrap.innerHTML = html;
+      multiWrap.hidden = false;
+    } else {
+      multiWrap.hidden = true;
+      multiWrap.innerHTML = '';
+    }
+  }
+
   function handleSelectionChange(checkbox) {
     const card = checkbox.closest('.seek-choice-card');
     if (checkbox.checked) {
@@ -194,6 +339,7 @@
       card?.classList.remove('is-selected');
     }
     updateCount();
+    renderSkillFields();
   }
 
   function updateCount() {
@@ -228,5 +374,6 @@
     }
   });
   updateCount();
+  renderSkillFields();
 </script>
 {% endblock %}
