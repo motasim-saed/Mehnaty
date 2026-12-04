@@ -114,14 +114,24 @@
 }
 </style>
 <div class="wdash">
-  {% if user.is_worker and has_new_skills %}
-  <div class="wdash-upgrade-banner">
-    <div class="wdash-upgrade-text">
-      <strong>{% if profile.skills.exists %}مهارات جديدة متاحة لحسابك{% else %}أكمل مهاراتك{% endif %}</strong>
-      <span>{% if profile.skills.exists %}تمت إضافة مهارات جديدة لمهنتك/تخصصك — حدّد مهاراتك لتحديث سيرتك الذاتية.{% else %}أضف المهارات التي تتقنها لتوثيق حسابك وظهورها في سيرتك الذاتية.{% endif %}</span>
+  {% if user.is_worker and user.is_verified %}
+    {% if needs_academic_professions %}
+    <div class="wdash-upgrade-banner">
+      <div class="wdash-upgrade-text">
+        <strong>تم توثيق حسابك! أكمل مهنك ومهاراتك</strong>
+        <span>اختر المهن والمهارات المرتبطة بتخصصك لتظهر في سيرتك الذاتية وتطابقك مع الوظائف.</span>
+      </div>
+      <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding' %}">إدخال المهن والمهارات الآن</a>
     </div>
-    <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding_skills' %}">أكمل المهارات الآن</a>
-  </div>
+    {% elif has_new_skills %}
+    <div class="wdash-upgrade-banner">
+      <div class="wdash-upgrade-text">
+        <strong>{% if profile.skills.exists %}مهارات جديدة متاحة لحسابك{% else %}تم توثيق حسابك! أكمل مهاراتك{% endif %}</strong>
+        <span>{% if profile.skills.exists %}تمت إضافة مهارات جديدة لمهنتك/تخصصك — حدّد مهاراتك لتحديث سيرتك الذاتية.{% else %}أضف المهارات التي تتقنها لتظهر في سيرتك الذاتية.{% endif %}</span>
+      </div>
+      <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding_skills' %}">أكمل المهارات الآن</a>
+    </div>
+    {% endif %}
   {% endif %}
 
   {# 1) Hero Banner — بطاقة ترحيبية صغيرة ومميزة وجذابة #}

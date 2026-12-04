@@ -520,14 +520,7 @@ class UserSubscriptionAdmin(BaseSubscriptionAdmin):
 def mark_users_as_verified(modeladmin, request, queryset):
     count = 0
     for u in queryset:
-        u.verification_status = User.VerificationStatus.VERIFIED
-        u.verified_at = timezone.now()
-        u.verification_rejection_reason = ""
-        u.verification_issue_field = ""
-        u.save(update_fields=[
-            "verification_status", "verified_at", "verification_rejection_reason", "verification_issue_field",
-        ])
-        u.clear_verification_images()
+        u.mark_verified()
         count += 1
     modeladmin.message_user(request, f"تم اعتماد وتوثيق {count} حساب بنجاح، وحذف الصور والوثائق المرفوعة تلقائياً.")
 
@@ -953,14 +946,8 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
         if request.method == "POST":
             decision = request.POST.get("decision")
             if decision == "approve":
-                target.verification_status = User.VerificationStatus.VERIFIED
-                target.verified_at = timezone.now()
-                target.verification_rejection_reason = ""
-                target.save(update_fields=[
-                    "verification_status", "verified_at", "verification_rejection_reason",
-                ])
-                target.clear_verification_images()
-                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح، وحذف الصور والوثائق المرفوعة", messages.SUCCESS)
+                target.mark_verified()
+                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح، وتفعيل باقته المجانية وحذف الصور المرفوعة", messages.SUCCESS)
                 return redirect("admin:accounts_pendingverificationuser_changelist")
             if decision == "reject":
                 target.verification_status = User.VerificationStatus.REJECTED

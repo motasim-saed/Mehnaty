@@ -12,6 +12,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -43,14 +44,18 @@ from .services.sms_gateway import (
     send_sms_otp,
 )
 from .forms import (
-    RatingForm,
+    AcademicCompleteProfileForm,
     AcademicWorkerRegisterForm,
     ChangeUserPasswordForm,
     ForgotPasswordForm,
+    InstitutionCompleteProfileForm,
     InstitutionCorrectionForm,
     InstitutionRegisterForm,
+    ProfessionalCompleteProfileForm,
     ProfessionalWorkerRegisterForm,
+    RatingForm,
     SetNewPasswordForm,
+    ShopCompleteProfileForm,
     ShopCorrectionForm,
     ShopRegisterForm,
     UserLoginForm,
@@ -200,6 +205,9 @@ def _register_worker(request, worker_type_fixed):
 
     if request.method == "POST":
         form = FormClass(request.POST, request.FILES)
+        pending_user = find_user_by_phone(request.POST.get("phone", ""))
+        if pending_user and not pending_user.is_active and pending_user.role == User.Roles.WORKER:
+            return _resume_or_issue_register_otp(request, pending_user)
         if form.is_valid():
             cd = form.cleaned_data
             worker_type = worker_type_fixed
@@ -209,7 +217,7 @@ def _register_worker(request, worker_type_fixed):
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
             "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
             "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
-            existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
+            existing = find_user_by_phone(cd.get("phone"))
             if existing:
                 # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — استعادة الرمز الفعال أو إرسال رمز جديد
                 if not existing.is_active and existing.role == User.Roles.WORKER:
@@ -227,8 +235,12 @@ def _register_worker(request, worker_type_fixed):
                     user.full_name = cd.get("full_name", "")
                     user.phone = cd.get("phone", "")
                     user.whatsapp = cd.get("whatsapp", "") or cd.get("phone", "")
-                    user.city = cd.get("city", "")
-                    user.email = ""
+                    user.email = (cd.get("email") or "").strip()
+                    user.gender = cd.get("gender", "")
+                    user.age = cd.get("age") or None
+                    user.notes = cd.get("notes", "")
+                    user.city = ""
+                    user.profile_completed = False
                     # الدخول عبر رمز التحقق المرسل للجوال — لا كلمة مرور
                     user.set_unusable_password()
                     user.is_active = False # يُفعَّل بعد التحقق من الرمز
@@ -249,46 +261,27 @@ def _register_worker(request, worker_type_fixed):
                         user=user,
                         worker_type=worker_type,
                         gender=cd.get("gender", ""),
-                        bio=cd.get("bio", ""),
-                        national_id=cd.get("national_id") or "",
-                        id_image=cd["id_image"],
                         how_heard=disc_source.name[:50] if disc_source else how_heard_raw[:50],
                         discovery_source=disc_source,
-                        district=cd.get("district", ""),
                         age=cd.get("age") or None,
                         notes=cd.get("notes", ""),
                     )
                     if worker_type == WorkerProfile.WorkerType.PROFESSIONAL:
-                        # بيانات المهني فقط: المهن (من قاعدة البيانات) + سنوات الخبرة + السيرة الذاتية (اختياري)
                         ordered = cd.get("profession_objs", [])
                         profile_kwargs.update(
                             profession=ordered[0] if len(ordered) > 0 else None,
                             profession_2=ordered[1] if len(ordered) > 1 else None,
                             profession_3=ordered[2] if len(ordered) > 2 else None,
-                            experience_years=cd.get("experience_years", 0) or 0,
-                            daily_rate=cd.get("daily_rate"),
-                            cv_file=cd.get("cv_file"),
                         )
                     else:
-                        # بيانات الأكاديمي فقط: التخصصات (من قاعدة البيانات) + الجامعة
                         specs = cd.get("spec_objs", [])
-                        is_studying = bool(cd.get("is_studying"))
                         profile_kwargs.update(
                             degree=cd.get("degree") or "",
                             spec_main=specs[0] if len(specs) > 0 else None,
                             spec_second=specs[1] if len(specs) > 1 else None,
-                            university=cd.get("university", ""),
-                            is_studying=is_studying,
-                            graduation_year=None if is_studying else cd.get("graduation_year"),
-                            experience_years=cd.get("experience_years", 0) or 0,
-                            cv_file=cd.get("cv_file"),
                         )
                     _profile = WorkerProfile.objects.create(**profile_kwargs)
                     _process_referral_and_discovery(user, cd, source=disc_source)
-                    # تطبيق الفترة التجريبية حسب فئة الحساب (مهني / أكاديمي) من إعدادات الإدارة
-                    user.start_free_trial(worker_type)
-                    # منح الباقة الافتراضية التي يحددها الأدمن لهذه الفئة (إن وُجدت)
-                    user.apply_default_plan(worker_type)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
@@ -592,9 +585,13 @@ def verify_otp(request):
     support_wa = platform_settings.clean_whatsapp_number if platform_settings else "967771511800"
     support_telegram_url = platform_settings.telegram_url if platform_settings else ""
 
+    expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 10)
+    expiry_label = f"{expiry_minutes} دقائق" if 3 <= expiry_minutes <= 10 else f"{expiry_minutes} دقيقة"
+
     context = {
         "phone": phone,
         "remaining_seconds": remaining_seconds,
+        "otp_expiry_minutes": expiry_minutes,
         "resend_cooldown_remaining": resend_cooldown_remaining,
         "resends_left": resends_left,
         "max_daily": max_daily,
@@ -624,7 +621,7 @@ def verify_otp(request):
         )
 
         if remaining_seconds <= 0:
-            messages.error(request, "انتهت صلاحية الرمز (10 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
+            messages.error(request, f"انتهت صلاحية الرمز ({expiry_label}) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.")
             return render(request, "accounts/verify_otp.html", context)
 
         if code and expected and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
@@ -787,13 +784,16 @@ def register_shop(request):
     """تسجيل صاحب المحل — نفس دورة العامل: إنشاء حساب غير مفعّل + تحقق OTP."""
     if request.method == "POST":
         form = ShopRegisterForm(request.POST, request.FILES)
+        pending_user = find_user_by_phone(request.POST.get("phone", ""))
+        if pending_user and not pending_user.is_active and pending_user.role == User.Roles.SHOP_OWNER:
+            return _resume_or_issue_register_otp(request, pending_user)
         if form.is_valid():
             cd = form.cleaned_data
             username_digits = re.sub(r"\D", "", cd.get("phone", ""))
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
                 return render(request, "accounts/register_shop.html", {"form": form})
-            existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
+            existing = find_user_by_phone(cd.get("phone"))
             if existing:
                 # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — استعادة الرمز الفعال أو إرسال رمز جديد
                 if not existing.is_active and existing.role == User.Roles.SHOP_OWNER:
@@ -808,8 +808,12 @@ def register_shop(request):
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
-                        city=cd.get("city", ""),
-                        email="",
+                        email=(cd.get("email") or "").strip(),
+                        gender=cd.get("gender", ""),
+                        age=cd.get("age") or None,
+                        notes=cd.get("notes", ""),
+                        city="",
+                        profile_completed=False,
                         is_active=False, # يُفعَّل بعد التحقق من الرمز
                     )
                     user.set_unusable_password()
@@ -818,17 +822,8 @@ def register_shop(request):
                         user=user,
                         shop_name=cd.get("shop_name", ""),
                         activity=cd.get("activity"),
-                        address=cd.get("address", ""),
-                        latitude=cd.get("latitude"),
-                        longitude=cd.get("longitude"),
-                        description=cd.get("description", ""),
                         notes=cd.get("notes", ""),
-                        id_image=cd.get("id_image"),
-                        shop_image=cd.get("shop_image"),
-                        commercial_reg_no=cd.get("commercial_reg_no", ""),
                     )
-                    user.start_free_trial()
-                    user.apply_default_plan()
                     _process_referral_and_discovery(user, cd)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
@@ -847,13 +842,16 @@ def register_institution(request):
     """تسجيل صاحب المؤسسة التعليمية (مدرسة، معهد، جامعة، أكاديمية، مركز تدريب) مع تحقق OTP."""
     if request.method == "POST":
         form = InstitutionRegisterForm(request.POST, request.FILES)
+        pending_user = find_user_by_phone(request.POST.get("phone", ""))
+        if pending_user and not pending_user.is_active and pending_user.role == User.Roles.INSTITUTION:
+            return _resume_or_issue_register_otp(request, pending_user)
         if form.is_valid():
             cd = form.cleaned_data
             username_digits = re.sub(r"\D", "", cd.get("phone", ""))
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
                 return render(request, "accounts/register_institution.html", {"form": form})
-            existing = User.objects.select_related("worker_profile", "shop_profile", "institution_profile").filter(username=username_digits).first()
+            existing = find_user_by_phone(cd.get("phone"))
             if existing:
                 if not existing.is_active and existing.role == User.Roles.INSTITUTION:
                     return _resume_or_issue_register_otp(request, existing)
@@ -867,8 +865,12 @@ def register_institution(request):
                         full_name=cd.get("full_name", ""),
                         phone=cd.get("phone", ""),
                         whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
-                        city=cd.get("city", ""),
-                        email="",
+                        email=(cd.get("email") or "").strip(),
+                        gender=cd.get("gender", ""),
+                        age=cd.get("age") or None,
+                        notes=cd.get("notes", ""),
+                        city="",
+                        profile_completed=False,
                         is_active=False,
                     )
                     user.set_unusable_password()
@@ -879,17 +881,8 @@ def register_institution(request):
                         institution_type=cd.get("institution_type"),
                         institution_phone=cd.get("phone", ""),
                         manager_name=cd.get("full_name", ""),
-                        address=cd.get("address", ""),
-                        latitude=cd.get("latitude"),
-                        longitude=cd.get("longitude"),
-                        description=cd.get("description", ""),
                         notes=cd.get("notes", ""),
-                        commercial_reg_no=cd.get("commercial_reg_no", ""),
-                        id_image=cd.get("id_image"),
-                        institution_image=cd.get("institution_image"),
                     )
-                    user.start_free_trial()
-                    user.apply_default_plan()
                     _process_referral_and_discovery(user, cd)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
@@ -992,9 +985,11 @@ def login_view(request):
                     if user.pending_otp_expires_at and user.pending_otp_expires_at < timezone.now():
                         sync_otp_session_from_user(request, user)
                         mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+                        expiry_mins = getattr(settings, "OTP_EXPIRY_MINUTES", 10)
+                        expiry_lbl = f"{expiry_mins} دقائق" if 3 <= expiry_mins <= 10 else f"{expiry_mins} دقيقة"
                         messages.error(
                             request,
-                            "انتهت صلاحية رمز التحقق (10 دقائق) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.",
+                            f"انتهت صلاحية رمز التحقق ({expiry_lbl}) — يرجى الضغط على زر إعادة إرسال الرمز أدناه.",
                         )
                         return redirect("accounts:verify_otp")
                     return _complete_otp_verification(request, user, phone_for_otp, cleaned_code)
@@ -1081,12 +1076,79 @@ def login_view(request):
     )
 
 
+def _mask_email(email):
+    """إخفاء جزء من البريد الإلكتروني للعرض الآمن."""
+    if not email or "@" not in email:
+        return ""
+    local, domain = email.split("@", 1)
+    if len(local) <= 2:
+        masked_local = local[0] + "***"
+    else:
+        masked_local = local[:2] + "***" + local[-1]
+    return f"{masked_local}@{domain}"
+
+
+def _issue_email_otp(request, user, purpose="reset_password"):
+    """توليد وحفظ رمز تحقق وإرساله عبر البريد الإلكتروني المسجل للمستخدم."""
+    target_phone = user.phone or user.username
+    max_daily = getattr(settings, "OTP_MAX_DAILY_RESENDS", 3)
+    if _get_daily_otp_count(target_phone) >= max_daily:
+        return None
+
+    expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 10)
+    code = getattr(settings, "OTP_DEV_CODE", "") if getattr(settings, "OTP_DEV_MODE", False) else ""
+    if not code:
+        code = _make_otp_code()
+
+    now = timezone.now()
+    expires_at = now + timedelta(minutes=expiry_minutes)
+
+    user.pending_otp_code = code
+    user.pending_otp_purpose = purpose
+    user.pending_otp_issued_at = now
+    user.pending_otp_expires_at = expires_at
+    user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
+    user.last_visited_url = reverse("accounts:verify_otp")
+    user.save(
+        update_fields=[
+            "pending_otp_code",
+            "pending_otp_purpose",
+            "pending_otp_issued_at",
+            "pending_otp_expires_at",
+            "auth_progress_step",
+            "last_visited_url",
+        ]
+    )
+    sync_otp_session_from_user(request, user)
+    mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
+
+    subject = "رمز التحقق لاستعادة كلمة المرور — مِهنَتي"
+    body = (
+        f"مرحباً {user.display_name}،\n\n"
+        f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مِهنَتي هو: {code}\n"
+        f"الرمز صالح لمدة {expiry_minutes} دقائق.\n\n"
+        "إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة."
+    )
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or "noreply@mehnaty.com"
+    try:
+        send_mail(subject, body, from_email, [user.email], fail_silently=False)
+    except Exception:
+        if not getattr(settings, "OTP_DEV_MODE", False):
+            return False
+
+    _increment_daily_otp_count(target_phone)
+    return code
+
+
 @never_cache
 @ensure_csrf_cookie
 def forgot_password_view(request):
-    """شاشة نسيت كلمة السر — حذف كلمة المرور السابقة وإرسال رمز التحقق إلى رقم الجوال."""
+    """شاشة نسيت كلمة السر — إرسال رمز التحقق عبر البريد الإلكتروني (إن وُجد واختاره) أو عبر رقم الجوال."""
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
+
+    show_channel_choice = False
+    masked_email = ""
 
     if request.method == "POST":
         form = ForgotPasswordForm(request.POST)
@@ -1112,7 +1174,25 @@ def forgot_password_view(request):
                 messages.error(request, f"لقد استنفدت الحد الأقصى لطلب الرمز ({max_daily} مرات في اليوم). يرجى المحاولة غداً أو التواصل مع الدعم.")
                 return render(request, "accounts/forgot_password.html", {"form": form})
 
-            # حذف كلمة المرور السابقة فوراً وتفعيل حالة انتظار استعادة كلمة المرور
+            user_email = (user.email or "").strip()
+            choose_channel = request.POST.get("choose_channel") == "1"
+            delivery_method = form.cleaned_data.get("delivery_method") or "phone"
+
+            # إذا كان لدى المستخدم بريد إلكتروني مسجل ولم يختر الوسيلة بعد، نعرض له الخيار
+            if user_email and not choose_channel:
+                show_channel_choice = True
+                masked_email = _mask_email(user_email)
+                return render(
+                    request,
+                    "accounts/forgot_password.html",
+                    {
+                        "form": form,
+                        "show_channel_choice": show_channel_choice,
+                        "masked_email": masked_email,
+                    },
+                )
+
+            # حذف كلمة المرور السابقة وتفعيل حالة انتظار استعادة كلمة المرور
             user.set_unusable_password()
             user.password_reset_pending = True
             user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
@@ -1126,16 +1206,42 @@ def forgot_password_view(request):
                 ]
             )
 
-            code = _issue_otp(request, user, purpose="reset_password")
-            if code:
-                messages.success(request, "تم إلغاء كلمة المرور السابقة وإرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
-                return redirect("accounts:verify_otp")
-            else:
+            if user_email and delivery_method == "email":
+                code = _issue_email_otp(request, user, purpose="reset_password")
+                if code is False:
+                    messages.error(request, "تعذر إرسال البريد الإلكتروني حالياً — يمكنك اختيار الإرسال عبر رقم الجوال.")
+                    return render(
+                        request,
+                        "accounts/forgot_password.html",
+                        {
+                            "form": form,
+                            "show_channel_choice": True,
+                            "masked_email": _mask_email(user_email),
+                        },
+                    )
+                if code:
+                    messages.success(request, "تم إرسال رمز التحقق إلى بريدك الإلكتروني لإعادة تعيين كلمة السر.")
+                    return redirect("accounts:verify_otp")
                 messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
+            else:
+                code = _issue_otp(request, user, purpose="reset_password")
+                if code:
+                    messages.success(request, "تم إلغاء كلمة المرور السابقة وإرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
+                    return redirect("accounts:verify_otp")
+                else:
+                    messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
     else:
         form = ForgotPasswordForm()
 
-    return render(request, "accounts/forgot_password.html", {"form": form})
+    return render(
+        request,
+        "accounts/forgot_password.html",
+        {
+            "form": form,
+            "show_channel_choice": show_channel_choice,
+            "masked_email": masked_email,
+        },
+    )
 
 
 @never_cache
@@ -1182,18 +1288,9 @@ def set_password_view(request):
             if not user.is_active:
                 user.is_active = True
 
-            needs_onboarding = user.is_worker() and not user.onboarding_completed and not was_reset
-            if needs_onboarding:
-                if getattr(user.worker_profile, "worker_type", None) == WorkerProfile.WorkerType.ACADEMIC:
-                    next_step = User.AuthProgressStep.ACADEMIC_ONBOARDING
-                    next_url = reverse("accounts:academic_onboarding")
-                else:
-                    next_step = User.AuthProgressStep.ACADEMIC_ONBOARDING_SKILLS
-                    next_url = reverse("accounts:academic_onboarding_skills")
-            else:
-                user.onboarding_completed = True
-                next_step = User.AuthProgressStep.COMPLETED
-                next_url = reverse("accounts:dashboard")
+            user.onboarding_completed = True
+            next_step = User.AuthProgressStep.COMPLETED
+            next_url = reverse("accounts:dashboard")
 
             user.auth_progress_step = next_step
             user.last_visited_url = next_url
@@ -1563,6 +1660,9 @@ self.addEventListener('notificationclick', function (event) {
 @login_required
 def academic_onboarding(request):
     """صفحة اختيار المهن مقسمة حسب الفئات — الخطوة الأولى."""
+    if not request.user.is_verified() and not request.user.is_superuser:
+        messages.warning(request, "لا يمكن اختيار المهن أو المهارات إلا بعد توثيق حسابك من فريق الدعم.")
+        return redirect("accounts:dashboard")
     profile = getattr(request.user, "worker_profile", None)
     if not profile:
         messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والمهنيين فقط.")
@@ -1609,15 +1709,10 @@ def academic_onboarding(request):
 
 @login_required
 def academic_onboarding_skills(request):
-    """صفحة اختيار المهارات — الخطوة الثانية.
-
-    تدعم عرض المهارات بالتسلسل المطلوب:
-      1. عرض مهارات التخصص الأول.
-      2. إذا وُجدت مهارات للتخصص الأول بشاشة منفصلة (standalone أو page_index > 1) تُعرض بعدها.
-      3. الانتقال للتخصص التالي ومهاراته (ثم مهاراته المنفصلة إن وُجدت).
-      4. المهارات العامة (إن وُجدت).
-      5. التنقل بأزرار السابق/التالي، وفي الشاشة الأخيرة يظهر زر الحفظ والسابق.
-    """
+    """صفحة اختيار المهارات — الخطوة الثانية."""
+    if not request.user.is_verified() and not request.user.is_superuser:
+        messages.warning(request, "لا تظهر المهارات إلا بعد اعتماد وتوثيق حسابك من فريق الدعم.")
+        return redirect("accounts:dashboard")
     from .models import SkillOption
 
     profile = getattr(request.user, "worker_profile", None)
@@ -1951,19 +2046,8 @@ def review_applicant(request, pk):
     if request.method == "POST":
         action = request.POST.get("action")
         if action in ("approve", "accept"):
-            user.verification_status = User.VerificationStatus.VERIFIED
-            user.verification_rejection_reason = ""
-            user.verification_issue_field = ""
-            user.verified_at = timezone.now()
-            user.save(update_fields=[
-                "verification_status",
-                "verification_rejection_reason",
-                "verification_issue_field",
-                "verified_at",
-            ])
-            # حذف الصور المرسلة والوثائق فور الاعتماد والتوثيق من الإدارة
-            user.clear_verification_images()
-            msg = f"تم اعتماد وتوثيق حساب {user.display_name} بنجاح."
+            user.mark_verified()
+            msg = f"تم اعتماد وتوثيق حساب {user.display_name} بنجاح وتفعيل باقته المجانية."
             status_val = "verified"
             status_label = "موثّق ومعتمد"
         elif action == "reject":
@@ -2097,9 +2181,13 @@ def dashboard(request):
         profile = getattr(request.user, "worker_profile", None)
         badge = request.user.get_subscription_badge()
         has_new_skills = False
-        if profile and request.user.is_worker():
+        needs_academic_professions = False
+        # لا تظهر المهن الإضافية أو المهارات للأكاديمي والمهني إلا بعد توثيق الحساب
+        if profile and request.user.is_worker() and request.user.is_verified():
             from accounts.models import Skill
             from django.db.models import Q
+            if profile.is_academic() and not profile.profession_id and not profile.skills.exists():
+                needs_academic_professions = True
             worker_specs = []
             if getattr(profile, "spec_main_id", None):
                 worker_specs.append(profile.spec_main_id)
@@ -2159,6 +2247,7 @@ def dashboard(request):
                 "has_quota": request.user.has_job_application_quota(),
                 "subscription_info": request.user.get_subscription_details(),
                 "has_new_skills": has_new_skills,
+                "needs_academic_professions": needs_academic_professions,
             },
         )
     elif request.user.role == User.Roles.INSTITUTION:
@@ -2496,6 +2585,208 @@ def profile_detail(request, username):
             "sp_roles": sp_roles,
             "ip_roles": ip_roles,
             "my_role_requests": my_role_requests,
+        },
+    )
+
+
+@login_required
+def complete_profile(request):
+    """شاشة إكمال البيانات المؤجلة بعد تسجيل الدخول — لجميع فئات المستخدمين."""
+    user = request.user
+    if user.is_staff or user.is_superuser:
+        return redirect("admin_dashboard")
+    if user.is_verified():
+        messages.info(request, "حسابك موثّق ومكتمل بالفعل.")
+        return redirect("accounts:dashboard")
+
+    role = user.role
+    profile = None
+    worker_type = None
+    require_email = not bool((user.email or "").strip())
+
+    if role == User.Roles.WORKER:
+        profile = getattr(user, "worker_profile", None)
+        worker_type = getattr(profile, "worker_type", WorkerProfile.WorkerType.PROFESSIONAL)
+        FormClass = (
+            AcademicCompleteProfileForm
+            if worker_type == WorkerProfile.WorkerType.ACADEMIC
+            else ProfessionalCompleteProfileForm
+        )
+        require_id = not bool(profile and profile.id_image)
+        if request.method == "POST":
+            form = FormClass(request.POST, request.FILES, require_id_image=require_id, require_email=require_email)
+            if form.is_valid():
+                cd = form.cleaned_data
+                user.city = cd["city"]
+                if cd.get("email"):
+                    user.email = cd["email"].strip()
+                user.notes = cd.get("notes", "")
+                user.profile_completed = True
+                if user.verification_status == User.VerificationStatus.REJECTED:
+                    user.verification_status = User.VerificationStatus.PENDING
+                    user.verification_rejection_reason = ""
+                    user.verification_issue_field = ""
+                user.save(update_fields=[
+                    "city", "email", "notes", "profile_completed",
+                    "verification_status", "verification_rejection_reason", "verification_issue_field",
+                ])
+                if profile:
+                    profile.district = cd.get("district", "")
+                    profile.experience_years = cd.get("experience_years", 0) or 0
+                    profile.bio = cd.get("bio", "")
+                    profile.national_id = cd.get("national_id", "")
+                    profile.notes = cd.get("notes", "")
+                    if cd.get("cv_file"):
+                        profile.cv_file = cd["cv_file"]
+                    if cd.get("id_image"):
+                        profile.id_image = cd["id_image"]
+                    if worker_type == WorkerProfile.WorkerType.ACADEMIC:
+                        profile.university = cd.get("university", "")
+                        profile.is_studying = bool(cd.get("is_studying"))
+                        profile.graduation_year = None if profile.is_studying else cd.get("graduation_year")
+                    else:
+                        profile.daily_rate = cd.get("daily_rate")
+                    profile.save()
+                messages.success(request, "تم إكمال بياناتك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                return redirect("accounts:dashboard")
+        else:
+            initial = {
+                "city": user.city,
+                "email": user.email,
+                "notes": user.notes or (profile.notes if profile else ""),
+                "district": profile.district if profile else "",
+                "experience_years": profile.experience_years if profile else 0,
+                "bio": profile.bio if profile else "",
+                "national_id": profile.national_id if profile else "",
+            }
+            if worker_type == WorkerProfile.WorkerType.ACADEMIC and profile:
+                initial.update({
+                    "university": profile.university,
+                    "is_studying": profile.is_studying,
+                    "graduation_year": profile.graduation_year,
+                })
+            elif profile:
+                initial["daily_rate"] = profile.daily_rate
+            form = FormClass(initial=initial, require_id_image=require_id, require_email=require_email)
+
+    elif role == User.Roles.SHOP_OWNER:
+        profile = getattr(user, "shop_profile", None)
+        require_id = not bool(profile and profile.id_image)
+        require_shop = not bool(profile and profile.shop_image)
+        if request.method == "POST":
+            form = ShopCompleteProfileForm(
+                request.POST, request.FILES,
+                require_id_image=require_id, require_shop_image=require_shop, require_email=require_email,
+            )
+            if form.is_valid():
+                cd = form.cleaned_data
+                user.city = cd["city"]
+                if cd.get("email"):
+                    user.email = cd["email"].strip()
+                user.notes = cd.get("notes", "")
+                user.profile_completed = True
+                if user.verification_status == User.VerificationStatus.REJECTED:
+                    user.verification_status = User.VerificationStatus.PENDING
+                    user.verification_rejection_reason = ""
+                    user.verification_issue_field = ""
+                user.save(update_fields=[
+                    "city", "email", "notes", "profile_completed",
+                    "verification_status", "verification_rejection_reason", "verification_issue_field",
+                ])
+                if profile:
+                    profile.address = cd.get("address", "")
+                    if cd.get("latitude") is not None and cd.get("longitude") is not None:
+                        profile.latitude = cd["latitude"]
+                        profile.longitude = cd["longitude"]
+                    profile.description = cd.get("description", "")
+                    profile.commercial_reg_no = cd.get("commercial_reg_no", "")
+                    profile.notes = cd.get("notes", "")
+                    if cd.get("id_image"):
+                        profile.id_image = cd["id_image"]
+                    if cd.get("shop_image"):
+                        profile.shop_image = cd["shop_image"]
+                    profile.save()
+                messages.success(request, "تم إكمال بيانات محلك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                return redirect("accounts:dashboard")
+        else:
+            initial = {
+                "city": user.city,
+                "email": user.email,
+                "notes": user.notes or (profile.notes if profile else ""),
+                "address": profile.address if profile else "",
+                "latitude": profile.latitude if profile else None,
+                "longitude": profile.longitude if profile else None,
+                "description": profile.description if profile else "",
+                "commercial_reg_no": profile.commercial_reg_no if profile else "",
+            }
+            form = ShopCompleteProfileForm(
+                initial=initial, require_id_image=require_id, require_shop_image=require_shop, require_email=require_email
+            )
+
+    elif role == User.Roles.INSTITUTION:
+        profile = getattr(user, "institution_profile", None)
+        require_id = not bool(profile and profile.id_image)
+        require_inst = not bool(profile and profile.institution_image)
+        if request.method == "POST":
+            form = InstitutionCompleteProfileForm(
+                request.POST, request.FILES,
+                require_id_image=require_id, require_institution_image=require_inst, require_email=require_email,
+            )
+            if form.is_valid():
+                cd = form.cleaned_data
+                user.city = cd["city"]
+                if cd.get("email"):
+                    user.email = cd["email"].strip()
+                user.notes = cd.get("notes", "")
+                user.profile_completed = True
+                if user.verification_status == User.VerificationStatus.REJECTED:
+                    user.verification_status = User.VerificationStatus.PENDING
+                    user.verification_rejection_reason = ""
+                    user.verification_issue_field = ""
+                user.save(update_fields=[
+                    "city", "email", "notes", "profile_completed",
+                    "verification_status", "verification_rejection_reason", "verification_issue_field",
+                ])
+                if profile:
+                    profile.address = cd.get("address", "")
+                    if cd.get("latitude") is not None and cd.get("longitude") is not None:
+                        profile.latitude = cd["latitude"]
+                        profile.longitude = cd["longitude"]
+                    profile.description = cd.get("description", "")
+                    profile.commercial_reg_no = cd.get("commercial_reg_no", "")
+                    profile.notes = cd.get("notes", "")
+                    if cd.get("id_image"):
+                        profile.id_image = cd["id_image"]
+                    if cd.get("institution_image"):
+                        profile.institution_image = cd["institution_image"]
+                    profile.save()
+                messages.success(request, "تم إكمال بيانات المؤسسة بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                return redirect("accounts:dashboard")
+        else:
+            initial = {
+                "city": user.city,
+                "email": user.email,
+                "notes": user.notes or (profile.notes if profile else ""),
+                "address": profile.address if profile else "",
+                "latitude": profile.latitude if profile else None,
+                "longitude": profile.longitude if profile else None,
+                "description": profile.description if profile else "",
+                "commercial_reg_no": profile.commercial_reg_no if profile else "",
+            }
+            form = InstitutionCompleteProfileForm(
+                initial=initial, require_id_image=require_id, require_institution_image=require_inst, require_email=require_email
+            )
+    else:
+        return redirect("accounts:dashboard")
+
+    return render(
+        request,
+        "accounts/complete_profile.html",
+        {
+            "form": form,
+            "role": role,
+            "worker_type": worker_type,
+            "profile": profile,
         },
     )
 
@@ -3144,6 +3435,9 @@ def admin_relations(request):
 
 @login_required
 def rate_user(request, username):
+    if not request.user.profile_completed or not request.user.is_verified():
+        messages.warning(request, "يجب إكمال بياناتك وتوثيق حسابك أولاً قبل التقييم.")
+        return redirect("accounts:dashboard")
     from django.shortcuts import get_object_or_404, redirect
     from django.contrib import messages
     from django.contrib.auth import get_user_model

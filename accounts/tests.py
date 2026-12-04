@@ -111,6 +111,17 @@ class LegalContactLinksTests(TestCase):
 @patch("accounts.views.send_sms_otp", return_value={"success": True})
 class AuthProgressAndOtpFlowTests(TestCase):
     def setUp(self):
+        from accounts.models import (
+            College,
+            InstitutionType,
+            Profession,
+            ProfessionCategory,
+            ShopActivity,
+            ShopActivityCategory,
+            Skill,
+            Specialization,
+        )
+
         cache.clear()
 
     def _create_pending_worker(self, phone="771234567", worker_type=WorkerProfile.WorkerType.ACADEMIC):
@@ -175,16 +186,16 @@ class AuthProgressAndOtpFlowTests(TestCase):
         home_resp2 = fresh_client2.get(reverse("home"))
         self.assertRedirects(home_resp2, reverse("accounts:set_password"), fetch_redirect_response=False)
 
-        # تعيين كلمة المرور والانتقال التلقائي لخطوة الإعداد الأولي
+        # تعيين كلمة المرور والانتقال التلقائي للوحة التحكم (لإكمال البيانات لاحقاً)
         pw_resp = fresh_client2.post(
             reverse("accounts:set_password"),
             {"password1": "secret123", "password2": "secret123"},
         )
-        self.assertRedirects(pw_resp, reverse("accounts:academic_onboarding"), fetch_redirect_response=False)
+        self.assertRedirects(pw_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
 
         user.refresh_from_db()
         self.assertTrue(user.check_password("secret123"))
-        self.assertEqual(user.auth_progress_step, User.AuthProgressStep.ACADEMIC_ONBOARDING)
+        self.assertEqual(user.auth_progress_step, User.AuthProgressStep.COMPLETED)
 
     def test_enter_registration_otp_in_login_screen_redirects_to_set_password(self, *_):
         user = self._create_pending_worker("772222333")
@@ -303,6 +314,17 @@ class AuthProgressAndOtpFlowTests(TestCase):
 
 class SubscriptionVisibilityAndCounterResetTests(TestCase):
     def setUp(self):
+        from accounts.models import (
+            College,
+            InstitutionType,
+            Profession,
+            ProfessionCategory,
+            ShopActivity,
+            ShopActivityCategory,
+            Skill,
+            Specialization,
+        )
+
         cache.clear()
         self.gift_worker_plan = SubscriptionPlan.objects.create(
             name="باقة الهدية للكوادر",
@@ -649,3 +671,242 @@ class SupportSettingsAndHelpTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "https://wa.me/971501112233")
         self.assertContains(res, "https://t.me/mehnaty_support")
+
+
+class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
+    def setUp(self):
+        from accounts.models import (
+            College,
+            InstitutionType,
+            Profession,
+            ProfessionCategory,
+            ShopActivity,
+            ShopActivityCategory,
+            Skill,
+            Specialization,
+        )
+
+        cache.clear()
+        self.prof_cat = ProfessionCategory.objects.create(name="الحرف", is_active=True)
+        self.prof = Profession.objects.create(name="كهربائي", category=self.prof_cat, is_active=True)
+        self.college = College.objects.create(name="الهندسة", is_active=True)
+        self.spec = Specialization.objects.create(name="برمجيات", college=self.college, is_active=True)
+        self.skill = Skill.objects.create(name="تطوير الويب", is_active=True)
+        self.skill.specializations.add(self.spec)
+        self.skill.professions.add(self.prof)
+        self.shop_cat = ShopActivityCategory.objects.create(name="خدمات", is_active=True)
+        self.shop_act = ShopActivity.objects.create(name="صيانة", category=self.shop_cat, is_active=True)
+        self.inst_type = InstitutionType.objects.create(name="معهد", is_active=True)
+
+    def _dummy_image(self):
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        buf = BytesIO()
+        Image.new("RGB", (20, 20), color="blue").save(buf, format="PNG")
+        return SimpleUploadedFile("id.png", buf.getvalue(), content_type="image/png")
+
+    @patch("accounts.views.send_sms_otp", return_value=(True, "ok", None))
+    def test_simplified_professional_registration_whatsapp_and_deferred_skills(self, *_):
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "سالم علي",
+                "gender": "male",
+                "phone": "770001122",
+                "has_separate_whatsapp": "",
+                "email": "salem@example.com",
+                "age": "26",
+                "notes": "ملاحظة اختبارية",
+                "profession_category": self.prof_cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertRedirects(resp, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        user = User.objects.get(username="770001122")
+        self.assertEqual(user.whatsapp, "770001122")
+        self.assertEqual(user.email, "salem@example.com")
+        self.assertEqual(user.gender, "male")
+        self.assertEqual(user.age, 26)
+        self.assertFalse(user.profile_completed)
+        # الباقة المجانية لا تبدأ قبل التوثيق
+        self.assertFalse(user.is_trial_period_active())
+        self.assertFalse(user.subscriptions.exists())
+
+        # تسجيل الدخول قبل إكمال البيانات والتوثيق
+        user.is_active = True
+        user.set_password("pass123456")
+        user.save()
+        self.client.force_login(user)
+
+        dash = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, reverse("accounts:complete_profile"))
+        self.assertFalse(dash.context["has_new_skills"])
+
+        # لا يمكن الوصول للمهارات قبل التوثيق
+        skills_resp = self.client.get(reverse("accounts:academic_onboarding_skills"))
+        self.assertRedirects(skills_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
+
+        # إكمال البيانات
+        comp_resp = self.client.post(
+            reverse("accounts:complete_profile"),
+            {
+                "city": "إب",
+                "district": "الظهار",
+                "experience_years": "3",
+                "id_image": self._dummy_image(),
+            },
+        )
+        self.assertRedirects(comp_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertTrue(user.profile_completed)
+        self.assertEqual(user.city, "إب")
+        # ما زال غير موثّق -> لا مهارات ولا باقة مجانية بعد
+        self.assertFalse(user.is_verified())
+        self.assertFalse(user.is_trial_period_active())
+
+        # بعد التوثيق: تتفعل الباقة المجانية وتظهر بطاقة المهارات
+        user.mark_verified()
+        user.refresh_from_db()
+        self.assertTrue(user.is_verified())
+        self.assertIsNotNone(user.verified_at)
+        self.assertTrue(user.is_trial_period_active())
+        dash2 = self.client.get(reverse("accounts:dashboard"))
+        self.assertTrue(dash2.context["has_new_skills"])
+
+    @patch("accounts.views.send_sms_otp", return_value=(True, "ok", None))
+    def test_separate_whatsapp_for_shop_and_institution(self, *_):
+        resp_shop = self.client.post(
+            reverse("accounts:register_shop"),
+            {
+                "full_name": "أحمد محمد",
+                "gender": "male",
+                "phone": "770003344",
+                "has_separate_whatsapp": "on",
+                "whatsapp": "733001122",
+                "age": "35",
+                "shop_name": "ورشة الأمل",
+                "activity_category": self.shop_cat.pk,
+                "activity": self.shop_act.pk,
+            },
+        )
+        self.assertRedirects(resp_shop, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        shop_user = User.objects.get(username="770003344")
+        self.assertEqual(shop_user.whatsapp, "733001122")
+        self.assertFalse(shop_user.profile_completed)
+
+        resp_inst = self.client.post(
+            reverse("accounts:register_institution"),
+            {
+                "full_name": "د. خالد",
+                "gender": "male",
+                "phone": "770005566",
+                "has_separate_whatsapp": "",
+                "institution_name": "معهد النور",
+                "institution_type": self.inst_type.pk,
+            },
+        )
+        self.assertRedirects(resp_inst, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        inst_user = User.objects.get(username="770005566")
+        self.assertEqual(inst_user.whatsapp, "770005566")
+        self.assertFalse(inst_user.profile_completed)
+
+    @patch("accounts.views.send_sms_otp", return_value=(True, "ok", None))
+    def test_forgot_password_email_choice_and_fallback_to_phone(self, mock_sms):
+        from django.core import mail
+
+        user_with_email = User.objects.create_user(
+            username="778889900",
+            phone="778889900",
+            email="user@example.com",
+            password="oldPassword1",
+            role=User.Roles.WORKER,
+            is_active=True,
+        )
+        # الخطوة 1: إدخال الرقم يعرض خيار البريد أو الجوال
+        r1 = self.client.post(reverse("accounts:forgot_password"), {"phone": "778889900"})
+        self.assertEqual(r1.status_code, 200)
+        self.assertTrue(r1.context["show_channel_choice"])
+
+        # الخطوة 2: اختيار البريد الإلكتروني يرسل الرمز إلى البريد
+        r2 = self.client.post(
+            reverse("accounts:forgot_password"),
+            {"phone": "778889900", "choose_channel": "1", "delivery_method": "email"},
+        )
+        self.assertRedirects(r2, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["user@example.com"])
+        user_with_email.refresh_from_db()
+        self.assertIn(user_with_email.pending_otp_code, mail.outbox[0].body)
+
+        # مستخدم بدون بريد يستخدم الرقم مباشرة
+        User.objects.create_user(
+            username="778889911",
+            phone="778889911",
+            email="",
+            password="oldPassword1",
+            role=User.Roles.WORKER,
+            is_active=True,
+        )
+        r3 = self.client.post(reverse("accounts:forgot_password"), {"phone": "778889911"})
+        self.assertRedirects(r3, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        self.assertTrue(mock_sms.called)
+
+    def test_unverified_existing_phone_resumes_otp_with_message(self):
+        pending = User.objects.create_user(
+            username="770099887",
+            phone="770099887",
+            role=User.Roles.WORKER,
+            is_active=False,
+        )
+        now = timezone.now()
+        pending.pending_otp_code = "4321"
+        pending.pending_otp_purpose = "register"
+        pending.pending_otp_issued_at = now
+        pending.pending_otp_expires_at = now + timedelta(minutes=10)
+        pending.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
+        pending.save()
+
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "سالم علي",
+                "gender": "male",
+                "phone": "770099887",
+                "has_separate_whatsapp": "",
+                "profession_category": self.prof_cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.redirect_chain[0][0], reverse("accounts:verify_otp"))
+        print("DEBUG", resp.status_code, resp.wsgi_request.path, resp.content[:800])
+        self.assertContains(resp, "لديك حساب غير موثّق بهذا الرقم")
+        self.assertEqual(User.objects.filter(phone="770099887").count(), 1)
+
+    def test_verified_existing_phone_stays_rejected_on_form(self):
+        User.objects.create_user(
+            username="770088776",
+            phone="770088776",
+            role=User.Roles.SHOP_OWNER,
+            is_active=True,
+        )
+        resp = self.client.post(
+            reverse("accounts:register_shop"),
+            {
+                "full_name": "أحمد محمد",
+                "gender": "male",
+                "phone": "770088776",
+                "has_separate_whatsapp": "",
+                "shop_name": "ورشة الأمل",
+                "activity_category": self.shop_cat.pk,
+                "activity": self.shop_act.pk,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "هذا الرقم مسجل مسبقاً")
+        self.assertEqual(User.objects.filter(phone="770088776").count(), 1)

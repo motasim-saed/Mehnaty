@@ -378,7 +378,7 @@ class PaymentWallet(models.Model):
     account_name = models.CharField(
         max_length=200, blank=True, default="",
         verbose_name="اسم صاحب الحساب",
-        help_text="اسم صاحب المحفظة كما يظهر في التطبيق (اختياري).",
+        help_text="اسم صاحب المحفظة كما يظهر في التطبيق .",
     )
     payment_note = models.TextField(
         blank=True, default="",
@@ -638,11 +638,25 @@ class User(AbstractUser):
         ACADEMIC_ONBOARDING_SKILLS = "academic_onboarding_skills", "اختيار المهارات"
         COMPLETED = "completed", "مكتمل"
 
+    class Gender(models.TextChoices):
+        MALE = "male", "ذكر"
+        FEMALE = "female", "أنثى"
+
     role = models.CharField(max_length=20, choices=Roles.choices, verbose_name="نوع الحساب")
     full_name = models.CharField(max_length=150, blank=True, verbose_name="الاسم الكامل")
     phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
     whatsapp = models.CharField(max_length=20, blank=True, verbose_name="رقم الواتساب ")
     city = models.CharField(max_length=100, blank=True, verbose_name="المدينة")
+    gender = models.CharField(
+        max_length=10, choices=Gender.choices, default="", blank=True, verbose_name="الجنس"
+    )
+    age = models.PositiveIntegerField(null=True, blank=True, verbose_name="العمر")
+    notes = models.TextField(blank=True, default="", verbose_name="ملاحظات إضافية")
+    profile_completed = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="اكتملت بيانات الملف الشخصي",
+    )
 
     # حالة التوثيق والتحقق من فريق الدعم
     verification_status = models.CharField(
@@ -851,6 +865,27 @@ class User(AbstractUser):
         """هل تم إرجاع الحساب لوجود خلل في البيانات يحتاج تصحيح؟"""
         return self.verification_status == self.VerificationStatus.REJECTED
 
+    def mark_verified(self):
+        """اعتماد وتوثيق الحساب وتفعيل عداد الباقة المجانية الهدية من لحظة التوثيق."""
+        self.verification_status = self.VerificationStatus.VERIFIED
+        self.verification_rejection_reason = ""
+        self.verification_issue_field = ""
+        self.verified_at = timezone.now()
+        self.save(
+            update_fields=[
+                "verification_status",
+                "verification_rejection_reason",
+                "verification_issue_field",
+                "verified_at",
+            ]
+        )
+        self.clear_verification_images()
+        if not self.is_superuser and not self.is_staff and not self.subscriptions.exists():
+            profile = getattr(self, "worker_profile", None)
+            worker_type = getattr(profile, "worker_type", None) if self.is_worker() else None
+            self.start_free_trial(worker_type)
+            self.apply_default_plan(worker_type)
+
     def clear_verification_images(self):
         """حذف كافة الصور والوثائق المرسلة من قاعدة البيانات والتخزين عند اعتماد وتوثيق الحساب."""
         try:
@@ -930,10 +965,11 @@ class User(AbstractUser):
         )
         if sub is not None:
             return sub
-        # منح الباقة الافتراضية تلقائياً للحسابات التي لم يسبق لها الحصول على اشتراك ولم تنتهِ فترتها المجانية
+        # منح الباقة الافتراضية تلقائياً للحسابات الموثّقة التي لم يسبق لها الحصول على اشتراك ولم تنتهِ فترتها المجانية
         if (
             not self.is_superuser
             and not self.is_staff
+            and self.is_verified()
             and not self.subscriptions.exists()
             and self.is_trial_period_active()
         ):
@@ -1010,19 +1046,22 @@ class User(AbstractUser):
         - تاريخ ماضٍ = انتهت.
         - تاريخ فارغ = يُفحص من تاريخ التسجيل حسب مدة التجربة (0 = بلا حد زمني).
         """
+        if not self.is_verified():
+            return False
         if self.subscriptions.exists():
             return False
         now = timezone.now()
         if self.free_trial_expires_at is not None:
             return self.free_trial_expires_at >= now
-        if self.date_joined:
+        start_ref = self.verified_at or self.date_joined
+        if start_ref:
             settings = PlatformSettings.get_settings()
             profile = getattr(self, "worker_profile", None)
             worker_type = getattr(profile, "worker_type", None)
             trial_cfg = settings.resolve_trial(self.role, worker_type)
             trial_days = trial_cfg.get("days")
             if trial_days and trial_days > 0:
-                return (self.date_joined + timedelta(days=trial_days)) >= now
+                return (start_ref + timedelta(days=trial_days)) >= now
         return True
 
     def start_free_trial(self, worker_type=None):

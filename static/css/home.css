@@ -637,3 +637,143 @@
   }
 }
 
+/* ====== FLOATING "سجل الآن" BUTTON (HOME SCREEN) ====== */
+.lp-floating-register-btn {
+  position: fixed;
+  top: 50%;
+  right: 20px;
+  bottom: auto;
+  left: auto;
+  z-index: 995;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.85rem 1.4rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  color: #ffffff !important;
+  font-size: 0.96rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 26px -4px rgba(37, 99, 235, 0.55), 0 0 0 3px rgba(255, 255, 255, 0.7);
+  transform: translateY(-50%);
+  animation: lp-float-register 2.6s ease-in-out infinite;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lp-floating-register-btn:hover {
+  animation-play-state: paused;
+  transform: translateY(calc(-50% - 4px)) scale(1.05);
+  box-shadow: 0 14px 32px -4px rgba(124, 58, 237, 0.65), 0 0 0 4px rgba(255, 255, 255, 0.9);
+}
+
+.lp-floating-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px solid rgba(37, 99, 235, 0.55);
+  pointer-events: none;
+  animation: lp-ring-pulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes lp-float-register {
+  0%, 100% {
+    transform: translateY(-50%) scale(1);
+  }
+  50% {
+    transform: translateY(calc(-50% - 7px)) scale(1.04);
+  }
+}
+
+@keyframes lp-ring-pulse {
+  0% {
+    transform: scale(0.98);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 991px) {
+  .lp-floating-register-btn {
+    top: 50%;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+    padding: 0.7rem 1.1rem;
+    font-size: 0.88rem;
+  }
+}
+
+/* ====== ATTENTION-GRABBING ANIMATIONS FOR HOME CTA BUTTONS ====== */
+#hero-register-btn {
+  position: relative;
+  overflow: hidden;
+  animation: lp-cta-bounce 2.4s ease-in-out infinite;
+}
+
+#hero-register-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -75%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  animation: lp-btn-shine 3.4s ease-in-out infinite;
+}
+
+#hero-login-btn {
+  animation: lp-cta-nudge 2.4s ease-in-out infinite 1.2s;
+}
+
+#hero-register-btn:hover,
+#hero-login-btn:hover {
+  animation-play-state: paused;
+}
+
+@keyframes lp-cta-bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 6px 18px -3px rgba(37, 99, 235, 0.4);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: 0 12px 26px -3px rgba(124, 58, 237, 0.6);
+  }
+}
+
+@keyframes lp-cta-nudge {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    border-color: #cbd5e1;
+  }
+  50% {
+    transform: translateY(-4px) scale(1.025);
+    border-color: #2563eb;
+    box-shadow: 0 8px 18px -4px rgba(37, 99, 235, 0.22);
+  }
+}
+
+@keyframes lp-btn-shine {
+  0% {
+    left: -75%;
+  }
+  40%, 100% {
+    left: 135%;
+  }
+}
+

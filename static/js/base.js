@@ -9,9 +9,9 @@
   if (y) y.textContent = new Date().getFullYear();
 
   // ========================================================
-  // طبقة الطلبات الموحدة: مهلة قصوى 15 ثانية لكل طلب
+  // طبقة الطلبات الموحدة: مهلة قصوى 25 ثانية لكل طلب
   // ========================================================
-  var REQUEST_TIMEOUT_MS = 15000;
+  var REQUEST_TIMEOUT_MS = 35000;
   var CSRF_COOKIE_NAME = 'mehnaty_csrftoken';
 
   window.mehnatyRequestTimeout = REQUEST_TIMEOUT_MS;
@@ -78,7 +78,7 @@
 
   window.mehnatyNotifyTimeout = function () {
     window.mehnatyToast(
-      'استغرق الطلب أكثر من 15 ثانية، تم إيقاف الانتظار. حاول مرة أخرى أو تحقق من اتصالك بالإنترنت.',
+      'استغرق الطلب أكثر من 35 ثانية، تم إيقاف الانتظار. حاول مرة أخرى أو تحقق من اتصالك بالإنترنت.',
       'warning',
       'request-timeout'
     );
@@ -222,9 +222,24 @@
     if (form) activeSubmitForm = form;
     loaderTimer = setTimeout(function () {
       var timedOutForm = activeSubmitForm;
+      var hasFiles = false;
+      if (timedOutForm && timedOutForm.enctype === 'multipart/form-data') {
+        var fileInputs = timedOutForm.querySelectorAll('input[type="file"]');
+        hasFiles = Array.prototype.some.call(fileInputs, function (inp) {
+          return inp.files && inp.files.length > 0;
+        });
+      }
+
+      // النماذج النصية العادية (بدون رفع ملفات) لا نوقفها عبر window.stop() حتى لا يُلغى التحويل والإنترنت بطيء
+      if (timedOutForm && !hasFiles) {
+        if (overlayDesc) {
+          overlayDesc.textContent = 'الاتصال بالإنترنت بطيء، جاري إتمام الطلب... يرجى الانتظار قليلاً';
+        }
+        return;
+      }
+
       window.hideGlobalLoader();
       window.mehnatyNotifyTimeout();
-      // النماذج العادية (غير HTMX) تُوقف فعلياً عبر زر إيقاف التحميل في المتصفح
       if (timedOutForm && typeof window.stop === 'function') {
         var boosted = document.body && document.body.hasAttribute('hx-boost')
           && timedOutForm.getAttribute('hx-boost') !== 'false';

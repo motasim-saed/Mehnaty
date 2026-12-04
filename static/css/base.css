@@ -1056,4 +1056,71 @@ body.htmx-request .htmx-indicator-bar,
   100% { transform: scaleX(1); transform-origin: left; }
 }
 
+/* ================= Header Auth Button Animations ================= */
+.auth-btn-anim {
+  will-change: transform, box-shadow;
+}
+
+.auth-btn-register {
+  position: relative;
+  overflow: hidden;
+  animation: header-btn-pulse 2.6s ease-in-out infinite;
+}
+
+.auth-btn-register::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: header-btn-shine 3.6s ease-in-out infinite;
+}
+
+.auth-btn-login {
+  animation: header-btn-float 2.6s ease-in-out infinite 1.3s;
+}
+
+.auth-btn-anim:hover {
+  animation-play-state: paused;
+}
+
+@keyframes header-btn-pulse {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.45);
+  }
+}
+
+@keyframes header-btn-float {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+  }
+}
+
+@keyframes header-btn-shine {
+  0% {
+    left: -80%;
+  }
+  38%, 100% {
+    left: 140%;
+  }
+}
+
 

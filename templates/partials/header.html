@@ -53,8 +53,8 @@
           </div>
         </details>
       {% else %}
-        <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm">دخول</a>
-        <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm">تسجيل</a>
+        <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm auth-btn-anim auth-btn-login">دخول</a>
+        <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm auth-btn-anim auth-btn-register">تسجيل</a>
       {% endif %}
     </div>
 
@@ -141,8 +141,8 @@
             </div>
           </details>
         {% else %}
-          <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm">تسجيل الدخول</a>
-          <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm">حساب جديد</a>
+          <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm auth-btn-anim auth-btn-login">تسجيل الدخول</a>
+          <a href="{% url 'accounts:register_choice' %}" class="btn btn-primary btn-sm auth-btn-anim auth-btn-register">حساب جديد</a>
         {% endif %}
       </div>
     </nav>

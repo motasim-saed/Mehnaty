@@ -1,6 +1,24 @@
 {# templates/partials/verification_banner.html - بطاقة تنبيه وتوضيح حالة التوثيق للمستخدم #}
 {% if user.is_authenticated and not user.is_superuser %}
-  {% if user.is_pending_verification %}
+  {% if not user.profile_completed %}
+    <div class="verification-alert alert-rejected" role="alert" style="background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1.5px solid #fcd34d; border-right: 4px solid #f59e0b;">
+      <div class="alert-icon-box">📝</div>
+      <div class="alert-content">
+        <div class="alert-header">
+          <h4 class="alert-title" style="color: #92400e;">أكمل بيانات حسابك</h4>
+          <span class="badge badge-amber">الحساب مقيّد حتى إكمال البيانات</span>
+        </div>
+        <p class="alert-desc" style="color: #78350f;">
+          أهلاً بك في <strong>مِهنَتي</strong>! يمكنك تصفح المنصة حالياً، لكن لا يمكنك استخدام المزايا أو التقديم أو النشر إلا بعد إكمال بياناتك وتوثيق حسابك.
+        </p>
+        <div class="alert-actions">
+          <a href="{% url 'accounts:complete_profile' %}" class="btn btn-warning-action">
+            أكمل بياناتك الآن
+          </a>
+        </div>
+      </div>
+    </div>
+  {% elif user.is_pending_verification %}
     <div class="verification-alert alert-pending" role="alert">
       <div class="alert-icon-box">⏳</div>
       <div class="alert-content">

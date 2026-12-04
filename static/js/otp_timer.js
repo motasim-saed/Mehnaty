@@ -10,6 +10,10 @@ document.addEventListener('DOMContentLoaded', function () {
   var isLocked = root.dataset.isLocked === 'true';
   var lockoutSeconds = parseInt(root.dataset.lockoutRemaining || '0', 10);
   var remainingSeconds = parseInt(root.dataset.remaining || '600', 10);
+  var expiryMinutes = parseInt(root.dataset.expiryMinutes || '10', 10);
+  var expiryLabel = (expiryMinutes >= 3 && expiryMinutes <= 10)
+    ? (expiryMinutes + ' دقائق')
+    : (expiryMinutes + ' دقيقة');
   var resendCooldown = parseInt(root.dataset.resendCooldown || '60', 10);
   var resendsLeft = parseInt(root.dataset.resendsLeft || '0', 10);
   var maxDaily = parseInt(root.dataset.maxDaily || '3', 10);
@@ -89,7 +93,7 @@ document.addEventListener('DOMContentLoaded', function () {
         timerEl.classList.add('is-expired');
       }
       if (timerContainer) {
-        timerContainer.innerHTML = '<span class="otp-expired-msg"><i class="fa-solid fa-circle-exclamation me-1"></i> انتهت صلاحية الرمز (10 دقائق) — اطلب رمزاً جديداً:</span>';
+        timerContainer.innerHTML = '<span class="otp-expired-msg"><i class="fa-solid fa-circle-exclamation me-1"></i> انتهت صلاحية الرمز (' + expiryLabel + ') — اطلب رمزاً جديداً:</span>';
       }
     }
 

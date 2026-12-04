@@ -70,7 +70,26 @@ def send_sms_otp(phone_number: str, code: str) -> dict:
     if not clean_phone or not code:
         return {"success": False, "error": "رقم الهاتف أو الكود غير صالح"}
 
-    # 1. المحاولة عبر عميل Supabase الرسمي أولاً
+    # 1. عند الاتصال المباشر بـ PostgreSQL ندرج فوراً عبر الاتصال المفتوح لتجنب تأخير Supabase REST API
+    if connection.vendor == "postgresql":
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO sms_requests (phone, code, secret_token, status, is_verified, created_at)
+                    VALUES (%s, %s, %s, 'pending', false, NOW())
+                    RETURNING id;
+                    """,
+                    [clean_phone, str(code), secret_token],
+                )
+                row = cursor.fetchone()
+                req_id = row[0] if row else None
+                logger.info(f"[SMS Gateway] تم إدراج طلب SMS للرقم {clean_phone} عبر اتصال قاعدة البيانات بنجاح.")
+                return {"success": True, "request_id": str(req_id), "phone": clean_phone}
+        except Exception as db_err:
+            logger.warning(f"[SMS Gateway] تعذر الإدراج المباشر ({db_err}) — الانتقال إلى Supabase API.")
+
+    # 2. المحاولة عبر عميل Supabase الرسمي (كاحتياط أو عند استخدام SQLite محلياً)
     client = _get_supabase_client()
     if client:
         try:
@@ -87,26 +106,10 @@ def send_sms_otp(phone_number: str, code: str) -> dict:
             logger.info(f"[SMS Gateway] تم إرسال طلب SMS للرقم {clean_phone} عبر Supabase API بنجاح.")
             return {"success": True, "request_id": str(req_id), "phone": clean_phone}
         except Exception as err:
-            logger.warning(f"[SMS Gateway] فشل الإرسال عبر Supabase API ({err}) — الانتقال للاتصال المباشر.")
+            logger.error(f"[SMS Gateway] فشل الإرسال عبر Supabase API: {err}")
+            return {"success": False, "error": str(err)}
 
-    # 2. خط الدفاع الثاني: الإدراج المباشر في قاعدة بيانات PostgreSQL (يطلق البث اللحظي فوراً)
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO sms_requests (phone, code, secret_token, status, is_verified, created_at)
-                VALUES (%s, %s, %s, 'pending', false, NOW())
-                RETURNING id;
-                """,
-                [clean_phone, str(code), secret_token]
-            )
-            row = cursor.fetchone()
-            req_id = row[0] if row else None
-            logger.info(f"[SMS Gateway] تم إدراج طلب SMS للرقم {clean_phone} عبر اتصال قاعدة البيانات بنجاح.")
-            return {"success": True, "request_id": str(req_id), "phone": clean_phone}
-    except Exception as db_err:
-        logger.error(f"[SMS Gateway] تعذر حفظ طلب الرسالة في قاعدة البيانات: {db_err}")
-        return {"success": False, "error": str(db_err)}
+    return {"success": False, "error": "لا يتوفر اتصال بقاعدة البيانات أو Supabase API"}
 
 
 def mark_sms_verified(phone_number: str, code: str) -> bool:
@@ -118,6 +121,22 @@ def mark_sms_verified(phone_number: str, code: str) -> bool:
         return False
 
     now_iso = datetime.now(timezone.utc).isoformat()
+
+    # اتصال مباشر بقاعدة البيانات أولاً عند استخدام PostgreSQL
+    if connection.vendor == "postgresql":
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE sms_requests
+                    SET is_verified = true, verified_at = NOW(), status = 'verified'
+                    WHERE phone = %s AND code = %s;
+                    """,
+                    [clean_phone, str(code)],
+                )
+                return True
+        except Exception as db_err:
+            logger.warning(f"[SMS Gateway] تعذر التحديث المباشر ({db_err}) — الانتقال إلى Supabase API.")
 
     # محاولة عبر عميل Supabase
     client = _get_supabase_client()
@@ -131,23 +150,9 @@ def mark_sms_verified(phone_number: str, code: str) -> bool:
             logger.info(f"[SMS Gateway] تم تحديث حالة التحقق بنجاح للرقم {clean_phone}.")
             return True
         except Exception as err:
-            logger.warning(f"[SMS Gateway] تعذر التحديث عبر Supabase API ({err}) — الانتقال للاتصال المباشر.")
+            logger.error(f"[SMS Gateway] تعذر التحديث عبر Supabase API: {err}")
 
-    # اتصال مباشر بقاعدة البيانات
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                UPDATE sms_requests
-                SET is_verified = true, verified_at = NOW(), status = 'verified'
-                WHERE phone = %s AND code = %s;
-                """,
-                [clean_phone, str(code)]
-            )
-            return True
-    except Exception as db_err:
-        logger.error(f"[SMS Gateway] تعذر تحديث حالة التحقق: {db_err}")
-        return False
+    return False
 
 
 def get_gateway_sim_info() -> dict:
@@ -155,6 +160,29 @@ def get_gateway_sim_info() -> dict:
     جلب معلومات البوابة المعتمدة (رقم الشريحة، وحالة الاتصال).
     تُستخدم لطمأنة المستخدم وعرض رقم الشريحة التي سترسل الكود.
     """
+    # استعلام مباشر أولاً عند استخدام PostgreSQL
+    if connection.vendor == "postgresql":
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT sim_number, online, is_verified, is_active
+                    FROM gateway_servers
+                    WHERE id = 'primary_sim'
+                    LIMIT 1;
+                    """
+                )
+                row = cursor.fetchone()
+                if row:
+                    return {
+                        "sim_number": row[0],
+                        "online": bool(row[1]),
+                        "is_verified": bool(row[2]),
+                        "is_active": bool(row[3]),
+                    }
+        except Exception as e:
+            logger.debug(f"[SMS Gateway] تعذر جلب معلومات البوابة مباشرة: {e}")
+
     # محاولة عبر عميل Supabase
     client = _get_supabase_client()
     if client:
@@ -164,28 +192,6 @@ def get_gateway_sim_info() -> dict:
                 return res.data[0]
         except Exception:
             pass
-
-    # استعلام مباشر
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT sim_number, online, is_verified, is_active
-                FROM gateway_servers
-                WHERE id = 'primary_sim'
-                LIMIT 1;
-                """
-            )
-            row = cursor.fetchone()
-            if row:
-                return {
-                    "sim_number": row[0],
-                    "online": bool(row[1]),
-                    "is_verified": bool(row[2]),
-                    "is_active": bool(row[3]),
-                }
-    except Exception as e:
-        logger.debug(f"[SMS Gateway] تعذر جلب معلومات البوابة: {e}")
 
     return {}
 

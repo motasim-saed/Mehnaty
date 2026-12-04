@@ -1,27 +1,23 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}تسجيل صاحب محل - مِهنَتي{% endblock %}
-
-{% block extra_head %}
-{# CSS في static/css/maps.css — لا توجد أنماط مضمنة هنا #}
-{% endblock %}
+{% block title %}تسجيل صاحب منشاة تجارية  - مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="auth-wrap auth-wrap-wide">
 
   <div class="page-header page-header-centered">
-    <h2 class="page-title-lg"> تسجيل صاحب محل</h2>
-    <p class="page-sub-muted"> قم بادخال بيانات نشاطك واستخدم ميزات المنصة  .</p>
+    <h2 class="page-title-lg">تسجيل صاحب منشأة </h2>
+    <p class="page-sub-muted">أنشئ حسابك بالبيانات الأساسية، ثم أكمل بقية بيانات المنشأة والتوثيق من داخل حسابك.</p>
   </div>
 
-  <form method="post" enctype="multipart/form-data" class="worker-form" id="shopRegisterForm" hx-boost="false" novalidate>
+  <form method="post" class="worker-form" id="shopRegisterForm" hx-boost="false" novalidate>
     {% csrf_token %}
 
     {% if form.non_field_errors %}
       <div class="alert alert-error">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    {# ===== كيف تعرفت على المنصة ===== #}
+    {# ===== 1) كيف تعرفت على المنصة ===== #}
     {% if form.how_heard %}
     <section class="form-section">
       <div class="section-title-wrap">
@@ -42,14 +38,32 @@
     </section>
     {% endif %}
 
-    {# ===== 1) البيانات الأساسية ===== #}
+    {# ===== 2) البيانات الأساسية ===== #}
     <section class="form-section">
-      <div class="section-title-wrap"><h3> البيانات الأساسية</h3></div>
+      <div class="section-title-wrap"><h3>البيانات الأساسية</h3></div>
+
       <div class="form-group">
         <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
         {{ form.full_name }}
         {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors }}</div>{% endif %}
       </div>
+
+      <div class="form-group">
+        <span class="form-label-bold">{{ form.gender.label }}</span>
+        <div class="selection-grid gender-grid">
+          {% for radio in form.gender %}
+            <label class="select-option-card">
+              {{ radio.tag }}
+              <span class="option-content">
+                <span class="option-check-circle"></span>
+                <span class="option-title">{{ radio.choice_label }}</span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+        {% if form.gender.errors %}<div class="field-error">{{ form.gender.errors }}</div>{% endif %}
+      </div>
+
       <div class="form-grid-2">
         <div class="form-group">
           <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
@@ -57,17 +71,41 @@
           {% if form.phone.help_text %}<small class="helptext">{{ form.phone.help_text }}</small>{% endif %}
           {% if form.phone.errors %}<div class="field-error">{{ form.phone.errors }}</div>{% endif %}
         </div>
+
         <div class="form-group">
-          <label for="{{ form.whatsapp.id_for_label }}">{{ form.whatsapp.label }}</label>
-          {{ form.whatsapp }}
-          {% if form.whatsapp.errors %}<div class="field-error">{{ form.whatsapp.errors }}</div>{% endif %}
+          <label for="{{ form.age.id_for_label }}">{{ form.age.label }}</label>
+          {{ form.age }}
+          {% if form.age.errors %}<div class="field-error">{{ form.age.errors }}</div>{% endif %}
         </div>
+      </div>
+
+      <div class="form-group" style="margin-top:.5rem;">
+        <label for="{{ form.has_separate_whatsapp.id_for_label }}" style="display:flex;align-items:flex-start;gap:.55rem;cursor:pointer;font-weight:700;color:var(--slate-800);background:#f8fafc;border:1px solid var(--slate-200);border-radius:10px;padding:.75rem 1rem;">
+          {{ form.has_separate_whatsapp }}
+          <span>
+            <span>{{ form.has_separate_whatsapp.label }}</span>
+            <small class="helptext" style="display:block;margin-top:.2rem;font-weight:500;">{{ form.has_separate_whatsapp.help_text }}</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="form-group {% if not form.has_separate_whatsapp.value and not form.whatsapp.errors %}is-hidden{% endif %}" id="whatsappFieldWrap">
+        <label for="{{ form.whatsapp.id_for_label }}">{{ form.whatsapp.label }}</label>
+        {{ form.whatsapp }}
+        {% if form.whatsapp.errors %}<div class="field-error">{{ form.whatsapp.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        {{ form.email }}
+        {% if form.email.help_text %}<small class="helptext">{{ form.email.help_text }}</small>{% endif %}
+        {% if form.email.errors %}<div class="field-error">{{ form.email.errors }}</div>{% endif %}
       </div>
     </section>
 
-    {# ===== 2) بيانات المحل ===== #}
+    {# ===== 3) بيانات المحل الأساسية ===== #}
     <section class="form-section">
-      <div class="section-title-wrap"><h3> بيانات المحل</h3></div>
+      <div class="section-title-wrap"><h3>بيانات المنشأة</h3></div>
       <div class="form-group">
         <label for="{{ form.shop_name.id_for_label }}">{{ form.shop_name.label }}</label>
         {{ form.shop_name }}
@@ -84,71 +122,9 @@
           {{ form.activity }}
           {% if form.activity.errors %}<div class="field-error">{{ form.activity.errors }}</div>{% endif %}
         </div>
-        <div class="form-group">
-          <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
-          {{ form.city }}
-          {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
-        </div>
       </div>
+
       <div class="form-group">
-        <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
-        {{ form.description }}
-        {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
-      </div>
-      <div class="form-group">
-        <label for="{{ form.commercial_reg_no.id_for_label }}">{{ form.commercial_reg_no.label }}</label>
-        {{ form.commercial_reg_no }}
-        {% if form.commercial_reg_no.errors %}<div class="field-error">{{ form.commercial_reg_no.errors }}</div>{% endif %}
-      </div>
-    </section>
-
-    {# ===== 3) موقع المحل والعنوان ===== #}
-    <section class="form-section">
-      <div class="section-title-wrap">
-        <h3> موقع المحل وعنوانه</h3>
-      </div>
-
-      {# زر واحد أساسي يفتح خرائط جوجل ويثبت الدبوس ويلصق الرابط تلقائياً #}
-      <div class="maps-center-block">
-        <button type="button" id="btnOpenAndPinMaps" class="btn-main-maps">
-          <span id="mapsBtnIcon"></span>
-          <span id="mapsBtnText">تحديد الموقع</span>
-        </button>
-        <div id="mapsStatusMsg" class="maps-status is-success is-hidden"></div>
-      </div>
-
-      {# خانة رابط الخريطة مع زر اللصق السريع #}
-      <div class="form-group form-group-tight">
-        <label for="id_maps_link" class="maps-label-sub">
-          <span>{{ form.maps_link.label }}</span>
-        </label>
-        <div class="input-action-group">
-          {{ form.maps_link }}
-          <button type="button" id="btnPasteAction" class="btn-inline-paste is-paste" title="لصق الرابط من الحافظة">
-            <span class="paste-ico"></span>
-            <span class="paste-txt">لصق</span>
-          </button>
-        </div>
-        {% if form.maps_link.help_text %}<small class="helptext">{{ form.maps_link.help_text }}</small>{% endif %}
-        {% if form.maps_link.errors %}<div class="field-error">{{ form.maps_link.errors }}</div>{% endif %}
-      </div>
-
-      {{ form.latitude }}{{ form.longitude }}
-      {% if form.latitude.errors %}<div class="field-error">{{ form.latitude.errors }}</div>{% endif %}
-      {% if form.longitude.errors %}<div class="field-error">{{ form.longitude.errors }}</div>{% endif %}
-
-      {# خانة العنوان الوصفي المكتوب #}
-      <div class="form-group form-group-top">
-        <label for="id_address">
-          <span>{{ form.address.label }}</span>
-          <span class="optional-hint">(اختياري)</span>
-        </label>
-        {{ form.address }}
-        {% if form.address.help_text %}<small class="helptext">{{ form.address.help_text }}</small>{% endif %}
-        {% if form.address.errors %}<div class="field-error">{{ form.address.errors }}</div>{% endif %}
-      </div>
-
-      <div class="form-group form-group-top">
         <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
         {{ form.notes }}
         {% if form.notes.help_text %}<small class="helptext">{{ form.notes.help_text }}</small>{% endif %}
@@ -156,39 +132,15 @@
       </div>
     </section>
 
-    {# ===== 4) الصور والتوثيق ===== #}
-    <section class="form-section">
-      <div class="section-title-wrap">
-        <h3> الصور والتوثيق</h3>
-        <!-- <p class="sec-hint">صورة البطاقة + صورة واجهة المحل — تُضغط تلقائياً إلى WebP (بحد أقصى 5MB).</p> -->
-      </div>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="{{ form.id_image.id_for_label }}">{{ form.id_image.label }}</label>
-          <div class="upload-preview" id="idPreview"></div>
-          {{ form.id_image }}
-          {% if form.id_image.help_text %}<small class="helptext">{{ form.id_image.help_text }}</small>{% endif %}
-          {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
-        </div>
-        <div class="form-group">
-          <label for="{{ form.shop_image.id_for_label }}">{{ form.shop_image.label }}</label>
-          <div class="upload-preview" id="shopPreview"></div>
-          {{ form.shop_image }}
-          {% if form.shop_image.help_text %}<small class="helptext">{{ form.shop_image.help_text }}</small>{% endif %}
-          {% if form.shop_image.errors %}<div class="field-error">{{ form.shop_image.errors }}</div>{% endif %}
-        </div>
-      </div>
-    </section>
-
-    {# ===== وسيلة النشر / التسجيل بواسطة شخص ===== #}
+    {# ===== 4) الشخص الذي رشحك ===== #}
     <section class="form-section referral-section" style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 1.25rem; margin-bottom: 2rem;">
       <div class="section-title-wrap">
         <h3 style="color: #0f766e; display: flex; align-items: center; gap: 0.5rem;">
           <span>🎁</span>
-          <span>هل قمت بالتسجيل بواسطة شخص  </span>
+          <span>هل قمت بالتسجيل بواسطة شخص؟</span>
         </h3>
         <p class="sec-hint" style="color: #64748b; font-size: 0.88rem; margin-top: 0.35rem;">
-          إذا قمت بالتسجيل بدعوة من شخص ، أدخل رقمه واسمه  !
+          إذا قمت بالتسجيل بدعوة من شخص، أدخل رقمه واسمه!
         </p>
       </div>
 
@@ -216,17 +168,17 @@
 
     <div class="form-submit-wrap form-submit-gap">
       <button class="btn btn-secondary btn-lg submit-register-btn" type="submit">
-        <span>إنشاء حساب </span>
+        <span>إنشاء حساب</span>
         <span class="btn-arr">←</span>
       </button>
-      <p class="muted form-note-centered">  ستصلك رسالة لتأكيد رقم الجوال برمز التحقق.</p>
+      <p class="muted form-note-centered">ستصلك رسالة لتأكيد رقم الجوال برمز التحقق.</p>
     </div>
   </form>
 </div>
 {% endblock %}
+
 {% block extra_js %}
 <script src="{% static 'js/form_validation.js' %}?v=1.0" defer></script>
-<script src="{% static 'js/shop_register.js' %}" defer></script>
 <script id="activity-category-map" type="application/json">
 {
   {% for act in form.activity.field.queryset %}
@@ -236,16 +188,25 @@
 </script>
 <script>
 (function () {
+  var waToggle = document.getElementById('id_has_separate_whatsapp');
+  var waWrap = document.getElementById('whatsappFieldWrap');
+  var waInput = document.getElementById('id_whatsapp');
+  if (waToggle && waWrap) {
+    function syncWa() {
+      var show = waToggle.checked;
+      waWrap.classList.toggle('is-hidden', !show);
+      if (!show && waInput) { waInput.value = ''; }
+    }
+    waToggle.addEventListener('change', syncWa);
+    syncWa();
+  }
+
   var catSel = document.getElementById('id_activity_category');
   var actSel = document.getElementById('id_activity');
   var mapEl = document.getElementById('activity-category-map');
   if (!catSel || !actSel || !mapEl) return;
   var map = {};
-  try {
-    map = JSON.parse(mapEl.textContent);
-  } catch (e) {
-    map = {};
-  }
+  try { map = JSON.parse(mapEl.textContent); } catch (e) { map = {}; }
   function filter() {
     var cat = catSel.value;
     Array.prototype.forEach.call(actSel.options, function (opt) {

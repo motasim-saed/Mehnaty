@@ -41,6 +41,7 @@ urlpatterns = [
     path("api/push/unsubscribe/", views.api_push_unsubscribe, name="api_push_unsubscribe"),
     path("logout/", LogoutView.as_view(next_page="home"), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("complete-profile/", views.complete_profile, name="complete_profile"),
     path("upload-cv/", views.upload_cv, name="upload_cv"),
     path("pending-applicants/", views.pending_applicants, name="pending_applicants"),
     path("pending-applicants/<int:pk>/review/", views.review_applicant, name="review_applicant"),

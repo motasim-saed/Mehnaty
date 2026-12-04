@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}إكمال بيانات الحساب — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="auth-wrap auth-wrap-wide">
+  <div class="page-header page-header-centered">
+    <h2 class="page-title-lg">أكمل بيانات حسابك</h2>
+    <p class="page-sub-muted">يرجى استكمال البيانات التالية ليتمكن فريق الدعم من مراجعة حسابك وتوثيقه.</p>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="worker-form" id="completeProfileForm" hx-boost="false" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {% if role == 'worker' %}
+      <section class="form-section">
+        <div class="section-title-wrap"><h3>العنوان والخبرة</h3></div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
+            {{ form.city }}
+            {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.district.id_for_label }}">{{ form.district.label }}</label>
+            {{ form.district }}
+            {% if form.district.errors %}<div class="field-error">{{ form.district.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        {% if worker_type == 'academic' %}
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="{{ form.university.id_for_label }}">{{ form.university.label }}</label>
+              {{ form.university }}
+              {% if form.university.errors %}<div class="field-error">{{ form.university.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group" id="gradYearGroup">
+              <label for="{{ form.graduation_year.id_for_label }}">{{ form.graduation_year.label }}</label>
+              {{ form.graduation_year }}
+              {% if form.graduation_year.help_text %}<small class="helptext">{{ form.graduation_year.help_text }}</small>{% endif %}
+              {% if form.graduation_year.errors %}<div class="field-error">{{ form.graduation_year.errors }}</div>{% endif %}
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:.75rem;">
+            <label for="{{ form.is_studying.id_for_label }}" style="display:flex;align-items:center;gap:.55rem;cursor:pointer;font-weight:700;color:var(--slate-800);">
+              {{ form.is_studying }}
+              <span>{{ form.is_studying.label }}</span>
+            </label>
+            {% if form.is_studying.errors %}<div class="field-error">{{ form.is_studying.errors }}</div>{% endif %}
+          </div>
+        {% endif %}
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="{{ form.experience_years.id_for_label }}">{{ form.experience_years.label }}</label>
+            {{ form.experience_years }}
+            {% if form.experience_years.errors %}<div class="field-error">{{ form.experience_years.errors }}</div>{% endif %}
+          </div>
+          {% if form.daily_rate %}
+            <div class="form-group">
+              <label for="{{ form.daily_rate.id_for_label }}">{{ form.daily_rate.label }}</label>
+              {{ form.daily_rate }}
+              {% if form.daily_rate.errors %}<div class="field-error">{{ form.daily_rate.errors }}</div>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.cv_file.id_for_label }}">{{ form.cv_file.label }}</label>
+          {{ form.cv_file }}
+          {% if form.cv_file.help_text %}<small class="helptext">{{ form.cv_file.help_text }}</small>{% endif %}
+          {% if form.cv_file.errors %}<div class="field-error">{{ form.cv_file.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }}</label>
+          {{ form.bio }}
+          {% if form.bio.errors %}<div class="field-error">{{ form.bio.errors }}</div>{% endif %}
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title-wrap"><h3>الهوية والتوثيق</h3></div>
+        <div class="form-group">
+          <label for="{{ form.national_id.id_for_label }}">{{ form.national_id.label }}</label>
+          {{ form.national_id }}
+          {% if form.national_id.errors %}<div class="field-error">{{ form.national_id.errors }}</div>{% endif %}
+        </div>
+        <div class="photos-upload-grid">
+          <div class="upload-field-item">
+            <label class="upload-item-label">{{ form.id_image.label }}</label>
+            <label class="upload-id-box" for="id_id_image">
+              <span class="upload-preview" id="idPreview">
+                <span class="upload-icon-circle"><i class="fa-solid fa-id-card"></i></span>
+                <span class="upload-main-text">اضغط لرفع صورة البطاقة</span>
+                <span class="upload-sub-text">JPG / PNG / WEBP — للتوثيق فقط</span>
+              </span>
+              {{ form.id_image }}
+            </label>
+            {% if form.id_image.help_text %}<small class="helptext">{{ form.id_image.help_text }}</small>{% endif %}
+            {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
+          </div>
+        </div>
+      </section>
+
+    {% else %}
+      {# ===== صاحب المحل أو المؤسسة التعليمية ===== #}
+      <section class="form-section">
+        <div class="section-title-wrap"><h3>بيانات المنشأة والعنوان</h3></div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
+            {{ form.city }}
+            {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.commercial_reg_no.id_for_label }}">{{ form.commercial_reg_no.label }}</label>
+            {{ form.commercial_reg_no }}
+            {% if form.commercial_reg_no.errors %}<div class="field-error">{{ form.commercial_reg_no.errors }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+          {{ form.description }}
+          {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title-wrap"><h3>تحديد الموقع على الخريطة</h3></div>
+
+        <div class="maps-center-block">
+          <button type="button" id="btnOpenAndPinMaps" class="btn-main-maps">
+            <span id="mapsBtnIcon"></span>
+            <span id="mapsBtnText">تحديد الموقع على خرائط جوجل</span>
+          </button>
+          <div id="mapsStatusMsg" class="maps-status is-hidden"></div>
+        </div>
+
+        <div class="form-group form-group-tight">
+          <label for="id_maps_link">{{ form.maps_link.label }}</label>
+          <div class="input-action-group">
+            {{ form.maps_link }}
+            <button type="button" id="btnPasteAction" class="btn-inline-paste is-paste" title="لصق الرابط من الحافظة">
+              <span class="paste-ico"></span>
+              <span class="paste-txt">لصق</span>
+            </button>
+          </div>
+          {% if form.maps_link.errors %}<div class="field-error">{{ form.maps_link.errors }}</div>{% endif %}
+        </div>
+
+        {{ form.latitude }}{{ form.longitude }}
+
+        <div class="form-group form-group-top">
+          <label for="id_address">{{ form.address.label }}</label>
+          {{ form.address }}
+          {% if form.address.errors %}<div class="field-error">{{ form.address.errors }}</div>{% endif %}
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title-wrap"><h3>الصور والتوثيق</h3></div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="{{ form.id_image.id_for_label }}">{{ form.id_image.label }}</label>
+            <div class="upload-preview" id="idPreview"></div>
+            {{ form.id_image }}
+            {% if form.id_image.help_text %}<small class="helptext">{{ form.id_image.help_text }}</small>{% endif %}
+            {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
+          </div>
+          {% if form.shop_image %}
+          <div class="form-group">
+            <label for="{{ form.shop_image.id_for_label }}">{{ form.shop_image.label }}</label>
+            <div class="upload-preview" id="shopPreview"></div>
+            {{ form.shop_image }}
+            {% if form.shop_image.help_text %}<small class="helptext">{{ form.shop_image.help_text }}</small>{% endif %}
+            {% if form.shop_image.errors %}<div class="field-error">{{ form.shop_image.errors }}</div>{% endif %}
+          </div>
+          {% endif %}
+          {% if form.institution_image %}
+          <div class="form-group">
+            <label for="{{ form.institution_image.id_for_label }}">{{ form.institution_image.label }}</label>
+            <div class="upload-preview" id="instPreview"></div>
+            {{ form.institution_image }}
+            {% if form.institution_image.help_text %}<small class="helptext">{{ form.institution_image.help_text }}</small>{% endif %}
+            {% if form.institution_image.errors %}<div class="field-error">{{ form.institution_image.errors }}</div>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
+
+    <section class="form-section">
+      <div class="section-title-wrap"><h3>معلومات إضافية</h3></div>
+      <div class="form-group">
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        {{ form.email }}
+        {% if form.email.help_text %}<small class="helptext">{{ form.email.help_text }}</small>{% endif %}
+        {% if form.email.errors %}<div class="field-error">{{ form.email.errors }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+        {{ form.notes }}
+        {% if form.notes.errors %}<div class="field-error">{{ form.notes.errors }}</div>{% endif %}
+      </div>
+    </section>
+
+    <div class="form-submit-wrap form-submit-gap">
+      <button class="btn btn-primary btn-lg submit-register-btn" type="submit">
+        <span>حفظ وإرسال للتوثيق</span>
+        <span class="btn-arr">←</span>
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if role == 'worker' %}
+<script src="{% static 'js/worker_register.js' %}?v=7.3" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  var studyCheck = document.querySelector('input[name="is_studying"]');
+  var gradYear = document.querySelector('input[name="graduation_year"]');
+  var gradYearGroup = document.getElementById('gradYearGroup');
+  function toggleGraduationYear(){
+    if(!studyCheck || !gradYear) return;
+    var studying = studyCheck.checked;
+    gradYear.disabled = studying;
+    gradYear.required = !studying;
+    if(studying){ gradYear.value = ''; }
+    if(gradYearGroup){ gradYearGroup.style.opacity = studying ? '0.5' : '1'; }
+  }
+  if(studyCheck){
+    studyCheck.addEventListener('change', toggleGraduationYear);
+    toggleGraduationYear();
+  }
+});
+</script>
+{% elif role == 'shop_owner' %}
+<script src="{% static 'js/shop_register.js' %}" defer></script>
+{% else %}
+<script src="{% static 'js/institution_register.js' %}" defer></script>
+{% endif %}
+{% endblock %}
+
