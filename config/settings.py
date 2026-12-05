@@ -245,14 +245,31 @@ OTP_MAX_DAILY_RESENDS = int(os.getenv("OTP_MAX_DAILY_RESENDS", "3"))  # حد أ�
 OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))  # مهلة دقيقة واحدة قبل السماح بإعادة الإرسال
 
 # بوابة الرسائل القصيرة (Mehnaty SMS Gateway)
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://dtulgengvuujagntdeld.supabase.co")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_secret_Vln7_w9528dCTzYiGv_bcg_DRdV3tbh")
-GATEWAY_SECRET_TOKEN = os.getenv("GATEWAY_SECRET_TOKEN", "Mehna!$%notfication_771")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+GATEWAY_SECRET_TOKEN = os.getenv("GATEWAY_SECRET_TOKEN", "")
 
 # ---------- Web Push (VAPID) ----------
 VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
 VAPID_CLAIMS_EMAIL = os.getenv("VAPID_CLAIMS_EMAIL", "admin@mehnaty.com")
+
+# ---------- إعدادات البريد الإلكتروني (SMTP / Email Backend) ----------
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1", "yes")
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "noreply@mehnaty.com"
+
+_default_email_backend = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD) or not DEBUG
+    else "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", _default_email_backend)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
