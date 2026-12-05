@@ -1159,8 +1159,32 @@ def _issue_email_otp(request, user, purpose="reset_password"):
         "إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة."
     )
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or "mehnatye@gmail.com"
+    google_script_url = getattr(settings, "GOOGLE_SCRIPT_EMAIL_URL", "")
     try:
-        send_mail(subject, body, from_email, [user.email], fail_silently=False)
+        if google_script_url:
+            import urllib.request
+            payload = json.dumps({
+                "to": user.email,
+                "subject": subject,
+                "body": body,
+                "secret": getattr(settings, "GOOGLE_SCRIPT_EMAIL_SECRET", ""),
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                google_script_url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                if resp.status >= 400:
+                    raise RuntimeError(f"Google Apps Script returned HTTP {resp.status}")
+                raw_resp = resp.read().decode("utf-8", errors="ignore").strip()
+                if raw_resp.startswith("{"):
+                    parsed = json.loads(raw_resp)
+                    if parsed.get("ok") is False:
+                        raise RuntimeError(parsed.get("error") or "Google Apps Script error")
+        else:
+            send_mail(subject, body, from_email, [user.email], fail_silently=False)
     except Exception:
         logger.exception("Failed to send OTP email to user_id=%s", user.pk)
         if not getattr(settings, "OTP_DEV_MODE", False):
