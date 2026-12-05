@@ -1129,7 +1129,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
         f"الرمز صالح لمدة {expiry_minutes} دقائق.\n\n"
         "إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة."
     )
-    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or "noreply@mehnaty.com"
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or "mehnatye@gmail.com"
     try:
         send_mail(subject, body, from_email, [user.email], fail_silently=False)
     except Exception:
