@@ -101,14 +101,14 @@
         <div class="footer-support-actions footer-support-row">
           <a href="https://wa.me/{{ platform_settings.clean_whatsapp_number|default:'967771511800' }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن مشكلة في حسابي ({{ user.display_name|default:'مستخدم' }} - {{ user.get_role_display|default:'' }}){% endfilter %}"
              target="_blank" rel="noopener" class="footer-btn footer-btn-wa" title="تواصل عبر واتساب" aria-label="واتساب">
-            <svg class="wa-svg-icon" viewBox="0 0 18 18" width="20" height="20" fill="currentColor">
+            <svg class="wa-svg-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
               <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2zm5.8 14.19c-.24.67-1.39 1.29-1.92 1.37-.49.07-1.12.1-3.26-.78-2.58-1.07-4.22-3.7-4.35-3.87-.13-.18-1.05-1.4-1.05-2.67 0-1.27.66-1.89.89-2.14.24-.25.52-.31.69-.31.18 0 .35 0 .5.01.16.01.38-.06.59.45.22.53.75 1.83.82 1.96.07.14.11.3.02.48-.09.18-.14.29-.27.45-.14.16-.29.35-.41.48-.14.14-.29.29-.12.57.16.29.73 1.21 1.57 1.95 1.08.96 1.99 1.26 2.27 1.4.29.14.45.12.62-.07.17-.2.74-.86.94-1.15.2-.29.4-.24.67-.14.27.1.72.81 2.01 1.45.29.15.48.22.55.34.07.12.07.7-.17 1.37z"/>
             </svg>
             <!-- <span>واتساب</span> -->
           </a>
 
           {% if platform_settings.telegram_url %}
-            <a href="{{ platform_settings.telegram_url }}"
+            <a href="{{ platform_settings.telegram_url }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن مشكلة في حسابي ({{ user.display_name|default:'مستخدم' }} - {{ user.get_role_display|default:'' }}){% endfilter %}"
                target="_blank" rel="noopener" class="footer-btn footer-btn-tg" title="تواصل عبر تيليجرام" aria-label="تيليجرام"
                style="background:#0088cc;color:#fff;">
               <i class="fa-brands fa-telegram" style="font-size:1.15rem;"></i>
@@ -142,7 +142,7 @@
         <a href="{{ platform_settings.whatsapp_url|default:'https://wa.me/967771511800' }}" target="_blank" rel="noopener">واتساب الدعم</a>
         {% if platform_settings.telegram_url %}
         <span>•</span>
-        <a href="{{ platform_settings.telegram_url }}" target="_blank" rel="noopener">تيليجرام الدعم</a>
+        <a href="{{ platform_settings.telegram_url }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن مشكلة في حسابي ({{ user.display_name|default:'مستخدم' }} - {{ user.get_role_display|default:'' }}){% endfilter %}" target="_blank" rel="noopener">تيليجرام الدعم</a>
         {% endif %}
       </div>
     </div>

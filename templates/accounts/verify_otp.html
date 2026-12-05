@@ -56,7 +56,7 @@
             </a>
 
             {% if support_telegram_url %}
-            <a href="{{ support_telegram_url }}"
+            <a href="{{ support_telegram_url }}?text={% filter urlencode %}مرحباً خدمة عملاء منصة مهنتي، أرجو فك حظر التحقق لرقمي: {{ phone }}{% endfilter %}"
                target="_blank" rel="noopener" class="otp-btn-whatsapp" style="background:#0088cc;">
               <i class="fa-brands fa-telegram" style="font-size: 1.35rem;"></i>
               <span>تواصل مع الدعم عبر تيليجرام</span>

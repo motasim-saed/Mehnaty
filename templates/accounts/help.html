@@ -13,7 +13,7 @@
         <span>التواصل عبر واتساب</span>
       </a>
       {% if platform_settings.telegram_url %}
-      <a href="{{ platform_settings.telegram_url }}"
+      <a href="{{ platform_settings.telegram_url }}?text={% filter urlencode %}مرحباً منصة مِهنَتي، أريد مساعدة أو الاستفسار عن حسابي{% endfilter %}"
          target="_blank" rel="noopener" class="help-btn help-btn-tg">
         <i class="fa-brands fa-telegram"></i>
         <span>التواصل عبر تيليجرام</span>

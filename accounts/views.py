@@ -1151,13 +1151,63 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     request.session["otp_masked_email"] = _mask_email(user.email)
     mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
 
+    from django.utils.html import escape as _html_escape
+
+    expiry_label = f"{expiry_minutes} دقائق" if 3 <= expiry_minutes <= 10 else f"{expiry_minutes} دقيقة"
+    safe_name = _html_escape(user.display_name)
+    safe_code = _html_escape(str(code))
+
     subject = "رمز التحقق لاستعادة كلمة المرور — مِهنَتي"
     body = (
         f"مرحباً {user.display_name}،\n\n"
         f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مِهنَتي هو: {code}\n"
-        f"الرمز صالح لمدة {expiry_minutes} دقائق.\n\n"
+        f"الرمز صالح لمدة {expiry_label}.\n\n"
         "إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة."
     )
+    html_body = f"""<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="UTF-8"></head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 8px 24px rgba(15,23,42,0.06);">
+          <tr>
+            <td style="background:linear-gradient(135deg,#0f172a 0%,#0284c7 100%);padding:26px 24px;text-align:center;">
+              <div style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:0.5px;">مِهنَتي</div>
+              <div style="font-size:13px;color:#bae6fd;margin-top:4px;">استعادة كلمة المرور والتحقق الأمني</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 24px;text-align:right;color:#1e293b;line-height:1.8;">
+              <p style="margin:0 0 12px;font-size:16px;font-weight:700;">مرحباً {safe_name}،</p>
+              <p style="margin:0 0 20px;font-size:14px;color:#475569;">
+                تلقّينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة <strong>مِهنَتي</strong>. استخدم رمز التحقق التالي لإتمام العملية:
+              </p>
+              <div style="background-color:#f8fafc;border:2px dashed #0284c7;border-radius:12px;padding:18px 14px;text-align:center;margin:0 0 20px;">
+                <div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;">رمز التحقق</div>
+                <div dir="ltr" style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0f172a;font-family:'Courier New',Courier,monospace;">{safe_code}</div>
+              </div>
+              <div style="background-color:#eff6ff;border-right:4px solid #0284c7;border-radius:8px;padding:10px 14px;margin:0 0 18px;font-size:13px;color:#1e3a8a;">
+                ⏱️ هذا الرمز صالح لمدة <strong>{expiry_label}</strong> فقط.
+              </div>
+              <p style="margin:0;font-size:12.5px;color:#64748b;line-height:1.7;">
+                إذا لم تقم بطلب استعادة كلمة المرور، يمكنك تجاهل هذه الرسالة بأمان؛ لن يتم إجراء أي تغيير على حسابك.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 24px;text-align:center;font-size:12px;color:#94a3b8;">
+              © منصة مِهنَتي — رسالة تلقائية، يرجى عدم الرد عليها.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or "mehnatye@gmail.com"
     google_script_url = getattr(settings, "GOOGLE_SCRIPT_EMAIL_URL", "")
     try:
@@ -1167,6 +1217,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
                 "to": user.email,
                 "subject": subject,
                 "body": body,
+                "htmlBody": html_body,
                 "secret": getattr(settings, "GOOGLE_SCRIPT_EMAIL_SECRET", ""),
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -1184,7 +1235,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
                     if parsed.get("ok") is False:
                         raise RuntimeError(parsed.get("error") or "Google Apps Script error")
         else:
-            send_mail(subject, body, from_email, [user.email], fail_silently=False)
+            send_mail(subject, body, from_email, [user.email], fail_silently=False, html_message=html_body)
     except Exception:
         logger.exception("Failed to send OTP email to user_id=%s", user.pk)
         if not getattr(settings, "OTP_DEV_MODE", False):
