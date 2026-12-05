@@ -363,6 +363,8 @@ def _issue_otp(request, user, purpose="register"):
     )
 
     sync_otp_session_from_user(request, user)
+    request.session["otp_delivery_method"] = "phone"
+    request.session.pop("otp_masked_email", None)
     mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
 
     # حفظ تقدم التحقق في الكاش كطبقة مساعدة سريعة
@@ -389,7 +391,16 @@ def _issue_otp(request, user, purpose="register"):
 
 
 def _clear_otp(request):
-    for key in ("otp_user_id", "otp_phone", "otp_code", "otp_purpose", "otp_expires_at", "otp_issued_at"):
+    for key in (
+        "otp_user_id",
+        "otp_phone",
+        "otp_code",
+        "otp_purpose",
+        "otp_expires_at",
+        "otp_issued_at",
+        "otp_delivery_method",
+        "otp_masked_email",
+    ):
         request.session.pop(key, None)
 
 
@@ -590,6 +601,9 @@ def verify_otp(request):
 
     context = {
         "phone": phone,
+        "delivery_method": request.session.get("otp_delivery_method", "phone"),
+        "masked_email": request.session.get("otp_masked_email") or (_mask_email(user.email) if user and getattr(user, "email", None) else ""),
+        "sender_email": getattr(settings, "DEFAULT_FROM_EMAIL", "") or getattr(settings, "EMAIL_HOST_USER", ""),
         "remaining_seconds": remaining_seconds,
         "otp_expiry_minutes": expiry_minutes,
         "resend_cooldown_remaining": resend_cooldown_remaining,
@@ -713,13 +727,23 @@ def resend_otp(request):
         or request.session.get("otp_purpose")
         or ("register" if not user.is_active else "login")
     )
-    code = _issue_otp(request, user, purpose=purpose)
+    delivery_method = request.session.get("otp_delivery_method", "phone")
+    use_email = delivery_method == "email" and bool((user.email or "").strip())
+    if use_email:
+        code = _issue_email_otp(request, user, purpose=purpose)
+        if code is False:
+            messages.error(request, "تعذر إرسال البريد الإلكتروني حالياً — يرجى المحاولة مرة أخرى.")
+            return redirect("accounts:verify_otp")
+    else:
+        code = _issue_otp(request, user, purpose=purpose)
+
+    channel_label = "بريدك الإلكتروني" if use_email else "جوالك"
     if code:
         remaining_resends = max(0, max_daily - _get_daily_otp_count(phone))
         if remaining_resends > 0:
-            messages.success(request, f"تم إرسال رمز تحقق جديد إلى جوالك. (متبقي {remaining_resends} من {max_daily} محاولات اليوم)")
+            messages.success(request, f"تم إرسال رمز تحقق جديد إلى {channel_label}. (متبقي {remaining_resends} من {max_daily} محاولات اليوم)")
         else:
-            messages.info(request, f"تم إرسال رمز تحقق جديد إلى جوالك. (هذه هي محاولتك الأخيرة {max_daily} من {max_daily})")
+            messages.info(request, f"تم إرسال رمز تحقق جديد إلى {channel_label}. (هذه هي محاولتك الأخيرة {max_daily} من {max_daily})")
     else:
         messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات اليوم) أو أن الحساب مقفل.")
     return redirect("accounts:verify_otp")
@@ -1120,6 +1144,8 @@ def _issue_email_otp(request, user, purpose="reset_password"):
         ]
     )
     sync_otp_session_from_user(request, user)
+    request.session["otp_delivery_method"] = "email"
+    request.session["otp_masked_email"] = _mask_email(user.email)
     mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
 
     subject = "رمز التحقق لاستعادة كلمة المرور — مِهنَتي"
