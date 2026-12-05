@@ -1,6 +1,9 @@
 from .models import Rating as _Rating, Skill
 import json
+import logging
 import random
+
+logger = logging.getLogger(__name__)
 import re
 import secrets
 from datetime import timedelta
@@ -1159,6 +1162,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     try:
         send_mail(subject, body, from_email, [user.email], fail_silently=False)
     except Exception:
+        logger.exception("Failed to send OTP email to user_id=%s", user.pk)
         if not getattr(settings, "OTP_DEV_MODE", False):
             return False
 
