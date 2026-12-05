@@ -1208,31 +1208,35 @@
 
           <!-- Bottom Actions Bar (ازرار القبول او الرفض وكل شي) -->
           <div class="card-actions-bar">
-            <!-- Left Side Actions: Accept / Reject -->
-            <div class="card-actions-right">
-              <button type="button" class="btn-action-approve" onclick="handleDecisionAjax('{{ u.id }}', 'approve')">
-                <i class="fa-solid fa-check"></i>
-                <span>اعتماد وتوثيق</span>
-              </button>
+            {% if u.verification_status == 'pending' %}
+              <!-- Left Side Actions: Accept / Reject -->
+              <div class="card-actions-right">
+                <button type="button" class="btn-action-approve" onclick="handleDecisionAjax('{{ u.id }}', 'approve')">
+                  <i class="fa-solid fa-check"></i>
+                  <span>اعتماد وتوثيق</span>
+                </button>
 
-              <button type="button" class="btn-action-reject" onclick="openRejectModal('{{ u.id }}', '{{ u.display_name|escapejs }}')">
-                <i class="fa-solid fa-xmark"></i>
-                <span>إرجاع للتعديل / رفض</span>
-              </button>
-            </div>
+                <button type="button" class="btn-action-reject" onclick="openRejectModal('{{ u.id }}', '{{ u.display_name|escapejs }}')">
+                  <i class="fa-solid fa-xmark"></i>
+                  <span>إرجاع للتعديل / رفض</span>
+                </button>
+              </div>
 
-            <!-- Right Side Actions: Links & Modals -->
-            <div class="card-actions-left">
-              <button type="button" class="btn-action-details" onclick="openUserDetailsModal('{{ u.id }}')">
-                <i class="fa-solid fa-eye"></i>
-                <span>كامل التفاصيل</span>
-              </button>
-
-              <a href="/supermehnaty/accounts/user/{{ u.id }}/change/" target="_blank" class="btn-action-details" style="text-decoration:none;">
-                <i class="fa-solid fa-pen-to-square"></i>
-                <span>تعديل دجانجو</span>
-              </a>
-            </div>
+              <!-- Right Side Actions: Links & Modals -->
+              <div class="card-actions-left">
+                <button type="button" class="btn-action-details" onclick="openUserDetailsModal('{{ u.id }}')">
+                  <i class="fa-solid fa-eye"></i>
+                  <span>كامل التفاصيل</span>
+                </button>
+              </div>
+            {% else %}
+              <div class="card-actions-left">
+                <a href="/supermehnaty/accounts/user/{{ u.id }}/change/" target="_blank" class="btn-action-details" style="text-decoration:none;">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                  <span>تعديل دجانجو</span>
+                </a>
+              </div>
+            {% endif %}
           </div>
 
         </article>
@@ -1393,6 +1397,17 @@ function handleDecisionAjax(userId, action) {
         card.style.transition = 'background-color 0.4s';
         card.style.backgroundColor = '#f0fdf4';
         setTimeout(() => { card.style.backgroundColor = ''; }, 1200);
+        const actionsBar = card.querySelector('.card-actions-bar');
+        if (actionsBar) {
+          actionsBar.innerHTML = `
+            <div class="card-actions-left">
+              <a href="/supermehnaty/accounts/user/${userId}/change/" target="_blank" class="btn-action-details" style="text-decoration:none;">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>تعديل دجانجو</span>
+              </a>
+            </div>
+          `;
+        }
       }
       // Decrement pending count if needed
       const kpi = document.getElementById('kpi-pending-count');
