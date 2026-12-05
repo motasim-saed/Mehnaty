@@ -93,6 +93,12 @@
                 <span>{{ profile_user.phone }}</span>
               </a>
               {% endif %}
+              {% if profile_user.clean_whatsapp_digits %}
+              <a href="https://wa.me/{{ profile_user.clean_whatsapp_digits }}" target="_blank" class="cv-meta-item cv-meta-link" dir="ltr">
+                <i class="fa-brands fa-whatsapp meta-ico"></i>
+                <span>{{ profile_user.whatsapp|default:profile_user.phone }}</span>
+              </a>
+              {% endif %}
               {% if profile_user.email %}
               <div class="cv-meta-item">
                 <i class="fa-solid fa-envelope meta-ico"></i>
@@ -202,6 +208,13 @@
               <span class="detail-value">{{ wp.get_degree_display|default:"غير محدد" }}{% if wp.is_studying %} — مازلت أدرس{% endif %}</span>
             </div>
 
+            {% if wp.spec_main and wp.spec_main.college %}
+            <div class="detail-cell">
+              <span class="detail-label">الكلية</span>
+              <span class="detail-value">{{ wp.spec_main.college.name }}</span>
+            </div>
+            {% endif %}
+
             <div class="detail-cell">
               <span class="detail-label">التخصص الرئيسي</span>
               <span class="detail-value text-primary-strong">{{ wp.spec_main.name|default:"غير محدد" }}</span>
@@ -248,6 +261,13 @@
               <span class="detail-label">سنوات الخبرة العملية</span>
               <span class="detail-value">{{ wp.experience_years }} سنوات</span>
             </div>
+
+            {% if wp.worker_type == 'professional' and wp.daily_rate %}
+            <div class="detail-cell">
+              <span class="detail-label">الأجر اليومي المتوقع</span>
+              <span class="detail-value">{{ wp.daily_rate|floatformat:0 }}</span>
+            </div>
+            {% endif %}
 
             {% if wp.age %}
             <div class="detail-cell">
@@ -469,14 +489,14 @@
       {% endif %}
 
       {# 7) ملاحظات إضافية إن وجدت #}
-      {% if wp.notes %}
+      {% if wp.notes or profile_user.notes %}
       <section class="cv-section">
         <div class="cv-sec-heading">
           <i class="fa-solid fa-circle-info sec-ico"></i>
           <h2>ملاحظات إضافية</h2>
         </div>
         <div class="cv-sec-content">
-          <p class="notes-cv-text">{{ wp.notes|linebreaks }}</p>
+          <p class="notes-cv-text">{{ wp.notes|default:profile_user.notes|linebreaks }}</p>
         </div>
       </section>
       {% endif %}
@@ -505,18 +525,25 @@
   {% elif profile_user.role == 'shop_owner' %}
   {% with sp=profile_user.shop_profile %}
   <div class="business-profile-card">
-    <!-- <div class="biz-header"> -->
-      <!-- <div class="biz-avatar">
+    <div class="biz-header">
+      <div class="biz-avatar">
         {% if sp.shop_image %}
         <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="biz-img" />
         {% else %}
         <span class="biz-char">🏪</span>
-        {% endif %} -->
-      <!-- </div> -->
+        {% endif %}
+      </div>
       <div class="biz-info">
         <div class="biz-title-row">
           <h1>{{ sp.shop_name }}</h1>
           <span class="badge-status-pill badge-role">صاحب محل تجاري</span>
+          {% if profile_user.is_verified %}
+          <span class="status-badge status-verified">موثّق</span>
+          {% elif profile_user.is_pending_verification %}
+          <span class="status-badge status-pending">قيد المراجعة</span>
+          {% elif profile_user.is_rejected_verification %}
+          <span class="status-badge status-rejected">يحتاج تصحيح</span>
+          {% endif %}
         </div>
         <p class="biz-sub">
           نشاط المحل: <strong>{{ sp.activity_name }}</strong>
@@ -538,31 +565,76 @@
     <div class="biz-body">
       <div class="info-grid-2">
         <div class="info-box">
-          <span class="info-lbl">النشاط التجاري</span>
+          <span class="info-lbl">اسم المحل</span>
+          <span class="info-val">{{ sp.shop_name }}</span>
+        </div>
+        {% if profile_user.display_name %}
+        <div class="info-box">
+          <span class="info-lbl">اسم المالك / المسؤول</span>
+          <span class="info-val">{{ profile_user.display_name }}</span>
+        </div>
+        {% endif %}
+        {% if sp.activity and sp.activity.category %}
+        <div class="info-box">
+          <span class="info-lbl">فئة النشاط التجاري</span>
+          <span class="info-val">{{ sp.activity.category.name }}</span>
+        </div>
+        {% endif %}
+        <div class="info-box">
+          <span class="info-lbl">نوع النشاط التجاري</span>
           <span class="info-val">{{ sp.activity_name }}</span>
         </div>
         <div class="info-box">
-          <span class="info-lbl">المحافظة  </span>
+          <span class="info-lbl">المحافظة / المدينة</span>
           <span class="info-val">{{ profile_user.city|default:"غير محدد" }}</span>
         </div>
-        {% if sp.commercial_reg_no %}
-        <div class="info-box">
-          <span class="info-lbl">رقم السجل التجاري</span>
-          <span class="info-val">{{ sp.commercial_reg_no }}</span>
-        </div>
-        {% endif %}
         {% if sp.address %}
         <div class="info-box">
           <span class="info-lbl">العنوان التفصيلي</span>
           <span class="info-val">{{ sp.address }}</span>
         </div>
         {% endif %}
+        {% if sp.commercial_reg_no %}
+        <div class="info-box">
+          <span class="info-lbl">رقم السجل التجاري</span>
+          <span class="info-val" dir="ltr">{{ sp.commercial_reg_no }}</span>
+        </div>
+        {% endif %}
+        {% if profile_user.phone %}
+        <div class="info-box">
+          <span class="info-lbl">رقم الهاتف</span>
+          <span class="info-val" dir="ltr">{{ profile_user.phone }}</span>
+        </div>
+        {% endif %}
+        {% if profile_user.whatsapp %}
+        <div class="info-box">
+          <span class="info-lbl">رقم الواتساب</span>
+          <span class="info-val" dir="ltr">{{ profile_user.whatsapp }}</span>
+        </div>
+        {% endif %}
+        {% if profile_user.email %}
+        <div class="info-box">
+          <span class="info-lbl">البريد الإلكتروني</span>
+          <span class="info-val" dir="ltr">{{ profile_user.email }}</span>
+        </div>
+        {% endif %}
+        <div class="info-box">
+          <span class="info-lbl">عضو منذ</span>
+          <span class="info-val">{{ profile_user.date_joined|date:"M Y" }}</span>
+        </div>
       </div>
 
       {% if sp.description %}
       <div class="info-section mt-15">
         <h3 class="section-title">نبذة عن المحل</h3>
-        <p class="section-text">{{ sp.description }}</p>
+        <p class="section-text">{{ sp.description|linebreaksbr }}</p>
+      </div>
+      {% endif %}
+
+      {% if sp.notes or profile_user.notes %}
+      <div class="info-section mt-15">
+        <h3 class="section-title">ملاحظات إضافية</h3>
+        <p class="section-text">{{ sp.notes|default:profile_user.notes|linebreaksbr }}</p>
       </div>
       {% endif %}
 
@@ -628,18 +700,25 @@
   {% elif profile_user.role == 'institution' %}
   {% with ip=profile_user.institution_profile %}
   <div class="business-profile-card">
-    <!-- <div class="biz-header">
+    <div class="biz-header">
       <div class="biz-avatar">
         {% if ip.institution_image %}
         <img src="{{ ip.institution_image.url }}" alt="{{ ip.institution_name }}" class="biz-img" />
         {% else %}
         <span class="biz-char">🏛️</span>
         {% endif %}
-      </div> -->
+      </div>
       <div class="biz-info">
         <div class="biz-title-row">
           <h1>{{ ip.institution_name }}</h1>
           <span class="badge-status-pill badge-role">مؤسسة تعليمية</span>
+          {% if profile_user.is_verified %}
+          <span class="status-badge status-verified">موثّق</span>
+          {% elif profile_user.is_pending_verification %}
+          <span class="status-badge status-pending">قيد المراجعة</span>
+          {% elif profile_user.is_rejected_verification %}
+          <span class="status-badge status-rejected">يحتاج تصحيح</span>
+          {% endif %}
         </div>
         <p class="biz-sub">
           نوع الجهة: <strong>{{ ip.type_name }}</strong>
@@ -661,29 +740,74 @@
     <div class="biz-body">
       <div class="info-grid-2">
         <div class="info-box">
-          <span class="info-lbl"> الجهة التعليمية</span>
+          <span class="info-lbl">اسم المؤسسة التعليمية</span>
+          <span class="info-val">{{ ip.institution_name }}</span>
+        </div>
+        <div class="info-box">
+          <span class="info-lbl">نوع الجهة التعليمية</span>
           <span class="info-val">{{ ip.type_name }}</span>
         </div>
         <div class="info-box">
-          <span class="info-lbl">المدير  </span>
+          <span class="info-lbl">المدير / المسؤول</span>
           <span class="info-val">{{ ip.manager_name|default:profile_user.full_name }}</span>
         </div>
         <div class="info-box">
-          <span class="info-lbl">المدينة</span>
+          <span class="info-lbl">المحافظة / المدينة</span>
           <span class="info-val">{{ profile_user.city|default:"غير محدد" }}</span>
         </div>
         {% if ip.address %}
         <div class="info-box">
-          <span class="info-lbl">العنوان </span>
+          <span class="info-lbl">العنوان التفصيلي</span>
           <span class="info-val">{{ ip.address }}</span>
         </div>
         {% endif %}
+        {% if ip.commercial_reg_no %}
+        <div class="info-box">
+          <span class="info-lbl">رقم السجل التجاري / الترخيص</span>
+          <span class="info-val" dir="ltr">{{ ip.commercial_reg_no }}</span>
+        </div>
+        {% endif %}
+        {% if profile_user.phone %}
+        <div class="info-box">
+          <span class="info-lbl">رقم جوال المدير</span>
+          <span class="info-val" dir="ltr">{{ profile_user.phone }}</span>
+        </div>
+        {% endif %}
+        {% if ip.institution_phone and ip.institution_phone != profile_user.phone %}
+        <div class="info-box">
+          <span class="info-lbl">هاتف المؤسسة</span>
+          <span class="info-val" dir="ltr">{{ ip.institution_phone }}</span>
+        </div>
+        {% endif %}
+        {% if profile_user.whatsapp %}
+        <div class="info-box">
+          <span class="info-lbl">رقم الواتساب</span>
+          <span class="info-val" dir="ltr">{{ profile_user.whatsapp }}</span>
+        </div>
+        {% endif %}
+        {% if profile_user.email %}
+        <div class="info-box">
+          <span class="info-lbl">البريد الإلكتروني</span>
+          <span class="info-val" dir="ltr">{{ profile_user.email }}</span>
+        </div>
+        {% endif %}
+        <div class="info-box">
+          <span class="info-lbl">عضو منذ</span>
+          <span class="info-val">{{ profile_user.date_joined|date:"M Y" }}</span>
+        </div>
       </div>
 
       {% if ip.description %}
       <div class="info-section mt-15">
         <h3 class="section-title">نبذة عن المؤسسة</h3>
-        <p class="section-text">{{ ip.description }}</p>
+        <p class="section-text">{{ ip.description|linebreaksbr }}</p>
+      </div>
+      {% endif %}
+
+      {% if ip.notes or profile_user.notes %}
+      <div class="info-section mt-15">
+        <h3 class="section-title">ملاحظات إضافية</h3>
+        <p class="section-text">{{ ip.notes|default:profile_user.notes|linebreaksbr }}</p>
       </div>
       {% endif %}
 

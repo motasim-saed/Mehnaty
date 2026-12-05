@@ -764,10 +764,6 @@ class BaseWorkerCompleteProfileForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 3, "placeholder": "عرّف بنفسك..."}),
         required=False, label="نبذة تعريفية",
     )
-    national_id = forms.CharField(
-        max_length=20, required=False, label="رقم البطاقة الشخصية",
-        widget=forms.TextInput(attrs={"placeholder": "اختياري", "dir": "ltr"}),
-    )
     id_image = forms.ImageField(
         required=False,
         label="صورة البطاقة الشخصية *",

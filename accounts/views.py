@@ -2634,7 +2634,6 @@ def complete_profile(request):
                     profile.district = cd.get("district", "")
                     profile.experience_years = cd.get("experience_years", 0) or 0
                     profile.bio = cd.get("bio", "")
-                    profile.national_id = cd.get("national_id", "")
                     profile.notes = cd.get("notes", "")
                     if cd.get("cv_file"):
                         profile.cv_file = cd["cv_file"]
@@ -2657,7 +2656,6 @@ def complete_profile(request):
                 "district": profile.district if profile else "",
                 "experience_years": profile.experience_years if profile else 0,
                 "bio": profile.bio if profile else "",
-                "national_id": profile.national_id if profile else "",
             }
             if worker_type == WorkerProfile.WorkerType.ACADEMIC and profile:
                 initial.update({
