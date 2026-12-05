@@ -76,6 +76,15 @@ def send_sms_otp(phone_number: str, code: str) -> dict:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
+                    UPDATE sms_requests
+                    SET status = 'superseded',
+                        error = 'ملغي تلقائياً: تم طلب رمز أحدث'
+                    WHERE phone = %s AND status = 'pending';
+                    """,
+                    [clean_phone],
+                )
+                cursor.execute(
+                    """
                     INSERT INTO sms_requests (phone, code, secret_token, status, is_verified, created_at)
                     VALUES (%s, %s, %s, 'pending', false, NOW())
                     RETURNING id;

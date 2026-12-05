@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from .models import (
 
     HelpText,
@@ -82,7 +83,7 @@ def badge(text, bg="#64748b", fg="#ffffff"):
 
 def thumb(url, width=58, height=44, radius=6):
     if not url:
-        return format_html('<span style="color:#94a3b8;font-size:11px;">—</span>')
+        return mark_safe('<span style="color:#94a3b8;font-size:11px;">—</span>')
     return format_html(
         '<a href="{}" target="_blank" title="اضغط لفتح الصورة بالحجم الكامل">'
         '<img src="{}" style="height:{}px;width:{}px;object-fit:cover;border-radius:{}px;'
@@ -466,7 +467,7 @@ class BaseSubscriptionAdmin(admin.ModelAdmin):
     def remaining_days_display(self, obj):
         rem = obj.remaining_days()
         if rem == 0:
-            return format_html('<span style="color:#dc2626; font-weight:700;">منتهي</span>')
+            return mark_safe('<span style="color:#dc2626; font-weight:700;">منتهي</span>')
         return f"{rem} يوم"
 
     @admin.display(description="الاستهلاك")
@@ -712,7 +713,7 @@ class UserAdmin(BaseUserAdmin):
         url = obj.avatar_url
         if url:
             return thumb(url, width=38, height=38, radius=19)
-        return format_html('<span style="color:#94a3b8;font-size:11px;">—</span>')
+        return mark_safe('<span style="color:#94a3b8;font-size:11px;">—</span>')
 
     @admin.display(description="الدور")
     def role_display(self, obj):
@@ -795,7 +796,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
         url = obj.avatar_url
         if url:
             return thumb(url, width=38, height=38, radius=19)
-        return format_html('<span style="color:#94a3b8;font-size:11px;">—</span>')
+        return mark_safe('<span style="color:#94a3b8;font-size:11px;">—</span>')
 
     @admin.display(description="حالة التوثيق")
     def verification_badge(self, obj):
@@ -905,14 +906,14 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
         url = obj.avatar_url
         if url:
             return thumb(url, width=44, height=44, radius=22)
-        return format_html('<span style="color:#94a3b8;font-size:11px;">بلا صورة</span>')
+        return mark_safe('<span style="color:#94a3b8;font-size:11px;">بلا صورة</span>')
 
     @admin.display(description="البطاقة الشخصية")
     def id_image_thumb(self, obj):
         url = obj.id_image_url
         if url:
             return thumb(url, width=58, height=40, radius=4)
-        return format_html('<span style="color:#ef4444;font-size:11px;font-weight:700;">غير مرفوعة</span>')
+        return mark_safe('<span style="color:#ef4444;font-size:11px;font-weight:700;">غير مرفوعة</span>')
 
     def get_queryset(self, request):
         return (
@@ -1530,8 +1531,8 @@ class ActivityRoleRequestAdmin(admin.ModelAdmin):
     @admin.display(description="النوع")
     def request_type(self, obj):
         if obj.shop:
-            return format_html('<span style="color:#1d4ed8;">🏪 محل</span>')
-        return format_html('<span style="color:#7c3aed;">🏛️ مؤسسة</span>')
+            return mark_safe('<span style="color:#1d4ed8;">🏪 محل</span>')
+        return mark_safe('<span style="color:#7c3aed;">🏛️ مؤسسة</span>')
 
     @admin.display(description="الجهة")
     def entity_name(self, obj):
