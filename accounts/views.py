@@ -290,8 +290,7 @@ def _register_worker(request, worker_type_fixed):
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
             "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
             "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
-            _issue_otp(request, user, purpose="register")
-            messages.success(request, "تم إنشاء حسابك — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
+            _issue_register_otp(request, user, account_label="حسابك")
             return redirect("accounts:verify_otp")
     else:
         form = FormClass(initial={"worker_type": worker_type_fixed})
@@ -407,17 +406,74 @@ def _clear_otp(request):
         request.session.pop(key, None)
 
 
+def _issue_register_otp(request, user, channel=None, account_label="حسابك"):
+    """إصدار رمز تحقق التسجيل عبر البريد الإلكتروني أو الجوال حسب اختيار المستخدم."""
+    selected = (channel or request.POST.get("otp_channel") or "phone").strip().lower()
+    has_email = bool((user.email or "").strip())
+    if selected == "email" and has_email:
+        code = _issue_email_otp(request, user, purpose="register")
+        if code is False:
+            fallback_code = _issue_otp(request, user, purpose="register")
+            messages.warning(
+                request,
+                f"تم إنشاء {account_label} — تعذر الإرسال للبريد الإلكتروني حالياً، لذلك تم إرسال رمز التحقق إلى جوالك.",
+            )
+            return fallback_code
+        if code:
+            messages.success(
+                request,
+                f"تم إنشاء {account_label} — أدخل رمز التحقق المرسل إلى بريدك الإلكتروني لإتمام التسجيل.",
+            )
+        else:
+            messages.warning(
+                request,
+                f"تم إنشاء {account_label} — يرجى مراجعة شاشة التحقق لإتمام التسجيل.",
+            )
+        return code
+
+    code = _issue_otp(request, user, purpose="register")
+    if code:
+        messages.success(
+            request,
+            f"تم إنشاء {account_label} — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.",
+        )
+    else:
+        messages.warning(
+            request,
+            f"تم إنشاء {account_label} — يرجى مراجعة شاشة التحقق لإتمام التسجيل.",
+        )
+    return code
+
+
 def _resume_or_issue_register_otp(request, existing):
     """استعادة رمز التحقق الفعال لحساب غير مفعّل أو إرسال رمز جديد دون إهدار الرصيد اليومي."""
+    selected = (request.POST.get("otp_channel") or "").strip().lower()
+    has_email = bool((existing.email or "").strip())
+
     if existing.has_active_pending_otp():
         sync_otp_session_from_user(request, existing)
         mark_pending_flow_cookie(request, existing.pk, User.AuthProgressStep.VERIFY_OTP)
-        messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+        channel_label = (
+            "بريدك الإلكتروني"
+            if request.session.get("otp_delivery_method") == "email"
+            else "جوالك"
+        )
+        messages.info(request, f"لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى {channel_label}.")
         return redirect("accounts:verify_otp")
 
-    code = _issue_otp(request, existing, purpose="register")
+    if selected == "email" and has_email:
+        code = _issue_email_otp(request, existing, purpose="register")
+        if code is False:
+            code = _issue_otp(request, existing, purpose="register")
+            channel_label = "جوالك"
+        else:
+            channel_label = "بريدك الإلكتروني"
+    else:
+        code = _issue_otp(request, existing, purpose="register")
+        channel_label = "جوالك"
+
     if code:
-        messages.info(request, "لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى جوالك.")
+        messages.info(request, f"لديك حساب غير موثّق بهذا الرقم — أدخل رمز التحقق المرسل إلى {channel_label}.")
     else:
         sync_otp_session_from_user(request, existing)
         mark_pending_flow_cookie(request, existing.pk, User.AuthProgressStep.VERIFY_OTP)
@@ -430,6 +486,7 @@ def _complete_otp_verification(request, user, phone, code):
     reset_phone_lockout(phone)
     mark_sms_verified(phone, code)
 
+    delivery_method = request.session.get("otp_delivery_method", "phone")
     purpose = (
         user.pending_otp_purpose
         or request.session.get("otp_purpose")
@@ -469,9 +526,10 @@ def _complete_otp_verification(request, user, phone, code):
         request.session["set_password_user_id"] = user.pk
         mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.SET_PASSWORD)
         if purpose == "register":
+            verified_target = "بريدك الإلكتروني" if delivery_method == "email" else "رقم جوالك"
             messages.success(
                 request,
-                f"أهلاً بك يا {user.display_name}! تم تأكيد رقم جوالك، يرجى الآن تعيين كلمة السر لحسابك.",
+                f"أهلاً بك يا {user.display_name}! تم تأكيد {verified_target}، يرجى الآن تعيين كلمة السر لحسابك.",
             )
         else:
             messages.success(
@@ -855,8 +913,7 @@ def register_shop(request):
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_shop.html", {"form": form})
-            _issue_otp(request, user, purpose="register")
-            messages.success(request, "تم إنشاء حساب محلك — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
+            _issue_register_otp(request, user, account_label="حساب محلك")
             return redirect("accounts:verify_otp")
     else:
         form = ShopRegisterForm()
@@ -914,8 +971,7 @@ def register_institution(request):
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_institution.html", {"form": form})
-            _issue_otp(request, user, purpose="register")
-            messages.success(request, "تم إنشاء حساب المؤسسة التعليمية — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.")
+            _issue_register_otp(request, user, account_label="حساب المؤسسة التعليمية")
             return redirect("accounts:verify_otp")
     else:
         form = InstitutionRegisterForm()
@@ -1157,10 +1213,26 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     safe_name = _html_escape(user.display_name)
     safe_code = _html_escape(str(code))
 
-    subject = "رمز التحقق لاستعادة كلمة المرور — مِهنَتي"
+    if purpose == "register":
+        subject = "رمز التحقق لتأكيد حسابك — مِهنَتي"
+        header_subtitle = "تأكيد إنشاء الحساب والتحقق الأمني"
+        body_intro = (
+            "شكراً لتسجيلك في منصة <strong>مِهنَتي</strong>. استخدم رمز التحقق التالي لتأكيد حسابك وإتمام التسجيل:"
+        )
+        body_plain_intro = f"رمز التحقق الخاص بك لتأكيد حسابك في منصة مِهنَتي هو: {code}"
+        body_footer = "إذا لم تقم بإنشاء حساب في منصة مِهنَتي، يمكنك تجاهل هذه الرسالة بأمان."
+    else:
+        subject = "رمز التحقق لاستعادة كلمة المرور — مِهنَتي"
+        header_subtitle = "استعادة كلمة المرور والتحقق الأمني"
+        body_intro = (
+            "تلقّينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة <strong>مِهنَتي</strong>. استخدم رمز التحقق التالي لإتمام العملية:"
+        )
+        body_plain_intro = f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مِهنَتي هو: {code}"
+        body_footer = "إذا لم تقم بطلب استعادة كلمة المرور، يمكنك تجاهل هذه الرسالة بأمان؛ لن يتم إجراء أي تغيير على حسابك."
+
     body = (
         f"مرحباً {user.display_name}،\n\n"
-        f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مِهنَتي هو: {code}\n"
+        f"{body_plain_intro}\n"
         f"الرمز صالح لمدة {expiry_label}.\n\n"
         "إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة."
     )
@@ -1175,14 +1247,14 @@ def _issue_email_otp(request, user, purpose="reset_password"):
           <tr>
             <td style="background:linear-gradient(135deg,#0f172a 0%,#0284c7 100%);padding:26px 24px;text-align:center;">
               <div style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:0.5px;">مِهنَتي</div>
-              <div style="font-size:13px;color:#bae6fd;margin-top:4px;">استعادة كلمة المرور والتحقق الأمني</div>
+              <div style="font-size:13px;color:#bae6fd;margin-top:4px;">{header_subtitle}</div>
             </td>
           </tr>
           <tr>
             <td style="padding:28px 24px;text-align:right;color:#1e293b;line-height:1.8;">
               <p style="margin:0 0 12px;font-size:16px;font-weight:700;">مرحباً {safe_name}،</p>
               <p style="margin:0 0 20px;font-size:14px;color:#475569;">
-                تلقّينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة <strong>مِهنَتي</strong>. استخدم رمز التحقق التالي لإتمام العملية:
+                {body_intro}
               </p>
               <div style="background-color:#f8fafc;border:2px dashed #0284c7;border-radius:12px;padding:18px 14px;text-align:center;margin:0 0 20px;">
                 <div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;">رمز التحقق</div>
@@ -1192,7 +1264,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
                 ⏱️ هذا الرمز صالح لمدة <strong>{expiry_label}</strong> فقط.
               </div>
               <p style="margin:0;font-size:12.5px;color:#64748b;line-height:1.7;">
-                إذا لم تقم بطلب استعادة كلمة المرور، يمكنك تجاهل هذه الرسالة بأمان؛ لن يتم إجراء أي تغيير على حسابك.
+                {body_footer}
               </p>
             </td>
           </tr>

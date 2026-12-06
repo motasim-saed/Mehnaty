@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}توثيق رقم الجوال — مِهنَتي{% endblock %}
+{% block title %}{% if delivery_method == 'email' %}توثيق البريد الإلكتروني{% else %}توثيق رقم الجوال{% endif %} — مِهنَتي{% endblock %}
 
 {% block content %}
 <div class="auth-wrap auth-wrap-medium">
@@ -26,7 +26,7 @@
           شاشة التحقق مقفلة مؤقتاً
         {% endif %}
       {% else %}
-        تأكيد رقم الجوال
+        {% if delivery_method == 'email' %}تأكيد البريد الإلكتروني{% else %}تأكيد رقم الجوال{% endif %}
       {% endif %}
     </h2>
 

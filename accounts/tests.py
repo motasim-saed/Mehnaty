@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -910,3 +910,40 @@ class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "هذا الرقم مسجل مسبقاً")
         self.assertEqual(User.objects.filter(phone="770088776").count(), 1)
+
+    @override_settings(GOOGLE_SCRIPT_EMAIL_URL="")
+    @patch("accounts.views.send_sms_otp")
+    def test_register_with_email_channel_sends_email_otp_and_shows_email_verify_screen(self, mock_sms):
+        from django.core import mail
+
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "خالد سعيد",
+                "gender": "male",
+                "phone": "770077665",
+                "has_separate_whatsapp": "",
+                "email": "khaled@example.com",
+                "otp_channel": "email",
+                "profession_category": self.prof_cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.redirect_chain[0][0], reverse("accounts:verify_otp"))
+        mock_sms.assert_not_called()
+        self.assertEqual(self.client.session.get("otp_delivery_method"), "email")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("تأكيد حسابك", mail.outbox[0].subject)
+        self.assertContains(resp, "تأكيد البريد الإلكتروني")
+
+    def test_register_pages_include_channel_modal_and_no_optional_word_on_email(self):
+        for url_name in ("accounts:register_professional", "accounts:register_shop", "accounts:register_institution"):
+            resp = self.client.get(reverse(url_name))
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode("utf-8")
+            self.assertIn("otpChannelModal", html)
+            self.assertIn("الكود يصل مباشرة", html)
+            self.assertIn("يتأخر الكود", html)
+            self.assertNotIn("البريد الإلكتروني (اختياري)", html)

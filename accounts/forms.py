@@ -326,9 +326,9 @@ class BaseWorkerRegisterForm(forms.ModelForm):
     )
     email = forms.EmailField(
         required=False,
-        label="البريد الإلكتروني ",
+        label="البريد الإلكتروني",
         widget=forms.EmailInput(attrs={"placeholder": "example@email.com", "dir": "ltr", "autocomplete": "email"}),
-        help_text="يُستخدم كخيار إضافي لاستعادة كلمة المرور عبر البريد عند نسيانها.",
+        help_text="يُستخدم لاستلام رمز التحقق الفوري عند إنشاء الحساب أو استعادة كلمة المرور.",
     )
     age = forms.IntegerField(
         min_value=15,
@@ -552,9 +552,9 @@ class ShopRegisterForm(forms.Form):
     )
     email = forms.EmailField(
         required=False,
-        label="البريد الإلكتروني ",
+        label="البريد الإلكتروني",
         widget=forms.EmailInput(attrs={"placeholder": "example@email.com", "dir": "ltr", "autocomplete": "email"}),
-        help_text="يُستخدم كخيار إضافي لاستعادة كلمة المرور عبر البريد عند نسيانها.",
+        help_text="يُستخدم لاستلام رمز التحقق الفوري عند إنشاء الحساب أو استعادة كلمة المرور.",
     )
     age = forms.IntegerField(
         min_value=15,
@@ -659,9 +659,9 @@ class InstitutionRegisterForm(forms.Form):
     )
     email = forms.EmailField(
         required=False,
-        label="البريد الإلكتروني ",
+        label="البريد الإلكتروني",
         widget=forms.EmailInput(attrs={"placeholder": "example@email.com", "dir": "ltr", "autocomplete": "email"}),
-        help_text="يُستخدم كخيار إضافي لاستعادة كلمة المرور عبر البريد عند نسيانها.",
+        help_text="يُستخدم لاستلام رمز التحقق الفوري عند إنشاء الحساب أو استعادة كلمة المرور.",
     )
     age = forms.IntegerField(
         min_value=15,

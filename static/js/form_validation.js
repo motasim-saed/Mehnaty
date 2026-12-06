@@ -508,6 +508,18 @@
     }
 
     clearClientIssues(form);
+
+    if (typeof window.mehnatyHandleRegisterChannelChoice === 'function') {
+      if (window.mehnatyHandleRegisterChannelChoice(form)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window.hideGlobalLoader === 'function') {
+          window.hideGlobalLoader();
+        }
+        form.dataset.submitting = 'false';
+        return;
+      }
+    }
   }
 
   function bindForm(form) {

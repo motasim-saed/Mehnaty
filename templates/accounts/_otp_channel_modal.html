@@ -1,0 +1,380 @@
+{# نافذة اختيار طريقة التحقق (البريد الإلكتروني أو رقم الجوال/الشريحة) عند إدخال كليهما #}
+<style>
+  .otp-channel-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 9998;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+  .otp-channel-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+  }
+  .otp-channel-dialog {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border-radius: 18px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    padding: 22px 20px 18px;
+    direction: rtl;
+    text-align: right;
+    transform: translateY(10px) scale(0.98);
+    transition: transform 0.2s ease;
+  }
+  .otp-channel-backdrop.is-open .otp-channel-dialog {
+    transform: translateY(0) scale(1);
+  }
+  .otp-channel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .otp-channel-title {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.4;
+  }
+  .otp-channel-close {
+    border: none;
+    background: #f1f5f9;
+    color: #475569;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .otp-channel-close:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .otp-channel-sub {
+    margin: 0 0 16px;
+    font-size: 0.88rem;
+    color: #475569;
+    line-height: 1.6;
+  }
+  .otp-channel-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .otp-channel-option {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 14px;
+    border: 2px solid #e2e8f0;
+    border-radius: 14px;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  }
+  .otp-channel-option:hover {
+    border-color: #94a3b8;
+    background: #ffffff;
+  }
+  .otp-channel-option.is-selected {
+    border-color: #0284c7;
+    background: #f0f9ff;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.12);
+  }
+  .otp-channel-option input[type="radio"] {
+    margin-top: 4px;
+    accent-color: #0284c7;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .otp-channel-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+  }
+  .otp-channel-icon.is-email {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .otp-channel-icon.is-phone {
+    background: #fef3c7;
+    color: #b45309;
+  }
+  .otp-channel-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .otp-channel-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .otp-channel-name {
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: #0f172a;
+  }
+  .otp-channel-badge {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .otp-channel-badge.is-instant {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+  }
+  .otp-channel-badge.is-delayed {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+  }
+  .otp-channel-target {
+    font-size: 0.82rem;
+    color: #475569;
+    word-break: break-all;
+  }
+  .otp-channel-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .otp-channel-confirm {
+    flex: 1;
+    min-width: 170px;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 16px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  .otp-channel-confirm:hover {
+    opacity: 0.95;
+  }
+  .otp-channel-cancel {
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #334155;
+    background: #ffffff;
+    cursor: pointer;
+  }
+  .otp-channel-cancel:hover {
+    background: #f8fafc;
+  }
+</style>
+
+<div id="otpChannelModal" class="otp-channel-backdrop" role="dialog" aria-modal="true" aria-labelledby="otpChannelModalTitle" aria-hidden="true">
+  <div class="otp-channel-dialog">
+    <div class="otp-channel-head">
+      <h3 id="otpChannelModalTitle" class="otp-channel-title">اختر طريقة التحقق من الحساب</h3>
+      <button type="button" class="otp-channel-close" id="otpChannelCloseBtn" aria-label="إغلاق">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <p class="otp-channel-sub">
+      لقد قمت بإدخال رقم الجوال والبريد الإلكتروني؛ حدد أين تفضل استلام رمز التحقق:
+    </p>
+
+    <div class="otp-channel-options" id="otpChannelOptions">
+      <label class="otp-channel-option is-selected" data-channel="email">
+        <input type="radio" name="modal_otp_channel" value="email" checked>
+        <span class="otp-channel-icon is-email"><i class="fa-solid fa-envelope"></i></span>
+        <span class="otp-channel-body">
+          <span class="otp-channel-row">
+            <span class="otp-channel-name">البريد الإلكتروني</span>
+            <span class="otp-channel-badge is-instant">الكود يصل مباشرة</span>
+          </span>
+          <span class="otp-channel-target">سيُرسل الرمز إلى: <strong id="otpModalEmailPreview" dir="ltr"></strong></span>
+        </span>
+      </label>
+
+      <label class="otp-channel-option" data-channel="phone">
+        <input type="radio" name="modal_otp_channel" value="phone">
+        <span class="otp-channel-icon is-phone"><i class="fa-solid fa-sim-card"></i></span>
+        <span class="otp-channel-body">
+          <span class="otp-channel-row">
+            <span class="otp-channel-name">رقم الجوال (الشريحة)</span>
+            <span class="otp-channel-badge is-delayed">يتأخر الكود</span>
+          </span>
+          <span class="otp-channel-target">سيُرسل الرمز إلى: <strong id="otpModalPhonePreview" dir="ltr"></strong></span>
+        </span>
+      </label>
+    </div>
+
+    <div class="otp-channel-actions">
+      <button type="button" class="otp-channel-confirm" id="otpChannelConfirmBtn">
+        <span>إرسال الرمز والمتابعة</span>
+        <span>←</span>
+      </button>
+      <button type="button" class="otp-channel-cancel" id="otpChannelCancelBtn">تعديل البيانات</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modal = document.getElementById('otpChannelModal');
+  if (!modal) return;
+
+  var emailPreview = document.getElementById('otpModalEmailPreview');
+  var phonePreview = document.getElementById('otpModalPhonePreview');
+  var confirmBtn = document.getElementById('otpChannelConfirmBtn');
+  var cancelBtn = document.getElementById('otpChannelCancelBtn');
+  var closeBtn = document.getElementById('otpChannelCloseBtn');
+  var optionLabels = modal.querySelectorAll('.otp-channel-option');
+  var activeForm = null;
+
+  function getSelectedChannel() {
+    var checked = modal.querySelector('input[name="modal_otp_channel"]:checked');
+    return checked ? checked.value : 'email';
+  }
+
+  function syncOptionStyles() {
+    var selected = getSelectedChannel();
+    Array.prototype.forEach.call(optionLabels, function (lbl) {
+      lbl.classList.toggle('is-selected', lbl.getAttribute('data-channel') === selected);
+    });
+  }
+
+  function ensureHiddenChannelInput(form) {
+    var input = form.querySelector('input[name="otp_channel"]');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'otp_channel';
+      form.appendChild(input);
+    }
+    return input;
+  }
+
+  function closeModal() {
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    if (activeForm) {
+      activeForm.dataset.submitting = 'false';
+    }
+    activeForm = null;
+  }
+
+  function openModal(form, phoneVal, emailVal) {
+    activeForm = form;
+    if (emailPreview) emailPreview.textContent = emailVal;
+    if (phonePreview) phonePreview.textContent = phoneVal;
+
+    var defaultRadio = modal.querySelector('input[name="modal_otp_channel"][value="email"]');
+    if (defaultRadio) defaultRadio.checked = true;
+    syncOptionStyles();
+
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    if (confirmBtn) confirmBtn.focus();
+  }
+
+  Array.prototype.forEach.call(optionLabels, function (lbl) {
+    lbl.addEventListener('change', syncOptionStyles);
+    lbl.addEventListener('click', function () {
+      var radio = lbl.querySelector('input[type="radio"]');
+      if (radio) {
+        radio.checked = true;
+        syncOptionStyles();
+      }
+    });
+  });
+
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function () {
+      if (!activeForm) return;
+      var form = activeForm;
+      var channel = getSelectedChannel();
+      var hiddenInput = ensureHiddenChannelInput(form);
+      hiddenInput.value = channel;
+      form.dataset.channelChosen = '1';
+
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+      activeForm = null;
+
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    });
+  }
+
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+      closeModal();
+    }
+  });
+
+  window.mehnatyHandleRegisterChannelChoice = function (form) {
+    if (!form) return false;
+    if (form.dataset.channelChosen === '1') {
+      return false;
+    }
+    var phoneInput = form.querySelector('#id_phone, [name="phone"]');
+    var emailInput = form.querySelector('#id_email, [name="email"]');
+    var phoneVal = phoneInput ? phoneInput.value.trim() : '';
+    var emailVal = emailInput ? emailInput.value.trim() : '';
+
+    var hiddenInput = ensureHiddenChannelInput(form);
+    if (phoneVal && emailVal) {
+      openModal(form, phoneVal, emailVal);
+      return true;
+    }
+
+    hiddenInput.value = 'phone';
+    return false;
+  };
+})();
+</script>
+
