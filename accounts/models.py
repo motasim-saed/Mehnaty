@@ -17,31 +17,6 @@ class PlatformSettings(models.Model):
         verbose_name="تفعيل الوضع المجاني الشامل ",
         help_text="عند تفعيله، تصبح جميع الطلبات والخدمات ونشر الوظائف مجانية بدون أي قيود لجميع المستخدمين.",
     )
-    default_free_days = models.PositiveIntegerField(
-        default=30,
-        verbose_name="أيام الفترة التجريبية المجانية للحساب الجديد (يوم)",
-        help_text="عدد الأيام التي يستفيد منها الحساب الجديد فور تسجيله.",
-    )
-    default_free_job_requests = models.PositiveIntegerField(
-        default=1,
-        verbose_name="عدد الوظائف المجانية لفتح/التقديم للعمال/المتعلمين الجدد",
-        help_text="كم وظيفة متاحة يمكن للعامل الجديد فتحها والتقديم عليها مجاناً.",
-    )
-    default_free_seek_requests = models.PositiveIntegerField(
-        default=1,
-        verbose_name="عدد طلبات التوظيف المباشرة المجانية للعمال/المتعلمين الجدد",
-        help_text="كم طلب توظيف مباشر مجاني يمكن للعامل الجديد إنشاؤه.",
-    )
-    default_free_job_posts = models.PositiveIntegerField(
-        default=3,
-        verbose_name="عدد إعلانات الوظائف المجانية لأصحاب المحلات/المؤسسات الجدد",
-        help_text="كم إعلان وظيفة يمكن لصاحب العمل نشره مجاناً قبل الحاجة لاشتراك.",
-    )
-    default_free_applicant_unlocks = models.PositiveIntegerField(
-        default=5,
-        verbose_name="عدد المتقدمين المسموح لأصحاب العمل فتح أرقامهم مجاناً",
-        help_text="الحد الأقصى لفتح بيانات وأرقام هواتف المتقدمين قبل الاشتراك.",
-    )
     support_country_code = models.CharField(
         max_length=10,
         blank=True,
@@ -135,68 +110,6 @@ class PlatformSettings(models.Model):
         help_text="تُمنح تلقائياً لكل مؤسسة جديدة عند التسجيل (عدد الوظائف وفتح الكوادر يحدده الأدمن في الباقة).",
     )
 
-    # ---------- الفترة التجريبية لكل فئة على حدة ----------
-    trial_days_professional = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="مدة التجربة للمهنيين/الحرفيين (يوم)",
-        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
-    )
-    trial_days_academic = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="مدة التجربة للأكاديميين/المتعلمين (يوم)",
-        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
-    )
-    trial_days_shop = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="مدة التجربة لأصحاب المحلات (يوم)",
-        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
-    )
-    trial_days_institution = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="مدة التجربة للمؤسسات التعليمية (يوم)",
-        help_text="اتركه فارغاً لاستخدام المدة العامة. القيمة 0 تعني بلا حد زمني.",
-    )
-    trial_job_requests_professional = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="الوظائف المجانية لفتح/التقديم للمهني الجديد",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
-    )
-    trial_seek_requests_professional = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="طلبات التوظيف المباشرة المجانية للمهني الجديد",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
-    )
-    trial_job_requests_academic = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="الوظائف المجانية لفتح/التقديم للأكاديمي الجديد",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
-    )
-    trial_seek_requests_academic = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="طلبات التوظيف المباشرة المجانية للأكاديمي الجديد",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
-    )
-    trial_job_posts_shop = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="إعلانات الوظائف المجانية للمحل الجديد",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
-    )
-    trial_job_posts_institution = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="إعلانات الوظائف المجانية للمؤسسة الجديدة",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة.",
-    )
-    trial_applicant_unlocks_shop = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="عدد الملفات  التي يفتحها المحل الجديد مجاناً",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة. هذا العدد خاص بفتح ملفات الأشخاص في دليل الكوادر.",
-    )
-    trial_applicant_unlocks_institution = models.PositiveIntegerField(
-        null=True, blank=True,
-        verbose_name="عدد الملفات  التي تفتحها المؤسسة الجديدة مجاناً",
-        help_text="اتركه فارغاً لاستخدام القيمة العامة. هذا العدد خاص بفتح ملفات الأشخاص في دليل الكوادر.",
-    )
-
     # ---------- صلاحية إعلانات الوظائف وطلبات التوظيف ----------
     default_job_ad_validity_days = models.PositiveIntegerField(
         default=30,
@@ -221,8 +134,8 @@ class PlatformSettings(models.Model):
     )
 
     class Meta:
-        verbose_name = "إعدادات المنصة وفترات التجربة المجانية"
-        verbose_name_plural = "إعدادات المنصة وفترات التجربة المجانية"
+        verbose_name = "إعدادات المنصة والباقات"
+        verbose_name_plural = "إعدادات المنصة والباقات"
 
     def __str__(self):
         mode = "مجاني شامل" if self.free_mode_enabled else " نظام الباقات"
@@ -241,62 +154,6 @@ class PlatformSettings(models.Model):
         super().save(*args, **kwargs)
         cache.delete("platform_settings")
         return self
-
-    def _resolve_override(self, value, fallback):
-        """استخدام القيمة المخصصة للفئة إن وُجدت، وإلا القيمة العامة."""
-        return fallback if value is None else value
-
-    def resolve_trial(self, role, worker_type=None):
-        """إرجاع إعدادات الفترة التجريبية المناسبة لدور المستخدم وفئته.
-
-        يدعم الفصل الكامل بين: المهني، الأكاديمي، صاحب المحل، والمؤسسة.
-        القيم الراجعة: عدد الأيام + حصة الطلبات/الإعلانات + عدد فتح الملفات.
-        """
-        if role == "worker":
-            if worker_type == "academic":
-                return {
-                    "days": self._resolve_override(self.trial_days_academic, self.default_free_days),
-                    "job_requests": self._resolve_override(
-                        self.trial_job_requests_academic, self.default_free_job_requests
-                    ),
-                    "seek_requests": self._resolve_override(
-                        self.trial_seek_requests_academic, self.default_free_seek_requests
-                    ),
-                    "job_posts": 0,
-                    "unlocks": 0,
-                }
-            return {
-                "days": self._resolve_override(self.trial_days_professional, self.default_free_days),
-                "job_requests": self._resolve_override(
-                    self.trial_job_requests_professional, self.default_free_job_requests
-                ),
-                "seek_requests": self._resolve_override(
-                    self.trial_seek_requests_professional, self.default_free_seek_requests
-                ),
-                "job_posts": 0,
-                "unlocks": 0,
-            }
-        if role == "institution":
-            return {
-                "days": self._resolve_override(self.trial_days_institution, self.default_free_days),
-                "job_requests": 0,
-                "seek_requests": 0,
-                "job_posts": self._resolve_override(
-                    self.trial_job_posts_institution, self.default_free_job_posts
-                ),
-                "unlocks": self._resolve_override(
-                    self.trial_applicant_unlocks_institution, self.default_free_applicant_unlocks
-                ),
-            }
-        return {
-            "days": self._resolve_override(self.trial_days_shop, self.default_free_days),
-            "job_requests": 0,
-            "seek_requests": 0,
-            "job_posts": self._resolve_override(self.trial_job_posts_shop, self.default_free_job_posts),
-            "unlocks": self._resolve_override(
-                self.trial_applicant_unlocks_shop, self.default_free_applicant_unlocks
-            ),
-        }
 
     def resolve_default_plan(self, role, worker_type=None):
         """إرجاع الباقة الافتراضية المناسبة لفئة الحساب التي يحددها الأدمن."""
@@ -406,8 +263,8 @@ class SubscriptionPlan(models.Model):
         ALL = "all", "لجميع الفئات"
         WORKER = "worker", "المهنيين والأكاديميين (الأفراد)"
         EMPLOYER = "employer", "المحلات والمؤسسات (أصحاب العمل)"
-        PROFESSIONAL = "professional", "المهنيين والحرفيين فقط"
-        ACADEMIC = "academic", "الأكاديميين والمتعلمين فقط"
+        PROFESSIONAL = "professional", "المهنيين  فقط"
+        ACADEMIC = "academic", "الأكاديميين  فقط"
         SHOP_OWNER = "shop_owner", "أصحاب المحلات فقط"
         INSTITUTION = "institution", "المؤسسات التعليمية فقط"
 
@@ -883,7 +740,6 @@ class User(AbstractUser):
         if not self.is_superuser and not self.is_staff and not self.subscriptions.exists():
             profile = getattr(self, "worker_profile", None)
             worker_type = getattr(profile, "worker_type", None) if self.is_worker() else None
-            self.start_free_trial(worker_type)
             self.apply_default_plan(worker_type)
 
     def clear_verification_images(self):
@@ -965,13 +821,12 @@ class User(AbstractUser):
         )
         if sub is not None:
             return sub
-        # منح الباقة الافتراضية تلقائياً للحسابات الموثّقة التي لم يسبق لها الحصول على اشتراك ولم تنتهِ فترتها المجانية
+        # منح الباقة الافتراضية تلقائياً للحسابات الموثّقة التي لم يسبق لها الحصول على اشتراك
         if (
             not self.is_superuser
             and not self.is_staff
             and self.is_verified()
             and not self.subscriptions.exists()
-            and self.is_trial_period_active()
         ):
             plan = self.apply_default_plan()
             if plan:
@@ -1039,13 +894,7 @@ class User(AbstractUser):
         return False
 
     def is_trial_period_active(self):
-        """هل الفترة التجريبية الزمنية ما زالت سارية؟
-
-        - إذا سبق للمستخدم الحصول على أي اشتراك (باقة مجانية أو مدفوعة): لا تعود الفترة التجريبية بعد انتهائه.
-        - تاريخ محدد مستقبلي = سارية.
-        - تاريخ ماضٍ = انتهت.
-        - تاريخ فارغ = يُفحص من تاريخ التسجيل حسب مدة التجربة (0 = بلا حد زمني).
-        """
+        """التحقق مما إذا كان الحساب يمتلك فترة تجريبية سابقة لم تنتهِ بعد."""
         if not self.is_verified():
             return False
         if self.subscriptions.exists():
@@ -1053,44 +902,7 @@ class User(AbstractUser):
         now = timezone.now()
         if self.free_trial_expires_at is not None:
             return self.free_trial_expires_at >= now
-        start_ref = self.verified_at or self.date_joined
-        if start_ref:
-            settings = PlatformSettings.get_settings()
-            profile = getattr(self, "worker_profile", None)
-            worker_type = getattr(profile, "worker_type", None)
-            trial_cfg = settings.resolve_trial(self.role, worker_type)
-            trial_days = trial_cfg.get("days")
-            if trial_days and trial_days > 0:
-                return (start_ref + timedelta(days=trial_days)) >= now
-        return True
-
-    def start_free_trial(self, worker_type=None):
-        """تطبيق الفترة التجريبية على الحساب حسب فئته الدقيقة من إعدادات الإدارة."""
-        settings = PlatformSettings.get_settings()
-        if worker_type is None:
-            profile = getattr(self, "worker_profile", None)
-            worker_type = getattr(profile, "worker_type", None)
-        trial = settings.resolve_trial(self.role, worker_type)
-
-        if self.is_worker():
-            self.free_jobs_quota = trial["job_requests"]
-            self.free_seek_quota = trial["seek_requests"]
-            self.free_posts_quota = 0
-        else:
-            self.free_jobs_quota = 0
-            self.free_seek_quota = 0
-            self.free_posts_quota = trial["job_posts"]
-            self.free_unlocks_quota = trial["unlocks"]
-
-        days = trial["days"] or 0
-        self.free_trial_expires_at = (
-            timezone.now() + timedelta(days=days) if days > 0 else None
-        )
-        self.save(update_fields=[
-            "free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota",
-            "free_trial_expires_at",
-        ])
-        return trial
+        return False
 
     def apply_default_plan(self, worker_type=None):
         """منح الباقة الافتراضية التي يحددها الأدمن لكل فئة عند إنشاء الحساب.
@@ -1554,32 +1366,22 @@ class User(AbstractUser):
             status_badge = "badge-pro"
             state = "subscribed"
         elif is_trial:
-            account_type = "باقة تجريبية"
-            plan_name = "باقة تجريبية"
-            status_badge = "badge-trial"
-            state = "trial"
             if self.free_trial_expires_at and self.free_trial_expires_at >= now:
+                account_type = "باقة تجريبية"
+                plan_name = "باقة تجريبية"
+                status_badge = "badge-trial"
+                state = "trial"
                 expires_at = self.free_trial_expires_at
                 remaining_days = max(0, (expires_at - now).days + 1)
-            elif self.free_trial_expires_at is None and self.date_joined:
-                profile = getattr(self, "worker_profile", None)
-                worker_type = getattr(profile, "worker_type", None)
-                trial_cfg = settings.resolve_trial(self.role, worker_type)
-                trial_days = trial_cfg.get("days")
-                if trial_days and trial_days > 0:
-                    computed_expiry = self.date_joined + timedelta(days=trial_days)
-                    if computed_expiry >= now:
-                        expires_at = computed_expiry
-                        remaining_days = max(0, (computed_expiry - now).days + 1)
-                    else:
-                        remaining_days = 0
-                        is_active = False
-                        is_trial = False
-                        has_role_trial = False
-                        account_type = "بدون اشتراك"
-                        plan_name = "ليس لديك باقة اشتراك"
-                        status_badge = "badge-expired"
-                        state = "free"
+            else:
+                remaining_days = 0
+                is_active = False
+                is_trial = False
+                has_role_trial = False
+                account_type = "بدون اشتراك"
+                plan_name = "ليس لديك باقة اشتراك"
+                status_badge = "badge-expired"
+                state = "free"
         else:
             account_type = "بدون اشتراك"
             plan_name = "ليس لديك باقة اشتراك"

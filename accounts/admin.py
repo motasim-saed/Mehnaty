@@ -11,16 +11,13 @@ from .models import (
 
     HelpText,
     PaymentWallet,
-    AcademicWorkerSubscription,
     AcademicWorkerUser,
     ActivityRole,
     ActivityRoleRequest,
-    CraftWorkerSubscription,
     CraftWorkerUser,
     College,
     DirectoryUnlock,
     InstitutionProfile,
-    InstitutionSubscription,
     InstitutionType,
     InstitutionUser,
     Notification,
@@ -34,7 +31,6 @@ from .models import (
     ShopActivity,
     ShopActivityCategory,
     ShopProfile,
-    ShopSubscription,
     ShopUser,
     Skill,
     SkillOption,
@@ -99,7 +95,7 @@ def thumb(url, width=58, height=44, radius=6):
 # ================= إعدادات المنصة =================
 @admin.register(PlatformSettings)
 class PlatformSettingsAdmin(admin.ModelAdmin):
-    list_display = ("site_name", "free_mode_status", "default_free_days", "default_job_ad_validity_days", "support_phone")
+    list_display = ("site_name", "free_mode_status", "default_job_ad_validity_days", "support_phone")
     list_per_page = 20
 
     fieldsets = (
@@ -107,66 +103,24 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             "fields": ("free_mode_enabled", "site_name"),
             "description": "تفعيل هذا الخيار يجعل المنصة مجانية 100% لجميع المستخدمين بدون أي قيود.",
         }),
-        ("الباقة الافتراضية عند إنشاء الحساب", {
+        ("الباقة المجانية الافتراضية لكل مستخدم جديد", {
             "fields": (
                 "default_plan_professional",
                 "default_plan_academic",
                 "default_plan_shop",
                 "default_plan_institution",
             ),
-            "description": "اختر الباقة التي تُمنح تلقائياً لكل حساب جديد حسب فئته. الأرقام (عدد الوظائف المنشورة، الكوادر المفتوحة، الطلبات المتاحة) تُؤخذ من الباقة نفسها التي يضبطها الأدمن. اتركها فارغة للاعتماد على الفترة التجريبية.",
-        }),
-        ("الفترة التجريبية العامة (الاحتياطية)", {
-            "fields": (
-                "default_free_days",
-                "default_free_job_requests",
-                "default_free_seek_requests",
-                "default_free_job_posts",
-                "default_free_applicant_unlocks",
-                "max_shop_selections",
-            ),
-            "description": "تُستخدم هذه القيم عند ترك الحقول المخصصة لكل فئة فارغة.",
-        }),
-        ("تخصيص التجربة للمهنيين والحرفيين", {
-            "fields": (
-                "trial_days_professional",
-                "trial_job_requests_professional",
-                "trial_seek_requests_professional",
-            ),
-            "description": "تحكم مستقل بمدة التجربة وعدد الوظائف المجانية لفتح/التقديم وعدد طلبات التوظيف المباشرة للمهنيين الجدد.",
-        }),
-        ("تخصيص التجربة للأكاديميين والمتعلمين", {
-            "fields": (
-                "trial_days_academic",
-                "trial_job_requests_academic",
-                "trial_seek_requests_academic",
-            ),
-            "description": "تحكم مستقل بمدة التجربة وعدد الوظائف المجانية لفتح/التقديم وعدد طلبات التوظيف المباشرة للأكاديميين الجدد.",
-        }),
-        ("تخصيص التجربة لأصحاب المحلات", {
-            "fields": (
-                "trial_days_shop",
-                "trial_job_posts_shop",
-                "trial_applicant_unlocks_shop",
-            ),
-            "description": "مدة التجربة، عدد الإعلانات المجانية، وعدد ملفات الكوادر التي يمكن فتحها مجاناً.",
-        }),
-        ("تخصيص التجربة للمؤسسات التعليمية", {
-            "fields": (
-                "trial_days_institution",
-                "trial_job_posts_institution",
-                "trial_applicant_unlocks_institution",
-            ),
-            "description": "مدة التجربة، عدد الإعلانات المجانية، وعدد ملفات الكوادر التي يمكن فتحها مجاناً.",
+            "description": "اختر الباقة المجانية التي تُمنح تلقائياً لكل حساب جديد فور توثيقه حسب فئته. الأرقام (عدد الوظائف المنشورة، الكوادر المفتوحة، الطلبات المتاحة والمدة) تُؤخذ مباشرة من الباقة نفسها التي يضبطها الأدمن.",
         }),
         ("صلاحية الإعلانات وطلبات التوظيف", {
             "fields": (
+                "max_shop_selections",
                 "default_max_job_applicants",
                 "default_job_ad_validity_days",
                 "direct_seek_validity_days",
                 "direct_seek_auto_delete",
             ),
-            "description": "المدة العامة لبقاء إعلان الوظيفة وطلب التوظيف المباشر، وحد المتقدمين الافتراضي. يمكن تخصيص كل باقة من شاشة الباقات.",
+            "description": "المدة العامة لبقاء إعلان الوظيفة وطلب التوظيف المباشر، وحد المتقدمين الافتراضي، وأقصى عدد محلات يختارها العامل. يمكن تخصيص كل باقة من شاشة الباقات.",
         }),
         ("نظام النشر والمكافآت (الإحالات)", {
             "fields": ("referral_banner_enabled", "referral_banner_text", "referral_reward_target"),
@@ -244,42 +198,6 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
     class Media:
         js = ("admin/js/subscription_plan_role_fields.js",)
 
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "plan":
-            if isinstance(self, CraftWorkerSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.WORKER,
-                    SubscriptionPlan.TargetRole.PROFESSIONAL,
-                ])
-            elif isinstance(self, AcademicWorkerSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.WORKER,
-                    SubscriptionPlan.TargetRole.ACADEMIC,
-                ])
-            elif isinstance(self, ShopSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.EMPLOYER,
-                    SubscriptionPlan.TargetRole.SHOP_OWNER,
-                ])
-            elif isinstance(self, InstitutionSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.EMPLOYER,
-                    SubscriptionPlan.TargetRole.INSTITUTION,
-                ])
-        elif db_field.name == "user":
-            if isinstance(self, CraftWorkerSubscriptionAdmin):
-                kwargs["queryset"] = User.objects.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional")
-            elif isinstance(self, AcademicWorkerSubscriptionAdmin):
-                kwargs["queryset"] = User.objects.filter(role=User.Roles.WORKER, worker_profile__worker_type="academic")
-            elif isinstance(self, ShopSubscriptionAdmin):
-                kwargs["queryset"] = User.objects.filter(role=User.Roles.SHOP_OWNER)
-            elif isinstance(self, InstitutionSubscriptionAdmin):
-                kwargs["queryset"] = User.objects.filter(role=User.Roles.INSTITUTION)
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
     ordering = ("order", "price")
 
     fieldsets = (
@@ -388,132 +306,8 @@ def reset_directory_unlocks(modeladmin, request, queryset):
     modeladmin.message_user(request, f"تم تصفير سجل فتح الملفات لعدد {len(users)} حساب ({deleted} سجل).")
 
 
-# ================= إدارات الاشتراكات المنفصلة =================
-class BaseSubscriptionAdmin(admin.ModelAdmin):
-    list_display = (
-        "user_display",
-        "user_role_display",
-        "plan",
-        "status",
-        "start_date",
-        "end_date",
-        "remaining_days_display",
-        "usage_summary",
-        "is_paid",
-    )
-    list_select_related = ("user", "plan")
-    list_filter = ("status", "plan", "is_paid", "start_date", "end_date")
-    search_fields = ("user__username", "user__full_name", "user__phone", "notes")
-    raw_id_fields = ("user",)
-    list_editable = ("plan", "status", "is_paid")
-    actions = [
-        extend_subscriptions_30_days,
-        extend_by_plan_duration,
-        set_end_date_from_plan,
-        mark_subscriptions_as_active,
-        mark_subscriptions_as_expired,
-        reset_subscription_usage,
-    ]
-    date_hierarchy = "start_date"
-    list_per_page = 25
-
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "plan":
-            if isinstance(self, CraftWorkerSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.WORKER,
-                    SubscriptionPlan.TargetRole.PROFESSIONAL,
-                ])
-            elif isinstance(self, AcademicWorkerSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.WORKER,
-                    SubscriptionPlan.TargetRole.ACADEMIC,
-                ])
-            elif isinstance(self, ShopSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.EMPLOYER,
-                    SubscriptionPlan.TargetRole.SHOP_OWNER,
-                ])
-            elif isinstance(self, InstitutionSubscriptionAdmin):
-                kwargs["queryset"] = SubscriptionPlan.objects.filter(target_role__in=[
-                    SubscriptionPlan.TargetRole.ALL,
-                    SubscriptionPlan.TargetRole.EMPLOYER,
-                    SubscriptionPlan.TargetRole.INSTITUTION,
-                ])
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
-
-    @admin.display(description="المستخدم")
-    def user_display(self, obj):
-        name = obj.user.full_name or obj.user.username
-        phone = f" ({obj.user.phone})" if obj.user.phone else ""
-        return f"{name}{phone}"
-
-    @admin.display(description="الفئة")
-    def user_role_display(self, obj):
-        return obj.user.get_role_display()
-
-    @admin.display(description="حالة الاشتراك")
-    def status_badge(self, obj):
-        if obj.is_valid():
-            return badge("نشط وفعال", bg="#059669")
-        if obj.status == UserSubscription.Status.EXPIRED or (obj.end_date and obj.end_date < timezone.now()):
-            return badge("منتهي الصلاحية", bg="#dc2626")
-        return badge(obj.get_status_display(), bg="#d97706")
-
-    @admin.display(description="المتبقي")
-    def remaining_days_display(self, obj):
-        rem = obj.remaining_days()
-        if rem == 0:
-            return mark_safe('<span style="color:#dc2626; font-weight:700;">منتهي</span>')
-        return f"{rem} يوم"
-
-    @admin.display(description="الاستهلاك")
-    def usage_summary(self, obj):
-        if not obj.plan:
-            return "—"
-        parts = []
-        if obj.plan.job_requests_limit:
-            parts.append(f"وظائف {obj.job_requests_used}/{obj.plan.job_requests_limit}")
-        if obj.plan.direct_seek_limit:
-            parts.append(f"طلبات مباشرة {obj.direct_seek_used}/{obj.plan.direct_seek_limit}")
-        if obj.plan.job_posts_limit:
-            parts.append(f"إعلانات {obj.job_posts_used}/{obj.plan.job_posts_limit}")
-        if obj.plan.applicant_unlocks_limit:
-            parts.append(f"ملفات {obj.applicant_unlocks_used}/{obj.plan.applicant_unlocks_limit}")
-        return " • ".join(parts) if parts else "غير محدود"
-
-
-@admin.register(CraftWorkerSubscription)
-class CraftWorkerSubscriptionAdmin(BaseSubscriptionAdmin):
-    """اشتراكات المهنيين والحرفيين — شاشة منفصلة للأدمن."""
-    pass
-
-
-@admin.register(AcademicWorkerSubscription)
-class AcademicWorkerSubscriptionAdmin(BaseSubscriptionAdmin):
-    """اشتراكات الأكاديميين والمعلمين — شاشة منفصلة للأدمن."""
-    pass
-
-
-@admin.register(ShopSubscription)
-class ShopSubscriptionAdmin(BaseSubscriptionAdmin):
-    """اشتراكات أصحاب المحلات والأنشطة — شاشة منفصلة للأدمن."""
-    pass
-
-
-@admin.register(InstitutionSubscription)
-class InstitutionSubscriptionAdmin(BaseSubscriptionAdmin):
-    """اشتراكات المؤسسات التعليمية — شاشة منفصلة للأدمن."""
-    pass
-
-
-@admin.register(UserSubscription)
-class UserSubscriptionAdmin(BaseSubscriptionAdmin):
-    """جميع الاشتراكات العامة في المنصة."""
-    pass
+# تمت إزالة شاشات الاشتراكات المنفصلة (المهنيين/الأكاديميين/المحلات/المؤسسات/المستخدمين)
+# وتوحيدها في شاشة إدارة اشتراكات المستخدمين الموحدة: /supermehnaty/subscriptions/
 
 
 # ================= أكشنات التوثيق (فورمات جانغو الأصلية — بدون صفحات مخصصة) =================
@@ -663,7 +457,7 @@ class UserSubscriptionInline(admin.TabularInline):
         "plan", "status", "start_date", "end_date", "is_paid",
         "job_requests_used", "direct_seek_used", "job_posts_used", "applicant_unlocks_used", "notes",
     )
-    show_change_link = True
+    show_change_link = False
     verbose_name = "اشتراك للمستخدم"
     verbose_name_plural = "سجل اشتراكات المستخدم (يمكن تغيير أو تفعيل باقة من هنا)"
 
@@ -1103,7 +897,7 @@ class ProfessionInline(admin.TabularInline):
     model = Profession
     extra = 1
     fields = ("name", "icon", "is_active", "is_any_job")
-    show_change_link = True
+    show_change_link = False
     verbose_name = "مهنة تابعة لهذه الفئة"
     verbose_name_plural = "المهن التابعة لهذه الفئة"
 
@@ -1143,7 +937,7 @@ class SpecializationInline(admin.TabularInline):
     model = Specialization
     extra = 1
     fields = ("name", "code", "icon", "is_active")
-    show_change_link = True
+    show_change_link = False
 
 
 @admin.register(College)
@@ -1274,7 +1068,7 @@ class ShopActivityInline(admin.TabularInline):
     model = ShopActivity
     extra = 1
     fields = ("name", "icon", "is_active")
-    show_change_link = True
+    show_change_link = False
     verbose_name = "نشاط تجاري تابع لهذه الفئة"
     verbose_name_plural = "الأنشطة التجارية التابعة لهذه الفئة"
 
@@ -1604,7 +1398,7 @@ class NotificationAdmin(admin.ModelAdmin):
             Notification.TargetGroup.ACADEMIC: ("الأكاديميين", "#7c3aed"),
             Notification.TargetGroup.SHOP_OWNER: ("المحلات", "#ea580c"),
             Notification.TargetGroup.INSTITUTION: ("المؤسسات", "#059669"),
-            Notification.TargetGroup.SPECIFIC: ("محددون", "#475569"),
+            # Notification.TargetGroup.SPECIFIC: ("محددون", "#475569"),
         }
         lbl, col = group_colors.get(obj.target_group, (obj.get_target_group_display(), "#64748b"))
         return badge(lbl, bg=col)

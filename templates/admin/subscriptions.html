@@ -1,0 +1,405 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}إدارة اشتراكات المستخدمين — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<style>
+  .sub-filter-bar {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
+  }
+  .sub-filter-chips {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .sub-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 9999px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-decoration: none;
+    color: #334155;
+    background: #f1f5f9;
+    border: 1.5px solid #cbd5e1;
+    transition: all 0.15s ease;
+  }
+  .sub-chip:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .sub-chip.active {
+    background: #0f766e;
+    color: #fff;
+    border-color: #0f766e;
+  }
+  .sub-chip-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 0.45rem;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    background: rgba(15, 23, 42, 0.1);
+    color: inherit;
+  }
+  .sub-chip.active .sub-chip-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  .sub-search-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .sub-search-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .sub-input, .sub-select {
+    padding: 0.5rem 0.85rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    background: #fff;
+    color: #0f172a;
+  }
+  .sub-input {
+    min-width: 220px;
+    flex: 1;
+    max-width: 360px;
+  }
+  .sub-count-pill {
+    background: #ecfeff;
+    color: #0e7490;
+    border: 1px solid #a5f3fc;
+    padding: 0.4rem 0.9rem;
+    border-radius: 9999px;
+    font-size: 0.88rem;
+    font-weight: 800;
+  }
+  .sub-table-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  }
+  .sub-table-wrap {
+    overflow-x: auto;
+  }
+  .sub-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: right;
+  }
+  .sub-table th {
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.85rem;
+    font-weight: 800;
+    padding: 0.9rem 1rem;
+    border-bottom: 1.5px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  .sub-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+    font-size: 0.9rem;
+  }
+  .sub-table tr:hover td {
+    background: #f8fafc;
+  }
+  .cat-badge {
+    display: inline-block;
+    padding: 0.25rem 0.7rem;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .cat-professional { background: #dbeafe; color: #1d4ed8; }
+  .cat-academic { background: #ede9fe; color: #6d28d9; }
+  .cat-shop { background: #fef3c7; color: #b45309; }
+  .cat-institution { background: #dcfce7; color: #15803d; }
+
+  .status-active {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .status-none {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .grant-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .grant-select {
+    min-width: 230px;
+    max-width: 320px;
+    padding: 0.45rem 0.7rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 9px;
+    font-size: 0.86rem;
+    background: #fff;
+  }
+  .btn-save-plan {
+    background: #0f766e;
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 0.48rem 0.95rem;
+    font-size: 0.85rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-save-plan:hover {
+    background: #115e59;
+  }
+  .btn-cancel-sub {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-cancel-sub:hover {
+    background: #fecaca;
+  }
+  .sub-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1.2rem;
+    flex-wrap: wrap;
+  }
+  .sub-page-link {
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .sub-page-link.current {
+    background: #0f766e;
+    color: #fff;
+    border-color: #0f766e;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1>
+          <span>💳</span>
+          <span>إدارة اشتراكات المستخدمين</span>
+        </h1>
+        <p>شاشة موحدة لعرض المهنيين والأكاديميين والمحلات والمؤسسات، واختيار الباقة المناسبة لكل مستخدم ومنحها مباشرة.</p>
+      </div>
+    </div>
+
+    <div class="adm-hero-actions">
+      <a href="{% url 'admin:index' %}" class="btn-adm btn-adm-primary">
+        <i class="fa-solid fa-sliders"></i>
+        <span>لوحة تحكم الإدارة (Admin)</span>
+      </a>
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background:#0f766e; color:#fff;">
+        <i class="fa-solid fa-chart-pie"></i>
+        <span>📊 لوحة الإحصائيات</span>
+      </a>
+      <a href="/supermehnaty/accounts/subscriptionplan/" class="btn-adm" style="background:#7c3aed; color:#fff;">
+        <i class="fa-solid fa-cubes"></i>
+        <span>📦 إدارة الباقات والأسعار</span>
+      </a>
+      <a href="/supermehnaty/accounts/platformsettings/" class="btn-adm" style="background:#0284c7; color:#fff;">
+        <i class="fa-solid fa-gear"></i>
+        <span>⚙️ إعدادات المنصة</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- شريط الفلاتر والعدادات -->
+  <div class="sub-filter-bar">
+    <div class="sub-filter-chips">
+      <a href="?category=all&status={{ status_filter }}&q={{ q|urlencode }}"
+         class="sub-chip {% if category == 'all' %}active{% endif %}">
+        <span>الكل</span>
+        <span class="sub-chip-count">{{ counts.all }}</span>
+      </a>
+      <a href="?category=professional&status={{ status_filter }}&q={{ q|urlencode }}"
+         class="sub-chip {% if category == 'professional' %}active{% endif %}">
+        <span>المهنيون </span>
+        <span class="sub-chip-count">{{ counts.professional }}</span>
+      </a>
+      <a href="?category=academic&status={{ status_filter }}&q={{ q|urlencode }}"
+         class="sub-chip {% if category == 'academic' %}active{% endif %}">
+        <span>الأكاديميون </span>
+        <span class="sub-chip-count">{{ counts.academic }}</span>
+      </a>
+      <a href="?category=shop_owner&status={{ status_filter }}&q={{ q|urlencode }}"
+         class="sub-chip {% if category == 'shop_owner' %}active{% endif %}">
+        <span>أصحاب المحلات</span>
+        <span class="sub-chip-count">{{ counts.shop_owner }}</span>
+      </a>
+      <a href="?category=institution&status={{ status_filter }}&q={{ q|urlencode }}"
+         class="sub-chip {% if category == 'institution' %}active{% endif %}">
+        <span>المؤسسات التعليمية</span>
+        <span class="sub-chip-count">{{ counts.institution }}</span>
+      </a>
+    </div>
+
+    <div class="sub-search-row">
+      <form method="get" class="sub-search-form">
+        <input type="hidden" name="category" value="{{ category }}">
+        <input type="text" name="q" value="{{ q }}" class="sub-input"
+               placeholder="ابحث بالاسم أو رقم الجوال أو المدينة...">
+        <select name="status" class="sub-select" onchange="this.form.submit()">
+          <option value="all" {% if status_filter == 'all' %}selected{% endif %}>جميع الحالات</option>
+          <option value="subscribed" {% if status_filter == 'subscribed' %}selected{% endif %}>مشترك نشط فقط</option>
+          <option value="unsubscribed" {% if status_filter == 'unsubscribed' %}selected{% endif %}>بدون اشتراك / منتهي</option>
+        </select>
+        <button type="submit" class="btn-save-plan">بحث</button>
+        {% if q or status_filter != 'all' or category != 'all' %}
+          <a href="{% url 'admin_subscriptions' %}" class="sub-page-link">إعادة ضبط</a>
+        {% endif %}
+      </form>
+      <span class="sub-count-pill">عدد النتائج: {{ filtered_count }}</span>
+    </div>
+  </div>
+
+  <!-- جدول المستخدمين ومنح الباقات -->
+  <div class="sub-table-card">
+    <div class="sub-table-wrap">
+      <table class="sub-table">
+        <thead>
+          <tr>
+            <th>المستخدم</th>
+            <th>الفئة</th>
+            <th>الاشتراك الحالي</th>
+            <th>منح / تغيير الباقة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <div style="font-weight:800; color:#0f172a;">{{ row.user.display_name }}</div>
+              <div style="font-size:0.8rem; color:#64748b;">
+                {% if row.user.phone %}📞 {{ row.user.phone }}{% else %}{{ row.user.username }}{% endif %}
+                {% if row.user.city %} • 📍 {{ row.user.city }}{% endif %}
+              </div>
+            </td>
+            <td>
+              <span class="cat-badge {{ row.cat_badge }}">{{ row.cat_label }}</span>
+            </td>
+            <td>
+              {% if row.active_sub %}
+                <span class="status-active">
+                  {{ row.active_sub.plan.name|default:"باقة مخصصة" }}
+                  ({{ row.active_sub.remaining_days }} يوم)
+                </span>
+              {% else %}
+                <span class="status-none">بدون باقة نشطة</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <form method="post" class="grant-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="grant_plan">
+                  <input type="hidden" name="user_id" value="{{ row.user.id }}">
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <select name="plan_id" class="grant-select" required>
+                    <option value="">-- اختر الباقة المناسبة --</option>
+                    {% for plan in row.plans %}
+                      <option value="{{ plan.id }}"
+                        {% if row.active_sub and row.active_sub.plan_id == plan.id %}selected{% endif %}>
+                        {{ plan.name }} ({{ plan.duration_days }} يوم — {% if plan.is_free or plan.price == 0 %}مجانية{% else %}{{ plan.price|floatformat:0 }} ريال{% endif %})
+                      </option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn-save-plan">حفظ</button>
+                </form>
+                {% if row.active_sub %}
+                <form method="post" onsubmit="return confirm('هل أنت متأكد من إلغاء الاشتراك الحالي لهذا المستخدم؟');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="cancel_sub">
+                  <input type="hidden" name="user_id" value="{{ row.user.id }}">
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn-cancel-sub">إلغاء</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" style="text-align:center; padding:2.5rem; color:#64748b; font-weight:700;">
+              لا يوجد مستخدمون مطابقون لخيارات البحث والفلترة الحالية.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="sub-pagination">
+      {% if page_obj.has_previous %}
+        <a class="sub-page-link" href="?category={{ category }}&status={{ status_filter }}&q={{ q|urlencode }}&page={{ page_obj.previous_page_number }}">السابق</a>
+      {% endif %}
+      <span class="sub-page-link current">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="sub-page-link" href="?category={{ category }}&status={{ status_filter }}&q={{ q|urlencode }}&page={{ page_obj.next_page_number }}">التالي</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

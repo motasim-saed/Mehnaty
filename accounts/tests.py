@@ -392,7 +392,6 @@ class SubscriptionVisibilityAndCounterResetTests(TestCase):
             verification_status=User.VerificationStatus.VERIFIED,
         )
         WorkerProfile.objects.create(user=user, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
-        user.start_free_trial("professional")
         user.apply_default_plan("professional")
         return user
 
@@ -408,7 +407,6 @@ class SubscriptionVisibilityAndCounterResetTests(TestCase):
             verification_status=User.VerificationStatus.VERIFIED,
         )
         ShopProfile.objects.create(user=user, shop_name="محل تجريبي")
-        user.start_free_trial()
         user.apply_default_plan()
         return user
 
@@ -518,7 +516,7 @@ class SubscriptionVisibilityAndCounterResetTests(TestCase):
         self.assertFalse(shop.has_full_directory_access())
         self.assertEqual(shop.get_directory_unlock_stats()["remaining"], 0)
 
-    def test_free_trial_without_default_plan_hides_gift_and_zeros_counters_on_expiry(self):
+    def test_without_default_plan_has_no_legacy_trial_and_zero_counters(self):
         ps = PlatformSettings.get_settings()
         ps.default_plan_professional = None
         ps.save()
@@ -528,31 +526,25 @@ class SubscriptionVisibilityAndCounterResetTests(TestCase):
             phone="778100003",
             password="test-pass-123",
             role=User.Roles.WORKER,
-            full_name="عامل تجربة مجانية",
+            full_name="عامل بدون باقة افتراضية",
             is_active=True,
             onboarding_completed=True,
             verification_status=User.VerificationStatus.VERIFIED,
         )
         WorkerProfile.objects.create(user=worker, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
-        worker.start_free_trial("professional")
+        worker.apply_default_plan("professional")
+
+        self.assertFalse(worker.subscriptions.exists())
+        self.assertFalse(worker.is_trial_period_active())
 
         self.client.force_login(worker)
-        # أثناء التجربة المجانية: تظهر الباقة الهدية مرة واحدة
-        plans_active = self.client.get(reverse("jobs:subscription_plans"))
-        self.assertIn(self.gift_worker_plan.id, [p.id for p in plans_active.context["worker_plans"]])
+        plans_resp = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertContains(plans_resp, '<span data-counter-value="job_requests">0</span> متبقي')
+        self.assertContains(plans_resp, '<span data-counter-value="direct_seek">0</span> متبقي')
 
-        # بعد انتهاء وقت التجربة المجانية
-        worker.free_trial_expires_at = timezone.now() - timedelta(minutes=1)
-        worker.save(update_fields=["free_trial_expires_at"])
-
-        plans_expired = self.client.get(reverse("jobs:subscription_plans"))
-        self.assertNotIn(self.gift_worker_plan.id, [p.id for p in plans_expired.context["worker_plans"]])
-        self.assertContains(plans_expired, '<span data-counter-value="job_requests">0</span> متبقي')
-        self.assertContains(plans_expired, '<span data-counter-value="direct_seek">0</span> متبقي')
-
-        dash_expired = self.client.get(reverse("accounts:dashboard"))
-        self.assertContains(dash_expired, 'data-counter-value="job_requests">0<')
-        self.assertContains(dash_expired, 'data-counter-value="direct_seek">0<')
+        dash_resp = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dash_resp, 'data-counter-value="job_requests">0<')
+        self.assertContains(dash_resp, 'data-counter-value="direct_seek">0<')
 
 
 class QuestionSkillOptionSyncTests(TestCase):
@@ -768,12 +760,27 @@ class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
         self.assertFalse(user.is_verified())
         self.assertFalse(user.is_trial_period_active())
 
-        # بعد التوثيق: تتفعل الباقة المجانية وتظهر بطاقة المهارات
+        # إعداد باقة مجانية افتراضية للمهنيين
+        free_plan = SubscriptionPlan.objects.create(
+            name="باقة المهني المجانية",
+            target_role=SubscriptionPlan.TargetRole.PROFESSIONAL,
+            duration_days=30,
+            price=0,
+            is_free=True,
+            job_requests_limit=2,
+            direct_seek_limit=1,
+            is_active=True,
+        )
+        ps = PlatformSettings.get_settings()
+        ps.default_plan_professional = free_plan
+        ps.save()
+
+        # بعد التوثيق: تتفعل الباقة المجانية الافتراضية وتظهر بطاقة المهارات
         user.mark_verified()
         user.refresh_from_db()
         self.assertTrue(user.is_verified())
         self.assertIsNotNone(user.verified_at)
-        self.assertTrue(user.is_trial_period_active())
+        self.assertTrue(user.subscriptions.filter(plan=free_plan, status=UserSubscription.Status.ACTIVE).exists())
         dash2 = self.client.get(reverse("accounts:dashboard"))
         self.assertTrue(dash2.context["has_new_skills"])
 
@@ -947,3 +954,182 @@ class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
             self.assertIn("الكود يصل مباشرة", html)
             self.assertIn("يتأخر الكود", html)
             self.assertNotIn("البريد الإلكتروني (اختياري)", html)
+
+
+class AdminUnifiedSubscriptionsViewTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.staff = User.objects.create_user(
+            username="admin_sub_tester",
+            phone="770999000",
+            password="admin-pass-123",
+            role=User.Roles.WORKER,
+            is_staff=True,
+            is_superuser=True,
+            is_active=True,
+        )
+        self.pro_user = User.objects.create_user(
+            username="771000001",
+            phone="771000001",
+            password="pass-123",
+            role=User.Roles.WORKER,
+            full_name="مهني واحد",
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=self.pro_user, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
+
+        self.acad_user = User.objects.create_user(
+            username="771000002",
+            phone="771000002",
+            password="pass-123",
+            role=User.Roles.WORKER,
+            full_name="أكاديمي واحد",
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=self.acad_user, worker_type=WorkerProfile.WorkerType.ACADEMIC)
+
+        self.shop_user = User.objects.create_user(
+            username="771000003",
+            phone="771000003",
+            password="pass-123",
+            role=User.Roles.SHOP_OWNER,
+            full_name="صاحب محل واحد",
+            is_active=True,
+        )
+        ShopProfile.objects.create(user=self.shop_user, shop_name="محل النور")
+
+        self.inst_user = User.objects.create_user(
+            username="771000004",
+            phone="771000004",
+            password="pass-123",
+            role=User.Roles.INSTITUTION,
+            full_name="مؤسسة واحدة",
+            is_active=True,
+        )
+
+        self.pro_plan = SubscriptionPlan.objects.create(
+            name="باقة مهنيين خاصة",
+            target_role=SubscriptionPlan.TargetRole.PROFESSIONAL,
+            duration_days=30,
+            price=2000,
+            is_active=True,
+        )
+        self.acad_plan = SubscriptionPlan.objects.create(
+            name="باقة أكاديميين خاصة",
+            target_role=SubscriptionPlan.TargetRole.ACADEMIC,
+            duration_days=30,
+            price=2500,
+            is_active=True,
+        )
+        self.shop_plan = SubscriptionPlan.objects.create(
+            name="باقة محلات خاصة",
+            target_role=SubscriptionPlan.TargetRole.SHOP_OWNER,
+            duration_days=30,
+            price=5000,
+            is_active=True,
+        )
+        self.inst_plan = SubscriptionPlan.objects.create(
+            name="باقة مؤسسات خاصة",
+            target_role=SubscriptionPlan.TargetRole.INSTITUTION,
+            duration_days=30,
+            price=8000,
+            is_active=True,
+        )
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def test_separate_subscription_admins_are_unregistered(self):
+        from django.contrib import admin
+        from accounts.models import (
+            AcademicWorkerSubscription,
+            CraftWorkerSubscription,
+            InstitutionSubscription,
+            ShopSubscription,
+        )
+
+        for model in (
+            UserSubscription,
+            CraftWorkerSubscription,
+            AcademicWorkerSubscription,
+            ShopSubscription,
+            InstitutionSubscription,
+        ):
+            self.assertNotIn(model, admin.site._registry)
+
+    def test_filters_counters_role_scoped_plans_and_granting(self):
+        self.client.force_login(self.staff)
+        url = reverse("admin_subscriptions")
+
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["counts"]["all"], 4)
+        self.assertEqual(resp.context["counts"]["professional"], 1)
+        self.assertEqual(resp.context["counts"]["academic"], 1)
+        self.assertEqual(resp.context["counts"]["shop_owner"], 1)
+        self.assertEqual(resp.context["counts"]["institution"], 1)
+
+        # كل صف يحتوي على باقات فئته فقط
+        rows_by_uid = {r["user"].id: r for r in resp.context["rows"]}
+        self.assertEqual([p.id for p in rows_by_uid[self.pro_user.id]["plans"]], [self.pro_plan.id])
+        self.assertEqual([p.id for p in rows_by_uid[self.acad_user.id]["plans"]], [self.acad_plan.id])
+        self.assertEqual([p.id for p in rows_by_uid[self.shop_user.id]["plans"]], [self.shop_plan.id])
+        self.assertEqual([p.id for p in rows_by_uid[self.inst_user.id]["plans"]], [self.inst_plan.id])
+
+        # فلتر الفئة
+        resp_acad = self.client.get(url, {"category": "academic"})
+        self.assertEqual(resp_acad.context["filtered_count"], 1)
+        self.assertEqual(resp_acad.context["rows"][0]["user"].id, self.acad_user.id)
+
+        # منح باقة صحيحة للمهني
+        grant_resp = self.client.post(
+            url,
+            {
+                "action": "grant_plan",
+                "user_id": self.pro_user.id,
+                "plan_id": self.pro_plan.id,
+                "next": url,
+            },
+            follow=True,
+        )
+        self.assertEqual(grant_resp.status_code, 200)
+        self.pro_user.refresh_from_db()
+        self.assertTrue(self.pro_user.is_subscribed)
+        self.assertTrue(
+            UserSubscription.objects.filter(
+                user=self.pro_user, plan=self.pro_plan, status=UserSubscription.Status.ACTIVE
+            ).exists()
+        )
+
+        # منع منح باقة محلات لمهني
+        bad_resp = self.client.post(
+            url,
+            {
+                "action": "grant_plan",
+                "user_id": self.pro_user.id,
+                "plan_id": self.shop_plan.id,
+                "next": url,
+            },
+            follow=True,
+        )
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertFalse(
+            UserSubscription.objects.filter(
+                user=self.pro_user, plan=self.shop_plan, status=UserSubscription.Status.ACTIVE
+            ).exists()
+        )
+
+        # إلغاء الاشتراك
+        cancel_resp = self.client.post(
+            url,
+            {
+                "action": "cancel_sub",
+                "user_id": self.pro_user.id,
+                "next": url,
+            },
+            follow=True,
+        )
+        self.assertEqual(cancel_resp.status_code, 200)
+        self.pro_user.refresh_from_db()
+        self.assertFalse(self.pro_user.is_subscribed)

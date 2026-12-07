@@ -4146,3 +4146,258 @@ def admin_role_requests(request):
     return render(request, "admin/role_requests.html", context)
 
 
+@staff_member_required
+def admin_subscriptions_view(request):
+    """شاشة موحدة لإدارة اشتراكات المستخدمين ومنح الباقات حسب الفئة."""
+    from datetime import timedelta
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        user_id = request.POST.get("user_id")
+        next_url = request.POST.get("next") or reverse("admin_subscriptions")
+        if not next_url.startswith("/"):
+            next_url = reverse("admin_subscriptions")
+
+        target_user = User.objects.filter(
+            pk=user_id, is_staff=False, is_superuser=False
+        ).select_related("worker_profile").first()
+
+        if not target_user:
+            messages.error(request, "المستخدم غير موجود.")
+            return redirect(next_url)
+
+        if action == "grant_plan":
+            plan_id = request.POST.get("plan_id")
+            if not plan_id:
+                messages.error(request, f"يرجى اختيار باقة للمستخدم ({target_user.display_name}) قبل الحفظ.")
+                return redirect(next_url)
+
+            plan = SubscriptionPlan.objects.filter(pk=plan_id).first()
+            if not plan:
+                messages.error(request, "الباقة المختارة غير موجودة.")
+                return redirect(next_url)
+
+            if not plan.matches_user(target_user):
+                messages.error(
+                    request,
+                    f"الباقة «{plan.name}» غير مخصصة لفئة المستخدم ({target_user.display_name}).",
+                )
+                return redirect(next_url)
+
+            now = timezone.now()
+            end_date = now + timedelta(days=max(1, plan.duration_days))
+            with transaction.atomic():
+                UserSubscription.objects.filter(
+                    user=target_user,
+                    status=UserSubscription.Status.ACTIVE,
+                ).update(status=UserSubscription.Status.CANCELLED)
+
+                UserSubscription.objects.create(
+                    user=target_user,
+                    plan=plan,
+                    start_date=now,
+                    end_date=end_date,
+                    status=UserSubscription.Status.ACTIVE,
+                    is_paid=True,
+                    notes="تم منح الباقة من شاشة إدارة اشتراكات المستخدمين",
+                )
+                target_user.free_jobs_quota = 0
+                target_user.free_seek_quota = 0
+                target_user.free_posts_quota = 0
+                target_user.free_unlocks_quota = 0
+                target_user.free_trial_expires_at = None
+                target_user.save(update_fields=[
+                    "free_jobs_quota",
+                    "free_seek_quota",
+                    "free_posts_quota",
+                    "free_unlocks_quota",
+                    "free_trial_expires_at",
+                ])
+
+            messages.success(
+                request,
+                f"تم منح باقة «{plan.name}» للمستخدم ({target_user.display_name}) بنجاح لمدة {plan.duration_days} يوم.",
+            )
+            return redirect(next_url)
+
+        elif action == "cancel_sub":
+            with transaction.atomic():
+                active_subs = list(
+                    UserSubscription.objects.filter(
+                        user=target_user,
+                        status=UserSubscription.Status.ACTIVE,
+                    )
+                )
+                for sub in active_subs:
+                    sub.status = UserSubscription.Status.CANCELLED
+                    sub.save()
+                if not active_subs:
+                    target_user.is_subscribed = False
+                    target_user.subscription_expires_at = None
+                    target_user.save(update_fields=["is_subscribed", "subscription_expires_at"])
+
+            messages.success(request, f"تم إلغاء الاشتراك النشط للمستخدم ({target_user.display_name}).")
+            return redirect(next_url)
+
+    # ---------- الفلاتر والعدادات ----------
+    category = (request.GET.get("category") or "all").strip()
+    status_filter = (request.GET.get("status") or "all").strip()
+    q = (request.GET.get("q") or "").strip()
+
+    base_users = User.objects.filter(is_staff=False, is_superuser=False)
+    now = timezone.now()
+
+    counts = {
+        "all": base_users.count(),
+        "professional": base_users.filter(role=User.Roles.WORKER).exclude(
+            worker_profile__worker_type=WorkerProfile.WorkerType.ACADEMIC
+        ).count(),
+        "academic": base_users.filter(
+            role=User.Roles.WORKER,
+            worker_profile__worker_type=WorkerProfile.WorkerType.ACADEMIC,
+        ).count(),
+        "shop_owner": base_users.filter(role=User.Roles.SHOP_OWNER).count(),
+        "institution": base_users.filter(role=User.Roles.INSTITUTION).count(),
+    }
+
+    users_qs = base_users.select_related(
+        "worker_profile", "shop_profile", "institution_profile"
+    ).order_by("-date_joined")
+
+    if category == "professional":
+        users_qs = users_qs.filter(role=User.Roles.WORKER).exclude(
+            worker_profile__worker_type=WorkerProfile.WorkerType.ACADEMIC
+        )
+    elif category == "academic":
+        users_qs = users_qs.filter(
+            role=User.Roles.WORKER,
+            worker_profile__worker_type=WorkerProfile.WorkerType.ACADEMIC,
+        )
+    elif category == "shop_owner":
+        users_qs = users_qs.filter(role=User.Roles.SHOP_OWNER)
+    elif category == "institution":
+        users_qs = users_qs.filter(role=User.Roles.INSTITUTION)
+    else:
+        category = "all"
+
+    if status_filter == "subscribed":
+        users_qs = users_qs.filter(
+            subscriptions__status=UserSubscription.Status.ACTIVE,
+            subscriptions__end_date__gte=now,
+        ).distinct()
+    elif status_filter == "unsubscribed":
+        users_qs = users_qs.exclude(
+            subscriptions__status=UserSubscription.Status.ACTIVE,
+            subscriptions__end_date__gte=now,
+        )
+
+    if q:
+        users_qs = users_qs.filter(
+            Q(full_name__icontains=q)
+            | Q(username__icontains=q)
+            | Q(phone__icontains=q)
+            | Q(city__icontains=q)
+            | Q(shop_profile__shop_name__icontains=q)
+            | Q(institution_profile__institution_name__icontains=q)
+        )
+
+    filtered_count = users_qs.count()
+    paginator = Paginator(users_qs, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    # الباقات المناسبة لكل فئة
+    all_plans = list(
+        SubscriptionPlan.objects.filter(is_active=True).order_by("order", "price", "duration_days")
+    )
+    plans_by_cat = {
+        "professional": [
+            p for p in all_plans if p.target_role in (
+                SubscriptionPlan.TargetRole.ALL,
+                SubscriptionPlan.TargetRole.WORKER,
+                SubscriptionPlan.TargetRole.PROFESSIONAL,
+            )
+        ],
+        "academic": [
+            p for p in all_plans if p.target_role in (
+                SubscriptionPlan.TargetRole.ALL,
+                SubscriptionPlan.TargetRole.WORKER,
+                SubscriptionPlan.TargetRole.ACADEMIC,
+            )
+        ],
+        "shop_owner": [
+            p for p in all_plans if p.target_role in (
+                SubscriptionPlan.TargetRole.ALL,
+                SubscriptionPlan.TargetRole.EMPLOYER,
+                SubscriptionPlan.TargetRole.SHOP_OWNER,
+            )
+        ],
+        "institution": [
+            p for p in all_plans if p.target_role in (
+                SubscriptionPlan.TargetRole.ALL,
+                SubscriptionPlan.TargetRole.EMPLOYER,
+                SubscriptionPlan.TargetRole.INSTITUTION,
+            )
+        ],
+    }
+
+    # جلب الاشتراك النشط الحالي لمستخدمي الصفحة الحالية دفعة واحدة
+    page_user_ids = [u.id for u in page_obj.object_list]
+    active_subs_map = {}
+    for sub in (
+        UserSubscription.objects.filter(
+            user_id__in=page_user_ids,
+            status=UserSubscription.Status.ACTIVE,
+            end_date__gte=now,
+        )
+        .select_related("plan")
+        .order_by("user_id", "-end_date")
+    ):
+        if sub.user_id not in active_subs_map:
+            active_subs_map[sub.user_id] = sub
+
+    rows = []
+    for u in page_obj.object_list:
+        if u.role == User.Roles.WORKER:
+            wp = getattr(u, "worker_profile", None)
+            if wp and wp.worker_type == WorkerProfile.WorkerType.ACADEMIC:
+                cat_key = "academic"
+                cat_label = "أكاديمي"
+                cat_badge = "cat-academic"
+            else:
+                cat_key = "professional"
+                cat_label = "مهني / حرفي"
+                cat_badge = "cat-professional"
+        elif u.role == User.Roles.SHOP_OWNER:
+            cat_key = "shop_owner"
+            cat_label = "صاحب محل"
+            cat_badge = "cat-shop"
+        else:
+            cat_key = "institution"
+            cat_label = "مؤسسة تعليمية"
+            cat_badge = "cat-institution"
+
+        active_sub = active_subs_map.get(u.id)
+        rows.append({
+            "user": u,
+            "cat_key": cat_key,
+            "cat_label": cat_label,
+            "cat_badge": cat_badge,
+            "active_sub": active_sub,
+            "plans": plans_by_cat[cat_key],
+        })
+
+    context = {
+        "rows": rows,
+        "page_obj": page_obj,
+        "category": category,
+        "status_filter": status_filter,
+        "q": q,
+        "counts": counts,
+        "filtered_count": filtered_count,
+    }
+    return render(request, "admin/subscriptions.html", context)
+
+
+
