@@ -1,0 +1,23 @@
+<nav class="adm-subnav" aria-label="التنقل بين شاشات الإدارة">
+  <a href="{% url 'admin_dashboard' %}" class="adm-subnav-link {% if active_tab == 'dashboard' %}active{% endif %}">
+    <span>📊</span>
+    <span>لوحة الإحصائيات</span>
+  </a>
+  <a href="{% url 'admin_professions' %}" class="adm-subnav-link {% if active_tab == 'professions' %}active{% endif %}">
+    <span>🛠️</span>
+    <span>المهن</span>
+  </a>
+  <a href="{% url 'admin_specializations' %}" class="adm-subnav-link {% if active_tab == 'specializations' %}active{% endif %}">
+    <span>🎓</span>
+    <span>التخصصات</span>
+  </a>
+  <a href="{% url 'admin_institutions' %}" class="adm-subnav-link {% if active_tab == 'institutions' %}active{% endif %}">
+    <span>🏫</span>
+    <span>المؤسسات</span>
+  </a>
+  <a href="{% url 'admin_shops' %}" class="adm-subnav-link {% if active_tab == 'shops' %}active{% endif %}">
+    <span>🏪</span>
+    <span>المحلات</span>
+  </a>
+</nav>
+

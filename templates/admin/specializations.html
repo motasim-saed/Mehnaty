@@ -1,0 +1,273 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}إدارة وإحصائيات التخصصات الأكاديمية — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+  <!-- {% include 'admin/_subnav.html' with active_tab='specializations' %} -->
+
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1>
+          <span>🎓</span>
+          <span>إدارة وإحصائيات التخصصات الأكاديمية</span>
+        </h1>
+        <p>استعرض التخصصات الأكاديمية والكليات، أعداد الخريجين والأكاديميين المسجلين، وأضف تخصصات جديدة.</p>
+      </div>
+    </div>
+    <div class="adm-hero-actions">
+      <button type="button" class="btn-adm btn-adm-specialization" onclick="openModal('modalAddSpecialization')">
+        <i class="fa-solid fa-plus"></i>
+        <span>إضافة تخصص أكاديمي</span>
+      </button>
+      <a href="{% url 'admin:accounts_specialization_changelist' %}" class="btn-adm btn-adm-primary">
+        <i class="fa-solid fa-sliders"></i>
+        <span>إدارة التخصصات بدجانجو</span>
+      </a>
+      <a href="{% url 'admin_relations' %}" class="btn-adm" style="background:#0f766e; color:#fff;">
+        <i class="fa-solid fa-link"></i>
+        <span>ربط التخصصات بالمهارات</span>
+      </a>
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background:rgba(255,255,255,0.16); color:#fff;">
+        <i class="fa-solid fa-arrow-right"></i>
+        <span>العودة للوحة الرئيسية</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="adm-grid">
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي التخصصات</span>
+        <div class="card-icon" style="background:#cffafe; color:#0e7490;"><i class="fa-solid fa-graduation-cap"></i></div>
+      </div>
+      <div class="num">{{ total_count }}</div>
+      <div class="sub-lbl">تخصص أكاديمي مسجل</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">التخصصات المفعّلة</span>
+        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-circle-check"></i></div>
+      </div>
+      <div class="num">{{ active_count }}</div>
+      <div class="sub-lbl">متاحة للتسجيل والبحث</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">التخصصات المعطّلة</span>
+        <div class="card-icon" style="background:#fee2e2; color:#b91c1c;"><i class="fa-solid fa-eye-slash"></i></div>
+      </div>
+      <div class="num">{{ inactive_count }}</div>
+      <div class="sub-lbl">مخفية عن المستخدمين</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي الأكاديميين</span>
+        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-user-graduate"></i></div>
+      </div>
+      <div class="num">{{ total_academics }}</div>
+      <div class="sub-lbl">أكاديمي / خريج مسجل</div>
+    </div>
+  </div>
+
+  <!-- قائمة التخصصات -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2>
+        <span>📚</span>
+        <span>قائمة التخصصات ({{ page_obj.paginator.count }})</span>
+      </h2>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddSpecialization')" style="padding: 0.45rem 0.9rem; border-radius: 9px; font-weight: 700;">
+        <i class="fa-solid fa-plus"></i> إضافة تخصص
+      </button>
+    </div>
+
+    <form method="get" class="adm-filter-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="ابحث باسم التخصص أو الرمز...">
+      <select name="status">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>كل الحالات</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>المفعّلة فقط</option>
+        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>المعطّلة فقط</option>
+      </select>
+      <select name="college">
+        <option value="">كل الكليات</option>
+        {% for col in colleges %}
+          <option value="{{ col.id }}" {% if college_filter == col.id|stringformat:"s" %}selected{% endif %}>{{ col.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn-adm" style="background:#0f766e; color:#fff; padding:0.55rem 1rem;">
+        <i class="fa-solid fa-magnifying-glass"></i> بحث
+      </button>
+      {% if q or status_filter != 'all' or college_filter %}
+        <a href="{% url 'admin_specializations' %}" class="btn-sm-action" style="padding:0.55rem 0.9rem;">إعادة ضبط</a>
+      {% endif %}
+    </form>
+
+    <div class="adm-table-responsive">
+      <table class="adm-table adm-table-cards">
+        <thead>
+          <tr>
+            <th>التخصص الأكاديمي</th>
+            <th>الكلية</th>
+            <th>الأكاديميون المسجلون</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in specializations %}
+          <tr>
+            <td data-label="التخصص">
+              <div>
+                <strong style="font-size: 1rem;">{{ s.icon }} {{ s.name }}</strong>
+                <div style="font-size: 0.75rem; color: #94a3b8; font-family: monospace;">{{ s.code }}</div>
+              </div>
+            </td>
+            <td data-label="الكلية">
+              {% if s.college %}
+                <span class="adm-badge badge-gray">{{ s.college.name }}</span>
+              {% else %}
+                <span style="color:#94a3b8;">—</span>
+              {% endif %}
+            </td>
+            <td data-label="الأكاديميون">
+              <span class="adm-badge badge-emerald">{{ s.c }} أكاديمي</span>
+            </td>
+            <td data-label="الحالة">
+              {% if s.is_active %}
+                <span class="adm-badge badge-teal">✅ مفعّل</span>
+              {% else %}
+                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّل</span>
+              {% endif %}
+            </td>
+            <td data-label="إجراءات">
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end;">
+                <a href="{% url 'admin:accounts_specialization_change' s.id %}" class="btn-sm-action">
+                  <i class="fa-solid fa-pen-to-square"></i> تعديل
+                </a>
+                <form method="post" action="{% url 'admin_specializations' %}" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_specialization">
+                  <input type="hidden" name="specialization_id" value="{{ s.id }}">
+                  {% if s.is_active %}
+                    <button type="submit" class="btn-sm-action" style="cursor:pointer; color:#dc2626;">
+                      <i class="fa-solid fa-eye-slash"></i> تعطيل
+                    </button>
+                  {% else %}
+                    <button type="submit" class="btn-sm-action" style="cursor:pointer; color:#16a34a;">
+                      <i class="fa-solid fa-eye"></i> تفعيل
+                    </button>
+                  {% endif %}
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="td-empty" style="text-align: center; color: #94a3b8; padding: 2rem;">
+              لا توجد تخصصات مطابقة لبحثك.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="adm-pagination">
+      {% if page_obj.has_previous %}
+        <a class="adm-page-btn" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status_filter }}&college={{ college_filter }}">السابق</a>
+      {% endif %}
+      <span style="font-size:0.85rem; color:#64748b; font-weight:700;">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="adm-page-btn" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status_filter }}&college={{ college_filter }}">التالي</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- MODAL: إضافة تخصص أكاديمي -->
+<div class="adm-modal-backdrop" id="modalAddSpecialization">
+  <div class="adm-modal">
+    <div class="adm-modal-head">
+      <h3><span>🎓</span> <span>إضافة تخصص أكاديمي جديد</span></h3>
+      <button type="button" class="adm-modal-close" onclick="closeModal('modalAddSpecialization')">&times;</button>
+    </div>
+    <form method="post" action="{% url 'admin_specializations' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_specialization">
+      <div class="adm-modal-body">
+        <div class="adm-form-group">
+          <label for="spec_name">اسم التخصص الأكاديمي <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="spec_name" name="name" class="form-control" placeholder="مثال: هندسة برمجيات، محاسبة، تمريض..." required>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="spec_college">الكلية (اختياري)</label>
+          <select id="spec_college" name="college_id" class="form-control">
+            <option value="">— بدون كلية —</option>
+            {% for col in colleges %}
+              <option value="{{ col.id }}">{{ col.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="spec_icon">أيقونة أو إيموجي (اختياري)</label>
+          <input type="text" id="spec_icon" name="icon" class="form-control" placeholder="🎓 أو 💻">
+          <div class="emoji-suggestions">
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🎓')">🎓</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '💻')">💻</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '📊')">📊</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🏥')">🏥</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '📚')">📚</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🔬')">🔬</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '⚖️')">⚖️</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🎨')">🎨</button>
+          </div>
+        </div>
+      </div>
+      <div class="adm-modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddSpecialization')">إلغاء</button>
+        <button type="submit" class="btn btn-primary btn-sm" style="font-weight:700;">حفظ وإضافة التخصص</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) {
+    var m = document.getElementById(id);
+    if (m) {
+      m.style.display = 'flex';
+      var firstInput = m.querySelector('input[type="text"]');
+      if (firstInput) setTimeout(function() { firstInput.focus(); }, 100);
+    }
+  }
+  function closeModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'none';
+  }
+  function setEmoji(inputId, emoji) {
+    var el = document.getElementById(inputId);
+    if (el) el.value = emoji;
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeModal('modalAddSpecialization');
+  });
+  document.querySelectorAll('.adm-modal-backdrop').forEach(function(b) {
+    b.addEventListener('click', function(e) { if (e.target === b) b.style.display = 'none'; });
+  });
+</script>
+{% endblock %}
+

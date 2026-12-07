@@ -1,0 +1,350 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}إدارة وإحصائيات المحلات والأنشطة — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+  <!-- {% include 'admin/_subnav.html' with active_tab='shops' %} -->
+
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1>
+          <span>🏪</span>
+          <span>إدارة وإحصائيات المحلات والأنشطة التجارية</span>
+        </h1>
+        <p>استعرض الأنشطة التجارية وفئاتها، أعداد المحلات المسجلة وحالة توثيقها، وأضف أنشطة جديدة بسهولة.</p>
+      </div>
+    </div>
+    <div class="adm-hero-actions">
+      <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddShopActivity')">
+        <i class="fa-solid fa-plus"></i>
+        <span>إضافة نشاط تجاري</span>
+      </button>
+      <a href="{% url 'admin:accounts_shopactivity_changelist' %}" class="btn-adm btn-adm-primary">
+        <i class="fa-solid fa-sliders"></i>
+        <span>إدارة الأنشطة بدجانجو</span>
+      </a>
+      <a href="{% url 'admin:accounts_shopuser_changelist' %}" class="btn-adm" style="background:#0f766e; color:#fff;">
+        <i class="fa-solid fa-store"></i>
+        <span>حسابات المحلات</span>
+      </a>
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background:rgba(255,255,255,0.16); color:#fff;">
+        <i class="fa-solid fa-arrow-right"></i>
+        <span>العودة للوحة الرئيسية</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="adm-grid">
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">الأنشطة التجارية</span>
+        <div class="card-icon" style="background:#ccfbf1; color:#0f766e;"><i class="fa-solid fa-tags"></i></div>
+      </div>
+      <div class="num">{{ total_activities }}</div>
+      <div class="sub-lbl">{{ active_activities }} نشاط مفعّل</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي المحلات</span>
+        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-store"></i></div>
+      </div>
+      <div class="num">{{ total_shops }}</div>
+      <div class="sub-lbl">محل / منشأة مسجلة</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">محلات موثّقة</span>
+        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-circle-check"></i></div>
+      </div>
+      <div class="num">{{ verified_shops }}</div>
+      <div class="sub-lbl">حسابات معتمدة</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">بانتظار التوثيق</span>
+        <div class="card-icon" style="background:#ffe4e6; color:#be123c;"><i class="fa-solid fa-clock"></i></div>
+      </div>
+      <div class="num">{{ pending_shops }}</div>
+      <div class="sub-lbl">بانتظار المراجعة</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="adm-tabs">
+    <a href="?tab=activities" class="adm-tab {% if tab == 'activities' %}active{% endif %}">
+      <span>🏷️</span>
+      <span>الأنشطة التجارية ({{ total_activities }})</span>
+    </a>
+    <a href="?tab=list" class="adm-tab {% if tab == 'list' %}active{% endif %}">
+      <span>🏪</span>
+      <span>المحلات المسجلة ({{ total_shops }})</span>
+    </a>
+  </div>
+
+  {% if tab == 'list' %}
+  <!-- قائمة المحلات المسجلة -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2><span>🏪</span> <span>المحلات التجارية المسجلة ({{ shop_page.paginator.count }})</span></h2>
+    </div>
+
+    <form method="get" class="adm-filter-bar">
+      <input type="hidden" name="tab" value="list">
+      <input type="text" name="q" value="{{ q }}" placeholder="ابحث باسم المحل، النشاط، العنوان أو الهاتف...">
+      <button type="submit" class="btn-adm" style="background:#0f766e; color:#fff; padding:0.55rem 1rem;">
+        <i class="fa-solid fa-magnifying-glass"></i> بحث
+      </button>
+      {% if q %}
+        <a href="?tab=list" class="btn-sm-action" style="padding:0.55rem 0.9rem;">إعادة ضبط</a>
+      {% endif %}
+    </form>
+
+    <div class="adm-table-responsive">
+      <table class="adm-table adm-table-cards">
+        <thead>
+          <tr>
+            <th>المحل</th>
+            <th>النشاط التجاري</th>
+            <th>الهاتف</th>
+            <th>التوثيق</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for shop in shops %}
+          <tr>
+            <td data-label="المحل">
+              <div>
+                <strong>{{ shop.shop_name }}</strong>
+                {% if shop.address %}
+                  <div style="font-size:0.78rem; color:#64748b;">{{ shop.address|truncatechars:45 }}</div>
+                {% endif %}
+              </div>
+            </td>
+            <td data-label="النشاط">
+              <span class="adm-badge badge-teal">{{ shop.activity_name }}</span>
+            </td>
+            <td data-label="الهاتف">
+              <span style="direction:ltr; font-size:0.85rem; color:#334155;">{{ shop.user.phone|default:"—" }}</span>
+            </td>
+            <td data-label="التوثيق">
+              {% if shop.user.verification_status == 'verified' %}
+                <span class="adm-badge badge-emerald">✅ موثّق</span>
+              {% elif shop.user.verification_status == 'pending' %}
+                <span class="adm-badge badge-amber">⏳ قيد المراجعة</span>
+              {% else %}
+                <span class="adm-badge badge-gray">{{ shop.user.get_verification_status_display }}</span>
+              {% endif %}
+            </td>
+            <td data-label="إجراءات">
+              <a href="{% url 'accounts:profile_detail' shop.user.username %}" class="btn-sm-action">
+                <i class="fa-solid fa-eye"></i> عرض الملف
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="td-empty" style="text-align:center; color:#94a3b8; padding:2rem;">لا توجد محلات مطابقة.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if shop_page.has_other_pages %}
+    <div class="adm-pagination">
+      {% if shop_page.has_previous %}
+        <a class="adm-page-btn" href="?tab=list&page={{ shop_page.previous_page_number }}&q={{ q|urlencode }}">السابق</a>
+      {% endif %}
+      <span style="font-size:0.85rem; color:#64748b; font-weight:700;">صفحة {{ shop_page.number }} من {{ shop_page.paginator.num_pages }}</span>
+      {% if shop_page.has_next %}
+        <a class="adm-page-btn" href="?tab=list&page={{ shop_page.next_page_number }}&q={{ q|urlencode }}">التالي</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <!-- الأنشطة التجارية -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2><span>🏷️</span> <span>الأنشطة التجارية ({{ activities|length }})</span></h2>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddShopActivity')" style="padding: 0.45rem 0.9rem; border-radius: 9px; font-weight: 700;">
+        <i class="fa-solid fa-plus"></i> إضافة نشاط
+      </button>
+    </div>
+
+    <form method="get" class="adm-filter-bar">
+      <input type="hidden" name="tab" value="activities">
+      <input type="text" name="q" value="{{ q }}" placeholder="ابحث باسم النشاط التجاري...">
+      <select name="status">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>كل الحالات</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>المفعّلة فقط</option>
+        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>المعطّلة فقط</option>
+      </select>
+      <button type="submit" class="btn-adm" style="background:#0f766e; color:#fff; padding:0.55rem 1rem;">
+        <i class="fa-solid fa-magnifying-glass"></i> بحث
+      </button>
+      {% if q or status_filter != 'all' %}
+        <a href="?tab=activities" class="btn-sm-action" style="padding:0.55rem 0.9rem;">إعادة ضبط</a>
+      {% endif %}
+    </form>
+
+    <div class="adm-table-responsive">
+      <table class="adm-table adm-table-cards">
+        <thead>
+          <tr>
+            <th>النشاط التجاري</th>
+            <th>الفئة</th>
+            <th>المحلات</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in activities %}
+          <tr>
+            <td data-label="النشاط">
+              <div>
+                <strong style="font-size: 1rem;">{{ a.icon }} {{ a.name }}</strong>
+                {% if a.description %}
+                  <div style="font-size:0.78rem; color:#64748b;">{{ a.description|truncatechars:50 }}</div>
+                {% endif %}
+              </div>
+            </td>
+            <td data-label="الفئة">
+              {% if a.category %}
+                <span class="adm-badge badge-gray">{{ a.category.name }}</span>
+              {% else %}
+                <span style="color:#94a3b8;">—</span>
+              {% endif %}
+            </td>
+            <td data-label="المحلات">
+              <span class="adm-badge badge-teal">{{ a.c }} محل</span>
+            </td>
+            <td data-label="الحالة">
+              {% if a.is_active %}
+                <span class="adm-badge badge-emerald">✅ مفعّل</span>
+              {% else %}
+                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّل</span>
+              {% endif %}
+            </td>
+            <td data-label="إجراءات">
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end;">
+                <a href="{% url 'admin:accounts_shopactivity_change' a.id %}" class="btn-sm-action">
+                  <i class="fa-solid fa-pen-to-square"></i> تعديل
+                </a>
+                <form method="post" action="{% url 'admin_shops' %}" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_shop_activity">
+                  <input type="hidden" name="activity_id" value="{{ a.id }}">
+                  {% if a.is_active %}
+                    <button type="submit" class="btn-sm-action" style="cursor:pointer; color:#dc2626;">
+                      <i class="fa-solid fa-eye-slash"></i> تعطيل
+                    </button>
+                  {% else %}
+                    <button type="submit" class="btn-sm-action" style="cursor:pointer; color:#16a34a;">
+                      <i class="fa-solid fa-eye"></i> تفعيل
+                    </button>
+                  {% endif %}
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="td-empty" style="text-align:center; color:#94a3b8; padding:2rem;">لا توجد أنشطة تجارية مطابقة.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- MODAL: إضافة نشاط تجاري -->
+<div class="adm-modal-backdrop" id="modalAddShopActivity">
+  <div class="adm-modal">
+    <div class="adm-modal-head">
+      <h3><span>🏪</span> <span>إضافة نشاط تجاري جديد</span></h3>
+      <button type="button" class="adm-modal-close" onclick="closeModal('modalAddShopActivity')">&times;</button>
+    </div>
+    <form method="post" action="{% url 'admin_shops' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_shop_activity">
+      <div class="adm-modal-body">
+        <div class="adm-form-group">
+          <label for="act_name">اسم النشاط التجاري <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="act_name" name="name" class="form-control" placeholder="مثال: مطعم، بقالة، صيدلية، محل ملابس..." required>
+        </div>
+        <div class="adm-form-group">
+          <label for="act_cat">الفئة (اختياري)</label>
+          <select id="act_cat" name="category_id" class="form-control">
+            <option value="">— بدون فئة —</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="adm-form-group">
+          <label for="act_icon">أيقونة أو إيموجي (اختياري)</label>
+          <input type="text" id="act_icon" name="icon" class="form-control" placeholder="🏪 أو 🍔">
+          <div class="emoji-suggestions">
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '🏪')">🏪</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '🍔')">🍔</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '🛒')">🛒</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '💊')">💊</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '👕')">👕</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '📱')">📱</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('act_icon', '☕')">☕</button>
+          </div>
+        </div>
+        <div class="adm-form-group">
+          <label for="act_desc">وصف مختصر (اختياري)</label>
+          <input type="text" id="act_desc" name="description" class="form-control" placeholder="وصف مختصر للنشاط التجاري">
+        </div>
+      </div>
+      <div class="adm-modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddShopActivity')">إلغاء</button>
+        <button type="submit" class="btn btn-primary btn-sm" style="font-weight:700;">حفظ وإضافة النشاط</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) {
+    var m = document.getElementById(id);
+    if (m) {
+      m.style.display = 'flex';
+      var firstInput = m.querySelector('input[type="text"]');
+      if (firstInput) setTimeout(function() { firstInput.focus(); }, 100);
+    }
+  }
+  function closeModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'none';
+  }
+  function setEmoji(inputId, emoji) {
+    var el = document.getElementById(inputId);
+    if (el) el.value = emoji;
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeModal('modalAddShopActivity');
+  });
+  document.querySelectorAll('.adm-modal-backdrop').forEach(function(b) {
+    b.addEventListener('click', function(e) { if (e.target === b) b.style.display = 'none'; });
+  });
+</script>
+{% endblock %}
+

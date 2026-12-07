@@ -3,12 +3,14 @@
 {% block title %}لوحة الإحصائيات والإدارة — مِهنَتي{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.1">
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
 {% endblock %}
 
 {% block content %}
 
 <div class="adm-wrap">
+  <!-- {% include 'admin/_subnav.html' with active_tab='dashboard' %} -->
+
   <!-- Hero Section -->
   <div class="adm-hero">
     <div class="adm-hero-top">
@@ -63,18 +65,6 @@
         <i class="fa-solid fa-briefcase"></i>
         <span>طلبات الوظائف الفرعية{% if pending_role_requests_count %} <span style="background:#fbbf24; color:#0f172a; border-radius:20px; padding:.05rem .45rem; font-size:.72rem; font-weight:900; margin-right:.2rem;">{{ pending_role_requests_count }}</span>{% endif %}</span>
       </a>
-
-      <!-- زر إضافة مهنة جديدة -->
-      <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddProfession')">
-        <i class="fa-solid fa-hammer"></i>
-        <span> إضافة مهنة جديدة</span>
-      </button>
-
-      <!-- زر إضافة تخصص جديد -->
-      <button type="button" class="btn-adm btn-adm-specialization" onclick="openModal('modalAddSpecialization')">
-        <i class="fa-solid fa-graduation-cap"></i>
-        <span> إضافة تخصص أكاديمي</span>
-      </button>
 
       <!-- زر إضافة محفظة دفع -->
       <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddWallet')" style="background: linear-gradient(135deg, #059669, #047857);">
@@ -156,153 +146,51 @@
   </div>
   {% endif %}
 
-  <!-- جدول المهن والربط -->
-  <div class="adm-section">
-    <div class="adm-section-header">
-      <h2>
-        <span>🛠️</span>
-        <span>المهن الحرفية والمهنية ({{ professions|length }})</span>
-      </h2>
-      <div style="display: flex; gap: 0.5rem; align-items: center;">
-        <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddProfession')" style="padding: 0.4rem 0.85rem; border-radius: 8px; font-weight: 700;">
-          <i class="fa-solid fa-plus"></i> إضافة مهنة
-        </button>
-        <a href="{% url 'admin:accounts_profession_changelist' %}" class="btn-sm-action">
-          <i class="fa-solid fa-sliders"></i> إدارة المهن بدجانجو
-        </a>
+  <!-- شاشات الإدارة المنفصلة (المهن، التخصصات، المؤسسات، المحلات) -->
+  <div class="adm-nav-grid">
+    <a href="{% url 'admin_professions' %}" class="adm-nav-card">
+      <div class="adm-nav-card-main">
+        <div class="adm-nav-card-icon" style="background:#fef3c7; color:#b45309;">🛠️</div>
+        <div>
+          <div class="adm-nav-card-title">المهن  </div>
+          <div class="adm-nav-card-sub">{{ professions|length }} مهنة • {{ total_professional }} مهني</div>
+        </div>
       </div>
-    </div>
+      <i class="fa-solid fa-chevron-left adm-nav-card-arrow"></i>
+    </a>
 
-    <div class="adm-table-responsive">
-      <table class="adm-table">
-        <thead>
-          <tr>
-            <th>المهنة</th>
-            <th>المهنيين المسجلين</th>
-            <th>إجراءات</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for p in professions %}
-          <tr>
-            <td>
-              <strong style="font-size: 1rem;">{{ p.icon }} {{ p.name }}</strong>
-              <div style="font-size: 0.75rem; color: #94a3b8; font-family: monospace;">{{ p.code }}</div>
-            </td>
-            <td>
-              <span class="adm-badge badge-primary">{{ p.c }} مهني</span>
-            </td>
-            <td>
-              <a href="{% url 'admin:accounts_profession_change' p.id %}" class="btn-sm-action" title="تعديل في لوحة الإدارة">
-                <i class="fa-solid fa-pen-to-square"></i> تعديل
-              </a>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="5" style="text-align: center; color: #94a3b8;">لا توجد مهن مسجلة حتى الآن</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- جدول التخصصات الأكاديمية -->
-  <div class="adm-section">
-    <div class="adm-section-header">
-      <h2>
-        <span>🎓</span>
-        <span>التخصصات الأكاديمية ({{ specializations|length }})</span>
-      </h2>
-      <div style="display: flex; gap: 0.5rem; align-items: center;">
-        <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddSpecialization')" style="padding: 0.4rem 0.85rem; border-radius: 8px; font-weight: 700;">
-          <i class="fa-solid fa-plus"></i> إضافة تخصص
-        </button>
-        <a href="{% url 'admin:accounts_specialization_changelist' %}" class="btn-sm-action">
-          <i class="fa-solid fa-sliders"></i> إدارة التخصصات بدجانجو
-        </a>
+    <a href="{% url 'admin_specializations' %}" class="adm-nav-card">
+      <div class="adm-nav-card-main">
+        <div class="adm-nav-card-icon" style="background:#cffafe; color:#0e7490;">🎓</div>
+        <div>
+          <div class="adm-nav-card-title">التخصصات </div>
+          <div class="adm-nav-card-sub">{{ specializations|length }} تخصص • {{ total_academic }} أكاديمي</div>
+        </div>
       </div>
-    </div>
+      <i class="fa-solid fa-chevron-left adm-nav-card-arrow"></i>
+    </a>
 
-    <div class="adm-table-responsive">
-      <table class="adm-table">
-        <thead>
-          <tr>
-            <th>التخصص الأكاديمي</th>
-            <th>الوصف الموجز</th>
-            <th>الأكاديميون المسجلون</th>
-            <th>إجراءات</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in specializations %}
-          <tr>
-            <td>
-              <strong style="font-size: 1rem;">{{ s.icon }} {{ s.name }}</strong>
-              <div style="font-size: 0.75rem; color: #94a3b8; font-family: monospace;">{{ s.code }}</div>
-            </td>
-            <td>
-              <span style="color: #64748b; font-size: 0.85rem;">{{ s.description|default:"—" }}</span>
-            </td>
-            <td>
-              <span class="adm-badge badge-emerald">{{ s.c }} أكاديمي</span>
-            </td>
-            <td>
-              <a href="{% url 'admin:accounts_specialization_change' s.id %}" class="btn-sm-action" title="تعديل في لوحة الإدارة">
-                <i class="fa-solid fa-pen-to-square"></i> تعديل
-              </a>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="4" style="text-align: center; color: #94a3b8;">لا توجد تخصصات مسجلة حتى الآن</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- الأنشطة والمؤسسات -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
-    <!-- الأنشطة التجارية -->
-    <div class="adm-section" style="margin-bottom: 0;">
-      <div class="adm-section-header">
-        <h2><span>🏪</span> <span>الأنشطة التجارية ({{ activities|length }})</span></h2>
-        <a href="{% url 'admin:accounts_shopactivity_changelist' %}" class="btn-sm-action"><i class="fa-solid fa-sliders"></i> الإدارة</a>
+    <a href="{% url 'admin_institutions' %}" class="adm-nav-card">
+      <div class="adm-nav-card-main">
+        <div class="adm-nav-card-icon" style="background:#fef3c7; color:#92400e;">🏫</div>
+        <div>
+          <div class="adm-nav-card-title">المؤسسات </div>
+          <div class="adm-nav-card-sub">{{ institution_types|length }} نوع • {{ total_institutions }} مؤسسة</div>
+        </div>
       </div>
-      <table class="adm-table">
-        <thead><tr><th>النشاط</th><th>المحلات</th></tr></thead>
-        <tbody>
-          {% for a in activities %}
-          <tr>
-            <td>{{ a.icon }} {{ a.name }}</td>
-            <td><span class="adm-badge badge-teal">{{ a.c }}</span></td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="2" style="text-align:center; color:#94a3b8;">لا توجد أنشطة تجارية</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+      <i class="fa-solid fa-chevron-left adm-nav-card-arrow"></i>
+    </a>
 
-    <!-- أنواع المؤسسات -->
-    <div class="adm-section" style="margin-bottom: 0;">
-      <div class="adm-section-header">
-        <h2><span>🏫</span> <span>المؤسسات التعليمية ({{ institution_types|length }})</span></h2>
-        <a href="{% url 'admin:accounts_institutiontype_changelist' %}" class="btn-sm-action"><i class="fa-solid fa-sliders"></i> الإدارة</a>
+    <a href="{% url 'admin_shops' %}" class="adm-nav-card">
+      <div class="adm-nav-card-main">
+        <div class="adm-nav-card-icon" style="background:#ccfbf1; color:#0f766e;">🏪</div>
+        <div>
+          <div class="adm-nav-card-title"> الأنشطة التجارية</div>
+          <div class="adm-nav-card-sub">{{ activities|length }} نشاط • {{ total_shops }} محل</div>
+        </div>
       </div>
-      <table class="adm-table">
-        <thead><tr><th>نوع المؤسسة</th><th>المؤسسات</th></tr></thead>
-        <tbody>
-          {% for t in institution_types %}
-          <tr>
-            <td>{{ t.icon }} {{ t.name }}</td>
-            <td><span class="adm-badge badge-amber">{{ t.c }}</span></td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="2" style="text-align:center; color:#94a3b8;">لا توجد أنواع مؤسسات</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+      <i class="fa-solid fa-chevron-left adm-nav-card-arrow"></i>
+    </a>
   </div>
 
   <!-- ================= قسم محافظ الدفع الإلكترونية ================= -->
@@ -323,7 +211,7 @@
     </div>
 
     <div class="adm-table-responsive">
-      <table class="adm-table">
+      <table class="adm-table adm-table-cards">
         <thead>
           <tr>
             <th>الأيقونة</th>
@@ -337,18 +225,18 @@
         <tbody>
           {% for w in wallets %}
           <tr>
-            <td style="font-size: 1.5rem; text-align: center;">{{ w.icon }}</td>
-            <td><strong>{{ w.name }}</strong></td>
-            <td style="direction: ltr; font-family: monospace; font-weight: 700;">{{ w.account_number }}</td>
-            <td>{{ w.account_name|default:"—" }}</td>
-            <td>
+            <td data-label="الأيقونة" style="font-size: 1.5rem; text-align: center;">{{ w.icon }}</td>
+            <td data-label="اسم المحفظة"><strong>{{ w.name }}</strong></td>
+            <td data-label="رقم الحساب" style="direction: ltr; font-family: monospace; font-weight: 700;">{{ w.account_number }}</td>
+            <td data-label="صاحب الحساب">{{ w.account_name|default:"—" }}</td>
+            <td data-label="الحالة">
               {% if w.is_active %}
                 <span class="adm-badge badge-teal">✅ مفعّلة</span>
               {% else %}
                 <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّلة</span>
               {% endif %}
             </td>
-            <td>
+            <td data-label="إجراءات">
               <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
                 <a href="{% url 'admin:accounts_paymentwallet_change' w.id %}" class="btn-sm-action" title="تعديل">
                   <i class="fa-solid fa-pen-to-square"></i> تعديل
@@ -379,7 +267,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="6" style="text-align: center; color: #94a3b8; padding: 2rem;">
+          <tr><td colspan="6" class="td-empty" style="text-align: center; color: #94a3b8; padding: 2rem;">
             💳 لا توجد محافظ دفع حتى الآن. أضف محفظة ليتمكن المستخدمون من معرفة طريقة الدفع عند الاشتراك.
           </td></tr>
           {% endfor %}
@@ -388,95 +276,6 @@
     </div>
   </div>
 
-</div>
-
-<!-- ================= MODAL: إضافة مهنة جديدة ================= -->
-<div class="adm-modal-backdrop" id="modalAddProfession">
-  <div class="adm-modal">
-    <div class="adm-modal-head">
-      <h3><span>🛠️</span> <span>إضافة مهنة جديدة</span></h3>
-      <button type="button" class="adm-modal-close" onclick="closeModal('modalAddProfession')">&times;</button>
-    </div>
-    <form method="post" action="{% url 'admin_dashboard' %}">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="add_profession">
-      <div class="adm-modal-body">
-        <div class="adm-form-group">
-          <label for="prof_name">اسم المهنة <span style="color:#dc2626;">*</span></label>
-          <input type="text" id="prof_name" name="name" class="form-control" placeholder="مثال: عامل عام / أي عمل، حارس، نجار..." required>
-        </div>
-
-        <div class="adm-form-group">
-          <label for="prof_icon">أيقونة أو إيموجي (اختياري)</label>
-          <input type="text" id="prof_icon" name="icon" class="form-control" placeholder="🔨 أو 🪚 أو اكتب رمز">
-          <div class="emoji-suggestions">
-            <span style="font-size:0.8rem; color:#64748b; align-self:center;">اقتراحات سريعة:</span>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🔨')">🔨</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🪚')">🪚</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🪛')">🪛</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🧹')">🧹</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🚚')">🚚</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🚗')">🚗</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '⚡')">⚡</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🍳')">🍳</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '✂️')">✂️</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '💼')">💼</button>
-          </div>
-        </div>
-
-        <div class="adm-form-group" id="relatedProfessionsContainer" style="display:none;"></div>
-      </div>
-      <div class="adm-modal-foot">
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddProfession')">إلغاء</button>
-        <button type="submit" class="btn btn-primary btn-sm" style="font-weight:700;">حفظ وإضافة المهنة</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- ================= MODAL: إضافة تخصص أكاديمي ================= -->
-<div class="adm-modal-backdrop" id="modalAddSpecialization">
-  <div class="adm-modal">
-    <div class="adm-modal-head">
-      <h3><span>🎓</span> <span>إضافة تخصص أكاديمي جديد</span></h3>
-      <button type="button" class="adm-modal-close" onclick="closeModal('modalAddSpecialization')">&times;</button>
-    </div>
-    <form method="post" action="{% url 'admin_dashboard' %}">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="add_specialization">
-      <div class="adm-modal-body">
-        <div class="adm-form-group">
-          <label for="spec_name">اسم التخصص الأكاديمي <span style="color:#dc2626;">*</span></label>
-          <input type="text" id="spec_name" name="name" class="form-control" placeholder="مثال: هندسة برمجيات، محاسبة، تمريض..." required>
-        </div>
-
-        <div class="adm-form-group">
-          <label for="spec_icon">أيقونة أو إيموجي (اختياري)</label>
-          <input type="text" id="spec_icon" name="icon" class="form-control" placeholder="🎓 أو 💻 أو اكتب رمز">
-          <div class="emoji-suggestions">
-            <span style="font-size:0.8rem; color:#64748b; align-self:center;">اقتراحات سريعة:</span>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🎓')">🎓</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '💻')">💻</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '📊')">📊</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🏥')">🏥</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '📚')">📚</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🔬')">🔬</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '⚖️')">⚖️</button>
-            <button type="button" class="emoji-btn" onclick="setEmoji('spec_icon', '🎨')">🎨</button>
-          </div>
-        </div>
-
-        <div class="adm-form-group">
-          <label for="spec_desc">وصف موجز (اختياري)</label>
-          <input type="text" id="spec_desc" name="description" class="form-control" placeholder="مثال: تخصص علمي يشمل مجالات البرمجة والأنظمة">
-        </div>
-      </div>
-      <div class="adm-modal-foot">
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddSpecialization')">إلغاء</button>
-        <button type="submit" class="btn btn-primary btn-sm" style="font-weight:700;">حفظ وإضافة التخصص</button>
-      </div>
-    </form>
-  </div>
 </div>
 
 <!-- ================= MODAL: إضافة محفظة دفع ================= -->

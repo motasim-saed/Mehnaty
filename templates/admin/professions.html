@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}إدارة وإحصائيات المهن — مِهنَتي{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
+{% endblock %}
+
+{% block content %}
+<div class="adm-wrap">
+  <!-- {% include 'admin/_subnav.html' with active_tab='professions' %} -->
+
+  <div class="adm-hero">
+    <div class="adm-hero-top">
+      <div>
+        <h1>
+          <span>🛠️</span>
+          <span>إدارة وإحصائيات المهن الحرفية</span>
+        </h1>
+        <p>استعرض جميع المهن المسجلة، عدد المهنيين في كل مهنة، وأضف أو فعّل المهن بسهولة.</p>
+      </div>
+    </div>
+    <div class="adm-hero-actions">
+      <button type="button" class="btn-adm btn-adm-profession" onclick="openModal('modalAddProfession')">
+        <i class="fa-solid fa-plus"></i>
+        <span>إضافة مهنة جديدة</span>
+      </button>
+      <a href="{% url 'admin:accounts_profession_changelist' %}" class="btn-adm btn-adm-primary">
+        <i class="fa-solid fa-sliders"></i>
+        <span>إدارة المهن بدجانجو</span>
+      </a>
+      <a href="{% url 'admin_relations' %}" class="btn-adm" style="background:#0f766e; color:#fff;">
+        <i class="fa-solid fa-link"></i>
+        <span>ربط المهن والمهارات</span>
+      </a>
+      <a href="{% url 'admin_dashboard' %}" class="btn-adm" style="background:rgba(255,255,255,0.16); color:#fff;">
+        <i class="fa-solid fa-arrow-right"></i>
+        <span>العودة للوحة الرئيسية</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="adm-grid">
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي المهن</span>
+        <div class="card-icon" style="background:#fef3c7; color:#b45309;"><i class="fa-solid fa-briefcase"></i></div>
+      </div>
+      <div class="num">{{ total_count }}</div>
+      <div class="sub-lbl">{{ any_job_count }} مهنة عامة (أي عمل)</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">المهن المفعّلة</span>
+        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-circle-check"></i></div>
+      </div>
+      <div class="num">{{ active_count }}</div>
+      <div class="sub-lbl">تظهر في التسجيل والبحث</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">المهن المعطّلة</span>
+        <div class="card-icon" style="background:#fee2e2; color:#b91c1c;"><i class="fa-solid fa-eye-slash"></i></div>
+      </div>
+      <div class="num">{{ inactive_count }}</div>
+      <div class="sub-lbl">مخفية عن المستخدمين</div>
+    </div>
+
+    <div class="adm-card">
+      <div class="card-head">
+        <span class="lbl">إجمالي المهنيين</span>
+        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-users"></i></div>
+      </div>
+      <div class="num">{{ total_workers }}</div>
+      <div class="sub-lbl">حساب مهني / حرفي مسجل</div>
+    </div>
+  </div>
+
+  <!-- قائمة المهن -->
+  <div class="adm-section">
+    <div class="adm-section-header">
+      <h2>
+        <span>📋</span>
+        <span>قائمة المهن ({{ page_obj.paginator.count }})</span>
+      </h2>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openModal('modalAddProfession')" style="padding: 0.45rem 0.9rem; border-radius: 9px; font-weight: 700;">
+        <i class="fa-solid fa-plus"></i> إضافة مهنة
+      </button>
+    </div>
+
+    <form method="get" class="adm-filter-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="ابحث باسم المهنة أو الرمز...">
+      <select name="status">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>كل الحالات</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>المفعّلة فقط</option>
+        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>المعطّلة فقط</option>
+      </select>
+      <select name="category">
+        <option value="">كل الفئات</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if cat_filter == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn-adm" style="background:#0f766e; color:#fff; padding:0.55rem 1rem;">
+        <i class="fa-solid fa-magnifying-glass"></i> بحث
+      </button>
+      {% if q or status_filter != 'all' or cat_filter %}
+        <a href="{% url 'admin_professions' %}" class="btn-sm-action" style="padding:0.55rem 0.9rem;">إعادة ضبط</a>
+      {% endif %}
+    </form>
+
+    <div class="adm-table-responsive">
+      <table class="adm-table adm-table-cards">
+        <thead>
+          <tr>
+            <th>المهنة</th>
+            <th>الفئة</th>
+            <th>المهنيين المسجلين</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in professions %}
+          <tr>
+            <td data-label="المهنة">
+              <div>
+                <strong style="font-size: 1rem;">{{ p.icon }} {{ p.name }}</strong>
+                <div style="font-size: 0.75rem; color: #94a3b8; font-family: monospace;">{{ p.code }}</div>
+              </div>
+            </td>
+            <td data-label="الفئة">
+              {% if p.category %}
+                <span class="adm-badge badge-gray">{{ p.category.name }}</span>
+              {% else %}
+                <span style="color:#94a3b8;">—</span>
+              {% endif %}
+            </td>
+            <td data-label="المهنيين">
+              <span class="adm-badge badge-primary">{{ p.c }} مهني</span>
+            </td>
+            <td data-label="الحالة">
+              {% if p.is_active %}
+                <span class="adm-badge badge-emerald">✅ مفعّلة</span>
+              {% else %}
+                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّلة</span>
+              {% endif %}
+            </td>
+            <td data-label="إجراءات">
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end;">
+                <a href="{% url 'admin:accounts_profession_change' p.id %}" class="btn-sm-action">
+                  <i class="fa-solid fa-pen-to-square"></i> تعديل
+                </a>
+                <form method="post" action="{% url 'admin_professions' %}" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_profession">
+                  <input type="hidden" name="profession_id" value="{{ p.id }}">
+                  {% if p.is_active %}
+                    <button type="submit" class="btn-sm-action" style="cursor:pointer; color:#dc2626;">
+                      <i class="fa-solid fa-eye-slash"></i> تعطيل
+                    </button>
+                  {% else %}
+                    <button type="submit" class="btn-sm-action" style="cursor:pointer; color:#16a34a;">
+                      <i class="fa-solid fa-eye"></i> تفعيل
+                    </button>
+                  {% endif %}
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="td-empty" style="text-align: center; color: #94a3b8; padding: 2rem;">
+              لا توجد مهن مطابقة لبحثك.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="adm-pagination">
+      {% if page_obj.has_previous %}
+        <a class="adm-page-btn" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status_filter }}&category={{ cat_filter }}">السابق</a>
+      {% endif %}
+      <span style="font-size:0.85rem; color:#64748b; font-weight:700;">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="adm-page-btn" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status_filter }}&category={{ cat_filter }}">التالي</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- MODAL: إضافة مهنة جديدة -->
+<div class="adm-modal-backdrop" id="modalAddProfession">
+  <div class="adm-modal">
+    <div class="adm-modal-head">
+      <h3><span>🛠️</span> <span>إضافة مهنة جديدة</span></h3>
+      <button type="button" class="adm-modal-close" onclick="closeModal('modalAddProfession')">&times;</button>
+    </div>
+    <form method="post" action="{% url 'admin_professions' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_profession">
+      <div class="adm-modal-body">
+        <div class="adm-form-group">
+          <label for="prof_name">اسم المهنة <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="prof_name" name="name" class="form-control" placeholder="مثال: نجار، كهربائي، سائق..." required>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="prof_category">الفئة (اختياري)</label>
+          <select id="prof_category" name="category_id" class="form-control">
+            <option value="">— بدون فئة —</option>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="adm-form-group">
+          <label for="prof_icon">أيقونة أو إيموجي (اختياري)</label>
+          <input type="text" id="prof_icon" name="icon" class="form-control" placeholder="🔨 أو 🪚">
+          <div class="emoji-suggestions">
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🔨')">🔨</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🪚')">🪚</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🪛')">🪛</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🧹')">🧹</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🚚')">🚚</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🚗')">🚗</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '⚡')">⚡</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '🍳')">🍳</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '✂️')">✂️</button>
+            <button type="button" class="emoji-btn" onclick="setEmoji('prof_icon', '💼')">💼</button>
+          </div>
+        </div>
+
+        <label class="checkbox-group">
+          <input type="checkbox" name="is_any_job">
+          <span style="font-size:0.88rem; font-weight:700; color:#334155;">مهنة عامة (أي عمل — يرتبط بعدة مهن)</span>
+        </label>
+      </div>
+      <div class="adm-modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddProfession')">إلغاء</button>
+        <button type="submit" class="btn btn-primary btn-sm" style="font-weight:700;">حفظ وإضافة المهنة</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) {
+    var m = document.getElementById(id);
+    if (m) {
+      m.style.display = 'flex';
+      var firstInput = m.querySelector('input[type="text"]');
+      if (firstInput) setTimeout(function() { firstInput.focus(); }, 100);
+    }
+  }
+  function closeModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'none';
+  }
+  function setEmoji(inputId, emoji) {
+    var el = document.getElementById(inputId);
+    if (el) el.value = emoji;
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeModal('modalAddProfession');
+  });
+  document.querySelectorAll('.adm-modal-backdrop').forEach(function(b) {
+    b.addEventListener('click', function(e) { if (e.target === b) b.style.display = 'none'; });
+  });
+</script>
+{% endblock %}
+
