@@ -55,7 +55,7 @@
 .locked-badge {
   display: inline-flex; align-items: center; gap: 0.4rem;
   padding: 0.45rem 1rem; border-radius: 10px;
-  background: #f1f5f9; color: var(--slate-500);
+  background: var(--slate-100); color: var(--slate-500);
   border: 1px dashed #cbd5e1;
   font-size: 0.85rem; font-weight: 700; cursor: not-allowed;
 }

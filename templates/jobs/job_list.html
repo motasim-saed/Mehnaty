@@ -40,7 +40,7 @@
         <i class="fa-solid fa-magnifying-glass"></i> بحث
       </button>
       {% if q %}
-        <a href="?{% if tab %}tab={{ tab }}{% endif %}" class="btn-admin-action" style="background:#f1f5f9; color:#475569;">إلغاء البحث</a>
+        <a href="?{% if tab %}tab={{ tab }}{% endif %}" class="btn-admin-action" style="background: var(--slate-100); color: var(--slate-600);">إلغاء البحث</a>
       {% endif %}
     </form>
 
@@ -137,7 +137,7 @@
     <div class="admin-jobs-empty">
       <div class="admin-jobs-empty-icon">💼</div>
       <h3>لا توجد وظائف مطابقة  </h3>
-      <p style="color:#64748b; font-size:0.95rem;">لم يتم العثور على أي إعلان وظيفي في هذا القسم أو باستخدام  البحث الحالي.</p>
+      <p style="color: var(--slate-500); font-size:0.95rem;">لم يتم العثور على أي إعلان وظيفي في هذا القسم أو باستخدام  البحث الحالي.</p>
       <a href="?tab=all" class="btn btn-outline btn-sm">عرض جميع الوظائف</a>
     </div>
   {% endif %}

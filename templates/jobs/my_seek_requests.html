@@ -14,7 +14,7 @@
 .msr-panel.active { display: block; }
 .msr-groups-list { display: flex; flex-direction: column; gap: 1.2rem; }
 .msr-group-card {
-  background: #ffffff;
+  background: var(--white);
   border: 1.5px solid var(--slate-200);
   border-radius: 20px;
   padding: 1.5rem;
@@ -78,11 +78,15 @@
   gap: 1rem;
   margin-bottom: 1rem;
 }
+[data-theme="dark"] .msr-group-reach-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(5, 150, 105, 0.1) 100%);
+  border-color: rgba(16, 185, 129, 0.35);
+}
 .msr-reach-icon {
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--white);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -118,7 +122,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  background: #ffffff;
+  background: var(--white);
   padding: 0.2rem 0.6rem;
   border-radius: 8px;
   border: 1px solid #bbf7d0;
@@ -159,7 +163,7 @@
 .app-status.pending { background: #fef3c7; color: #92400e; }
 .app-status.accepted { background: #dcfce7; color: #15803d; }
 .app-status.rejected { background: #fee2e2; color: #b91c1c; }
-.app-card { background: #fff; border: 1.5px solid var(--slate-200); border-radius: 18px; padding: 1.3rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,.03); transition: all 0.2s; }
+.app-card { background: var(--white); border: 1.5px solid var(--slate-200); border-radius: 18px; padding: 1.3rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,.03); transition: all 0.2s; }
 .app-card:hover { border-color: #93c5fd; box-shadow: 0 6px 18px rgba(37,99,235,.08); }
 .app-card-main { flex: 1; min-width: 220px; }
 .app-card-title { font-size: 1rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.3rem; }
@@ -168,7 +172,7 @@
 .app-card-employer { font-size: 0.84rem; color: var(--slate-600); display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
 .app-card-date { font-size: 0.76rem; color: var(--slate-400); }
 .app-card-status { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; flex-shrink: 0; }
-.msr-empty { text-align: center; padding: 3.5rem 1rem; background: #fff; border-radius: 20px; border: 1.5px dashed var(--slate-200); }
+.msr-empty { text-align: center; padding: 3.5rem 1rem; background: var(--white); border-radius: 20px; border: 1.5px dashed var(--slate-200); }
 .msr-empty-icon { font-size: 3.5rem; margin-bottom: 1rem; }
 .msr-empty h3 { font-size: 1.15rem; font-weight: 800; color: var(--slate-800); margin: 0 0 0.5rem; }
 .msr-empty p { color: var(--slate-500); font-size: 0.88rem; margin: 0 0 1.5rem; }

@@ -85,11 +85,11 @@
             <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.5rem;">
               {% if s.app.worker.worker_profile %}
                 {% if s.app.worker.worker_profile.all_specializations %}
-                  <span style="background:#f1f5f9; color:#475569; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                  <span style="background: var(--slate-100); color: var(--slate-600); padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
                     🎓 {{ s.app.worker.worker_profile.all_specializations|join:"، " }}
                   </span>
                 {% elif s.app.worker.worker_profile.all_professions %}
-                  <span style="background:#f1f5f9; color:#475569; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                  <span style="background: var(--slate-100); color: var(--slate-600); padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
                     🛠️ {{ s.app.worker.worker_profile.all_professions|join:"، " }}
                   </span>
                 {% endif %}

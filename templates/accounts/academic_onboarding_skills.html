@@ -170,10 +170,10 @@
 
     </div>{# /skills-screen #}
     {% empty %}
-    <div class="empty-state" style="text-align:center;padding:3rem 1.5rem;background:#ffffff;border-radius:18px;border:1.5px dashed #cbd5e1;margin-bottom:1.5rem;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
+    <div class="empty-state" style="text-align:center;padding:3rem 1.5rem;background: var(--white);border-radius:18px;border:1.5px dashed #cbd5e1;margin-bottom:1.5rem;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
       <div style="font-size:3.5rem;margin-bottom:0.75rem;">🎓</div>
-      <h3 style="font-size:1.15rem;font-weight:800;color:#1e293b;margin-bottom:0.5rem;">لا توجد مهارات مضافة لتخصصك حالياً</h3>
-      <p style="font-size:0.9rem;color:#64748b;margin:0 auto 1.25rem;max-width:420px;line-height:1.6;">
+      <h3 style="font-size:1.15rem;font-weight:800;color: var(--slate-800);margin-bottom:0.5rem;">لا توجد مهارات مضافة لتخصصك حالياً</h3>
+      <p style="font-size:0.9rem;color: var(--slate-500);margin:0 auto 1.25rem;max-width:420px;line-height:1.6;">
         يمكنك المتابعة وحفظ ملفك الآن، وسيتم ربط المهارات المحدثة لتخصصك لاحقاً.
       </p>
     </div>
@@ -234,7 +234,7 @@
   --ob-purple: #7c3aed;
   --ob-purple-hover: #6d28d9;
   --ob-purple-soft: rgba(124, 58, 237, 0.08);
-  --ob-border: #e2e8f0;
+  --ob-border: var(--slate-200);
 }
 
 .onboard-container {
@@ -270,7 +270,7 @@
 }
 
 .step-num-purple {
-  background: #ffffff;
+  background: var(--white);
   color: #4c1d95;
   width: 22px; height: 22px;
   border-radius: 50%;
@@ -310,19 +310,19 @@
 .page-dots {
   display: inline-flex;
   gap: 0.5rem;
-  background: #ffffff;
+  background: var(--white);
   padding: 0.4rem 0.6rem;
   border-radius: 999px;
-  border: 1.5px solid #e2e8f0;
+  border: 1.5px solid var(--slate-200);
   box-shadow: 0 2px 6px rgba(0,0,0,0.03);
 }
 .page-dot {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1.5px solid #e2e8f0;
-  background: #f8fafc;
-  color: #64748b;
+  border: 1.5px solid var(--slate-200);
+  background: var(--slate-50);
+  color: var(--slate-500);
   font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
@@ -376,7 +376,7 @@
   border-radius: 12px;
   font-size: 0.92rem;
   font-family: inherit;
-  background: #ffffff;
+  background: var(--white);
   transition: all 0.2s ease;
   box-shadow: 0 2px 4px rgba(0,0,0,0.02);
 }
@@ -387,7 +387,7 @@
   top: 50%;
   transform: translateY(-50%);
   background: #cbd5e1;
-  color: #334155;
+  color: var(--slate-700);
   border: none;
   width: 22px; height: 22px;
   border-radius: 50%;
@@ -406,13 +406,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--white);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
   padding: 0.45rem 0.8rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--slate-700);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .skill-chip:hover .skill-chip-body { border-color: #93c5fd; }
@@ -431,8 +431,8 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  background: #ffffff;
-  border: 2px solid #e2e8f0;
+  background: var(--white);
+  border: 2px solid var(--slate-200);
   border-radius: 16px;
   padding: 1.25rem 1.35rem;
   margin-bottom: 1rem;
@@ -446,8 +446,8 @@
 }
 .standalone-icon { font-size: 2.2rem; flex-shrink: 0; }
 .standalone-info { flex: 1; }
-.standalone-name { font-size: 1.05rem; font-weight: 800; color: #1e293b; }
-.standalone-question { font-size: 0.88rem; color: #64748b; margin-top: 0.25rem; line-height: 1.4; }
+.standalone-name { font-size: 1.05rem; font-weight: 800; color: var(--slate-800); }
+.standalone-question { font-size: 0.88rem; color: var(--slate-500); margin-top: 0.25rem; line-height: 1.4; }
 
 /* Toggle Switch */
 .toggle-switch { position: relative; display: inline-block; width: 52px; height: 30px; flex-shrink: 0; cursor: pointer; }
@@ -465,7 +465,7 @@
   top: 3px; right: 3px;
   width: 24px; height: 24px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--white);
   box-shadow: 0 1px 4px rgba(0,0,0,0.2);
   transition: 0.3s;
 }
@@ -474,15 +474,15 @@
 /* Question Panel */
 .question-panel {
   background: #fafafa;
-  border: 1.5px solid #e2e8f0;
+  border: 1.5px solid var(--slate-200);
   border-radius: 16px;
   padding: 1.15rem 1.25rem;
   margin-bottom: 1.25rem;
 }
 .question-header { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 1rem; }
 .question-icon { font-size: 1.85rem; flex-shrink: 0; }
-.question-title { font-size: 1rem; font-weight: 800; color: #1e293b; line-height: 1.4; }
-.question-hint { font-size: 0.82rem; color: #64748b; margin-top: 0.2rem; }
+.question-title { font-size: 1rem; font-weight: 800; color: var(--slate-800); line-height: 1.4; }
+.question-hint { font-size: 0.82rem; color: var(--slate-500); margin-top: 0.2rem; }
 
 .question-options-grid { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .option-chip { position: relative; display: inline-block; cursor: pointer; user-select: none; }
@@ -491,13 +491,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
+  background: var(--white);
+  border: 1.5px solid var(--slate-200);
   border-radius: 10px;
   padding: 0.6rem 0.95rem;
   font-size: 0.88rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--slate-700);
   transition: all 0.2s ease;
 }
 .option-chip:hover .option-chip-body { border-color: #c4b5fd; transform: translateY(-1px); }
@@ -510,7 +510,7 @@
   box-shadow: 0 3px 8px rgba(124,58,237,0.15);
 }
 .option-chip.is-checked .skill-check-badge { background: var(--ob-purple); color: #fff; }
-.option-text-item { font-size: 0.85rem; color: #475569; padding: 0.4rem 0.6rem; background: #f8fafc; border-radius: 8px; }
+.option-text-item { font-size: 0.85rem; color: var(--slate-600); padding: 0.4rem 0.6rem; background: var(--slate-50); border-radius: 8px; }
 
 .selected-skill-badge {
   display: inline-flex;
@@ -524,7 +524,7 @@
   font-size: 0.82rem;
   font-weight: 700;
 }
-.no-results-msg { text-align: center; padding: 2.5rem 1rem; background: #fff; border-radius: 14px; border: 1px dashed #cbd5e1; color: #64748b; width: 100%; }
+.no-results-msg { text-align: center; padding: 2.5rem 1rem; background: var(--white); border-radius: 14px; border: 1px dashed #cbd5e1; color: var(--slate-500); width: 100%; }
 .no-results-msg i { font-size: 2rem; color: #94a3b8; margin-bottom: 0.5rem; }
 .no-results-msg p { margin: 0; font-size: 0.9rem; }
 
@@ -534,9 +534,9 @@
   bottom: 58px;
   left: 0;
   right: 0;
-  background: rgba(255,255,255,0.96);
+  background: var(--surface-glass);
   backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(226,232,240,0.8);
+  border-top: 1px solid var(--slate-200);
   padding: 0.75rem 1rem;
   z-index: 900;
   box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
@@ -577,18 +577,18 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0.85rem 1rem;
-  color: #475569;
+  color: var(--slate-600);
   text-decoration: none;
   border-radius: 12px;
   border: 1.5px solid #cbd5e1;
-  background: #ffffff;
+  background: var(--white);
   font-family: inherit;
   font-weight: 700;
   font-size: 0.9rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.btn-action-back:hover { background: #f1f5f9; color: #1e293b; border-color: #94a3b8; }
+.btn-action-back:hover { background: var(--slate-100); color: var(--slate-800); border-color: #94a3b8; }
 
 @media (min-width: 992px) {
   .bottom-action-bar { bottom: 0; }

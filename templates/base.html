@@ -5,6 +5,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1d4ed8">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('mehnaty-theme'); } catch (e) {}
+      var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var theme = (saved === 'dark' || saved === 'light') ? saved : (sysDark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1120' : '#1d4ed8');
+    })();
+  </script>
   <meta name="description" content="مِهنَتي — منصة يمنية  تربط المهنيين  الموثوقين بأصحاب المحلات والأعمال.">
   <title>{% block title %}مِهنَتي - منصة الربط بين أصحاب المهن وأصحاب المحلات{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
@@ -14,14 +25,14 @@
   <!-- Font Awesome 6 (Social Media & UI Icons) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   {# ملفات CSS المحلية متوازية (بدل @import المتسلسل داخل style.css) — نفس الترتيب للحفاظ على الأولوية #}
-  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=7.7">
-  <link rel="stylesheet" href="{% static 'css/home.css' %}?v=7.4">
-  <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=7.4">
-  <link rel="stylesheet" href="{% static 'css/jobs.css' %}?v=7.4">
-  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=7.2">
-  <link rel="stylesheet" href="{% static 'css/auth-inline.css' %}?v=7.4">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=8.0">
+  <link rel="stylesheet" href="{% static 'css/home.css' %}?v=7.5">
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=7.5">
+  <link rel="stylesheet" href="{% static 'css/jobs.css' %}?v=7.7">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=7.3">
+  <link rel="stylesheet" href="{% static 'css/auth-inline.css' %}?v=7.5">
   <link rel="stylesheet" href="{% static 'css/maps.css' %}?v=7.3">
-  <link rel="stylesheet" href="{% static 'css/fix_verification.css' %}?v=7.3">
+  <link rel="stylesheet" href="{% static 'css/fix_verification.css' %}?v=7.4">
   <script src="{% static 'js/htmx.min.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
@@ -157,7 +168,7 @@
     </div>
   </div>
 
-  <script src="{% static 'js/base.js' %}?v=7.8" defer></script>
+  <script src="{% static 'js/base.js' %}?v=7.9" defer></script>
   <script src="{% static 'js/toast.js' %}?v=7.5" defer></script>
   {# المدير هو من يرسل الإشعارات — لا شارة ولا نافذة إذن ولا محرك إشعارات لحسابه #}
   {% if user.is_authenticated and not user.is_staff and not user.is_superuser %}

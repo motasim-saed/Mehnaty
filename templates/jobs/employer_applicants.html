@@ -85,11 +85,11 @@
                 <span style="background:#eff6ff; color:#1e40af; padding:.2rem .6rem; border-radius:6px; font-size:.82rem; font-weight:700;">
                   💼 {{ app.job.title }}
                 </span>
-                <span style="background:#f1f5f9; color:#475569; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                <span style="background: var(--slate-100); color: var(--slate-600); padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
                   📅 {{ app.created_at|date:"Y/m/d" }}
                 </span>
                 {% if app.worker.city %}
-                  <span style="background:#f1f5f9; color:#475569; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                  <span style="background: var(--slate-100); color: var(--slate-600); padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
                     📍 {{ app.worker.city }}
                   </span>
                 {% endif %}

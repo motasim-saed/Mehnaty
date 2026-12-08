@@ -14,7 +14,7 @@
 
 /* Quick Actions */
 .wdash-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
-.wdash-action { background: #fff; border: 1.5px solid var(--slate-200); border-radius: 18px; padding: 1.4rem 1.2rem; text-decoration: none; display: flex; flex-direction: column; gap: 0.6rem; transition: all 0.25s cubic-bezier(.4,0,.2,1); box-shadow: 0 2px 8px rgba(15,23,42,0.04); position: relative; overflow: hidden; }
+.wdash-action { background: var(--white); border: 1.5px solid var(--slate-200); border-radius: 18px; padding: 1.4rem 1.2rem; text-decoration: none; display: flex; flex-direction: column; gap: 0.6rem; transition: all 0.25s cubic-bezier(.4,0,.2,1); box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
 .wdash-action-bar { position: absolute; top: 0; right: 0; width: 100%; height: 3px; border-radius: 3px 3px 0 0; }
 .wdash-action-blue .wdash-action-bar { background: linear-gradient(90deg, #2563eb, #4f46e5); }
 .wdash-action-green .wdash-action-bar { background: linear-gradient(90deg, #16a34a, #059669); }
@@ -24,9 +24,9 @@
 .wdash-action-green:hover { border-color: #86efac; }
 .wdash-action-purple:hover { border-color: #d8b4fe; }
 .wdash-action-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 0.2rem; }
-.wdash-action-blue .wdash-action-icon { background: #eff6ff; }
-.wdash-action-green .wdash-action-icon { background: #f0fdf4; }
-.wdash-action-purple .wdash-action-icon { background: #faf5ff; }
+.wdash-action-blue .wdash-action-icon { background: var(--primary-subtle); }
+.wdash-action-green .wdash-action-icon { background: rgba(22,163,74,0.12); }
+.wdash-action-purple .wdash-action-icon { background: rgba(147,51,234,0.12); }
 .wdash-action-title { font-size: 1rem; font-weight: 800; color: var(--slate-900); margin: 0; }
 .wdash-action-desc { font-size: 0.82rem; color: var(--slate-500); line-height: 1.45; margin: 0; flex: 1; }
 .wdash-action-cta { font-size: 0.82rem; font-weight: 800; margin-top: 0.2rem; }
@@ -37,13 +37,13 @@
 /* Section Header */
 .wdash-sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .wdash-sec-title { font-size: 1.15rem; font-weight: 800; color: var(--slate-900); margin: 0; display: flex; align-items: center; gap: 0.5rem; }
-.wdash-sec-title-badge { font-size: 0.78rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 9999px; border: 1px solid #bfdbfe; }
+.wdash-sec-title-badge { font-size: 0.78rem; font-weight: 700; background: var(--primary-subtle); color: var(--primary); padding: 0.2rem 0.6rem; border-radius: 9999px; border: 1px solid var(--slate-200); }
 .wdash-sec-link { font-size: 0.84rem; font-weight: 700; color: var(--primary); text-decoration: none; }
 .wdash-sec-link:hover { text-decoration: underline; color: var(--primary); }
 
 /* Jobs */
 .wdash-jobs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
-.wdash-job-card { background: #fff; border: 1px solid var(--slate-200); border-radius: 16px; padding: 1.2rem; display: flex; flex-direction: column; gap: 0.8rem; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(15,23,42,0.03); }
+.wdash-job-card { background: var(--white); border: 1px solid var(--slate-200); border-radius: 16px; padding: 1.2rem; display: flex; flex-direction: column; gap: 0.8rem; transition: all 0.2s ease; box-shadow: var(--shadow-sm); }
 .wdash-job-card:hover { border-color: #93c5fd; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37,99,235,0.08); }
 .wdash-job-card-top { display: flex; align-items: flex-start; gap: 0.7rem; }
 .wdash-job-dot { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; margin-top: 5px; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(22,163,74,0.15); }
@@ -56,13 +56,13 @@
 .wdash-chip-match { background: #dcfce7; color: #15803d; font-weight: 700; }
 .wdash-chip-locked { background: #fee2e2; color: #991b1b; }
 .wdash-chip-city { background: #eff6ff; color: #1e40af; }
-.wdash-chip-hidden { background: #f8fafc; color: #94a3b8; }
-.wdash-job-btn { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 10px; font-size: 0.84rem; font-weight: 800; text-decoration: none; border: 1.5px solid var(--primary); color: var(--primary); background: #fff; transition: all 0.2s; }
+.wdash-chip-hidden { background: var(--slate-50); color: var(--slate-400); }
+.wdash-job-btn { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 10px; font-size: 0.84rem; font-weight: 800; text-decoration: none; border: 1.5px solid var(--primary); color: var(--primary); background: var(--white); transition: all 0.2s; }
 .wdash-job-btn:hover { background: var(--primary); color: #fff !important; }
 .wdash-job-btn-gold { border-color: #f59e0b; color: #92400e; background: #fffbeb; }
 .wdash-job-btn-gold:hover { background: #f59e0b; color: #fff !important; }
-.wdash-job-btn-gray { border-color: #cbd5e1; color: #64748b; }
-.wdash-job-btn-gray:hover { background: #f1f5f9; color: #475569 !important; }
+.wdash-job-btn-gray { border-color: var(--slate-300); color: var(--slate-500); }
+.wdash-job-btn-gray:hover { background: var(--slate-100); color: var(--slate-700) !important; }
 
 /* Upgrade Banner */
 .wdash-upgrade-banner { background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; border-right: 4px solid #f59e0b; border-radius: 14px; padding: 0.9rem 1.2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
@@ -73,20 +73,20 @@
 
 /* Activities */
 .wdash-acts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.85rem; }
-.wdash-act-card { background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 1rem; display: flex; align-items: center; gap: 0.85rem; text-decoration: none; transition: all 0.2s ease; }
+.wdash-act-card { background: var(--white); border: 1px solid var(--slate-200); border-radius: 14px; padding: 1rem; display: flex; align-items: center; gap: 0.85rem; text-decoration: none; transition: all 0.2s ease; }
 .wdash-act-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(37,99,235,0.08); }
-.wdash-act-ico { font-size: 1.6rem; width: 44px; height: 44px; border-radius: 12px; background: #eff6ff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wdash-act-ico { font-size: 1.6rem; width: 44px; height: 44px; border-radius: 12px; background: var(--primary-subtle); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .wdash-act-name { font-size: 0.9rem; font-weight: 800; color: var(--slate-900); margin: 0 0 0.2rem; }
 .wdash-act-role { font-size: 0.75rem; color: #2563eb; font-weight: 600; }
 
 /* Two Column Panels */
 .wdash-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
-.wdash-panel { background: #fff; border: 1px solid var(--slate-200); border-radius: 18px; padding: 1.3rem; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
+.wdash-panel { background: var(--white); border: 1px solid var(--slate-200); border-radius: 18px; padding: 1.3rem; box-shadow: var(--shadow-sm); }
 .wdash-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--slate-100); }
 .wdash-panel-title { font-size: 1rem; font-weight: 800; color: var(--slate-900); margin: 0; }
-.wdash-row-item { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.75rem 0.9rem; border-radius: 10px; background: #f8fafc; border: 1px solid var(--slate-100); margin-bottom: 0.6rem; transition: background 0.15s; }
+.wdash-row-item { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.75rem 0.9rem; border-radius: 10px; background: var(--slate-50); border: 1px solid var(--slate-100); margin-bottom: 0.6rem; transition: background 0.15s; }
 .wdash-row-item:last-child { margin-bottom: 0; }
-.wdash-row-item:hover { background: #f1f5f9; }
+.wdash-row-item:hover { background: var(--slate-100); }
 .wdash-row-item-main { flex: 1; min-width: 0; }
 .wdash-row-item-title { font-size: 0.88rem; font-weight: 800; color: var(--slate-800); margin: 0 0 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wdash-row-item-title a { color: inherit; text-decoration: none; }
@@ -98,7 +98,7 @@
 .status-other { background: var(--slate-100); color: var(--slate-600); }
 .wdash-empty-msg { text-align: center; padding: 1.5rem 1rem; color: var(--slate-400); font-size: 0.88rem; }
 .wdash-empty-msg a { color: var(--primary); font-weight: 700; display: block; margin-top: 0.6rem; }
-.wdash-empty-state { text-align: center; padding: 2.5rem 1.5rem; background: #fff; border: 1.5px dashed var(--slate-200); border-radius: 18px; color: var(--slate-500); }
+.wdash-empty-state { text-align: center; padding: 2.5rem 1.5rem; background: var(--white); border: 1.5px dashed var(--slate-200); border-radius: 18px; color: var(--slate-500); }
 .wdash-empty-icon { font-size: 2.4rem; margin-bottom: 0.6rem; }
 .wdash-empty-state h4 { font-size: 1rem; font-weight: 800; color: var(--slate-700); margin: 0 0 0.4rem; }
 .wdash-empty-state p { font-size: 0.86rem; margin: 0 0 1rem; }
@@ -112,6 +112,10 @@
 @media (min-width: 600px) and (max-width: 860px) {
   .wdash-actions { grid-template-columns: 1fr 1fr; }
 }
+[data-theme="dark"] .wdash-upgrade-banner { background: linear-gradient(135deg, rgba(245,158,11,0.14), rgba(217,119,6,0.1)); border-color: rgba(245,158,11,0.35); }
+[data-theme="dark"] .wdash-upgrade-text strong { color: #fcd34d; }
+[data-theme="dark"] .wdash-upgrade-text span { color: #fbbf24; }
+[data-theme="dark"] .wdash-job-btn-gold { background: rgba(245,158,11,0.14); color: #fcd34d; }
 </style>
 <div class="wdash">
   {% if user.is_worker and user.is_verified %}

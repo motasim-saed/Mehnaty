@@ -94,9 +94,9 @@
 }
 
 .intro-box {
-  background: #ffffff;
+  background: var(--white);
   border-radius: 22px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--slate-200);
   padding: 1.8rem 1.4rem;
   box-shadow: var(--shadow-sm);
   text-align: center;
@@ -142,8 +142,8 @@
   justify-content: center;
   gap: 0.45rem;
   padding: 0.55rem 0.6rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
   border-radius: 12px;
   font-size: 0.8rem;
   font-weight: 700;
@@ -152,8 +152,8 @@
   transition: all 0.2s ease;
 }
 .intro-pill:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--primary-subtle);
+  border-color: var(--primary-light);
   transform: translateY(-2px);
 }
 .pill-ico { font-size: 1.15rem; }
@@ -184,9 +184,9 @@
   gap: 0.45rem;
   padding: 0.45rem 0.55rem;
   border-radius: 14px;
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.025);
+  background: var(--white);
+  border: 1.5px solid var(--slate-200);
+  box-shadow: var(--shadow-sm);
   text-align: right;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -286,7 +286,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  background: #ffffff;
+  background: var(--white);
   color: var(--slate-800) !important;
   font-size: 0.88rem;
   font-weight: 700;
@@ -294,13 +294,13 @@
   border-radius: 9999px;
   text-decoration: none;
   white-space: nowrap;
-  border: 1.5px solid #cbd5e1;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+  border: 1.5px solid var(--slate-300);
+  box-shadow: var(--shadow-sm);
   transition: all 0.25s ease;
 }
 .lp-btn-ghost-dark:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--slate-50);
+  border-color: var(--slate-400);
   transform: translateY(-2px);
 }
 
@@ -346,13 +346,13 @@
 }
 
 .step-card {
-  background: #ffffff;
+  background: var(--white);
   border-radius: 18px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--slate-200);
   padding: 1.5rem 1.2rem;
   text-align: center;
   position: relative;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.2s ease;
 }
 .step-card:hover {
@@ -445,12 +445,12 @@
 }
 
 .about-card {
-  background: #ffffff;
+  background: var(--white);
   border-radius: 16px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--slate-200);
   padding: 1.2rem 1rem;
   text-align: center;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.2s ease;
 }
 .about-card:hover {
@@ -460,7 +460,7 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: #f1f5f9;
+  background: var(--slate-100);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -487,9 +487,9 @@
   padding: 0 1rem;
 }
 .contact-card-box {
-  background: #ffffff;
+  background: var(--white);
   border-radius: 20px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--slate-200);
   padding: 1.8rem 1.2rem;
   box-shadow: var(--shadow-sm);
   text-align: center;
@@ -565,9 +565,9 @@
 }
 
 .phone-btn {
-  background: #f8fafc;
-  color: #334155 !important;
-  border-color: #cbd5e1;
+  background: var(--slate-50);
+  color: var(--slate-700) !important;
+  border-color: var(--slate-300);
 }
 .phone-btn:hover {
   background: #334155;
@@ -759,7 +759,7 @@
 @keyframes lp-cta-nudge {
   0%, 100% {
     transform: translateY(0) scale(1);
-    border-color: #cbd5e1;
+    border-color: var(--slate-300);
   }
   50% {
     transform: translateY(-4px) scale(1.025);
@@ -775,5 +775,32 @@
   40%, 100% {
     left: 135%;
   }
+}
+
+/* Dark Theme Accents for Landing Page */
+[data-theme="dark"] .intro-badge {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+[data-theme="dark"] .lp-stat-c1 .lp-stat-icon { background: rgba(59, 130, 246, 0.16); }
+[data-theme="dark"] .lp-stat-c2 .lp-stat-icon { background: rgba(139, 92, 246, 0.16); }
+[data-theme="dark"] .lp-stat-c3 .lp-stat-icon { background: rgba(20, 184, 166, 0.16); }
+[data-theme="dark"] .lp-stat-c4 .lp-stat-icon { background: rgba(16, 185, 129, 0.16); }
+[data-theme="dark"] .step-num-badge,
+[data-theme="dark"] .section-tag {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+[data-theme="dark"] .whatsapp-btn {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7 !important;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+[data-theme="dark"] .email-btn {
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd !important;
+  border-color: rgba(59, 130, 246, 0.35);
 }
 

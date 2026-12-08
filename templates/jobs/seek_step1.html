@@ -18,7 +18,7 @@
       <strong>{{ section_label }}</strong> فقط — اختر الوظيفة والجهة .
     </p>
     {% if worker_terms %}
-      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">
+      <span style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.4rem;background:var(--primary-subtle);border:1px solid var(--slate-200);color:var(--primary);padding:.25rem .7rem;border-radius:8px;font-size:.82rem;font-weight:700;">
         {% if selected_track == 'academic' %}تخصصاتك{% else %}مهنك{% endif %}: {{ worker_terms|join:"، " }}
       </span>
     {% endif %}

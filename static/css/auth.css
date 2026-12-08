@@ -19,11 +19,11 @@
   gap: 0.4rem;
   padding: 0.4rem 1rem;
   border-radius: 9999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--primary-subtle);
+  color: var(--primary);
   font-size: 0.85rem;
   font-weight: 700;
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--slate-200);
   margin-bottom: 0.8rem;
 }
 .reg-choice-title {
@@ -52,9 +52,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 1.1rem 1.4rem;
-  background: #ffffff;
+  background: var(--white);
   border-radius: 18px;
-  border: 1.5px solid #e2e8f0;
+  border: 1.5px solid var(--slate-200);
   text-decoration: none;
   color: inherit;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -132,7 +132,7 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: var(--slate-100);
   color: var(--slate-600);
   font-size: 1.1rem;
   margin-right: 0.8rem;
@@ -163,7 +163,7 @@
 .auth-box {
   max-width: 460px;
   margin: 2.5rem auto 4rem;
-  background: #ffffff;
+  background: var(--white);
   border-radius: 20px;
   padding: 2.2rem 2rem;
   border: 1px solid var(--slate-200);
@@ -206,7 +206,7 @@ textarea {
   font-size: 0.95rem;
   font-family: inherit;
   color: var(--slate-900);
-  background: #ffffff;
+  background: var(--white);
   border: 1.5px solid var(--slate-200);
   border-radius: 12px;
   transition: all 0.2s ease;
@@ -282,17 +282,17 @@ textarea.is-invalid:focus {
 
 /* Form Sections */
 .form-section {
-  background: #ffffff;
+  background: var(--white);
   border-radius: 20px;
   border: 1px solid var(--slate-200);
   padding: 1.6rem 1.4rem;
   margin-bottom: 1.5rem;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+  box-shadow: var(--shadow-sm);
 }
 
 .section-title-wrap {
   margin-bottom: 1.2rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--slate-100);
   padding-bottom: 0.8rem;
 }
 .section-title-wrap h3 {
@@ -352,8 +352,8 @@ textarea.is-invalid:focus {
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 0.75rem;
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
+  background: var(--slate-50);
+  border: 1.5px solid var(--slate-200);
   border-radius: 12px;
   transition: all 0.2s ease;
 }
@@ -361,8 +361,8 @@ textarea.is-invalid:focus {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid #cbd5e1;
-  background: #ffffff;
+  border: 2px solid var(--slate-300);
+  background: var(--white);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -376,21 +376,21 @@ textarea.is-invalid:focus {
 }
 
 .select-option-card:hover .option-content {
-  border-color: #93c5fd;
-  background: #ffffff;
+  border-color: var(--primary-light);
+  background: var(--white);
 }
 .select-option-card input[type="radio"]:checked + .option-content {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--primary);
+  background: var(--primary-subtle);
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
 }
 .select-option-card input[type="radio"]:checked + .option-content .option-check-circle {
-  border-color: #2563eb;
-  background: #2563eb;
-  box-shadow: inset 0 0 0 3px #ffffff;
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: inset 0 0 0 3px var(--white);
 }
 .select-option-card input[type="radio"]:checked + .option-content .option-title {
-  color: #1d4ed8;
+  color: var(--primary);
   font-weight: 800;
 }
 
@@ -425,8 +425,8 @@ textarea.is-invalid:focus {
   justify-content: center;
   padding: 0.5rem 0.3rem;
   min-height: 40px;
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
+  background: var(--slate-50);
+  border: 1.5px solid var(--slate-200);
   border-radius: 10px;
   text-align: center;
   transition: all 0.2s ease;
@@ -438,18 +438,18 @@ textarea.is-invalid:focus {
   color: var(--slate-700);
 }
 .profession-chip:hover .chip-content {
-  border-color: #93c5fd;
-  background: #ffffff;
+  border-color: var(--primary-light);
+  background: var(--white);
   transform: translateY(-1px);
 }
 
 .profession-chip.is-selected .chip-content {
-  border-color: #3b82f6;
-  background: #eff6ff;
+  border-color: var(--primary);
+  background: var(--primary-subtle);
   box-shadow: 0 2px 6px rgba(59, 130, 246, 0.12);
 }
 .profession-chip.is-selected .chip-label {
-  color: #1d4ed8;
+  color: var(--primary);
   font-weight: 800;
 }
 
@@ -498,15 +498,15 @@ textarea.is-invalid:focus {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
+  background: var(--slate-50);
+  border: 1.5px solid var(--slate-200);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .toggle-check-card:hover {
-  background: #ffffff;
-  border-color: #cbd5e1;
+  background: var(--white);
+  border-color: var(--slate-300);
 }
 .toggle-check-card input[type="checkbox"] {
   width: 18px !important;
@@ -524,17 +524,17 @@ textarea.is-invalid:focus {
 /* ===== ID Upload Box ===== */
 .upload-id-box {
   display: block;
-  border: 2px dashed #cbd5e1;
+  border: 2px dashed var(--slate-300);
   border-radius: 16px;
   padding: 1.5rem 1rem;
-  background: #f8fafc;
+  background: var(--slate-50);
   text-align: center;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .upload-id-box:hover {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--primary);
+  background: var(--primary-subtle);
 }
 .upload-id-box input[type="file"] {
   display: none;
@@ -700,9 +700,9 @@ textarea.is-invalid:focus {
   justify-content: center;
   gap: 0.3rem;
   padding: 0 1rem;
-  background: #f1f5f9;
-  color: #1e293b;
-  border: 1.5px solid #cbd5e1;
+  background: var(--slate-100);
+  color: var(--slate-800);
+  border: 1.5px solid var(--slate-300);
   border-radius: 10px;
   font-weight: 700;
   font-size: 0.88rem;
@@ -711,8 +711,8 @@ textarea.is-invalid:focus {
   transition: all 0.2s ease;
 }
 .btn-inline-paste:hover {
-  background: #e2e8f0;
-  border-color: #94a3b8;
+  background: var(--slate-200);
+  border-color: var(--slate-400);
 }
 
 /* شارة نوع الجهة التعليمية */

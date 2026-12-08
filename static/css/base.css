@@ -4,6 +4,7 @@
 /* ملاحظة: خط Cairo يُحمّل عبر <link> في base.html (أسرع من @import ويكتشفه المتصفح مبكراً) */
 
 :root {
+  --surface-glass: rgba(255, 255, 255, 0.88);
   --primary: #2563eb;
   --primary-dark: #1d4ed8;
   --primary-light: #60a5fa;
@@ -1122,5 +1123,237 @@ body.htmx-request .htmx-indicator-bar,
     left: 140%;
   }
 }
+
+/* ==========================================================================
+   Theme Toggle Button & Dark Mode System
+   ========================================================================== */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--slate-200);
+  background: var(--slate-100);
+  color: var(--slate-700);
+  cursor: pointer;
+  padding: 0;
+  font-size: 1rem;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.theme-toggle-btn:hover {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  border-color: var(--primary-light);
+  transform: translateY(-1px);
+}
+.theme-toggle-btn:active {
+  transform: scale(0.94);
+}
+.theme-toggle-btn .theme-ico-light {
+  display: none;
+}
+[data-theme="dark"] .theme-toggle-btn .theme-ico-dark {
+  display: none;
+}
+[data-theme="dark"] .theme-toggle-btn .theme-ico-light {
+  display: inline-block;
+  color: #fbbf24;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-glass: rgba(15, 23, 42, 0.88);
+  --primary: #3b82f6;
+  --primary-dark: #2563eb;
+  --primary-light: #60a5fa;
+  --primary-subtle: rgba(59, 130, 246, 0.16);
+
+  --secondary: #14b8a6;
+  --secondary-dark: #0d9488;
+  --secondary-subtle: rgba(20, 184, 166, 0.16);
+
+  --slate-900: #f8fafc;
+  --slate-800: #e2e8f0;
+  --slate-700: #cbd5e1;
+  --slate-600: #94a3b8;
+  --slate-500: #94a3b8;
+  --slate-400: #64748b;
+  --slate-300: #475569;
+  --slate-200: #293548;
+  --slate-100: #1e293b;
+  --slate-50: #162033;
+
+  --white: #131c31;
+  --bg-main: #0b1120;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 10px -1px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 20px 30px -5px rgba(0, 0, 0, 0.65);
+
+  --ob-dark: #f8fafc;
+  --ob-light: #162033;
+}
+
+/* Core Surfaces & Navigation */
+[data-theme="dark"] .site-header {
+  background: rgba(11, 17, 32, 0.88);
+  border-bottom-color: var(--slate-200);
+}
+[data-theme="dark"] .brand-icon {
+  background: #1e293b;
+  border-color: var(--slate-200);
+}
+[data-theme="dark"] .bottom-nav {
+  background: rgba(15, 23, 42, 0.94);
+  border-top-color: var(--slate-200);
+}
+[data-theme="dark"] .site-footer {
+  background: #080d1a;
+  border-top-color: var(--slate-200);
+}
+[data-theme="dark"] .user-menu-drop,
+[data-theme="dark"] .global-loading-card,
+[data-theme="dark"] .toast-item,
+[data-theme="dark"] .card,
+[data-theme="dark"] .modal-content,
+[data-theme="dark"] .modal-card {
+  background: #131c31;
+  border-color: var(--slate-200);
+  color: var(--text-main);
+}
+[data-theme="dark"] .user-menu-item:hover {
+  background: var(--slate-100);
+}
+[data-theme="dark"] .btn-outline {
+  background: transparent;
+  color: var(--slate-800);
+  border-color: var(--slate-300);
+}
+[data-theme="dark"] .btn-outline:hover {
+  background: var(--slate-100);
+  border-color: var(--primary);
+  color: var(--primary-light);
+}
+
+/* Forms & Inputs */
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]),
+[data-theme="dark"] select,
+[data-theme="dark"] textarea,
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .form-select {
+  background-color: #0f172a;
+  color: var(--text-main);
+  border-color: var(--slate-200);
+}
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #64748b;
+}
+[data-theme="dark"] input:focus,
+[data-theme="dark"] select:focus,
+[data-theme="dark"] textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+}
+
+/* Tables */
+[data-theme="dark"] .table-responsive,
+[data-theme="dark"] .dash-header,
+[data-theme="dark"] .dash-stat-box,
+[data-theme="dark"] .dash-card,
+[data-theme="dark"] .profile-card,
+[data-theme="dark"] .profile-section,
+[data-theme="dark"] .info-card,
+[data-theme="dark"] .empty-state {
+  background: #131c31;
+  border-color: var(--slate-200);
+}
+[data-theme="dark"] .custom-table th,
+[data-theme="dark"] .custom-table tr:hover td {
+  background: #1a243d;
+}
+
+/* Auth, Registration, Login & OTP Screens */
+[data-theme="dark"] .reg-type-card,
+[data-theme="dark"] .auth-card,
+[data-theme="dark"] .reg-card,
+[data-theme="dark"] .login-card,
+[data-theme="dark"] .otp-card,
+[data-theme="dark"] .fix-card,
+[data-theme="dark"] .fix-field-card,
+[data-theme="dark"] .help-card,
+[data-theme="dark"] .legal-card,
+[data-theme="dark"] .applicant-card {
+  background: #131c31;
+  border-color: var(--slate-200);
+  color: var(--text-main);
+}
+[data-theme="dark"] .reg-choice-badge {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+}
+[data-theme="dark"] .reg-type-craftsman .reg-type-icon { background: rgba(59, 130, 246, 0.16); }
+[data-theme="dark"] .reg-type-learner .reg-type-icon   { background: rgba(168, 85, 247, 0.16); }
+[data-theme="dark"] .reg-type-shop .reg-type-icon      { background: rgba(20, 184, 166, 0.16); }
+[data-theme="dark"] .reg-type-academy .reg-type-icon   { background: rgba(249, 115, 22, 0.16); }
+[data-theme="dark"] .reg-type-company .reg-type-icon   { background: #1a243d; border-color: var(--slate-200); }
+[data-theme="dark"] .reg-type-company .reg-type-badge-mini { background: #1e293b; color: var(--slate-700); }
+
+/* Notifications & Onboarding Screens */
+[data-theme="dark"] .notif-hero,
+[data-theme="dark"] .notif-filter-bar,
+[data-theme="dark"] .notif-card,
+[data-theme="dark"] .notif-modal-card,
+[data-theme="dark"] .ob-card,
+[data-theme="dark"] .ob-option,
+[data-theme="dark"] .standalone-card,
+[data-theme="dark"] .question-card {
+  background: #131c31;
+  border-color: var(--slate-200);
+  color: var(--text-main);
+}
+[data-theme="dark"] .notif-card.unread {
+  background: linear-gradient(to left, #131c31, #172542);
+}
+[data-theme="dark"] .notif-filter-pill {
+  background: #1a243d;
+  color: var(--slate-700);
+  border-color: var(--slate-200);
+}
+
+/* Safe fallbacks for inline light surfaces in accounts templates */
+[data-theme="dark"] [style*="background: #ffffff"],
+[data-theme="dark"] [style*="background:#ffffff"],
+[data-theme="dark"] [style*="background: #fff;"],
+[data-theme="dark"] [style*="background:#fff;"] {
+  background: #131c31 !important;
+}
+[data-theme="dark"] [style*="background: #f8fafc"],
+[data-theme="dark"] [style*="background:#f8fafc"],
+[data-theme="dark"] [style*="background: #f1f5f9"],
+[data-theme="dark"] [style*="background:#f1f5f9"] {
+  background: #1a243d !important;
+}
+[data-theme="dark"] [style*="color: #0f172a"],
+[data-theme="dark"] [style*="color:#0f172a"],
+[data-theme="dark"] [style*="color: #1e293b"],
+[data-theme="dark"] [style*="color:#1e293b"] {
+  color: #f1f5f9 !important;
+}
+
+/* Dark Theme Alerts */
+[data-theme="dark"] .alert-success { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+[data-theme="dark"] .alert-error,
+[data-theme="dark"] .alert-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+[data-theme="dark"] .alert-warning { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+[data-theme="dark"] .alert-info { background: rgba(59, 130, 246, 0.14); color: #93c5fd; border-color: rgba(59, 130, 246, 0.35); }
+
 
 

@@ -11,10 +11,10 @@
   <div class="no-print">
     {% include 'partials/verification_banner.html' %}
     {% if not profile_user.profile_completed and not profile_user.has_reached_complete_profile_limit %}
-    <div style="margin-bottom: 1.15rem; background: linear-gradient(135deg, #eff6ff, #dbeafe); border: 1.5px solid #93c5fd; border-right: 4px solid #2563eb; border-radius: 14px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+    <div style="margin-bottom: 1.15rem; background: var(--primary-subtle); border: 1.5px solid var(--slate-200); border-right: 4px solid var(--primary); border-radius: 14px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
       <div>
-        <h4 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 800; color: #1e3a8a;">أكمل بيانات ملفك الشخصي</h4>
-        <p style="margin: 0; font-size: 0.86rem; color: #1e40af;">اكمل  بياناتك  (مثل المدينة، النبذة التعريفية، أو المستندات) لتعزيز ظهور ملفك الشخصي.</p>
+        <h4 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 800; color: var(--slate-900);">أكمل بيانات ملفك الشخصي</h4>
+        <p style="margin: 0; font-size: 0.86rem; color: var(--slate-600);">اكمل  بياناتك  (مثل المدينة، النبذة التعريفية، أو المستندات) لتعزيز ظهور ملفك الشخصي.</p>
       </div>
       <a href="{% url 'accounts:complete_profile' %}" class="btn btn-primary btn-sm" style="white-space: nowrap; font-weight: 700;">
         أكمل بياناتك الآن
@@ -26,7 +26,7 @@
   <!-- {% if profile_user.role == 'worker' and profile_user.worker_profile.worker_type == 'academic' %}
   {# زر تعديل المهارات للأكاديمي فقط #}
   <div class="no-print" style="margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: flex-end;">
-    <a href="{% url 'accounts:academic_onboarding_skills' %}" class="btn btn-sm" style="display: inline-flex; align-items: center; gap: 0.45rem; background: #f1f5f9; color: #334155; border: 1.5px solid #e2e8f0; font-weight: 700; border-radius: 10px; padding: 0.55rem 1rem; text-decoration: none;">
+    <a href="{% url 'accounts:academic_onboarding_skills' %}" class="btn btn-sm" style="display: inline-flex; align-items: center; gap: 0.45rem; background: var(--slate-100); color: var(--slate-700); border: 1.5px solid var(--slate-200); font-weight: 700; border-radius: 10px; padding: 0.55rem 1rem; text-decoration: none;">
       <i class="fa-solid fa-pen-to-square"></i> تعديل المهارات
     </a>
   </div>
@@ -151,22 +151,22 @@
 
     {# كرت السيرة الذاتية المرفقة وزر الرفع/الاستبدال لصاحب الملف #}
     {% if request.user == profile_user and wp %}
-    <div class="no-print" style="margin: 1.25rem 1rem 0; background: linear-gradient(135deg, #f0f9ff, #e0f2fe); border: 1.5px solid #bae6fd; border-radius: 16px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+    <div class="no-print" style="margin: 1.25rem 1rem 0; background: var(--primary-subtle); border: 1.5px solid var(--slate-200); border-radius: 16px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
       <div style="display: flex; align-items: center; gap: 0.85rem;">
         <span style="font-size: 2rem;">📄</span>
         <div>
-          <strong style="display: block; color: #0c4a6e; font-size: 1rem; margin-bottom: 0.2rem;"> السيرة الذاتية</strong>
+          <strong style="display: block; color: var(--slate-900); font-size: 1rem; margin-bottom: 0.2rem;"> السيرة الذاتية</strong>
           {% if wp.cv_file %}
             <!-- <span style="color: #0369a1; font-size: 0.86rem; font-weight: 600;"> لديك سيرة ذاتية مرفوعة بصيغة ملف. يمكنك فتحها أو استبدالها بملف جديد دائماً.</span> -->
           {% else %}
-            <span style="color: #0369a1; font-size: 0.86rem;">لم تقم برفع السيرة الذاتية  — ارفع ملفك (PDF/Word) لتعزيز فرص توظيفك.</span>
+            <span style="color: var(--slate-600); font-size: 0.86rem;">لم تقم برفع السيرة الذاتية  — ارفع ملفك (PDF/Word) لتعزيز فرص توظيفك.</span>
           {% endif %}
         </div>
       </div>
       <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
         {% if wp.cv_file %}
           <a href="{{ wp.cv_file.url }}" target="_blank"
-             style="display: inline-flex; align-items: center; gap: 0.4rem; background: #fff; color: #0369a1; border: 1.5px solid #7dd3fc; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
+             style="display: inline-flex; align-items: center; gap: 0.4rem; background: var(--white); color: #0369a1; border: 1.5px solid #7dd3fc; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
             <i class="fa-solid fa-eye"></i> عرض
           </a>
         {% endif %}
@@ -178,12 +178,12 @@
     </div>
     {% elif wp.cv_file and full_access or wp.cv_file and request.user == profile_user %}
     {# إذا كان صاحب عمل مشترك يزور ملف الأكاديمي ولديه cv_file #}
-    <div class="no-print" style="margin: 1.25rem 1rem 0; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 0.85rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+    <div class="no-print" style="margin: 1.25rem 1rem 0; background: var(--slate-50); border: 1.5px solid var(--slate-200); border-radius: 14px; padding: 0.85rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
       <div style="display: flex; align-items: center; gap: 0.75rem;">
         <span style="font-size: 1.6rem;">📄</span>
         <div>
-          <strong style="color: #1e293b; font-size: 0.95rem;">  السيرة الذاتية</strong>
-          <span style="display: block; color: #64748b; font-size: 0.82rem;">قام الشخص برفع سيرته الذاتية</span>
+          <strong style="color: var(--slate-800); font-size: 0.95rem;">  السيرة الذاتية</strong>
+          <span style="display: block; color: var(--slate-500); font-size: 0.82rem;">قام الشخص برفع سيرته الذاتية</span>
         </div>
       </div>
       <a href="{{ wp.cv_file.url }}" target="_blank"
@@ -680,8 +680,8 @@
 
         {# طلبات الوظائف السابقة (تظهر لصاحب الحساب فقط) #}
         {% if request.user == profile_user and my_role_requests %}
-        <div style="margin-top:1rem; border-top:1px solid #e2e8f0; padding-top:.75rem;">
-          <p style="font-size:.8rem; color:#64748b; font-weight:700; margin-bottom:.5rem;">📋 طلباتك السابقة:</p>
+        <div style="margin-top:1rem; border-top: 1px solid var(--slate-200); padding-top:.75rem;">
+          <p style="font-size:.8rem; color: var(--slate-500); font-weight:700; margin-bottom:.5rem;">📋 طلباتك السابقة:</p>
           {% for rr in my_role_requests %}
           <div class="role-req-row">
             <span class="role-req-name">{{ rr.name }}</span>
@@ -852,8 +852,8 @@
         {% endif %}
 
         {% if request.user == profile_user and my_role_requests %}
-        <div style="margin-top:1rem; border-top:1px solid #e2e8f0; padding-top:.75rem;">
-          <p style="font-size:.8rem; color:#64748b; font-weight:700; margin-bottom:.5rem;">📋 طلباتك السابقة:</p>
+        <div style="margin-top:1rem; border-top: 1px solid var(--slate-200); padding-top:.75rem;">
+          <p style="font-size:.8rem; color: var(--slate-500); font-weight:700; margin-bottom:.5rem;">📋 طلباتك السابقة:</p>
           {% for rr in my_role_requests %}
           <div class="role-req-row">
             <span class="role-req-name">{{ rr.name }}</span>
@@ -885,29 +885,29 @@
 {# ======================================================== #}
 {% if request.user == profile_user and profile_user.role in 'shop_owner,institution' %}
 <div id="modalRequestRole" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9000; align-items:center; justify-content:center; padding:1rem;" onclick="if(event.target===this)this.style.display='none'">
-  <div style="background:#fff; border-radius:20px; padding:1.75rem; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,.2); direction:rtl;">
+  <div style="background: var(--white); border-radius:20px; padding:1.75rem; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,.2); direction:rtl;">
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem;">
-      <h3 style="font-size:1.1rem; font-weight:800; color:#0f172a; margin:0;">💼 طلب إضافة وظيفة فرعية</h3>
+      <h3 style="font-size:1.1rem; font-weight:800; color: var(--slate-900); margin:0;">💼 طلب إضافة وظيفة فرعية</h3>
       <button onclick="document.getElementById('modalRequestRole').style.display='none'" style="background:none; border:none; font-size:1.4rem; color:#94a3b8; cursor:pointer; line-height:1;">×</button>
     </div>
     <form method="post" action="{% url 'accounts:request_activity_role' %}">
       {% csrf_token %}
       <div style="margin-bottom:1rem;">
-        <label style="display:block; font-size:.85rem; font-weight:700; color:#334155; margin-bottom:.4rem;">مسمى الوظيفة <span style="color:#ef4444;">*</span></label>
+        <label style="display:block; font-size:.85rem; font-weight:700; color: var(--slate-700); margin-bottom:.4rem;">مسمى الوظيفة <span style="color:#ef4444;">*</span></label>
         <input type="text" name="name" placeholder="مثال: مدرب لياقة بدنية" required maxlength="120"
-          style="width:100%; padding:.7rem 1rem; border:1.5px solid #e2e8f0; border-radius:10px; font-size:.9rem; box-sizing:border-box; font-family:inherit; color:#0f172a;">
+          style="width:100%; padding:.7rem 1rem; border: 1.5px solid var(--slate-200); border-radius:10px; font-size:.9rem; box-sizing:border-box; font-family:inherit; color: var(--slate-900);">
       </div>
       <div style="margin-bottom:1.25rem;">
-        <label style="display:block; font-size:.85rem; font-weight:700; color:#334155; margin-bottom:.4rem;">وصف مختصر <span style="color:#94a3b8; font-weight:400;">(اختياري)</span></label>
+        <label style="display:block; font-size:.85rem; font-weight:700; color: var(--slate-700); margin-bottom:.4rem;">وصف مختصر <span style="color:#94a3b8; font-weight:400;">(اختياري)</span></label>
         <textarea name="description" rows="3" placeholder="صف طبيعة هذه الوظيفة ومهامها..." maxlength="400"
-          style="width:100%; padding:.7rem 1rem; border:1.5px solid #e2e8f0; border-radius:10px; font-size:.9rem; box-sizing:border-box; font-family:inherit; color:#0f172a; resize:vertical;"></textarea>
+          style="width:100%; padding:.7rem 1rem; border: 1.5px solid var(--slate-200); border-radius:10px; font-size:.9rem; box-sizing:border-box; font-family:inherit; color: var(--slate-900); resize:vertical;"></textarea>
       </div>
       <div style="display:flex; gap:.75rem;">
         <button type="submit" style="flex:1; padding:.75rem; background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; border:none; border-radius:12px; font-weight:800; font-size:.95rem; cursor:pointer;">
           إرسال الطلب
         </button>
         <button type="button" onclick="document.getElementById('modalRequestRole').style.display='none'"
-          style="padding:.75rem 1.2rem; background:#f1f5f9; color:#334155; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
+          style="padding:.75rem 1.2rem; background: var(--slate-100); color: var(--slate-700); border:none; border-radius:12px; font-weight:700; cursor:pointer;">
           إلغاء
         </button>
       </div>
@@ -922,14 +922,14 @@
 <style>
 /* المتغيرات الأساسية */
 :root {
-  --cv-bg: #f8fafc;
-  --cv-paper-bg: #ffffff;
-  --cv-navy: #0f172a;
-  --cv-navy-soft: #1e293b;
-  --cv-primary: #2563eb;
-  --cv-primary-dark: #1d4ed8;
-  --cv-border: #e2e8f0;
-  --cv-muted: #64748b;
+  --cv-bg: var(--bg-main);
+  --cv-paper-bg: var(--white);
+  --cv-navy: var(--slate-900);
+  --cv-navy-soft: var(--slate-800);
+  --cv-primary: var(--primary);
+  --cv-primary-dark: var(--primary-dark);
+  --cv-border: var(--slate-200);
+  --cv-muted: var(--slate-500);
   --cv-gold: #f59e0b;
 }
 
@@ -954,7 +954,7 @@
 /* ترويسة السيرة الذاتية (CV Header)                         */
 /* -------------------------------------------------------- */
 .cv-header {
-  background: linear-gradient(180deg, #f1f5f9 0%, #ffffff 100%);
+  background: linear-gradient(180deg, var(--slate-100) 0%, var(--white) 100%);
   border-bottom: 2px solid var(--cv-border);
   padding: 1.5rem 1.25rem 1.25rem;
 }
@@ -1127,7 +1127,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: #ffffff;
+  background: var(--white);
   padding: 0.25rem 0.65rem;
   border-radius: 8px;
   border: 1px solid var(--cv-border);
@@ -1251,7 +1251,7 @@
 }
 
 .detail-cell {
-  background: #f8fafc;
+  background: var(--slate-50);
   border: 1px solid var(--cv-border);
   border-radius: 10px;
   padding: 0.6rem 0.75rem;
@@ -1280,8 +1280,8 @@
 .cv-bio-paragraph {
   font-size: 0.9rem;
   line-height: 1.65;
-  color: #334155;
-  background: #f8fafc;
+  color: var(--slate-700);
+  background: var(--slate-50);
   border-right: 3px solid var(--cv-primary);
   border-radius: 4px 8px 8px 4px;
   padding: 0.85rem 1rem;
@@ -1290,7 +1290,7 @@
 
 /* 3) المسيرة الأكاديمية والتعليم */
 .edu-card {
-  background: #f8fafc;
+  background: var(--slate-50);
   border: 1px solid var(--cv-border);
   border-radius: 12px;
   padding: 0.9rem 1rem;
@@ -1324,7 +1324,7 @@
 
 .edu-institute {
   font-size: 0.85rem;
-  color: #475569;
+  color: var(--slate-600);
   font-weight: 600;
   margin-bottom: 0.25rem;
 }
@@ -1348,7 +1348,7 @@
 }
 
 .prof-cv-box {
-  background: #ffffff;
+  background: var(--white);
   border: 1.5px solid var(--cv-border);
   border-radius: 12px;
   padding: 0.85rem 0.9rem;
@@ -1357,8 +1357,8 @@
 }
 
 .prof-box-main {
-  border-color: #93c5fd;
-  background: #f0f7ff;
+  border-color: var(--primary-light);
+  background: var(--primary-subtle);
 }
 
 .prof-tag {
@@ -1399,13 +1399,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
+  background: var(--white);
+  border: 1.5px solid var(--slate-200);
   border-radius: 999px;
   padding: 0.45rem 0.85rem;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--slate-800);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
@@ -1416,8 +1416,8 @@
 
 .sk-cat {
   font-size: 0.68rem;
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--slate-100);
+  color: var(--slate-500);
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
 }
@@ -1430,7 +1430,7 @@
 }
 
 .rating-cv-card {
-  background: #f8fafc;
+  background: var(--slate-50);
   border: 1px solid var(--cv-border);
   border-radius: 12px;
   padding: 0.75rem 1rem;
@@ -1476,7 +1476,7 @@
 
 .rating-text {
   font-size: 0.85rem;
-  color: #334155;
+  color: var(--slate-700);
   margin: 0;
   line-height: 1.45;
 }
@@ -1485,7 +1485,7 @@
 .cv-empty-box {
   padding: 1.5rem;
   text-align: center;
-  background: #f8fafc;
+  background: var(--slate-50);
   border-radius: 10px;
   color: var(--cv-muted);
   font-size: 0.88rem;
@@ -1494,7 +1494,7 @@
 .notes-cv-text {
   font-size: 0.88rem;
   line-height: 1.6;
-  color: #334155;
+  color: var(--slate-700);
   margin: 0;
 }
 
@@ -1541,7 +1541,7 @@
 
 /* أنماط حسابات المحلات والمؤسسات */
 .business-profile-card {
-  background: #ffffff;
+  background: var(--white);
   border: 1px solid var(--cv-border);
   border-radius: 18px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
@@ -1562,7 +1562,7 @@
   width: 72px;
   height: 72px;
   border-radius: 14px;
-  background: #f1f5f9;
+  background: var(--slate-100);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1592,12 +1592,12 @@
   font-size: 1.3rem;
   font-weight: 800;
   margin: 0;
-  color: #0f172a;
+  color: var(--slate-900);
 }
 
 .biz-sub {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--slate-500);
   margin: 0;
 }
 
@@ -1613,42 +1613,42 @@
 }
 
 .info-box {
-  background: #f8fafc;
+  background: var(--slate-50);
   padding: 0.75rem 1rem;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--slate-200);
 }
 
 .info-lbl {
   display: block;
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--slate-500);
   margin-bottom: 0.25rem;
 }
 
 .info-val {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #1e293b;
+  color: var(--slate-800);
 }
 
 .info-section {
-  background: #f8fafc;
+  background: var(--slate-50);
   padding: 1rem;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--slate-200);
 }
 
 .section-title {
   font-size: 0.95rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--slate-900);
   margin: 0 0 0.5rem;
 }
 
 .section-text {
   font-size: 0.88rem;
-  color: #334155;
+  color: var(--slate-700);
   line-height: 1.6;
   margin: 0;
 }
@@ -1684,7 +1684,7 @@
 .role-req-name {
   font-size: 0.88rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--slate-900);
   flex: 1;
   min-width: 120px;
 }
@@ -1700,7 +1700,7 @@
 .badge-rejected { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
 .role-req-notes {
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--slate-500);
   font-style: italic;
 }
 </style>

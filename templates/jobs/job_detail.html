@@ -66,7 +66,7 @@
 
       <div>
         {% if job.is_expired %}
-          <span class="jd-status-badge status-badge-closed" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;">
+          <span class="jd-status-badge status-badge-closed" style="background: var(--slate-100); color: var(--slate-600); border:1px solid #cbd5e1;">
             <span>⌛</span>
             <span>انتهت صلاحية الإعلان</span>
           </span>
@@ -223,37 +223,37 @@
 
   {% else %}
     {# المعاينة المقفولة لغير المشتركين: يظهر نوع الوظيفة والمحافظة فقط لحفظ المصداقية وتشجيع الاشتراك #}
-    <div style="position:relative; margin-bottom: 2rem; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; background: #fff; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.06);">
+    <div style="position:relative; margin-bottom: 2rem; border-radius: 16px; overflow: hidden; border: 1px solid var(--slate-200); background: var(--white); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.06);">
       
       <!-- خلفية مموهة ومظللة لإعطاء إحساس بالمحتوى الحقيقي وراء القفل -->
       <div style="filter: blur(6px); opacity: 0.35; pointer-events: none; padding: 2rem; user-select: none;">
         <h3 style="font-size:1.1rem;margin-bottom:1rem;">📝 وصف العمل  </h3>
-        <p style="line-height:1.8;color:#334155;">نبحث عن  شخص للعمل فوراً في هذه الوظيفة  بمزايا ممتازة وتوفر إقامة مع بدلات وحوافز  وفق شروط التعاقد  في المنصة...</p>
+        <p style="line-height:1.8;color: var(--slate-700);">نبحث عن  شخص للعمل فوراً في هذه الوظيفة  بمزايا ممتازة وتوفر إقامة مع بدلات وحوافز  وفق شروط التعاقد  في المنصة...</p>
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
-          <div style="padding:1rem;background:#f8fafc;border-radius:10px;">👔 الوظيفة : {{ job.role_display }}</div>
-          <div style="padding:1rem;background:#f8fafc;border-radius:10px;">💰 الأجر اليومي: 0000 ريال</div>
-          <div style="padding:1rem;background:#f8fafc;border-radius:10px;">⏰ ساعات العمل: دوام كامل</div>
-          <div style="padding:1rem;background:#f8fafc;border-radius:10px;">🏠 السكن: مشمول</div>
+          <div style="padding:1rem;background: var(--slate-50);border-radius:10px;">👔 الوظيفة : {{ job.role_display }}</div>
+          <div style="padding:1rem;background: var(--slate-50);border-radius:10px;">💰 الأجر اليومي: 0000 ريال</div>
+          <div style="padding:1rem;background: var(--slate-50);border-radius:10px;">⏰ ساعات العمل: دوام كامل</div>
+          <div style="padding:1rem;background: var(--slate-50);border-radius:10px;">🏠 السكن: مشمول</div>
         </div>
       </div>
 
       <!-- بطاقة الاشتراك الزجاجية الفاخرة فوق البلور -->
-      <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2.5rem 1.5rem; background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(8px);">
+      <div class="jd-paywall-glass" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2.5rem 1.5rem; background: var(--surface-glass, rgba(255, 255, 255, 0.88)); backdrop-filter: blur(8px);">
         <div style="width: 60px; height: 60px; border-radius: 50%; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin-bottom: 1rem; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.15);">
           🔐
         </div>
-        <h3 style="font-size: 1.35rem; font-weight: 900; color: #0f172a; margin: 0 0 0.5rem;">
+        <h3 style="font-size: 1.35rem; font-weight: 900; color: var(--slate-900); margin: 0 0 0.5rem;">
            الوظيفة ({{ job.role_display|default:job.title }})  بمحافظة {{ job.city }}
         </h3>
-        <p style="max-width: 540px; color: #475569; font-size: 0.95rem; line-height: 1.7; margin: 0 0 1.2rem;">
+        <p style="max-width: 540px; color: var(--slate-600); font-size: 0.95rem; line-height: 1.7; margin: 0 0 1.2rem;">
              تأكد أن الوظيفة متطابقة مع تخصصك وفي منطقتك.<br>
           لكشف اسم ورقم جهة العمل، والراتب و الدوام، وتقديم طلبك  يرجى تفعيل اشتراكك في  مِهنَتي.
         </p>
 
         <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1.5rem;">
-          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف اسم ورقم جهة العمل</span>
-          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف الراتب و الدوام</span>
-          <span style="background: #f1f5f9; color: #334155; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ التقديم الفوري </span>
+          <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف اسم ورقم جهة العمل</span>
+          <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف الراتب و الدوام</span>
+          <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ التقديم الفوري </span>
         </div>
 
         <a href="{% url 'jobs:subscription_plans' %}?tab=worker" style="display: inline-flex; align-items: center; gap: 0.6rem; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; padding: 0.85rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1rem; text-decoration: none; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); transition: all 0.2s ease;">
@@ -276,10 +276,10 @@
         </a>
       </div>
     {% elif job.is_expired %}
-      <div class="jd-applied-card" style="background:#f8fafc; border-color:#cbd5e1;">
-        <div class="jd-applied-icon" style="background:#e2e8f0; color:#475569;">⌛</div>
-        <h3 style="color:#334155;">انتهى  هذا الإعلان</h3>
-        <p style="color:#475569; max-width:550px; margin:0 auto 1.2rem;">
+      <div class="jd-applied-card" style="background: var(--slate-50); border-color: var(--slate-200);">
+        <div class="jd-applied-icon" style="background: var(--slate-200); color: var(--slate-600);">⌛</div>
+        <h3 style="color: var(--slate-700);">انتهى  هذا الإعلان</h3>
+        <p style="color: var(--slate-600); max-width:550px; margin:0 auto 1.2rem;">
           لم يعد هذا الإعلان يستقبل طلبات . يمكنك تصفح الوظائف  الأخرى المطابقة لتخصصك.
         </p>
         <a href="{% url 'jobs:job_list' %}" class="btn-view-my-apps">
