@@ -488,8 +488,7 @@
             <th>الوظيفة الفرعية</th>
             <th>الجهة التابعة لها</th>
             <th>المسار</th>
-            <th>المهن المرتبطة</th>
-            <th>التخصصات المرتبطة</th>
+            <th>التخصصات والمهن المرتبطة</th>
             <th>المهارات المرتبطة</th>
             <th>الحالة</th>
             <th>إجراءات</th>
@@ -509,13 +508,6 @@
               {% else %}
               <span class="adm-badge badge-amber">مهني</span>
               {% endif %}
-            </td>
-            <td>
-              {% if row.professions %}
-              <div class="rel-pills">
-                {% for p in row.professions %}<span class="rel-pill prof">{{ p.icon }} {{ p.name }}</span>{% endfor %}
-              </div>
-              {% else %}<span class="rel-empty">—</span>{% endif %}
             </td>
             <td>
               {% if row.specializations or row.professions %}
@@ -547,7 +539,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد وظائف فرعية مطابقة للفلترة الحالية.</td></tr>
+          <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:2rem;">لا توجد وظائف فرعية مطابقة للفلترة الحالية.</td></tr>
           {% endfor %}
         </tbody>
       </table>

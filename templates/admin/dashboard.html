@@ -231,9 +231,9 @@
             <td data-label="صاحب الحساب">{{ w.account_name|default:"—" }}</td>
             <td data-label="الحالة">
               {% if w.is_active %}
-                <span class="adm-badge badge-teal">✅ مفعّلة</span>
+                <span class="adm-badge badge-teal"> مفعّلة</span>
               {% else %}
-                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّلة</span>
+                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;"> معطّلة</span>
               {% endif %}
             </td>
             <td data-label="إجراءات">
@@ -268,7 +268,7 @@
           </tr>
           {% empty %}
           <tr><td colspan="6" class="td-empty" style="text-align: center; color: #94a3b8; padding: 2rem;">
-            💳 لا توجد محافظ دفع حتى الآن. أضف محفظة ليتمكن المستخدمون من معرفة طريقة الدفع عند الاشتراك.
+             لا توجد محافظ دفع حتى الآن. أضف محفظة ليتمكن المستخدمون من معرفة طريقة الدفع عند الاشتراك.
           </td></tr>
           {% endfor %}
         </tbody>
@@ -282,7 +282,7 @@
 <div class="adm-modal-backdrop" id="modalAddWallet">
   <div class="adm-modal">
     <div class="adm-modal-head">
-      <h3><span>💳</span> <span>إضافة محفظة دفع جديدة</span></h3>
+      <h3><span></span> <span>إضافة محفظة دفع جديدة</span></h3>
       <button type="button" class="adm-modal-close" onclick="closeModal('modalAddWallet')">&times;</button>
     </div>
     <form method="post" action="{% url 'admin_dashboard' %}">
@@ -295,7 +295,7 @@
         </div>
 
         <div class="adm-form-group">
-          <label for="wallet_icon">أيقونة أو إيموجي (اختياري)</label>
+          <label for="wallet_icon">أيقونة أو إيموجي </label>
           <input type="text" id="wallet_icon" name="icon" class="form-control" placeholder="💳" value="💳">
           <div class="emoji-suggestions">
             <span style="font-size:0.8rem; color:#64748b; align-self:center;">اقتراحات سريعة:</span>

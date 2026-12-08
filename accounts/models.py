@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -1743,7 +1743,6 @@ class Profession(models.Model):
     icon = models.CharField(max_length=10, blank=True, default="", verbose_name="أيقونة")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="مفعّلة")
     is_any_job = models.BooleanField(default=False, verbose_name="أي عمل (يربط بعدة مهن)")
-    related_professions = models.ManyToManyField("self", blank=True, symmetrical=False, verbose_name="المهن المرتبطة")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1799,6 +1798,61 @@ class Specialization(models.Model):
             import uuid
             self.code = f"spec_{uuid.uuid4().hex[:12]}"
         super().save(*args, **kwargs)
+
+
+def convert_specialization_to_skill(spec, target_specializations):
+    """تحويل سجل مصنّف خطأً كتخصص إلى مهارة تنتمي للتخصص/التخصصات الصحيحة مع نقل كل الارتباطات."""
+    target_specs = [s for s in target_specializations if s.pk != spec.pk]
+    primary_target = target_specs[0] if target_specs else None
+
+    with transaction.atomic():
+        skill = Skill.objects.filter(name__iexact=spec.name).first()
+        if skill is None:
+            skill = Skill.objects.create(
+                name=spec.name,
+                icon=spec.icon or "",
+                is_active=spec.is_active,
+            )
+        if target_specs:
+            skill.specializations.add(*target_specs)
+
+        # نقل المهارة والربط للأكاديميين المسجلين على هذا التخصص
+        for wp in WorkerProfile.objects.filter(Q(spec_main=spec) | Q(spec_second=spec)):
+            wp.skills.add(skill)
+            update_fields = []
+            if wp.spec_main_id == spec.pk:
+                wp.spec_main = primary_target
+                update_fields.append("spec_main")
+            if wp.spec_second_id == spec.pk:
+                if primary_target and wp.spec_main_id != primary_target.pk:
+                    wp.spec_second = primary_target
+                else:
+                    wp.spec_second = None
+                update_fields.append("spec_second")
+            if update_fields:
+                wp.save(update_fields=update_fields)
+
+        # نقل ارتباطات الأدوار الوظيفية (ActivityRole)
+        for role in ActivityRole.objects.filter(Q(specialization=spec) | Q(specializations=spec)).distinct():
+            role.skills.add(skill)
+            if not role.skill_id:
+                ActivityRole.objects.filter(pk=role.pk).update(skill=skill)
+            role.specializations.remove(spec)
+            if target_specs:
+                role.specializations.add(*target_specs)
+            if role.specialization_id == spec.pk:
+                ActivityRole.objects.filter(pk=role.pk).update(specialization=primary_target)
+
+        # نقل أي مهارات أخرى كانت مرتبطة بهذا السجل إلى التخصصات الهدف
+        for linked_skill in list(spec.skills.all()):
+            if target_specs:
+                linked_skill.specializations.add(*target_specs)
+            linked_skill.specializations.remove(spec)
+
+        spec.delete()
+
+    cache.delete("admin_dashboard_metrics")
+    return skill
 
 
 class Skill(models.Model):
@@ -2155,17 +2209,17 @@ class ActivityRole(models.Model):
         import uuid
         if self.is_academic:
             spec = Specialization.objects.filter(name__iexact=role_name).first()
-            if spec is None:
-                spec = Specialization.objects.create(
-                    name=role_name,
-                    icon=self.icon or "",
-                    is_active=True,
-                    code=f"spec_{uuid.uuid4().hex[:12]}",
-                )
-            if not self.specialization_id:
-                ActivityRole.objects.filter(pk=self.pk).update(specialization=spec)
-                self.specialization = spec
-            self.specializations.add(spec)
+            if spec is not None:
+                if not self.specialization_id:
+                    ActivityRole.objects.filter(pk=self.pk).update(specialization=spec)
+                    self.specialization = spec
+                self.specializations.add(spec)
+            skill = Skill.objects.filter(name__iexact=role_name).first()
+            if skill is not None:
+                if not self.skill_id:
+                    ActivityRole.objects.filter(pk=self.pk).update(skill=skill)
+                    self.skill = skill
+                self.skills.add(skill)
         else:
             prof = Profession.objects.filter(name__iexact=role_name).first()
             if prof is None:
