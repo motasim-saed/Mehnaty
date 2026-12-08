@@ -579,6 +579,29 @@ class ShopRegisterForm(forms.Form):
         label="نوع النشاط التجاري *",
         empty_label="— اختر النشاط —",
     )
+    city = forms.CharField(
+        max_length=100,
+        label="المدينة *",
+        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
+    )
+    maps_link = forms.CharField(
+        max_length=500,
+        required=False,
+        label="رابط خرائط جوجل أو الإحداثيات",
+        widget=forms.TextInput(attrs={
+            "placeholder": "الصق رابط Google Maps أو الإحداثيات (مثال: 15.3694, 44.1910)",
+            "dir": "ltr",
+            "id": "id_maps_link",
+        }),
+    )
+    address = forms.CharField(
+        max_length=255,
+        required=False,
+        label="العنوان الوصفي المكتوب",
+        widget=forms.TextInput(attrs={"placeholder": "مثال: شارع حدة - جوار بنك التضامن", "id": "id_address"}),
+    )
+    latitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
+    longitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
     notes = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 2, "placeholder": "إن لم تجد نشاطك التجاري في القائمة اكتبه هنا..."}),
         required=False,
@@ -617,7 +640,16 @@ class ShopRegisterForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        return _clean_common_register_fields(self, cleaned)
+        cleaned = _clean_common_register_fields(self, cleaned)
+        lat, lng = _extract_map_coords(cleaned)
+        has_location = lat is not None and lng is not None
+        has_address = bool((cleaned.get("address") or "").strip())
+        if not has_location and not has_address:
+            self.add_error(
+                "address",
+                "يرجى تحديد موقع المحل على الخريطة أو كتابة العنوان الوصفي.",
+            )
+        return cleaned
 
 
 class InstitutionRegisterForm(forms.Form):
@@ -680,6 +712,29 @@ class InstitutionRegisterForm(forms.Form):
         label="نوع الجهة التعليمية *",
         empty_label="— اختر نوع الجهة التعليمية —",
     )
+    city = forms.CharField(
+        max_length=100,
+        label="المحافظة *",
+        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
+    )
+    maps_link = forms.CharField(
+        max_length=500,
+        required=False,
+        label="رابط خرائط جوجل أو الإحداثيات",
+        widget=forms.TextInput(attrs={
+            "placeholder": "الصق رابط Google Maps أو الإحداثيات (مثال: 15.3694, 44.1910)",
+            "dir": "ltr",
+            "id": "id_maps_link",
+        }),
+    )
+    address = forms.CharField(
+        max_length=255,
+        required=False,
+        label="العنوان الوصفي المكتوب",
+        widget=forms.TextInput(attrs={"placeholder": "مثال: شارع الستين الغربي", "id": "id_address"}),
+    )
+    latitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
+    longitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
     notes = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 2, "placeholder": "إن لم تجد نوع جهتكم في القائمة اذكروه هنا..."}),
         required=False,
@@ -718,7 +773,16 @@ class InstitutionRegisterForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        return _clean_common_register_fields(self, cleaned)
+        cleaned = _clean_common_register_fields(self, cleaned)
+        lat, lng = _extract_map_coords(cleaned)
+        has_location = lat is not None and lng is not None
+        has_address = bool((cleaned.get("address") or "").strip())
+        if not has_location and not has_address:
+            self.add_error(
+                "address",
+                "يرجى تحديد موقع المؤسسة على الخريطة أو كتابة العنوان الوصفي.",
+            )
+        return cleaned
 
 
 # =====================================================================
@@ -842,24 +906,6 @@ class AcademicCompleteProfileForm(BaseWorkerCompleteProfileForm):
 class ShopCompleteProfileForm(forms.Form):
     """إكمال بيانات صاحب المحل بعد تسجيل الدخول."""
 
-    city = forms.CharField(
-        max_length=100, label="المدينة *",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
-    )
-    maps_link = forms.CharField(
-        max_length=500, required=False, label="رابط خرائط جوجل أو الإحداثيات",
-        widget=forms.TextInput(attrs={
-            "placeholder": "الصق رابط Google Maps أو الإحداثيات (مثال: 15.3694, 44.1910)",
-            "dir": "ltr",
-            "id": "id_maps_link",
-        }),
-    )
-    address = forms.CharField(
-        max_length=255, required=False, label="العنوان الوصفي المكتوب",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: شارع حدة - جوار بنك التضامن", "id": "id_address"}),
-    )
-    latitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
-    longitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
     description = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3, "placeholder": "صف نشاط محلك باختصار..."}),
         required=False, label="وصف المحل",
@@ -902,40 +948,10 @@ class ShopCompleteProfileForm(forms.Form):
     def clean_shop_image(self):
         return _clean_image_file(self.cleaned_data.get("shop_image"), required=self._require_shop_image)
 
-    def clean(self):
-        cleaned = super().clean()
-        lat, lng = _extract_map_coords(cleaned)
-        has_location = lat is not None and lng is not None
-        has_address = bool((cleaned.get("address") or "").strip())
-        if not has_location and not has_address:
-            self.add_error(
-                "address",
-                "يرجى تحديد موقع المحل على الخريطة أو كتابة العنوان الوصفي.",
-            )
-        return cleaned
-
 
 class InstitutionCompleteProfileForm(forms.Form):
     """إكمال بيانات المؤسسة التعليمية بعد تسجيل الدخول."""
 
-    city = forms.CharField(
-        max_length=100, label="المحافظة *",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
-    )
-    maps_link = forms.CharField(
-        max_length=500, required=False, label="رابط خرائط جوجل أو الإحداثيات",
-        widget=forms.TextInput(attrs={
-            "placeholder": "الصق رابط Google Maps أو الإحداثيات (مثال: 15.3694, 44.1910)",
-            "dir": "ltr",
-            "id": "id_maps_link",
-        }),
-    )
-    address = forms.CharField(
-        max_length=255, required=False, label="العنوان الوصفي المكتوب",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: شارع الستين الغربي", "id": "id_address"}),
-    )
-    latitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
-    longitude = forms.FloatField(widget=forms.HiddenInput(), required=False)
     description = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3, "placeholder": "نبذة عن المؤسسة، المراحل التعليمية، البرامج..."}),
         required=False, label="نبذة / وصف المؤسسة",
@@ -977,18 +993,6 @@ class InstitutionCompleteProfileForm(forms.Form):
 
     def clean_institution_image(self):
         return _clean_image_file(self.cleaned_data.get("institution_image"), required=self._require_institution_image)
-
-    def clean(self):
-        cleaned = super().clean()
-        lat, lng = _extract_map_coords(cleaned)
-        has_location = lat is not None and lng is not None
-        has_address = bool((cleaned.get("address") or "").strip())
-        if not has_location and not has_address:
-            self.add_error(
-                "address",
-                "يرجى تحديد موقع المؤسسة على الخريطة أو كتابة العنوان الوصفي.",
-            )
-        return cleaned
 # =====================================================================
 
 # نماذج تصحيح البيانات وإعادة التوثيق (للمستخدم عند وجود ملاحظات من الدعم)

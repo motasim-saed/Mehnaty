@@ -115,56 +115,17 @@
     {% else %}
       {# ===== صاحب المحل أو المؤسسة التعليمية ===== #}
       <section class="form-section">
-        <div class="section-title-wrap"><h3>بيانات المنشأة والعنوان</h3></div>
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
-            {{ form.city }}
-            {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
-          </div>
-          <div class="form-group">
-            <label for="{{ form.commercial_reg_no.id_for_label }}">{{ form.commercial_reg_no.label }}</label>
-            {{ form.commercial_reg_no }}
-            {% if form.commercial_reg_no.errors %}<div class="field-error">{{ form.commercial_reg_no.errors }}</div>{% endif %}
-          </div>
+        <div class="section-title-wrap"><h3>بيانات المنشأة والتوثيق</h3></div>
+        <div class="form-group">
+          <label for="{{ form.commercial_reg_no.id_for_label }}">{{ form.commercial_reg_no.label }}</label>
+          {{ form.commercial_reg_no }}
+          {% if form.commercial_reg_no.errors %}<div class="field-error">{{ form.commercial_reg_no.errors }}</div>{% endif %}
         </div>
 
         <div class="form-group">
           <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
           {{ form.description }}
           {% if form.description.errors %}<div class="field-error">{{ form.description.errors }}</div>{% endif %}
-        </div>
-      </section>
-
-      <section class="form-section">
-        <div class="section-title-wrap"><h3>تحديد الموقع على الخريطة</h3></div>
-
-        <div class="maps-center-block">
-          <button type="button" id="btnOpenAndPinMaps" class="btn-main-maps">
-            <span id="mapsBtnIcon"></span>
-            <span id="mapsBtnText">تحديد الموقع على خرائط جوجل</span>
-          </button>
-          <div id="mapsStatusMsg" class="maps-status is-hidden"></div>
-        </div>
-
-        <div class="form-group form-group-tight">
-          <label for="id_maps_link">{{ form.maps_link.label }}</label>
-          <div class="input-action-group">
-            {{ form.maps_link }}
-            <button type="button" id="btnPasteAction" class="btn-inline-paste is-paste" title="لصق الرابط من الحافظة">
-              <span class="paste-ico"></span>
-              <span class="paste-txt">لصق</span>
-            </button>
-          </div>
-          {% if form.maps_link.errors %}<div class="field-error">{{ form.maps_link.errors }}</div>{% endif %}
-        </div>
-
-        {{ form.latitude }}{{ form.longitude }}
-
-        <div class="form-group form-group-top">
-          <label for="id_address">{{ form.address.label }}</label>
-          {{ form.address }}
-          {% if form.address.errors %}<div class="field-error">{{ form.address.errors }}</div>{% endif %}
         </div>
       </section>
 

@@ -846,7 +846,7 @@
     <div class="hub-cards-list" id="applicantsList">
       {% for u in users %}
         {% with wp=u.worker_profile sp=u.shop_profile ip=u.institution_profile %}
-        <article class="applicant-card {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}card-acad{% else %}card-prof{% endif %}{% elif u.role == 'shop_owner' %}card-shop{% elif u.role == 'institution' %}card-inst{% endif %}" id="card-user-{{ u.id }}" data-search="{{ u.display_name }} {{ u.username }} {{ u.phone }} {{ u.city }} {% if wp %}{{ wp.spec_main.name }} {{ wp.profession.name }}{% endif %} {% if sp %}{{ sp.shop_name }} {{ sp.activity.name }}{% endif %} {% if ip %}{{ ip.institution_name }} {{ ip.institution_type.name }}{% endif %}">
+        <article class="applicant-card {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}card-acad{% else %}card-prof{% endif %}{% elif u.role == 'shop_owner' %}card-shop{% elif u.role == 'institution' %}card-inst{% endif %}" id="card-user-{{ u.id }}" data-search="{{ u.display_name }} {{ u.username }} {{ u.phone }} {{ u.email }} {{ u.city }} {% if wp %}{{ wp.spec_main.name }} {{ wp.profession.name }}{% endif %} {% if sp %}{{ sp.shop_name }} {{ sp.activity.name }}{% endif %} {% if ip %}{{ ip.institution_name }} {{ ip.institution_type.name }}{% endif %}">
           
           <!-- Card Top Info -->
           <div class="card-top">
@@ -954,19 +954,15 @@
               </span>
             {% endif %}
 
-            {% if wp and wp.email %}
-            <span class="data-pill">
-              <span>الايميل: <strong>{{ wp.email }} </strong></span>
-            </span>
+            {% if u.email %}
+              <a href="mailto:{{ u.email }}" class="data-pill" title="إرسال بريد إلكتروني">
+                <i class="fa-solid fa-envelope" style="color:#0284c7;"></i>
+                <span>{{ u.email }}</span>
+              </a>
             {% endif %}
 
 
-            {% if wp and wp.daily_rate %}
-              <span class="data-pill" style="background:#fefce8; border-color:#fef08a; color:#854d0e;">
-                <i class="fa-solid fa-coins"></i>
-                <span>الأجر المتوقع: <strong>{{ wp.daily_rate }} ريال</strong></span>
-              </span>
-            {% endif %}
+           
 
             {% if sp and sp.commercial_reg_no %}
               <span class="data-pill">

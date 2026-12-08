@@ -624,7 +624,6 @@ def complete_profile(request):
             )
             if form.is_valid():
                 cd = form.cleaned_data
-                user.city = cd["city"]
                 if cd.get("email"):
                     user.email = cd["email"].strip()
                 user.notes = cd.get("notes", "")
@@ -633,14 +632,10 @@ def complete_profile(request):
                 user.verification_rejection_reason = ""
                 user.verification_issue_field = ""
                 user.save(update_fields=[
-                    "city", "email", "notes", "profile_completed",
+                    "email", "notes", "profile_completed",
                     "verification_status", "verification_rejection_reason", "verification_issue_field",
                 ])
                 if profile:
-                    profile.address = cd.get("address", "")
-                    if cd.get("latitude") is not None and cd.get("longitude") is not None:
-                        profile.latitude = cd["latitude"]
-                        profile.longitude = cd["longitude"]
                     profile.description = cd.get("description", "")
                     profile.commercial_reg_no = cd.get("commercial_reg_no", "")
                     profile.notes = cd.get("notes", "")
@@ -653,12 +648,8 @@ def complete_profile(request):
                 return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
-                "city": user.city,
                 "email": user.email,
                 "notes": user.notes or (profile.notes if profile else ""),
-                "address": profile.address if profile else "",
-                "latitude": profile.latitude if profile else None,
-                "longitude": profile.longitude if profile else None,
                 "description": profile.description if profile else "",
                 "commercial_reg_no": profile.commercial_reg_no if profile else "",
             }
@@ -677,7 +668,6 @@ def complete_profile(request):
             )
             if form.is_valid():
                 cd = form.cleaned_data
-                user.city = cd["city"]
                 if cd.get("email"):
                     user.email = cd["email"].strip()
                 user.notes = cd.get("notes", "")
@@ -686,14 +676,10 @@ def complete_profile(request):
                 user.verification_rejection_reason = ""
                 user.verification_issue_field = ""
                 user.save(update_fields=[
-                    "city", "email", "notes", "profile_completed",
+                    "email", "notes", "profile_completed",
                     "verification_status", "verification_rejection_reason", "verification_issue_field",
                 ])
                 if profile:
-                    profile.address = cd.get("address", "")
-                    if cd.get("latitude") is not None and cd.get("longitude") is not None:
-                        profile.latitude = cd["latitude"]
-                        profile.longitude = cd["longitude"]
                     profile.description = cd.get("description", "")
                     profile.commercial_reg_no = cd.get("commercial_reg_no", "")
                     profile.notes = cd.get("notes", "")
@@ -706,12 +692,8 @@ def complete_profile(request):
                 return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
-                "city": user.city,
                 "email": user.email,
                 "notes": user.notes or (profile.notes if profile else ""),
-                "address": profile.address if profile else "",
-                "latitude": profile.latitude if profile else None,
-                "longitude": profile.longitude if profile else None,
                 "description": profile.description if profile else "",
                 "commercial_reg_no": profile.commercial_reg_no if profile else "",
             }

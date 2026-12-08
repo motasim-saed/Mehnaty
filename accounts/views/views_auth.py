@@ -908,7 +908,7 @@ def register_shop(request):
                         gender=cd.get("gender", ""),
                         age=cd.get("age") or None,
                         notes=cd.get("notes", ""),
-                        city="",
+                        city=cd.get("city", ""),
                         profile_completed=False,
                         is_active=False, # يُفعَّل بعد التحقق من الرمز
                     )
@@ -918,6 +918,9 @@ def register_shop(request):
                         user=user,
                         shop_name=cd.get("shop_name", ""),
                         activity=cd.get("activity"),
+                        address=cd.get("address", ""),
+                        latitude=cd.get("latitude"),
+                        longitude=cd.get("longitude"),
                         notes=cd.get("notes", ""),
                     )
                     _process_referral_and_discovery(user, cd)
@@ -964,7 +967,7 @@ def register_institution(request):
                         gender=cd.get("gender", ""),
                         age=cd.get("age") or None,
                         notes=cd.get("notes", ""),
-                        city="",
+                        city=cd.get("city", ""),
                         profile_completed=False,
                         is_active=False,
                     )
@@ -976,6 +979,9 @@ def register_institution(request):
                         institution_type=cd.get("institution_type"),
                         institution_phone=cd.get("phone", ""),
                         manager_name=cd.get("full_name", ""),
+                        address=cd.get("address", ""),
+                        latitude=cd.get("latitude"),
+                        longitude=cd.get("longitude"),
                         notes=cd.get("notes", ""),
                     )
                     _process_referral_and_discovery(user, cd)

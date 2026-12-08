@@ -735,6 +735,7 @@ def pending_applicants(request):
             | Q(full_name__icontains=q_search)
             | Q(phone__icontains=q_search)
             | Q(whatsapp__icontains=q_search)
+            | Q(email__icontains=q_search)
             | Q(city__icontains=q_search)
             | Q(worker_profile__profession__name__icontains=q_search)
             | Q(worker_profile__spec_main__name__icontains=q_search)

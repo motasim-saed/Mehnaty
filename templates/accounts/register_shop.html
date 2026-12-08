@@ -125,6 +125,12 @@
       </div>
 
       <div class="form-group">
+        <label for="{{ form.city.id_for_label }}">{{ form.city.label }}</label>
+        {{ form.city }}
+        {% if form.city.errors %}<div class="field-error">{{ form.city.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
         <label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
         {{ form.notes }}
         {% if form.notes.help_text %}<small class="helptext">{{ form.notes.help_text }}</small>{% endif %}
@@ -132,7 +138,40 @@
       </div>
     </section>
 
-    {# ===== 4) الشخص الذي رشحك ===== #}
+    {# ===== 4) تحديد الموقع على الخريطة ===== #}
+    <section class="form-section">
+      <div class="section-title-wrap"><h3>تحديد الموقع على الخريطة</h3></div>
+
+      <div class="maps-center-block">
+        <button type="button" id="btnOpenAndPinMaps" class="btn-main-maps">
+          <span id="mapsBtnIcon"></span>
+          <span id="mapsBtnText">تحديد الموقع على خرائط جوجل</span>
+        </button>
+        <div id="mapsStatusMsg" class="maps-status is-hidden"></div>
+      </div>
+
+      <div class="form-group form-group-tight">
+        <label for="id_maps_link">{{ form.maps_link.label }}</label>
+        <div class="input-action-group">
+          {{ form.maps_link }}
+          <button type="button" id="btnPasteAction" class="btn-inline-paste is-paste" title="لصق الرابط من الحافظة">
+            <span class="paste-ico"></span>
+            <span class="paste-txt">لصق</span>
+          </button>
+        </div>
+        {% if form.maps_link.errors %}<div class="field-error">{{ form.maps_link.errors }}</div>{% endif %}
+      </div>
+
+      {{ form.latitude }}{{ form.longitude }}
+
+      <div class="form-group form-group-top">
+        <label for="id_address">{{ form.address.label }}</label>
+        {{ form.address }}
+        {% if form.address.errors %}<div class="field-error">{{ form.address.errors }}</div>{% endif %}
+      </div>
+    </section>
+
+    {# ===== 5) الشخص الذي رشحك ===== #}
     <section class="form-section referral-section" style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 1.25rem; margin-bottom: 2rem;">
       <div class="section-title-wrap">
         <h3 style="color: #0f766e; display: flex; align-items: center; gap: 0.5rem;">
@@ -180,6 +219,7 @@
 
 {% block extra_js %}
 <script src="{% static 'js/form_validation.js' %}?v=1.0" defer></script>
+<script src="{% static 'js/shop_register.js' %}" defer></script>
 <script id="activity-category-map" type="application/json">
 {
   {% for act in form.activity.field.queryset %}
