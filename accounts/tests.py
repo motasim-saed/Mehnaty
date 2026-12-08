@@ -699,6 +699,12 @@ class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
         Image.new("RGB", (20, 20), color="blue").save(buf, format="PNG")
         return SimpleUploadedFile("id.png", buf.getvalue(), content_type="image/png")
 
+    @override_settings(
+        STORAGES={
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        }
+    )
     @patch("accounts.views.send_sms_otp", return_value=(True, "ok", None))
     def test_simplified_professional_registration_whatsapp_and_deferred_skills(self, *_):
         resp = self.client.post(
@@ -727,40 +733,7 @@ class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
         self.assertFalse(user.is_trial_period_active())
         self.assertFalse(user.subscriptions.exists())
 
-        # تسجيل الدخول قبل إكمال البيانات والتوثيق
-        user.is_active = True
-        user.set_password("pass123456")
-        user.save()
-        self.client.force_login(user)
-
-        dash = self.client.get(reverse("accounts:dashboard"))
-        self.assertEqual(dash.status_code, 200)
-        self.assertContains(dash, reverse("accounts:complete_profile"))
-        self.assertFalse(dash.context["has_new_skills"])
-
-        # لا يمكن الوصول للمهارات قبل التوثيق
-        skills_resp = self.client.get(reverse("accounts:academic_onboarding_skills"))
-        self.assertRedirects(skills_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
-
-        # إكمال البيانات
-        comp_resp = self.client.post(
-            reverse("accounts:complete_profile"),
-            {
-                "city": "إب",
-                "district": "الظهار",
-                "experience_years": "3",
-                "id_image": self._dummy_image(),
-            },
-        )
-        self.assertRedirects(comp_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
-        user.refresh_from_db()
-        self.assertTrue(user.profile_completed)
-        self.assertEqual(user.city, "إب")
-        # ما زال غير موثّق -> لا مهارات ولا باقة مجانية بعد
-        self.assertFalse(user.is_verified())
-        self.assertFalse(user.is_trial_period_active())
-
-        # إعداد باقة مجانية افتراضية للمهنيين
+        # إعداد باقة مجانية افتراضية للمهنيين قبل الدخول
         free_plan = SubscriptionPlan.objects.create(
             name="باقة المهني المجانية",
             target_role=SubscriptionPlan.TargetRole.PROFESSIONAL,
@@ -775,14 +748,208 @@ class SimplifiedRegistrationAndOnboardingFlowTests(TestCase):
         ps.default_plan_professional = free_plan
         ps.save()
 
-        # بعد التوثيق: تتفعل الباقة المجانية الافتراضية وتظهر بطاقة المهارات
-        user.mark_verified()
+        # تسجيل الدخول قبل إكمال البيانات -> يتم التوثيق وتفعيل الباقة المجانية تلقائياً
+        user.is_active = True
+        user.set_password("pass123456")
+        user.save()
+        self.client.force_login(user)
+
         user.refresh_from_db()
         self.assertTrue(user.is_verified())
         self.assertIsNotNone(user.verified_at)
         self.assertTrue(user.subscriptions.filter(plan=free_plan, status=UserSubscription.Status.ACTIVE).exists())
-        dash2 = self.client.get(reverse("accounts:dashboard"))
-        self.assertTrue(dash2.context["has_new_skills"])
+
+        # زر أكمل بياناتك لا يظهر في لوحة التحكم، بل في شاشة الملف الشخصي
+        dash = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(dash.status_code, 200)
+        self.assertNotContains(dash, reverse("accounts:complete_profile"))
+        self.assertTrue(dash.context["has_new_skills"])
+
+        profile_resp = self.client.get(reverse("accounts:profile_detail", kwargs={"username": user.username}))
+        self.assertEqual(profile_resp.status_code, 200)
+        self.assertContains(profile_resp, reverse("accounts:complete_profile"))
+
+        # يمكن الوصول للمهارات مباشرة بعد الدخول
+        skills_resp = self.client.get(reverse("accounts:academic_onboarding_skills"))
+        self.assertEqual(skills_resp.status_code, 200)
+
+        # إكمال البيانات من شاشة الملف الشخصي
+        comp_resp = self.client.post(
+            reverse("accounts:complete_profile"),
+            {
+                "city": "إب",
+                "district": "الظهار",
+                "experience_years": "3",
+                "id_image": self._dummy_image(),
+            },
+        )
+        self.assertRedirects(
+            comp_resp,
+            reverse("accounts:profile_detail", kwargs={"username": user.username}),
+            fetch_redirect_response=False,
+        )
+        user.refresh_from_db()
+        self.assertTrue(user.profile_completed)
+        self.assertEqual(user.city, "إب")
+        # بعد رفع كامل البيانات يصبح الحساب قيد المراجعة والتوثيق وتظهر الرسالة
+        self.assertTrue(user.is_pending_verification())
+        dash_after = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dash_after, "حسابك قيد المراجعة")
+
+        # بعد إكمال البيانات يختفي زر أكمل بياناتك من الملف الشخصي
+        profile_resp2 = self.client.get(reverse("accounts:profile_detail", kwargs={"username": user.username}))
+        self.assertNotContains(profile_resp2, reverse("accounts:complete_profile"))
+
+        # لا يتم الاعتماد التلقائي عند الدخول طالما أنه أكمل بياناته وينتظر المراجعة
+        self.client.logout()
+        self.client.force_login(user)
+        user.refresh_from_db()
+        self.assertTrue(user.is_pending_verification())
+
+    def test_mandatory_complete_profile_limits_from_admin_settings(self):
+        from jobs.models import Job
+        from .models import ShopProfile
+
+        ps = PlatformSettings.get_settings()
+        ps.free_mode_enabled = True
+        ps.complete_profile_after_job_posts = 1
+        ps.complete_profile_after_job_requests = 1
+        ps.complete_profile_after_job_opens = 1
+        ps.complete_profile_after_profile_opens = 1
+        ps.save()
+
+        shop_user = User.objects.create_user(
+            username="771112233",
+            phone="771112233",
+            full_name="صاحب محل اختباري",
+            password="pass123456",
+            role=User.Roles.SHOP_OWNER,
+            is_active=True,
+        )
+        ShopProfile.objects.create(user=shop_user, shop_name="محل النور", activity=self.shop_act)
+
+        worker = User.objects.create_user(
+            username="774445566",
+            phone="774445566",
+            full_name="عامل اختباري",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            is_active=True,
+        )
+        WorkerProfile.objects.create(
+            user=worker,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            profession=self.prof,
+        )
+
+        # 1) حد نشر الوظائف + فتح ملف شخص
+        self.client.force_login(shop_user)
+        # قبل بلوغ الحد لا يظهر زر إكمال البيانات في لوحة التحكم
+        dash_before = self.client.get(reverse("accounts:dashboard"))
+        self.assertNotContains(dash_before, reverse("accounts:complete_profile"))
+
+        Job.objects.create(shop_owner=shop_user, title="وظيفة 1", activity=self.shop_act)
+        # بعد بلوغ الحد يظهر زر إكمال البيانات في لوحة التحكم
+        dash_after_limit = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dash_after_limit, reverse("accounts:complete_profile"))
+
+        resp_post = self.client.get(reverse("jobs:job_create"))
+        self.assertRedirects(resp_post, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+        # فتح ملف العامل الأول مسموح، الثاني يحوّل لإكمال البيانات
+        w_prof_url = reverse("accounts:profile_detail", kwargs={"username": worker.username})
+        self.assertEqual(self.client.get(w_prof_url).status_code, 200)
+        worker2 = User.objects.create_user(
+            username="774445577",
+            phone="774445577",
+            full_name="عامل ثان",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=worker2, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof)
+        resp_prof2 = self.client.get(reverse("accounts:profile_detail", kwargs={"username": worker2.username}))
+        self.assertRedirects(resp_prof2, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+        # 2) حد فتح الوظائف + طلب الوظائف للعامل
+        self.client.force_login(worker)
+        job1 = Job.objects.first()
+        job2 = Job.objects.create(shop_owner=shop_user, title="وظيفة 2", activity=self.shop_act)
+        self.assertEqual(self.client.get(reverse("jobs:job_detail", kwargs={"pk": job1.pk})).status_code, 200)
+        resp_open2 = self.client.get(reverse("jobs:job_detail", kwargs={"pk": job2.pk}))
+        self.assertRedirects(resp_open2, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+        from jobs.models import Application
+        Application.objects.create(job=job1, worker=worker, message="طلب اختباري")
+        resp_seek = self.client.get(reverse("jobs:seek_step1"))
+        self.assertRedirects(resp_seek, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+    def test_pending_applicants_profile_filter_verified_screen_and_django_edit_btn(self):
+        admin = User.objects.create_superuser(
+            username="admin_tester",
+            phone="770000001",
+            password="adminPass123",
+            full_name="مدير النظام",
+        )
+        u_done = User.objects.create_user(
+            username="770000002",
+            phone="770000002",
+            full_name="متقدم رافع بياناته",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            profile_completed=True,
+            verification_status=User.VerificationStatus.PENDING,
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=u_done, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof)
+
+        u_empty = User.objects.create_user(
+            username="770000003",
+            phone="770000003",
+            full_name="موثق لم يرفع بياناته",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            profile_completed=False,
+            verification_status=User.VerificationStatus.VERIFIED,
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=u_empty, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof)
+
+        self.client.force_login(admin)
+
+        r_pending_completed = self.client.get(reverse("accounts:pending_applicants") + "?status=pending&profile=completed")
+        self.assertEqual(r_pending_completed.status_code, 200)
+        self.assertContains(r_pending_completed, u_done.full_name)
+        self.assertContains(r_pending_completed, f"/supermehnaty/accounts/user/{u_done.id}/change/")
+        self.assertNotContains(r_pending_completed, u_empty.full_name)
+
+        r_verified_incomplete = self.client.get(reverse("accounts:pending_applicants") + "?status=verified&profile=incomplete")
+        self.assertEqual(r_verified_incomplete.status_code, 200)
+        self.assertContains(r_verified_incomplete, u_empty.full_name)
+        self.assertNotContains(r_verified_incomplete, u_done.full_name)
+
+    def test_dashboard_hides_skills_banner_when_no_skills_for_profession_or_spec(self):
+        from .models import Profession
+
+        empty_prof = Profession.objects.create(name="مهنة بدون مهارات", category=self.prof_cat, is_active=True)
+        worker = User.objects.create_user(
+            username="770009988",
+            phone="770009988",
+            full_name="عامل بدون مهارات",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            is_active=True,
+        )
+        WorkerProfile.objects.create(
+            user=worker,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            profession=empty_prof,
+        )
+        self.client.force_login(worker)
+        dash = self.client.get(reverse("accounts:dashboard"))
+        self.assertEqual(dash.status_code, 200)
+        self.assertFalse(dash.context["has_new_skills"])
+        self.assertNotContains(dash, reverse("accounts:academic_onboarding_skills"))
 
     @patch("accounts.views.send_sms_otp", return_value=(True, "ok", None))
     def test_separate_whatsapp_for_shop_and_institution(self, *_):

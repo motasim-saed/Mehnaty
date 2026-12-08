@@ -7,7 +7,13 @@
 <div class="auth-wrap auth-wrap-wide">
   <div class="page-header page-header-centered">
     <h2 class="page-title-lg">أكمل بيانات حسابك</h2>
-    <p class="page-sub-muted">يرجى استكمال البيانات التالية ليتمكن فريق الدعم من مراجعة حسابك وتوثيقه.</p>
+    <p class="page-sub-muted">
+      {% if user.is_verified %}
+        أضف بياناتك الإضافية لتعزيز ملفك الشخصي وظهورك بشكل أفضل في المنصة.
+      {% else %}
+        يرجى استكمال البيانات التالية ليتمكن فريق الدعم من مراجعة حسابك وتوثيقه.
+      {% endif %}
+    </p>
   </div>
 
   <form method="post" enctype="multipart/form-data" class="worker-form" id="completeProfileForm" hx-boost="false" novalidate>

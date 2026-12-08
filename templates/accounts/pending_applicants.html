@@ -769,31 +769,31 @@
   <div class="hub-filter-box">
     <!-- Category Tabs (فرز لكل المستخدمين) -->
     <div class="hub-category-tabs">
-      <a href="?type=all&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn {% if type == 'all' or not type %}active{% endif %}">
+      <a href="?type=all&status={{ status }}&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn {% if type == 'all' or not type %}active{% endif %}">
         <i class="fa-solid fa-layer-group"></i>
         <span>الكل</span>
         <span class="hub-tab-badge">{{ counts.all }}</span>
       </a>
 
-      <a href="?type=professional&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-prof {% if type == 'professional' %}active{% endif %}">
+      <a href="?type=professional&status={{ status }}&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-prof {% if type == 'professional' %}active{% endif %}">
         <i class="fa-solid fa-hammer"></i>
         <span>مهنيون</span>
         <span class="hub-tab-badge">{{ counts.professional }}</span>
       </a>
 
-      <a href="?type=academic&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-acad {% if type == 'academic' %}active{% endif %}">
+      <a href="?type=academic&status={{ status }}&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-acad {% if type == 'academic' %}active{% endif %}">
         <i class="fa-solid fa-graduation-cap"></i>
         <span>أكاديميون</span>
         <span class="hub-tab-badge">{{ counts.academic }}</span>
       </a>
 
-      <a href="?type=shop&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-shop {% if type == 'shop' %}active{% endif %}">
+      <a href="?type=shop&status={{ status }}&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-shop {% if type == 'shop' %}active{% endif %}">
         <i class="fa-solid fa-store"></i>
         <span>محلات تجارية</span>
         <span class="hub-tab-badge">{{ counts.shop }}</span>
       </a>
 
-      <a href="?type=institution&status={{ status }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-inst {% if type == 'institution' %}active{% endif %}">
+      <a href="?type=institution&status={{ status }}&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-tab-btn tab-inst {% if type == 'institution' %}active{% endif %}">
         <i class="fa-solid fa-school"></i>
         <span>مؤسسات تعليمية</span>
         <span class="hub-tab-badge">{{ counts.institution }}</span>
@@ -804,23 +804,37 @@
     <div class="hub-subfilter-bar">
       <div class="hub-status-pills">
         <span style="font-size:0.83rem; font-weight:700; color:var(--slate-500); align-self:center; margin-left:0.3rem;">الحالة:</span>
-        <a href="?type={{ type }}&status=pending{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-pending {% if status == 'pending' %}active{% endif %}">
+        <a href="?type={{ type }}&status=pending&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-pending {% if status == 'pending' %}active{% endif %}">
           ⏳ قيد الانتظار ({{ status_counts.pending }})
         </a>
-        <a href="?type={{ type }}&status=verified{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-verified {% if status == 'verified' %}active{% endif %}">
+        <a href="?type={{ type }}&status=verified&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-verified {% if status == 'verified' %}active{% endif %}">
           ✓ معتمد وموثق ({{ status_counts.verified }})
         </a>
-        <a href="?type={{ type }}&status=rejected{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-rejected {% if status == 'rejected' %}active{% endif %}">
+        <a href="?type={{ type }}&status=rejected&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-rejected {% if status == 'rejected' %}active{% endif %}">
           ✗ يحتاج تصحيح ({{ status_counts.rejected }})
         </a>
-        <a href="?type={{ type }}&status=all{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-all {% if status == 'all' %}active{% endif %}">
+        <a href="?type={{ type }}&status=all&profile={{ profile_filter }}{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-all {% if status == 'all' %}active{% endif %}">
           الجميع ({{ status_counts.all }})
+        </a>
+      </div>
+
+      <div class="hub-status-pills">
+        <span style="font-size:0.83rem; font-weight:700; color:var(--slate-500); align-self:center; margin-left:0.3rem;">البيانات:</span>
+        <a href="?type={{ type }}&status={{ status }}&profile=all{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-all {% if profile_filter == 'all' or not profile_filter %}active{% endif %}">
+          الكل
+        </a>
+        <a href="?type={{ type }}&status={{ status }}&profile=completed{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-verified {% if profile_filter == 'completed' %}active{% endif %}">
+          ✓ رفعوا بياناتهم ({{ profile_counts.completed }})
+        </a>
+        <a href="?type={{ type }}&status={{ status }}&profile=incomplete{% if q %}&q={{ q }}{% endif %}" class="hub-status-pill pill-pending {% if profile_filter == 'incomplete' %}active{% endif %}">
+          ○ لم يرفعوا بياناتهم ({{ profile_counts.incomplete }})
         </a>
       </div>
 
       <form method="get" class="hub-search-form" onsubmit="return true;">
         <input type="hidden" name="type" value="{{ type }}">
         <input type="hidden" name="status" value="{{ status }}">
+        <input type="hidden" name="profile" value="{{ profile_filter }}">
         <i class="fa-solid fa-magnifying-glass hub-search-icon"></i>
         <input type="text" name="q" id="clientSearchInput" value="{{ q }}" class="hub-search-input" placeholder="بحث بالاسم، المهنة، التخصص، الهاتف، المدينة..." autocomplete="off">
       </form>
@@ -875,6 +889,13 @@
                   <span class="badge-status {% if u.verification_status == 'verified' %}st-verified{% elif u.verification_status == 'rejected' %}st-rejected{% else %}st-pending{% endif %}" id="badge-status-{{ u.id }}">
                     {{ u.get_verification_status_display }}
                   </span>
+
+                  <!-- Profile Data Completion Badge -->
+                  {% if u.profile_completed %}
+                    <span class="badge-status st-verified">✓ رفع بياناته</span>
+                  {% else %}
+                    <span class="badge-status st-pending">○ لم يرفع بياناته</span>
+                  {% endif %}
 
                   <!-- Join Date -->
                   <span style="font-size:0.8rem; color:var(--slate-500);">
@@ -932,6 +953,13 @@
                 <span>العمر: <strong>{{ wp.age }} سنة</strong></span>
               </span>
             {% endif %}
+
+            {% if wp and wp.email %}
+            <span class="data-pill">
+              <span>الايميل: <strong>{{ wp.email }} </strong></span>
+            </span>
+            {% endif %}
+
 
             {% if wp and wp.daily_rate %}
               <span class="data-pill" style="background:#fefce8; border-color:#fef08a; color:#854d0e;">
@@ -1132,6 +1160,10 @@
                 <div class="submitted-bio-quote" style="background:#fffbeb; border-color:#fde68a;">
                   <strong>ملاحظات إضافية:</strong> {{ wp.notes }}
                 </div>
+              {% elif u.notes %}
+                <div class="submitted-bio-quote" style="background:#fffbeb; border-color:#fde68a;">
+                  <strong>ملاحظات المستخدم:</strong> {{ u.notes }}
+                </div>
               {% endif %}
 
               {% if sp and sp.notes %}
@@ -1224,6 +1256,10 @@
 
               <!-- Right Side Actions: Links & Modals -->
               <div class="card-actions-left">
+                <a href="/supermehnaty/accounts/user/{{ u.id }}/change/" target="_blank" class="btn-action-details" style="text-decoration:none;">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                  <span>تعديل دجانجو</span>
+                </a>
                 <button type="button" class="btn-action-details" onclick="openUserDetailsModal('{{ u.id }}')">
                   <i class="fa-solid fa-eye"></i>
                   <span>كامل التفاصيل</span>

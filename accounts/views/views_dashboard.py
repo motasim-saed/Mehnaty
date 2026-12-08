@@ -141,7 +141,11 @@ def dashboard(request):
                 rel_q |= Q(professions__id__in=worker_profs)
 
             if worker_specs or worker_profs:
-                relevant_skills = Skill.objects.filter(rel_q, is_active=True).distinct()
+                relevant_skills = (
+                    Skill.objects.filter(rel_q, is_active=True)
+                    .exclude(code__startswith="opt_")
+                    .distinct()
+                )
                 selected_skills_ids = set(profile.skills.values_list("pk", flat=True))
                 if profile.skills_last_saved_at:
                     # تظهر البطاقة فقط بمجرد إضافة مهارة جديدة لتخصص أو مهنة بعد آخر حفظ
@@ -468,6 +472,13 @@ def profile_detail(request, username):
         messages.error(request, "لا يمكنك عرض حسابات من نفس فئتك، فقط الفئة المعاكسة.")
         return redirect("accounts:dashboard")
 
+    if request.user != profile_user and request.user.requires_complete_profile_for_action("profile_open", profile_user):
+        messages.warning(
+            request,
+            "لقد وصلت إلى الحد المسموح لفتح ملفات الأشخاص قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+        )
+        return redirect("accounts:complete_profile")
+
     # فحص الوصول الكامل: المشترك يرى كل شيء، غير المشترك لا تُفتح له تفاصيل الكادر
     full_access = True
     if profile_user.role == User.Roles.WORKER and request.user != profile_user and request.user.is_employer():
@@ -508,6 +519,9 @@ def profile_detail(request, username):
             if request.user == profile_user:
                 my_role_requests = ActivityRoleRequest.objects.filter(institution=ip).order_by("-created_at")
 
+    if request.user != profile_user:
+        request.user.record_opened_profile(profile_user)
+
     return render(
         request,
         "accounts/profile_detail.html",
@@ -524,13 +538,13 @@ def profile_detail(request, username):
 
 @login_required
 def complete_profile(request):
-    """شاشة إكمال البيانات المؤجلة بعد تسجيل الدخول — لجميع فئات المستخدمين."""
+    """شاشة إكمال البيانات الاختيارية من الملف الشخصي — لجميع فئات المستخدمين."""
     user = request.user
     if user.is_staff or user.is_superuser:
         return redirect("admin_dashboard")
-    if user.is_verified():
-        messages.info(request, "حسابك موثّق ومكتمل بالفعل.")
-        return redirect("accounts:dashboard")
+    if user.profile_completed:
+        messages.info(request, "بيانات حسابك مكتملة بالفعل.")
+        return redirect("accounts:profile_detail", username=user.username)
 
     role = user.role
     profile = None
@@ -555,10 +569,9 @@ def complete_profile(request):
                     user.email = cd["email"].strip()
                 user.notes = cd.get("notes", "")
                 user.profile_completed = True
-                if user.verification_status == User.VerificationStatus.REJECTED:
-                    user.verification_status = User.VerificationStatus.PENDING
-                    user.verification_rejection_reason = ""
-                    user.verification_issue_field = ""
+                user.verification_status = User.VerificationStatus.PENDING
+                user.verification_rejection_reason = ""
+                user.verification_issue_field = ""
                 user.save(update_fields=[
                     "city", "email", "notes", "profile_completed",
                     "verification_status", "verification_rejection_reason", "verification_issue_field",
@@ -579,8 +592,8 @@ def complete_profile(request):
                     else:
                         profile.daily_rate = cd.get("daily_rate")
                     profile.save()
-                messages.success(request, "تم إكمال بياناتك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
-                return redirect("accounts:dashboard")
+                messages.success(request, "تم إكمال ورفع بياناتك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
                 "city": user.city,
@@ -616,10 +629,9 @@ def complete_profile(request):
                     user.email = cd["email"].strip()
                 user.notes = cd.get("notes", "")
                 user.profile_completed = True
-                if user.verification_status == User.VerificationStatus.REJECTED:
-                    user.verification_status = User.VerificationStatus.PENDING
-                    user.verification_rejection_reason = ""
-                    user.verification_issue_field = ""
+                user.verification_status = User.VerificationStatus.PENDING
+                user.verification_rejection_reason = ""
+                user.verification_issue_field = ""
                 user.save(update_fields=[
                     "city", "email", "notes", "profile_completed",
                     "verification_status", "verification_rejection_reason", "verification_issue_field",
@@ -637,8 +649,8 @@ def complete_profile(request):
                     if cd.get("shop_image"):
                         profile.shop_image = cd["shop_image"]
                     profile.save()
-                messages.success(request, "تم إكمال بيانات محلك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
-                return redirect("accounts:dashboard")
+                messages.success(request, "تم إكمال ورفع بيانات محلك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
                 "city": user.city,
@@ -670,10 +682,9 @@ def complete_profile(request):
                     user.email = cd["email"].strip()
                 user.notes = cd.get("notes", "")
                 user.profile_completed = True
-                if user.verification_status == User.VerificationStatus.REJECTED:
-                    user.verification_status = User.VerificationStatus.PENDING
-                    user.verification_rejection_reason = ""
-                    user.verification_issue_field = ""
+                user.verification_status = User.VerificationStatus.PENDING
+                user.verification_rejection_reason = ""
+                user.verification_issue_field = ""
                 user.save(update_fields=[
                     "city", "email", "notes", "profile_completed",
                     "verification_status", "verification_rejection_reason", "verification_issue_field",
@@ -691,8 +702,8 @@ def complete_profile(request):
                     if cd.get("institution_image"):
                         profile.institution_image = cd["institution_image"]
                     profile.save()
-                messages.success(request, "تم إكمال بيانات المؤسسة بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
-                return redirect("accounts:dashboard")
+                messages.success(request, "تم إكمال ورفع بيانات المؤسسة بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
                 "city": user.city,

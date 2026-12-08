@@ -10,6 +10,17 @@
   {% if request.user == profile_user %}
   <div class="no-print">
     {% include 'partials/verification_banner.html' %}
+    {% if not profile_user.profile_completed and not profile_user.has_reached_complete_profile_limit %}
+    <div style="margin-bottom: 1.15rem; background: linear-gradient(135deg, #eff6ff, #dbeafe); border: 1.5px solid #93c5fd; border-right: 4px solid #2563eb; border-radius: 14px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+      <div>
+        <h4 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 800; color: #1e3a8a;">أكمل بيانات ملفك الشخصي</h4>
+        <p style="margin: 0; font-size: 0.86rem; color: #1e40af;">اكمل  بياناتك  (مثل المدينة، النبذة التعريفية، أو المستندات) لتعزيز ظهور ملفك الشخصي.</p>
+      </div>
+      <a href="{% url 'accounts:complete_profile' %}" class="btn btn-primary btn-sm" style="white-space: nowrap; font-weight: 700;">
+        أكمل بياناتك الآن
+      </a>
+    </div>
+    {% endif %}
   </div>
 
   <!-- {% if profile_user.role == 'worker' and profile_user.worker_profile.worker_type == 'academic' %}

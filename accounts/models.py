@@ -133,6 +133,28 @@ class PlatformSettings(models.Model):
         verbose_name="ملاحظة شروط الاشتراك والأسعار (تظهر للمستخدمين)",
     )
 
+    # ---------- حدود إلزام المستخدم بإكمال بياناته قبل المتابعة ----------
+    complete_profile_after_job_posts = models.PositiveIntegerField(
+        default=0,
+        verbose_name="إلزام إكمال البيانات بعد عدد من نشر الوظائف",
+        help_text="عدد الوظائف التي يمكن لصاحب العمل نشرها قبل إلزامه بإكمال بياناته (0 = بدون إلزام).",
+    )
+    complete_profile_after_job_requests = models.PositiveIntegerField(
+        default=0,
+        verbose_name="إلزام إكمال البيانات بعد عدد من طلبات الوظائف",
+        help_text="عدد طلبات الوظائف أو التقديمات التي يمكن للعامل إرسالها قبل إلزامه بإكمال بياناته (0 = بدون إلزام).",
+    )
+    complete_profile_after_job_opens = models.PositiveIntegerField(
+        default=0,
+        verbose_name="إلزام إكمال البيانات بعد عدد من فتح الوظائف",
+        help_text="عدد الوظائف التي يمكن للمستخدم فتح تفاصيلها قبل إلزامه بإكمال بياناته (0 = بدون إلزام).",
+    )
+    complete_profile_after_profile_opens = models.PositiveIntegerField(
+        default=0,
+        verbose_name="إلزام إكمال البيانات بعد عدد من فتح ملفات الأشخاص",
+        help_text="عدد ملفات الأشخاص التي يمكن للمستخدم فتحها قبل إلزامه بإكمال بياناته (0 = بدون إلزام).",
+    )
+
     class Meta:
         verbose_name = "إعدادات المنصة والباقات"
         verbose_name_plural = "إعدادات المنصة والباقات"
@@ -1257,6 +1279,57 @@ class User(AbstractUser):
             self.free_unlocks_quota -= 1
             self.save(update_fields=["free_unlocks_quota"])
         return True
+
+    def requires_complete_profile_for_action(self, action, target_obj=None):
+        """التحقق مما إذا كان المستخدم ملزماً بإكمال بياناته بعد بلوغ الحد المحدد من الإدارة."""
+        if self.is_superuser or self.is_staff or self.profile_completed:
+            return False
+        settings = PlatformSettings.get_settings()
+        if action == "job_post":
+            limit = int(getattr(settings, "complete_profile_after_job_posts", 0) or 0)
+            return limit > 0 and self.posted_jobs.count() >= limit
+        if action == "job_request":
+            limit = int(getattr(settings, "complete_profile_after_job_requests", 0) or 0)
+            if limit <= 0:
+                return False
+            total_requests = self.job_applications.count() + self.direct_job_requests.count()
+            return total_requests >= limit
+        if action == "job_open":
+            limit = int(getattr(settings, "complete_profile_after_job_opens", 0) or 0)
+            if limit <= 0:
+                return False
+            if target_obj is not None and self.job_open_records.filter(job=target_obj).exists():
+                return False
+            return self.job_open_records.count() >= limit
+        if action == "profile_open":
+            if target_obj is not None and target_obj == self:
+                return False
+            limit = int(getattr(settings, "complete_profile_after_profile_opens", 0) or 0)
+            if limit <= 0:
+                return False
+            if target_obj is not None and self.profile_open_records.filter(target=target_obj).exists():
+                return False
+            return self.profile_open_records.count() >= limit
+        return False
+
+    def has_reached_complete_profile_limit(self):
+        """هل بلغ المستخدم أي حد من حدود الاستخدام قبل إكمال البيانات؟"""
+        if self.is_superuser or self.is_staff or self.profile_completed:
+            return False
+        actions = ["job_open", "profile_open"]
+        if self.is_worker():
+            actions.append("job_request")
+        elif self.is_employer():
+            actions.append("job_post")
+        return any(self.requires_complete_profile_for_action(act) for act in actions)
+
+    def record_opened_job(self, job):
+        if self.is_authenticated and job is not None:
+            JobOpenRecord.objects.get_or_create(user=self, job=job)
+
+    def record_opened_profile(self, target_user):
+        if self.is_authenticated and target_user is not None and target_user != self:
+            ProfileOpenRecord.objects.get_or_create(viewer=self, target=target_user)
 
     # ---------- إعدادات الصلاحية المرتبطة بالباقة ----------
     def get_job_ad_validity_days(self):
@@ -2751,6 +2824,58 @@ class DirectoryUnlock(models.Model):
 
     def __str__(self):
         return f"{self.employer.display_name} ← {self.worker.display_name}"
+
+
+class JobOpenRecord(models.Model):
+    """سجل الوظائف التي فتحها المستخدم (لضبط حد إكمال البيانات)."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="job_open_records",
+        verbose_name="المستخدم",
+    )
+    job = models.ForeignKey(
+        "jobs.Job",
+        on_delete=models.CASCADE,
+        related_name="opened_by_records",
+        verbose_name="الوظيفة",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الفتح")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "سجل فتح وظيفة"
+        verbose_name_plural = "سجلات فتح الوظائف"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "job"], name="unique_job_open_record"),
+        ]
+
+
+class ProfileOpenRecord(models.Model):
+    """سجل ملفات الأشخاص التي فتحها المستخدم (لضبط حد إكمال البيانات)."""
+
+    viewer = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="profile_open_records",
+        verbose_name="المتصفح",
+    )
+    target = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="viewed_profile_records",
+        verbose_name="صاحب الملف",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الفتح")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "سجل فتح ملف شخصي"
+        verbose_name_plural = "سجلات فتح الملفات الشخصية"
+        constraints = [
+            models.UniqueConstraint(fields=["viewer", "target"], name="unique_profile_open_record"),
+        ]
 
 
 class Rating(models.Model):

@@ -671,6 +671,10 @@ def pending_applicants(request):
     if status_filter not in ("pending", "verified", "rejected"):
         status_filter = "all" if status_filter == "all" else "pending"
 
+    profile_filter = request.GET.get("profile", "all").strip().lower()
+    if profile_filter not in ("completed", "incomplete"):
+        profile_filter = "all"
+
     q_search = request.GET.get("q", "").strip()
 
     # القاعدة الأساسية للمستخدمين العاديين (استبعاد حسابات الإدارة)
@@ -703,8 +707,18 @@ def pending_applicants(request):
         "institution": scoped.filter(role=User.Roles.INSTITUTION).count(),
     }
 
+    # إحصائيات رفع البيانات ضمن الحالة المحددة
+    profile_counts = {
+        "completed": scoped.filter(profile_completed=True).count(),
+        "incomplete": scoped.filter(profile_completed=False).count(),
+    }
+
     # فلترة الفئة المحددة
     qs = scoped
+    if profile_filter == "completed":
+        qs = qs.filter(profile_completed=True)
+    elif profile_filter == "incomplete":
+        qs = qs.filter(profile_completed=False)
     if t == "professional":
         qs = qs.filter(role=User.Roles.WORKER, worker_profile__worker_type="professional")
     elif t == "academic":
@@ -751,9 +765,11 @@ def pending_applicants(request):
             "users": users,
             "type": t,
             "status": status_filter,
+            "profile_filter": profile_filter,
             "q": q_search,
             "counts": counts,
             "status_counts": status_counts,
+            "profile_counts": profile_counts,
         },
     )
 
@@ -856,7 +872,7 @@ def upload_cv(request):
                     pass
             profile.cv_file = cv
             profile.save(update_fields=["cv_file"])
-            messages.success(request, "✅ تم رفع سيرتك الذاتية بنجاح! ستظهر لأصحاب العمل عند مراجعة ملفك.")
+            messages.success(request, " تم رفع سيرتك الذاتية بنجاح! ستظهر لأصحاب العمل عند مراجعة ملفك.")
         else:
             messages.error(request, "لم يتم اختيار ملف — يُرجى اختيار ملف السيرة الذاتية.")
         return redirect("accounts:profile_detail", username=request.user.username)

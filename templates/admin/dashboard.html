@@ -54,6 +54,12 @@
         <span>المتقدمون </span>
       </a>
 
+      <!-- زر الموثقون -->
+      <a href="{% url 'accounts:pending_applicants' %}?status=verified" class="btn-adm" style="background:#059669; color:#fff;" title="الحسابات الموثقة والمعتمدة">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>الحسابات الموثقة</span>
+      </a>
+
       <!-- زر ربط الوظائف الفرعية بالمهن والمهارات والتخصصات -->
       <a href="{% url 'admin_relations' %}" class="btn-adm" style="background:#0f766e; color:#fff;" title="ربط الوظائف الفرعية بالمهن والمهارات والتخصصات">
         <i class="fa-solid fa-link"></i>

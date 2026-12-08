@@ -1131,7 +1131,7 @@ class InstitutionCorrectionForm(forms.Form):
     id_image = forms.ImageField(
         label="تحديث صورة البطاقة الشخصية للمدير",
         required=False,
-        help_text="ارفع صورة واضحة للبطاقة الشخصية (JPG/PNG/WebP).",
+        help_text="ارفع صورة  للبطاقة الشخصية (JPG/PNG/WebP).",
     )
 
     institution_image = forms.ImageField(

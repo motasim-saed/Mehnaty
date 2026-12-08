@@ -40,6 +40,13 @@ def seek_job_step1(request):
         messages.warning(request, "حسابك قيد التوثيق — يجب اعتماد حسابك أولاً قبل طلب الوظائف.")
         return redirect("accounts:dashboard")
 
+    if request.user.requires_complete_profile_for_action("job_request"):
+        messages.warning(
+            request,
+            "لقد وصلت إلى الحد المسموح لطلبات الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+        )
+        return redirect("accounts:complete_profile")
+
     has_quota = request.user.has_seek_request_quota()
     subscription_info = request.user.get_subscription_details()
 
@@ -301,6 +308,13 @@ def seek_job_submit(request):
     if not request.user.is_verified():
         messages.warning(request, "حسابك قيد التوثيق — يجب اعتماد حسابك أولاً.")
         return redirect("accounts:dashboard")
+
+    if request.user.requires_complete_profile_for_action("job_request"):
+        messages.warning(
+            request,
+            "لقد وصلت إلى الحد المسموح لطلبات الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+        )
+        return redirect("accounts:complete_profile")
 
     city = request.POST.get("city", "").strip()
     notes = request.POST.get("notes", "").strip()

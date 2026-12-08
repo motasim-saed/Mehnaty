@@ -104,6 +104,13 @@ def job_create(request):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك نشر طلبات حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
+    if request.user.requires_complete_profile_for_action("job_post"):
+        messages.warning(
+            request,
+            "لقد وصلت إلى الحد المسموح لنشر الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+        )
+        return redirect("accounts:complete_profile")
+
     if not request.user.can_post_job():
         messages.warning(
             request,
@@ -186,6 +193,14 @@ def job_create(request):
 def job_detail(request, pk):
     purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
+    if request.user != job.shop_owner:
+        if request.user.requires_complete_profile_for_action("job_open", job):
+            messages.warning(
+                request,
+                "لقد وصلت إلى الحد المسموح لفتح الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+            )
+            return redirect("accounts:complete_profile")
+        request.user.record_opened_job(job)
     already_applied = (
         request.user.is_authenticated
         and request.user.is_worker()
@@ -235,8 +250,23 @@ def job_apply(request, pk):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
+    if request.user.requires_complete_profile_for_action("job_request"):
+        messages.warning(
+            request,
+            "لقد وصلت إلى الحد المسموح لطلبات الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+        )
+        return redirect("accounts:complete_profile")
+
     purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
+    if request.user != job.shop_owner:
+        if request.user.requires_complete_profile_for_action("job_open", job):
+            messages.warning(
+                request,
+                "لقد وصلت إلى الحد المسموح لفتح الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+            )
+            return redirect("accounts:complete_profile")
+        request.user.record_opened_job(job)
 
     # التحقق من أن الوظيفة تقبل التقديم ولم تكتمل الطلبات
     if not job.can_receive_applications:

@@ -503,6 +503,10 @@ def _complete_otp_verification(request, user, phone, code):
     if not user.is_active:
         user.is_active = True
 
+    from accounts.signals import ensure_user_verified_on_activation
+
+    ensure_user_verified_on_activation(user)
+
     user.clear_pending_otp(save=False)
     _clear_otp(request)
 

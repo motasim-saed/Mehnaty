@@ -136,6 +136,15 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
             ),
             "description": "يمكن تغيير رمز الدولة (مثل 967 لليمن أو 966 للسعودية أو أي رمز دولة آخر) وإدخال رقم الدعم والواتساب وحساب التليجرام.",
         }),
+        ("إلزام إكمال البيانات بعد حد معين من الاستخدام", {
+            "fields": (
+                "complete_profile_after_job_posts",
+                "complete_profile_after_job_requests",
+                "complete_profile_after_job_opens",
+                "complete_profile_after_profile_opens",
+            ),
+            "description": "حدد عدد العمليات المسموحة للمستخدم قبل إلزامه بإكمال بيانات ملفه الشخصي (القيمة 0 تعني بدون إلزام).",
+        }),
     )
 
     @admin.display(description="الوضع الحالي")

@@ -583,8 +583,8 @@ def admin_relations(request):
 
 @login_required
 def rate_user(request, username):
-    if not request.user.profile_completed or not request.user.is_verified():
-        messages.warning(request, "يجب إكمال بياناتك وتوثيق حسابك أولاً قبل التقييم.")
+    if not request.user.is_verified():
+        messages.warning(request, "يجب توثيق حسابك أولاً قبل التقييم.")
         return redirect("accounts:dashboard")
     from django.shortcuts import get_object_or_404, redirect
     from django.contrib import messages
