@@ -537,13 +537,7 @@
   {% with sp=profile_user.shop_profile %}
   <div class="business-profile-card">
     <div class="biz-header">
-      <div class="biz-avatar">
-        {% if sp.shop_image %}
-        <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="biz-img" />
-        {% else %}
-        <span class="biz-char">🏪</span>
-        {% endif %}
-      </div>
+      
       <div class="biz-info">
         <div class="biz-title-row">
           <h1>{{ sp.shop_name }}</h1>
@@ -712,13 +706,7 @@
   {% with ip=profile_user.institution_profile %}
   <div class="business-profile-card">
     <div class="biz-header">
-      <div class="biz-avatar">
-        {% if ip.institution_image %}
-        <img src="{{ ip.institution_image.url }}" alt="{{ ip.institution_name }}" class="biz-img" />
-        {% else %}
-        <span class="biz-char">🏛️</span>
-        {% endif %}
-      </div>
+      
       <div class="biz-info">
         <div class="biz-title-row">
           <h1>{{ ip.institution_name }}</h1>
