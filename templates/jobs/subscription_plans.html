@@ -10,10 +10,18 @@
       <div class="plans-promo-badge-tag"> 🎁 عرض  خاص ومكافأة اشتراك</div>
       <div class="plans-promo-content">
         <p>{{ settings.referral_banner_text }}</p>
-        {% if user.is_authenticated and user.phone %}
-          <div class="plans-promo-ref-box">
-            <span>رقم هاتفك: <strong>{{ user.phone }}</strong></span>
-            <small>(اطلب من أصدقائك إدخاله كمرشح عند التسجيل لتحصل على باقة هدية)</small>
+        {% if user.is_authenticated %}
+          <div class="plans-promo-meta-row">
+            {% if user.phone %}
+              <div class="plans-promo-ref-box">
+                <span>رقم هاتفك: <strong>{{ user.phone }}</strong></span>
+                <small>(اطلب من أصدقائك إدخاله كمرشح عند التسجيل)</small>
+              </div>
+            {% endif %}
+            <div class="plans-promo-counter-box" data-referral-counter>
+              <span>👥 المسجلون عبر حسابك:</span>
+              <strong data-referral-active-count>{{ referral_active_count }}</strong>
+            </div>
           </div>
         {% endif %}
       </div>

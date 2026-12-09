@@ -1300,3 +1300,99 @@ class AdminUnifiedSubscriptionsViewTests(TestCase):
         self.assertEqual(cancel_resp.status_code, 200)
         self.pro_user.refresh_from_db()
         self.assertFalse(self.pro_user.is_subscribed)
+
+
+class SubscriptionReferralCounterTests(TestCase):
+    def setUp(self):
+        self.settings_obj = PlatformSettings.get_settings()
+        self.settings_obj.referral_banner_enabled = True
+        self.settings_obj.referral_banner_text = "ادعُ أصدقاءك لتحصل على باقة"
+        self.settings_obj.referral_reward_target = 2
+        self.settings_obj.save()
+
+        self.referrer = User.objects.create_user(
+            username="779100001",
+            phone="779100001",
+            password="test-pass-123",
+            role=User.Roles.WORKER,
+            full_name="ناشر تجريبي",
+            is_active=True,
+            onboarding_completed=True,
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        WorkerProfile.objects.create(user=self.referrer, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
+
+    def test_referral_counter_in_subscription_plans_without_auto_grant(self):
+        from .models import ReferralRecord
+
+        for idx in range(2):
+            u = User.objects.create_user(
+                username=f"77920000{idx}",
+                phone=f"77920000{idx}",
+                password="test-pass-123",
+                role=User.Roles.WORKER,
+                full_name=f"مسجل {idx}",
+                is_active=True,
+            )
+            ReferralRecord.objects.create(
+                referrer_phone=self.referrer.phone,
+                referrer_name=self.referrer.full_name,
+                referred_user=u,
+                is_counter_reset=False,
+            )
+
+        prev_u = User.objects.create_user(
+            username="779200099",
+            phone="779200099",
+            password="test-pass-123",
+            role=User.Roles.WORKER,
+            full_name="مسجل سابق",
+            is_active=True,
+        )
+        ReferralRecord.objects.create(
+            referrer_phone=self.referrer.phone,
+            referrer_name=self.referrer.full_name,
+            referred_user=prev_u,
+            is_counter_reset=True,
+        )
+
+        self.client.force_login(self.referrer)
+        resp = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["referral_active_count"], 2)
+        self.assertContains(resp, 'data-referral-active-count>2<')
+        self.assertNotContains(resp, '(مُحتسب سابقاً:')
+        # لا يتم منح أي باقة اشتراك تلقائياً عند التوثيق أو الدخول أو اكتمال العدد — المنح يتم يدوياً من الإدارة فقط
+        self.assertIsNone(self.referrer.get_active_subscription())
+        self.assertFalse(self.referrer.subscriptions.exists())
+
+    def test_no_auto_plan_granted_on_verify_or_login(self):
+        from .models import SubscriptionPlan
+        from .signals import ensure_user_verified_on_activation
+
+        default_plan = SubscriptionPlan.objects.create(
+            name="باقة افتراضية",
+            target_role=SubscriptionPlan.TargetRole.PROFESSIONAL,
+            price=0,
+            is_free=True,
+            duration_days=7,
+            is_active=True,
+        )
+        self.settings_obj.default_plan_professional = default_plan
+        self.settings_obj.save()
+
+        new_user = User.objects.create_user(
+            username="779300001",
+            phone="779300001",
+            password="test-pass-123",
+            role=User.Roles.WORKER,
+            full_name="مستخدم جديد",
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=new_user, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
+
+        ensure_user_verified_on_activation(new_user)
+        new_user.refresh_from_db()
+        self.assertTrue(new_user.is_verified())
+        self.assertIsNone(new_user.get_active_subscription())
+        self.assertFalse(new_user.subscriptions.exists())

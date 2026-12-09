@@ -759,10 +759,6 @@ class User(AbstractUser):
             ]
         )
         self.clear_verification_images()
-        if not self.is_superuser and not self.is_staff and not self.subscriptions.exists():
-            profile = getattr(self, "worker_profile", None)
-            worker_type = getattr(profile, "worker_type", None) if self.is_worker() else None
-            self.apply_default_plan(worker_type)
 
     def clear_verification_images(self):
         """حذف كافة الصور والوثائق المرسلة من قاعدة البيانات والتخزين عند اعتماد وتوثيق الحساب."""
@@ -843,23 +839,6 @@ class User(AbstractUser):
         )
         if sub is not None:
             return sub
-        # منح الباقة الافتراضية تلقائياً للحسابات الموثّقة التي لم يسبق لها الحصول على اشتراك
-        if (
-            not self.is_superuser
-            and not self.is_staff
-            and self.is_verified()
-            and not self.subscriptions.exists()
-        ):
-            plan = self.apply_default_plan()
-            if plan:
-                return (
-                    self.subscriptions.filter(
-                        status=UserSubscription.Status.ACTIVE,
-                        end_date__gte=now,
-                    )
-                    .order_by("-end_date")
-                    .first()
-                )
         return None
 
     def refresh_subscription_status(self):

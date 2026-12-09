@@ -6,10 +6,12 @@
   4. إرسال الطلب — الطلب الأول مجاني، ثم بالاشتراكات
 """
 import logging
+import re
 from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,6 +23,7 @@ from accounts.models import (
     InstitutionProfile,
     PaymentWallet,
     PlatformSettings,
+    ReferralRecord,
     ShopActivity,
     ShopProfile,
     SubscriptionPlan,
@@ -1052,6 +1055,22 @@ def subscription_plans(request):
         tab_param = request.GET.get("tab")
         active_tab = tab_param if tab_param in ("worker", "employer") else "worker"
 
+    referral_active_count = 0
+    if request.user.is_authenticated:
+        phone_digits = re.sub(r"\D", "", str(request.user.phone or ""))
+        username_digits = re.sub(r"\D", "", str(request.user.username or ""))
+        ref_q = Q()
+        for d in {phone_digits, username_digits}:
+            if not d:
+                continue
+            ref_q |= Q(referrer_phone=d)
+            if len(d) >= 9:
+                ref_q |= Q(referrer_phone__endswith=d[-9:])
+        if ref_q:
+            referral_active_count = ReferralRecord.objects.filter(
+                ref_q, is_counter_reset=False
+            ).count()
+
     wallets = list(PaymentWallet.objects.filter(is_active=True))
     wallets_dict = {
         str(w.id): {
@@ -1075,6 +1094,7 @@ def subscription_plans(request):
             "active_sub": active_sub,
             "wallets": wallets,
             "wallets_dict": wallets_dict,
+            "referral_active_count": referral_active_count,
         }
     )
 
