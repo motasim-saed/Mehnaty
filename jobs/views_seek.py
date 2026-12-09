@@ -999,20 +999,20 @@ def subscription_plans(request):
                 if free_p:
                     current_plan_id = free_p.id
 
-        # التحقق مما إذا كان المستخدم قد استهلك الباقة المجانية / الهدية عند إنشاء الحساب
-        # الباقة المجانية تظهر لمرة واحدة فقط أثناء سريانها ثم تختفي نهائياً من الحساب وقائمة الاشتراكات بعد انتهائها
-        now = timezone.now()
+        # الباقة المجانية الهدية تظهر مرة واحدة فقط عند إنشاء الحساب الجديد
+        # (أو خلال فترة سريانها كباقة حالية)، ثم تختفي نهائياً بعد انتهائها.
+        # ولا تظهر في الوضع المجاني الشامل لأن النظام يعمل بنظام الباقات.
+        is_global_free = bool(subscription_info.get("is_free_mode"))
+        trial_already_expired = bool(
+            request.user.free_trial_expires_at and request.user.free_trial_expires_at < timezone.now()
+        )
         if request.user.is_staff or request.user.is_superuser:
-            has_consumed_free = False
+            show_gift_plans = not is_global_free
         else:
-            has_consumed_free = (
-                not subscription_info.get("is_free_mode")
-                and (
-                    request.user.subscriptions.exists()
-                    or bool(subscription_info.get("is_trial"))
-                    or not subscription_info.get("is_active")
-                    or bool(request.user.free_trial_expires_at and request.user.free_trial_expires_at < now)
-                )
+            show_gift_plans = (
+                (not is_global_free)
+                and (not request.user.subscriptions.exists())
+                and (not trial_already_expired)
             )
 
         def _decorate_and_filter(plan_list):
@@ -1025,8 +1025,8 @@ def subscription_plans(request):
                 p.is_gift = is_free_plan
                 if is_free_plan:
                     p.gift_badge = "هدية مجانية عند إنشاء الحساب"
-                    # تظهر فقط إذا كانت هي الباقة النشطة حالياً أو لم يسبق للمستخدم استهلاك الباقة المجانية
-                    if is_current or not has_consumed_free:
+                    # تظهر فقط للحساب الجديد بلا سجل اشتراكات، أو أثناء سريانها كباقة حالية
+                    if is_current or show_gift_plans:
                         decorated.append(p)
                 else:
                     decorated.append(p)

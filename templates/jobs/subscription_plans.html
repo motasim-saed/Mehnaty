@@ -151,23 +151,6 @@
     </section>
   {% endif %}
 
-  {# إشعار وضع المنصة المجاني إذا كان مفعلاً #}
-  {% if settings.is_free_mode_active %}
-    <div class="alert alert-success" style="margin-bottom: 2rem;">
-      <span style="font-size: 1.3rem;">🎉</span>
-      <div>
-        <strong>وضع المنصة المجاني  مفعّل حالياً!</strong>
-        <p style="margin: 0; font-size: 0.88rem;">كافة الطلبات،مفتوحة مجاناً لجميع المستخدمين بدون أي رسوم.</p>
-        {% if settings.free_mode_expires_at %}
-          <p style="margin: 0.35rem 0 0; font-size: 0.85rem; font-weight: 700;">
-            ⏳ ينتهي الوضع المجاني في: {{ settings.free_mode_expires_at|date:"Y/m/d H:i" }}
-            {% if settings.free_mode_remaining_days %} — متبقي {{ settings.free_mode_remaining_days }} يوم{% endif %}
-          </p>
-        {% endif %}
-      </div>
-    </div>
-  {% endif %}
-
   {# رأس الصفحة والعنوان #}
   <header class="plans-page-head">
     {% if user.is_authenticated %}

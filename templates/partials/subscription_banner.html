@@ -46,8 +46,10 @@
     {% endfor %}
   </div>
 
-  <a class="user-sub-banner-link" data-live-field="banner_link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
-    {% if not subscription_info.is_active or subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
-  </a>
+  {% if not subscription_info.is_free_mode %}
+    <a class="user-sub-banner-link" data-live-field="banner_link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
+      {% if not subscription_info.is_active or subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
+    </a>
+  {% endif %}
 </div>
 {% endif %}
