@@ -1,5 +1,8 @@
 """إدارة مِهنَتي — تعتمد بالكامل على فورمات جانغو الأصلية (بدون صفحات HTML/CSS يدوية)."""
 
+from datetime import timedelta
+
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.shortcuts import get_object_or_404, redirect, render
@@ -92,16 +95,40 @@ def thumb(url, width=58, height=44, radius=6):
     )
 
 
+class PlatformSettingsAdminForm(forms.ModelForm):
+    """فورم إعدادات المنصة مع دعم إدخال مدة الوضع المجاني بالأيام أو بتاريخ انتهاء."""
+
+    free_mode_days = forms.IntegerField(
+        required=False,
+        min_value=0,
+        label="أو مدة الوضع المجاني (عدد الأيام)",
+        help_text="أدخل عدد الأيام ليُحسب تاريخ الانتهاء تلقائياً من الآن. اتركه 0 لاستخدام التاريخ المكتوب أعلاه.",
+        widget=forms.NumberInput(attrs={"placeholder": "مثال: 7"}),
+    )
+
+    class Meta:
+        model = PlatformSettings
+        fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        days = cleaned.get("free_mode_days") or 0
+        if days > 0 and cleaned.get("free_mode_enabled"):
+            cleaned["free_mode_expires_at"] = timezone.now() + timedelta(days=days)
+        return cleaned
+
+
 # ================= إعدادات المنصة =================
 @admin.register(PlatformSettings)
 class PlatformSettingsAdmin(admin.ModelAdmin):
+    form = PlatformSettingsAdminForm
     list_display = ("site_name", "free_mode_status", "default_job_ad_validity_days", "support_phone")
     list_per_page = 20
 
     fieldsets = (
         ("الوضع المجاني الشامل", {
-            "fields": ("free_mode_enabled", "site_name"),
-            "description": "تفعيل هذا الخيار يجعل المنصة مجانية 100% لجميع المستخدمين بدون أي قيود.",
+            "fields": ("free_mode_enabled", "free_mode_expires_at", "free_mode_days", "site_name"),
+            "description": "فعّل الوضع المجاني ثم حدّد تاريخ انتهائه، أو أدخل عدد الأيام ليُحسب التاريخ تلقائياً. بعد انتهاء المدة يعود نظام الباقات تلقائياً. اترك التاريخ فارغاً ليبقى الوضع المجاني مفتوحاً بدون حد زمني.",
         }),
         ("الباقة المجانية الافتراضية لكل مستخدم جديد", {
             "fields": (
@@ -149,8 +176,12 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
 
     @admin.display(description="الوضع الحالي")
     def free_mode_status(self, obj):
-        if obj.free_mode_enabled:
+        if obj.is_free_mode_active:
+            if obj.free_mode_expires_at:
+                return badge(f"مجاني حتى {timezone.localtime(obj.free_mode_expires_at).strftime('%Y/%m/%d %H:%M')}", bg="#059669")
             return badge("مجاني شامل ومفتوح", bg="#059669")
+        if obj.free_mode_enabled and obj.free_mode_expires_at:
+            return badge("انتهى الوضع المجاني", bg="#dc2626")
         return badge("نظام باقات واشتراكات", bg="#2563eb")
 
     def has_add_permission(self, request):

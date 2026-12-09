@@ -72,17 +72,23 @@
       daysEls.forEach(function (el) {
         el.textContent = "انتهت صلاحية باقتك — اشترك للمتابعة";
       });
+    } else if (data.state === "free_mode") {
+      daysEls.forEach(function (el) {
+        if (data.expires_at_display) {
+          el.textContent = " الوضع المجاني ينتهي في " + data.expires_at_display +
+            (data.remaining_days > 0 ? " — متبقي " + data.remaining_days + " يوم" : "");
+        } else {
+          el.textContent = "✓ كل الخدمات مجانية";
+        }
+      });
     } else if (typeof data.remaining_days === "number" && data.remaining_days > 0) {
       daysEls.forEach(function (el) {
-        el.textContent = "⏳ متبقي " + data.remaining_days + " يوم";
+        el.textContent = "⏳ متبقي " + data.remaining_days + " يوم" +
+          (data.expires_at_display ? " (حتى " + data.expires_at_display + ")" : "");
       });
     } else if (data.state === "subscribed") {
       daysEls.forEach(function (el) {
         el.textContent = "✓ باقة نشطة";
-      });
-    } else if (data.state === "free_mode") {
-      daysEls.forEach(function (el) {
-        el.textContent = "✓ كل الخدمات مجانية";
       });
     } else if (data.state === "trial") {
       daysEls.forEach(function (el) {

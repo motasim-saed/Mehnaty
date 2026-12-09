@@ -17,6 +17,12 @@ class PlatformSettings(models.Model):
         verbose_name="تفعيل الوضع المجاني الشامل ",
         help_text="عند تفعيله، تصبح جميع الطلبات والخدمات ونشر الوظائف مجانية بدون أي قيود لجميع المستخدمين.",
     )
+    free_mode_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="تاريخ انتهاء الوضع المجاني",
+        help_text="بعد هذا التاريخ يتوقف الوضع المجاني تلقائياً وتعود باقات الاشتراك للعمل. اتركه فارغاً ليبقى الوضع المجاني مفتوحاً حتى تُطفئه يدوياً.",
+    )
     support_country_code = models.CharField(
         max_length=10,
         blank=True,
@@ -160,8 +166,31 @@ class PlatformSettings(models.Model):
         verbose_name_plural = "إعدادات المنصة والباقات"
 
     def __str__(self):
-        mode = "مجاني شامل" if self.free_mode_enabled else " نظام الباقات"
+        mode = "مجاني شامل" if self.is_free_mode_active else " نظام الباقات"
         return f"إعدادات المنصة والاشتراكات — {mode}"
+
+    @property
+    def is_free_mode_active(self):
+        """هل الوضع المجاني الشامل مفعّل فعلياً وما زال ضمن مدته المحددة؟
+
+        يكون الوضع المجاني فعالاً إذا كان المفتاح مفعّلاً، ولم ينتهِ تاريخ الانتهاء
+        المحدد. ترك تاريخ الانتهاء فارغاً يعني أن الوضع المجاني مفتوح بلا حد زمني
+        حتى يقوم الأدمن بإطفائه يدوياً.
+        """
+        if not self.free_mode_enabled:
+            return False
+        if self.free_mode_expires_at is None:
+            return True
+        return self.free_mode_expires_at > timezone.now()
+
+    @property
+    def free_mode_remaining_days(self):
+        """عدد الأيام المتبقية في الوضع المجاني (None يعني بلا حد زمني)."""
+        if not self.is_free_mode_active:
+            return 0
+        if self.free_mode_expires_at is None:
+            return None
+        return max(0, (self.free_mode_expires_at - timezone.now()).days + 1)
 
     @classmethod
     def get_settings(cls):
@@ -915,7 +944,7 @@ class User(AbstractUser):
         if self.is_superuser or self.is_staff:
             return None
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return None
         if worker_type is None:
             profile = getattr(self, "worker_profile", None)
@@ -1040,7 +1069,7 @@ class User(AbstractUser):
         if not self.is_worker():
             return False
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         sub = self.get_active_subscription()
         if sub:
@@ -1062,7 +1091,7 @@ class User(AbstractUser):
         if not self.is_worker():
             return False
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         sub = self.get_active_subscription()
         if sub:
@@ -1088,7 +1117,7 @@ class User(AbstractUser):
         if not self.is_worker():
             return False
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         sub = self.get_active_subscription()
         if sub:
@@ -1110,7 +1139,7 @@ class User(AbstractUser):
         if not self.is_worker():
             return False
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         sub = self.get_active_subscription()
         if sub:
@@ -1144,7 +1173,7 @@ class User(AbstractUser):
         if not self.is_employer():
             return False
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         sub = self.get_active_subscription()
         if sub:
@@ -1160,7 +1189,7 @@ class User(AbstractUser):
         if not self.is_employer():
             return False
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         sub = self.get_active_subscription()
         if sub:
@@ -1178,7 +1207,7 @@ class User(AbstractUser):
         if self.is_superuser or self.is_staff:
             return True
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
             return True
         if self.get_active_subscription() is not None:
             return True
@@ -1199,7 +1228,7 @@ class User(AbstractUser):
     def get_directory_unlock_stats(self):
         """إحصائيات فتح ملفات : الحد، المستخدم، والمتبقي حسب الباقة أو التجربة."""
         settings = PlatformSettings.get_settings()
-        if self.is_superuser or self.is_staff or settings.free_mode_enabled:
+        if self.is_superuser or self.is_staff or settings.is_free_mode_active:
             return {"limit": 0, "used": 0, "remaining": None, "unlimited": True}
 
         sub = self.get_active_subscription()
@@ -1233,7 +1262,7 @@ class User(AbstractUser):
     def can_unlock_worker(self, worker):
         if self.is_superuser or self.is_staff:
             return True
-        if PlatformSettings.get_settings().free_mode_enabled:
+        if PlatformSettings.get_settings().is_free_mode_active:
             return True
         if self.has_unlocked_worker(worker):
             return True
@@ -1242,7 +1271,7 @@ class User(AbstractUser):
 
     def unlock_worker(self, worker):
         """فتح ملف كادر: يسجل الفتح مرة واحدة ويخصم من رصيد الباقة أو التجربة."""
-        if self.is_superuser or self.is_staff or PlatformSettings.get_settings().free_mode_enabled:
+        if self.is_superuser or self.is_staff or PlatformSettings.get_settings().is_free_mode_active:
             return True
         if self.has_unlocked_worker(worker):
             return True
@@ -1332,7 +1361,15 @@ class User(AbstractUser):
     def get_subscription_badge(self):
         """شارة الاشتراك لعرضها في لوحة التحكم."""
         settings = PlatformSettings.get_settings()
-        if settings.free_mode_enabled:
+        if settings.is_free_mode_active:
+            if settings.free_mode_expires_at:
+                days = settings.free_mode_remaining_days
+                return {
+                    "text": f"وضع المنصة المجاني ({days} يوم متبقي)",
+                    "class": "badge-free-mode",
+                    "is_active": True,
+                    "expires_at": settings.free_mode_expires_at,
+                }
             return {"text": "وضع المنصة المجاني", "class": "badge-free-mode", "is_active": True}
         sub = self.get_active_subscription()
         if sub:
@@ -1366,7 +1403,7 @@ class User(AbstractUser):
         now = timezone.now()
         sub = self.get_active_subscription()
 
-        is_free_mode = settings.free_mode_enabled
+        is_free_mode = settings.is_free_mode_active
         has_sub_history = self.subscriptions.exists()
         legacy_package = bool(
             not has_sub_history
@@ -1404,6 +1441,9 @@ class User(AbstractUser):
             plan_name = "وضع مجاني شامل"
             status_badge = "badge-free-mode"
             state = "free_mode"
+            expires_at = settings.free_mode_expires_at
+            if expires_at:
+                remaining_days = max(0, (expires_at - now).days + 1)
         elif has_package:
             if sub is not None:
                 plan_name = sub.plan.name if sub.plan else "باقة مميزة"
@@ -1476,6 +1516,7 @@ class User(AbstractUser):
             "is_active": is_active,
             "has_quota": has_quota,
             "is_free_mode": is_free_mode,
+            "free_mode_expires_at": settings.free_mode_expires_at if is_free_mode else None,
             "has_package": has_package,
             "is_trial": is_trial,
             "is_trial_time_active": trial_time_active,

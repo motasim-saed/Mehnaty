@@ -17,14 +17,18 @@
       {% endif %}
     </span>
     <span class="user-sub-banner-meta" data-live-field="remaining_days">
-      {% if subscription_info.is_active and subscription_info.remaining_days %}
-        ⏳ متبقي {{ subscription_info.remaining_days }} يوم
-      {% elif not subscription_info.is_active %}
+      {% if not subscription_info.is_active %}
         انتهت صلاحية باقتك — اشترك للمتابعة
+      {% elif subscription_info.state == 'free_mode' %}
+        {% if subscription_info.expires_at %}
+           الوضع المجاني ينتهي في {{ subscription_info.expires_at|date:"Y/m/d" }}{% if subscription_info.remaining_days %} — متبقي {{ subscription_info.remaining_days }} يوم{% endif %}
+        {% else %}
+          ✓ كل الخدمات مجانية
+        {% endif %}
+      {% elif subscription_info.is_active and subscription_info.remaining_days %}
+        ⏳ متبقي {{ subscription_info.remaining_days }} يوم{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
       {% elif subscription_info.state == 'subscribed' %}
         ✓ باقة نشطة
-      {% elif subscription_info.state == 'free_mode' %}
-        ✓ كل الخدمات مجانية
       {% elif subscription_info.state == 'trial' %}
         باقة تجريبية فعالة
       {% else %}
