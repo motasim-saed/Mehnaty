@@ -529,11 +529,17 @@ img { max-width: 100%; height: auto; }
 
 /* ================= Simplified Footer ================= */
 .site-footer {
-  background: #0b1329;
-  color: #94a3b8;
+  --footer-bg: #334155;
+  --footer-heading: #ffffff;
+  --footer-muted: #cbd5e1;
+  --footer-line: rgba(255, 255, 255, 0.16);
+  --footer-surface: rgba(255, 255, 255, 0.07);
+  --footer-accent: #7dd3fc;
+  background: var(--footer-bg);
+  color: var(--footer-muted);
   padding: 2.5rem 1.2rem 1.2rem;
   margin-top: 3.5rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--footer-line);
 }
 .footer-container {
   max-width: var(--container);
@@ -567,17 +573,17 @@ img { max-width: 100%; height: auto; }
 .brand-title {
   font-size: 1.25rem;
   font-weight: 900;
-  color: #ffffff;
+  color: var(--footer-heading);
 }
 .footer-desc {
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--footer-muted);
   line-height: 1.6;
   max-width: 380px;
   margin: 0;
 }
 .footer-links-group h4 {
-  color: #f1f5f9;
+  color: var(--footer-heading);
   font-size: 0.95rem;
   font-weight: 800;
   margin: 0 0 0.8rem;
@@ -589,26 +595,26 @@ img { max-width: 100%; height: auto; }
 }
 .footer-nav-links li { margin-bottom: 0.45rem; }
 .footer-nav-links a {
-  color: #94a3b8;
+  color: var(--footer-muted);
   font-size: 0.84rem;
   transition: color 0.2s ease;
 }
-.footer-nav-links a:hover { color: #ffffff; }
+.footer-nav-links a:hover { color: var(--footer-heading); }
 
 /* قسم المساعدة والدعم الدائم في الفوتر */
 .footer-help-box {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--footer-surface);
+  border: 1px solid var(--footer-line);
   border-radius: 12px;
   padding: 1rem 1.1rem;
 }
 .footer-help-box h4 {
-  color: #38bdf8;
+  color: var(--footer-accent);
   margin-bottom: 0.5rem;
 }
 .footer-help-text {
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--footer-muted);
   line-height: 1.5;
   margin: 0 0 0.8rem;
 }
@@ -650,18 +656,18 @@ img { max-width: 100%; height: auto; }
   box-shadow: 0 3px 10px rgba(37, 211, 102, 0.3);
 }
 .footer-btn-phone {
-  background: rgba(255, 255, 255, 0.07);
-  color: #e2e8f0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--footer-surface);
+  color: var(--footer-heading);
+  border: 1px solid var(--footer-line);
 }
 .footer-btn-phone:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--footer-heading);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 .footer-help-badge {
   font-size: 0.74rem;
-  color: #38bdf8;
+  color: var(--footer-accent);
   margin-top: 0.6rem;
   font-weight: 600;
   display: block;
@@ -711,13 +717,13 @@ img { max-width: 100%; height: auto; }
 }
 
 .footer-bottom-simple {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--footer-line);
   padding-top: 1.2rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 0.78rem;
-  color: #64748b;
+  color: var(--footer-muted);
   flex-wrap: wrap;
   gap: 0.6rem;
 }
@@ -726,8 +732,8 @@ img { max-width: 100%; height: auto; }
   align-items: center;
   gap: 0.5rem;
 }
-.footer-legal a { color: #64748b; font-size: 0.78rem; }
-.footer-legal a:hover { color: #94a3b8; }
+.footer-legal a { color: var(--footer-muted); font-size: 0.78rem; }
+.footer-legal a:hover { color: var(--footer-heading); }
 
 /* ================= Alert Messages ================= */
 .alert {
@@ -1214,8 +1220,14 @@ body.htmx-request .htmx-indicator-bar,
   border-top-color: var(--slate-200);
 }
 [data-theme="dark"] .site-footer {
-  background: #080d1a;
-  border-top-color: var(--slate-200);
+  --footer-bg: #111a2e;
+  --footer-heading: #f8fafc;
+  --footer-muted: #94a3b8;
+  --footer-line: rgba(148, 163, 184, 0.18);
+  --footer-surface: rgba(148, 163, 184, 0.08);
+  --footer-accent: #38bdf8;
+  background: var(--footer-bg);
+  border-top-color: var(--footer-line);
 }
 [data-theme="dark"] .user-menu-drop,
 [data-theme="dark"] .global-loading-card,
