@@ -3,7 +3,7 @@
 {% block title %}لوحة الإحصائيات والإدارة — مِهنَتي{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.4">
 {% endblock %}
 
 {% block content %}
@@ -85,7 +85,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">إجمالي المستخدمين</span>
-        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-users"></i></div>
+        <div class="card-icon adm-icon-blue"><i class="fa-solid fa-users"></i></div>
       </div>
       <div class="num">{{ total_users }}</div>
       <div class="sub-lbl">{{ total_workers }} عمال • {{ total_shops }} محلات • {{ total_institutions }} مؤسسات</div>
@@ -94,7 +94,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">المهن الحرفية</span>
-        <div class="card-icon" style="background:#fef3c7; color:#b45309;"><i class="fa-solid fa-briefcase"></i></div>
+        <div class="card-icon adm-icon-amber"><i class="fa-solid fa-briefcase"></i></div>
       </div>
       <div class="num">{{ professions|length }}</div>
       <div class="sub-lbl">{{ any_job_professions_count }} مهنة عامة (أي عمل)</div>
@@ -103,7 +103,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">التخصصات الأكاديمية</span>
-        <div class="card-icon" style="background:#cffafe; color:#0e7490;"><i class="fa-solid fa-graduation-cap"></i></div>
+        <div class="card-icon adm-icon-cyan"><i class="fa-solid fa-graduation-cap"></i></div>
       </div>
       <div class="num">{{ specializations|length }}</div>
       <div class="sub-lbl">{{ total_academic }} أكاديمياً مسجلاً</div>
@@ -112,7 +112,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">الوظائف الفرعية للأنشطة</span>
-        <div class="card-icon" style="background:#f3e8ff; color:#7e22ce;"><i class="fa-solid fa-sitemap"></i></div>
+        <div class="card-icon adm-icon-purple"><i class="fa-solid fa-sitemap"></i></div>
       </div>
       <div class="num">{{ sub_jobs_total }}</div>
       <div class="sub-lbl">مرتبطة تلقائياً بالمهن والتخصصات</div>
@@ -121,7 +121,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">إعلانات الوظائف</span>
-        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-bullhorn"></i></div>
+        <div class="card-icon adm-icon-green"><i class="fa-solid fa-bullhorn"></i></div>
       </div>
       <div class="num">{{ total_jobs }}</div>
       <div class="sub-lbl">{{ total_open_jobs }} وظيفة مفتوحة حالياً</div>
@@ -130,7 +130,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">طلبات التوظيف والتقديمات</span>
-        <div class="card-icon" style="background:#ffe4e6; color:#be123c;"><i class="fa-solid fa-paper-plane"></i></div>
+        <div class="card-icon adm-icon-rose"><i class="fa-solid fa-paper-plane"></i></div>
       </div>
       <div class="num">{{ total_seek }}</div>
       <div class="sub-lbl">{{ total_applications }} تقديم على وظائف</div>
@@ -138,12 +138,12 @@
   </div>
 
   {% if pending_verifications > 0 %}
-  <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+  <div class="adm-alert-danger">
     <div style="display: flex; align-items: center; gap: 0.75rem;">
-      <span style="font-size: 1.5rem; color: #dc2626;"><i class="fa-solid fa-triangle-exclamation"></i></span>
+      <span class="adm-alert-danger-ico"><i class="fa-solid fa-triangle-exclamation"></i></span>
       <div>
-        <strong style="color: #991b1b; font-size: 1rem;">يوجد {{ pending_verifications }} حساب بانتظار المراجعة والتوثيق!</strong>
-        <div style="color: #7f1d1d; font-size: 0.85rem;">يرجى مراجعة وتوثيق بطاقات الهوية والسجلات لتمكين أصحابها من استخدام المنصة.</div>
+        <strong class="adm-alert-danger-title">يوجد {{ pending_verifications }} حساب بانتظار المراجعة والتوثيق!</strong>
+        <div class="adm-alert-danger-sub">يرجى مراجعة وتوثيق بطاقات الهوية والسجلات لتمكين أصحابها من استخدام المنصة.</div>
       </div>
     </div>
     <a href="{% url 'accounts:pending_applicants' %}" class="btn btn-sm btn-danger" style="background: #dc2626; color: #fff; border: none; padding: 0.45rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none;">
@@ -156,7 +156,7 @@
   <div class="adm-nav-grid">
     <a href="{% url 'admin_professions' %}" class="adm-nav-card">
       <div class="adm-nav-card-main">
-        <div class="adm-nav-card-icon" style="background:#fef3c7; color:#b45309;">🛠️</div>
+        <div class="adm-nav-card-icon adm-icon-amber">🛠️</div>
         <div>
           <div class="adm-nav-card-title">المهن  </div>
           <div class="adm-nav-card-sub">{{ professions|length }} مهنة • {{ total_professional }} مهني</div>
@@ -167,7 +167,7 @@
 
     <a href="{% url 'admin_specializations' %}" class="adm-nav-card">
       <div class="adm-nav-card-main">
-        <div class="adm-nav-card-icon" style="background:#cffafe; color:#0e7490;">🎓</div>
+        <div class="adm-nav-card-icon adm-icon-cyan">🎓</div>
         <div>
           <div class="adm-nav-card-title">التخصصات </div>
           <div class="adm-nav-card-sub">{{ specializations|length }} تخصص • {{ total_academic }} أكاديمي</div>
@@ -178,7 +178,7 @@
 
     <a href="{% url 'admin_institutions' %}" class="adm-nav-card">
       <div class="adm-nav-card-main">
-        <div class="adm-nav-card-icon" style="background:#fef3c7; color:#92400e;">🏫</div>
+        <div class="adm-nav-card-icon adm-icon-amber">🏫</div>
         <div>
           <div class="adm-nav-card-title">المؤسسات </div>
           <div class="adm-nav-card-sub">{{ institution_types|length }} نوع • {{ total_institutions }} مؤسسة</div>
@@ -189,7 +189,7 @@
 
     <a href="{% url 'admin_shops' %}" class="adm-nav-card">
       <div class="adm-nav-card-main">
-        <div class="adm-nav-card-icon" style="background:#ccfbf1; color:#0f766e;">🏪</div>
+        <div class="adm-nav-card-icon adm-icon-teal">🏪</div>
         <div>
           <div class="adm-nav-card-title"> الأنشطة التجارية</div>
           <div class="adm-nav-card-sub">{{ activities|length }} نشاط • {{ total_shops }} محل</div>
@@ -239,7 +239,7 @@
               {% if w.is_active %}
                 <span class="adm-badge badge-teal"> مفعّلة</span>
               {% else %}
-                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;"> معطّلة</span>
+                <span class="adm-badge badge-danger"> معطّلة</span>
               {% endif %}
             </td>
             <td data-label="إجراءات">

@@ -3,7 +3,7 @@
 {% block title %}إدارة وإحصائيات التخصصات الأكاديمية — مِهنَتي{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.4">
 {% endblock %}
 
 {% block content %}
@@ -45,7 +45,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">إجمالي التخصصات</span>
-        <div class="card-icon" style="background:#cffafe; color:#0e7490;"><i class="fa-solid fa-graduation-cap"></i></div>
+        <div class="card-icon adm-icon-cyan"><i class="fa-solid fa-graduation-cap"></i></div>
       </div>
       <div class="num">{{ total_count }}</div>
       <div class="sub-lbl">تخصص أكاديمي مسجل</div>
@@ -54,7 +54,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">التخصصات المفعّلة</span>
-        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="card-icon adm-icon-green"><i class="fa-solid fa-circle-check"></i></div>
       </div>
       <div class="num">{{ active_count }}</div>
       <div class="sub-lbl">متاحة للتسجيل والبحث</div>
@@ -63,7 +63,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">التخصصات المعطّلة</span>
-        <div class="card-icon" style="background:#fee2e2; color:#b91c1c;"><i class="fa-solid fa-eye-slash"></i></div>
+        <div class="card-icon adm-icon-rose"><i class="fa-solid fa-eye-slash"></i></div>
       </div>
       <div class="num">{{ inactive_count }}</div>
       <div class="sub-lbl">مخفية عن المستخدمين</div>
@@ -72,7 +72,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">إجمالي الأكاديميين</span>
-        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-user-graduate"></i></div>
+        <div class="card-icon adm-icon-blue"><i class="fa-solid fa-user-graduate"></i></div>
       </div>
       <div class="num">{{ total_academics }}</div>
       <div class="sub-lbl">أكاديمي / خريج مسجل</div>
@@ -146,7 +146,7 @@
               {% if s.is_active %}
                 <span class="adm-badge badge-teal">✅ مفعّل</span>
               {% else %}
-                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّل</span>
+                <span class="adm-badge badge-danger">❌ معطّل</span>
               {% endif %}
             </td>
             <td data-label="إجراءات">

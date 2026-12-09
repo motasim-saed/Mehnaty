@@ -3,7 +3,7 @@
 {% block title %}طلبات الوظائف الفرعية — مِهنَتي{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.4">
 <style>
   /* ======= Toolbar ======= */
   .rr-toolbar {
@@ -283,6 +283,74 @@
   }
   .rr-empty .empty-icon { font-size: 3rem; margin-bottom: .75rem; }
   .rr-empty p { font-size: 1rem; font-weight: 600; }
+  .rr-badge-shop { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .rr-badge-inst { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+
+  [data-theme="dark"] .rr-toolbar,
+  [data-theme="dark"] .rr-kpi,
+  [data-theme="dark"] .rr-card {
+    background: #131c31;
+    border-color: var(--slate-200);
+    color: var(--text-main);
+    box-shadow: var(--shadow-md);
+  }
+  [data-theme="dark"] .rr-toolbar h2,
+  [data-theme="dark"] .rr-kpi .kpi-val,
+  [data-theme="dark"] .rr-role-name {
+    color: var(--text-main);
+  }
+  [data-theme="dark"] .rr-kpi .kpi-lbl,
+  [data-theme="dark"] .rr-meta,
+  [data-theme="dark"] .rr-admin-notes {
+    color: var(--text-muted);
+  }
+  [data-theme="dark"] .rr-tab,
+  [data-theme="dark"] .rr-btn-delete,
+  [data-theme="dark"] .rr-btn-cancel-inline {
+    background: #1a243d;
+    border-color: var(--slate-200);
+    color: var(--slate-700);
+  }
+  [data-theme="dark"] .rr-tab:hover {
+    background: var(--slate-200);
+    color: var(--text-main);
+  }
+  [data-theme="dark"] .rr-tab.active {
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    border-color: #0f766e;
+    color: #fff;
+  }
+  [data-theme="dark"] .rr-tab .cnt {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  [data-theme="dark"] .rr-search input[type="text"],
+  [data-theme="dark"] .rr-search select,
+  [data-theme="dark"] .rr-approve-inline input,
+  [data-theme="dark"] .rr-approve-inline textarea,
+  [data-theme="dark"] .rr-reject-inline textarea {
+    background: #0f172a;
+    border-color: var(--slate-200);
+    color: var(--text-main);
+  }
+  [data-theme="dark"] .rr-desc {
+    background: #1a243d;
+    border-color: var(--slate-200);
+    color: var(--slate-700);
+  }
+  [data-theme="dark"] .badge-pending { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+  [data-theme="dark"] .badge-approved,
+  [data-theme="dark"] .rr-linked-role { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+  [data-theme="dark"] .badge-rejected { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+  [data-theme="dark"] .rr-badge-shop { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border-color: rgba(59, 130, 246, 0.35); }
+  [data-theme="dark"] .rr-badge-inst { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.35); }
+  [data-theme="dark"] .rr-approve-inline {
+    background: rgba(16, 185, 129, 0.1);
+    border-color: rgba(16, 185, 129, 0.35);
+  }
+  [data-theme="dark"] .rr-reject-inline {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.35);
+  }
 </style>
 {% endblock %}
 
@@ -381,8 +449,8 @@
           {% else %}
           <span class="rr-badge badge-rejected">✕ مرفوضة</span>
           {% endif %}
-          {% if req.shop %}<span class="rr-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">🏪 محل</span>{% endif %}
-          {% if req.institution %}<span class="rr-badge" style="background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe;">🏛️ مؤسسة</span>{% endif %}
+          {% if req.shop %}<span class="rr-badge rr-badge-shop">🏪 محل</span>{% endif %}
+          {% if req.institution %}<span class="rr-badge rr-badge-inst">🏛️ مؤسسة</span>{% endif %}
         </div>
       </div>
 

@@ -229,7 +229,32 @@
 .badge-amber { background: #fef3c7; color: #92400e; }
 .badge-teal { background: #ccfbf1; color: #0f766e; }
 .badge-emerald { background: #dcfce7; color: #166534; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
 .badge-gray { background: #f1f5f9; color: #475569; }
+
+.adm-icon-blue { background: #dbeafe; color: #1e40af; }
+.adm-icon-amber { background: #fef3c7; color: #b45309; }
+.adm-icon-cyan { background: #cffafe; color: #0e7490; }
+.adm-icon-purple { background: #f3e8ff; color: #7e22ce; }
+.adm-icon-green { background: #dcfce7; color: #15803d; }
+.adm-icon-rose { background: #ffe4e6; color: #be123c; }
+.adm-icon-teal { background: #ccfbf1; color: #0f766e; }
+
+.adm-alert-danger {
+  background: #fef2f2;
+  border: 1.5px solid #fecaca;
+  border-radius: 14px;
+  padding: 1rem 1.2rem;
+  margin-bottom: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.adm-alert-danger-ico { font-size: 1.5rem; color: #dc2626; }
+.adm-alert-danger-title { color: #991b1b; font-size: 1rem; }
+.adm-alert-danger-sub { color: #7f1d1d; font-size: 0.85rem; }
 
 .pill-tag {
   display: inline-block;
@@ -839,5 +864,206 @@
   .adm-grid,
   .adm-hero-actions {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ================= Dark Theme Support ================= */
+[data-theme="dark"] .btn-adm-primary {
+  background: #1e293b;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+[data-theme="dark"] .btn-adm-primary:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] .adm-card,
+[data-theme="dark"] .adm-section,
+[data-theme="dark"] .adm-subnav,
+[data-theme="dark"] .adm-nav-card,
+[data-theme="dark"] .adm-modal {
+  background: #131c31;
+  border-color: var(--slate-200);
+  box-shadow: var(--shadow-md);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .adm-card:hover,
+[data-theme="dark"] .adm-nav-card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+[data-theme="dark"] .adm-nav-card:hover {
+  border-color: #14b8a6;
+}
+
+[data-theme="dark"] .adm-card .lbl,
+[data-theme="dark"] .adm-card .sub-lbl,
+[data-theme="dark"] .adm-nav-card-sub,
+[data-theme="dark"] .adm-form-group .hint {
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .adm-card .num,
+[data-theme="dark"] .adm-section-header h2,
+[data-theme="dark"] .adm-nav-card-title,
+[data-theme="dark"] .adm-modal-head h3 {
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .adm-section-header {
+  border-bottom-color: var(--slate-200);
+}
+
+[data-theme="dark"] .adm-table th,
+[data-theme="dark"] .adm-table td {
+  border-bottom-color: var(--slate-200);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .adm-table th,
+[data-theme="dark"] .adm-table tbody tr:hover {
+  background: #1a243d;
+}
+
+[data-theme="dark"] .adm-table th {
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .badge-primary {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .badge-amber {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .badge-teal {
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+}
+
+[data-theme="dark"] .badge-emerald {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .badge-danger {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .adm-icon-blue { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+[data-theme="dark"] .adm-icon-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+[data-theme="dark"] .adm-icon-cyan { background: rgba(6, 182, 212, 0.18); color: #67e8f9; }
+[data-theme="dark"] .adm-icon-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+[data-theme="dark"] .adm-icon-green { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+[data-theme="dark"] .adm-icon-rose { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
+[data-theme="dark"] .adm-icon-teal { background: rgba(20, 184, 166, 0.18); color: #5eead4; }
+
+[data-theme="dark"] .adm-alert-danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+[data-theme="dark"] .adm-alert-danger-ico { color: #f87171; }
+[data-theme="dark"] .adm-alert-danger-title { color: #fecaca; }
+[data-theme="dark"] .adm-alert-danger-sub { color: #fca5a5; }
+
+[data-theme="dark"] .badge-gray {
+  background: var(--slate-100);
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .pill-tag {
+  background: var(--slate-100);
+  color: var(--slate-700);
+  border: 1px solid var(--slate-200);
+}
+
+[data-theme="dark"] .btn-sm-action {
+  background: #1a243d;
+  color: #93c5fd;
+  border-color: var(--slate-200);
+}
+
+[data-theme="dark"] .btn-sm-action:hover {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+[data-theme="dark"] .adm-modal-head,
+[data-theme="dark"] .adm-modal-foot {
+  background: #1a243d;
+  border-color: var(--slate-200);
+}
+
+[data-theme="dark"] .adm-modal-close:hover {
+  background: var(--slate-200);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .adm-form-group label {
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .adm-form-group .form-control,
+[data-theme="dark"] .adm-filter-bar input[type="text"],
+[data-theme="dark"] .adm-filter-bar select,
+[data-theme="dark"] .related-professions-box {
+  background: #0f172a;
+  color: var(--text-main);
+  border-color: var(--slate-200);
+}
+
+[data-theme="dark"] .emoji-btn,
+[data-theme="dark"] .checkbox-group,
+[data-theme="dark"] .adm-subnav-link,
+[data-theme="dark"] .adm-filter-bar,
+[data-theme="dark"] .adm-tab {
+  background: #1a243d;
+  border-color: var(--slate-200);
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .emoji-btn:hover,
+[data-theme="dark"] .adm-subnav-link:hover,
+[data-theme="dark"] .adm-tab:hover {
+  background: var(--slate-200);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .adm-subnav-link.active,
+[data-theme="dark"] .adm-tab.active {
+  background: linear-gradient(135deg, #0f766e, #0d9488);
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .adm-page-btn {
+  background: #131c31;
+  border-color: var(--slate-200);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .adm-page-btn:hover {
+  background: #1a243d;
+}
+
+@media (max-width: 768px) {
+  [data-theme="dark"] .adm-table-cards tbody tr {
+    background: #131c31;
+    border-color: var(--slate-200);
+  }
+
+  [data-theme="dark"] .adm-table-cards tbody td {
+    border-bottom-color: var(--slate-200);
+  }
+
+  [data-theme="dark"] .adm-table-cards tbody td::before {
+    color: var(--text-muted);
   }
 }

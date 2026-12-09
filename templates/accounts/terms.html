@@ -158,12 +158,16 @@
         <span class="legal-contact-label">تيليجرام</span>
       </li>
       {% endif %}
+      {% if platform_settings.support_phone %}
       <li>
-        <a class="legal-contact-icon phone" href="tel:{{ platform_settings.support_phone_display|default:'771511800' }}" aria-label="الاتصال بالدعم" title="اتصال هاتفي">
+        <a class="legal-contact-icon phone" href="tel:{{ platform_settings.support_phone_display|default:'771511800' }}"
+          aria-label="الاتصال بالدعم" title="اتصال هاتفي">
           <i class="fa-solid fa-phone"></i>
         </a>
         <span class="legal-contact-label">اتصال هاتفي</span>
       </li>
+      <li>
+        {% endif %}
       <li>
         <a class="legal-contact-icon help" href="{% url 'accounts:help' %}" aria-label="صفحة المساعدة" title="المساعدة">
           <i class="fa-solid fa-circle-question"></i>

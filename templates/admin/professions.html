@@ -3,7 +3,7 @@
 {% block title %}إدارة وإحصائيات المهن — مِهنَتي{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.3">
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.4">
 {% endblock %}
 
 {% block content %}
@@ -45,7 +45,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">إجمالي المهن</span>
-        <div class="card-icon" style="background:#fef3c7; color:#b45309;"><i class="fa-solid fa-briefcase"></i></div>
+        <div class="card-icon adm-icon-amber"><i class="fa-solid fa-briefcase"></i></div>
       </div>
       <div class="num">{{ total_count }}</div>
       <div class="sub-lbl">{{ any_job_count }} مهنة عامة (أي عمل)</div>
@@ -54,7 +54,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">المهن المفعّلة</span>
-        <div class="card-icon" style="background:#dcfce7; color:#15803d;"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="card-icon adm-icon-green"><i class="fa-solid fa-circle-check"></i></div>
       </div>
       <div class="num">{{ active_count }}</div>
       <div class="sub-lbl">تظهر في التسجيل والبحث</div>
@@ -63,7 +63,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">المهن المعطّلة</span>
-        <div class="card-icon" style="background:#fee2e2; color:#b91c1c;"><i class="fa-solid fa-eye-slash"></i></div>
+        <div class="card-icon adm-icon-rose"><i class="fa-solid fa-eye-slash"></i></div>
       </div>
       <div class="num">{{ inactive_count }}</div>
       <div class="sub-lbl">مخفية عن المستخدمين</div>
@@ -72,7 +72,7 @@
     <div class="adm-card">
       <div class="card-head">
         <span class="lbl">إجمالي المهنيين</span>
-        <div class="card-icon" style="background:#dbeafe; color:#1e40af;"><i class="fa-solid fa-users"></i></div>
+        <div class="card-icon adm-icon-blue"><i class="fa-solid fa-users"></i></div>
       </div>
       <div class="num">{{ total_workers }}</div>
       <div class="sub-lbl">حساب مهني / حرفي مسجل</div>
@@ -146,7 +146,7 @@
               {% if p.is_active %}
                 <span class="adm-badge badge-emerald">✅ مفعّلة</span>
               {% else %}
-                <span class="adm-badge" style="background:#fee2e2; color:#991b1b;">❌ معطّلة</span>
+                <span class="adm-badge badge-danger">❌ معطّلة</span>
               {% endif %}
             </td>
             <td data-label="إجراءات">
@@ -241,7 +241,7 @@
 
         <label class="checkbox-group">
           <input type="checkbox" name="is_any_job">
-          <span style="font-size:0.88rem; font-weight:700; color:#334155;">مهنة عامة (أي عمل — يرتبط بعدة مهن)</span>
+          <span style="font-size:0.88rem; font-weight:700; color:var(--slate-700);">مهنة عامة (أي عمل — يرتبط بعدة مهن)</span>
         </label>
       </div>
       <div class="adm-modal-foot">

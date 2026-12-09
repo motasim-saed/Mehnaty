@@ -367,3 +367,126 @@
   font-size: 3rem;
   margin-bottom: 0.75rem;
 }
+
+/* ================= Dark Theme Support ================= */
+[data-theme="dark"] .admin-jobs-filters,
+[data-theme="dark"] .admin-job-card,
+[data-theme="dark"] .admin-jobs-empty {
+  background: #131c31;
+  border-color: var(--slate-200);
+  box-shadow: var(--shadow-md);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .btn-admin-action.white {
+  background: #1e293b;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+[data-theme="dark"] .btn-admin-action.white:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] .admin-search-input {
+  background: #0f172a;
+  border-color: var(--slate-200);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .admin-search-btn {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .admin-search-btn:hover {
+  background: #1d4ed8;
+}
+
+[data-theme="dark"] .admin-jobs-tabs,
+[data-theme="dark"] .admin-job-card-foot {
+  border-color: var(--slate-200);
+}
+
+[data-theme="dark"] .admin-tab-pill {
+  background: #1a243d;
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .admin-tab-pill:hover {
+  background: var(--slate-200);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .admin-tab-pill:not(.active) .admin-tab-count {
+  background: #0f172a;
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .admin-job-title a,
+[data-theme="dark"] .admin-job-employer-name {
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .admin-job-title a:hover {
+  color: #60a5fa;
+}
+
+[data-theme="dark"] .admin-job-employer {
+  background: #1a243d;
+}
+
+[data-theme="dark"] .admin-job-employer-sub,
+[data-theme="dark"] .admin-job-date {
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .admin-job-tag {
+  background: #1a243d;
+  color: var(--slate-700);
+}
+
+[data-theme="dark"] .status-pill.open {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .status-pill.in_progress {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .status-pill.done {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .status-pill.closed {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .admin-job-tag.apps-badge,
+[data-theme="dark"] .btn-card-action.view {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+[data-theme="dark"] .admin-job-tag.apps-badge.has-apps,
+[data-theme="dark"] .btn-card-action.apps {
+  background: rgba(236, 72, 153, 0.16);
+  color: #f9a8d4;
+  border-color: rgba(236, 72, 153, 0.35);
+}
+
+[data-theme="dark"] .btn-card-action.edit {
+  background: #1a243d;
+  color: var(--slate-700);
+  border-color: var(--slate-200);
+}
+
+[data-theme="dark"] .btn-card-action.edit:hover {
+  background: #334155;
+  color: #ffffff;
+}

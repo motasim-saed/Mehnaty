@@ -683,6 +683,47 @@
   margin: 0 auto 1.2rem;
   max-width: 480px;
 }
+
+/* Dark Theme Support */
+[data-theme="dark"] .hub-tab-btn.active {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+[data-theme="dark"] .hub-tab-btn.active.tab-prof { background: #b45309; border-color: #b45309; }
+[data-theme="dark"] .hub-tab-btn.active.tab-acad { background: #4338ca; border-color: #4338ca; }
+[data-theme="dark"] .hub-tab-btn.active.tab-shop { background: #047857; border-color: #047857; }
+[data-theme="dark"] .hub-tab-btn.active.tab-inst { background: #0284c7; border-color: #0284c7; }
+[data-theme="dark"] .hub-tab-badge { background: rgba(255, 255, 255, 0.12); }
+
+[data-theme="dark"] .hub-status-pill.active.pill-pending { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+[data-theme="dark"] .hub-status-pill.active.pill-verified { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+[data-theme="dark"] .hub-status-pill.active.pill-rejected { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+[data-theme="dark"] .hub-status-pill.active.pill-all { background: #2563eb; color: #fff; }
+
+[data-theme="dark"] .badge-category.cat-prof { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+[data-theme="dark"] .badge-category.cat-acad { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+[data-theme="dark"] .badge-category.cat-shop { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+[data-theme="dark"] .badge-category.cat-inst { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; }
+
+[data-theme="dark"] .badge-status.st-pending { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+[data-theme="dark"] .badge-status.st-verified { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+[data-theme="dark"] .badge-status.st-rejected { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+
+[data-theme="dark"] .data-pill.pill-phone { background: rgba(59, 130, 246, 0.16); border-color: rgba(59, 130, 246, 0.35); color: #93c5fd; }
+[data-theme="dark"] .data-pill.pill-phone:hover { background: rgba(59, 130, 246, 0.25); }
+[data-theme="dark"] .data-pill.pill-whatsapp { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+[data-theme="dark"] .data-pill.pill-whatsapp:hover { background: rgba(16, 185, 129, 0.25); }
+[data-theme="dark"] .btn-action-reject { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+[data-theme="dark"] .btn-action-reject:hover { background: rgba(239, 68, 68, 0.25); }
+[data-theme="dark"] .submitted-bio-quote {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  color: var(--text-main) !important;
+}
+[data-theme="dark"] .submitted-bio-quote * {
+  color: inherit !important;
+}
 </style>
 {% endblock %}
 
@@ -1427,7 +1468,7 @@ function handleDecisionAjax(userId, action) {
       }
       if (card) {
         card.style.transition = 'background-color 0.4s';
-        card.style.backgroundColor = '#f0fdf4';
+        card.style.backgroundColor = document.documentElement.getAttribute('data-theme') === 'dark' ? 'rgba(16, 185, 129, 0.16)' : '#f0fdf4';
         setTimeout(() => { card.style.backgroundColor = ''; }, 1200);
         const actionsBar = card.querySelector('.card-actions-bar');
         if (actionsBar) {
@@ -1500,7 +1541,7 @@ function submitRejectAjax(e) {
       }
       if (card) {
         card.style.transition = 'background-color 0.4s';
-        card.style.backgroundColor = '#fef2f2';
+        card.style.backgroundColor = document.documentElement.getAttribute('data-theme') === 'dark' ? 'rgba(239, 68, 68, 0.16)' : '#fef2f2';
         setTimeout(() => { card.style.backgroundColor = ''; }, 1200);
       }
       // Decrement pending count if needed

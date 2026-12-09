@@ -3,7 +3,7 @@
 {% block title %}ربط الوظائف الفرعية والمهن والمهارات — مِهنَتي{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.2">
+<link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}?v=1.4">
 <style>
   .rel-toolbar {
     background: #fff;
@@ -205,6 +205,87 @@
     font-size: 0.84rem;
     margin-bottom: 1.2rem;
     line-height: 1.7;
+  }
+
+  [data-theme="dark"] .rel-toolbar,
+  [data-theme="dark"] .rel-summary-card,
+  [data-theme="dark"] .rel-editor {
+    background: #131c31;
+    border-color: var(--slate-200);
+    color: var(--text-main);
+    box-shadow: var(--shadow-md);
+  }
+  [data-theme="dark"] .rel-editor {
+    border-color: #14b8a6;
+  }
+  [data-theme="dark"] .rel-tab,
+  [data-theme="dark"] .rel-btn.ghost,
+  [data-theme="dark"] .rel-mini-btn {
+    background: #1a243d;
+    border-color: var(--slate-200);
+    color: var(--slate-700);
+  }
+  [data-theme="dark"] .rel-tab:hover,
+  [data-theme="dark"] .rel-btn.ghost:hover,
+  [data-theme="dark"] .rel-mini-btn:hover {
+    background: var(--slate-200);
+    color: var(--text-main);
+  }
+  [data-theme="dark"] .rel-tab.active {
+    background: linear-gradient(135deg, #0f766e, #0d9488);
+    border-color: #0f766e;
+    color: #fff;
+  }
+  [data-theme="dark"] .rel-tab .count {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  [data-theme="dark"] .rel-field label,
+  [data-theme="dark"] .rel-check-group > .group-title {
+    color: var(--slate-700);
+  }
+  [data-theme="dark"] .rel-field input,
+  [data-theme="dark"] .rel-field select,
+  [data-theme="dark"] .rel-check {
+    background: #0f172a;
+    border-color: var(--slate-200);
+    color: var(--text-main);
+  }
+  [data-theme="dark"] .rel-check-grid {
+    background: #1a243d;
+    border-color: var(--slate-200);
+  }
+  [data-theme="dark"] .rel-check:hover {
+    border-color: #14b8a6;
+    background: rgba(20, 184, 166, 0.12);
+  }
+  [data-theme="dark"] .rel-summary-card .lbl,
+  [data-theme="dark"] .rel-editor-head p {
+    color: var(--text-muted);
+  }
+  [data-theme="dark"] .rel-summary-card .num,
+  [data-theme="dark"] .rel-editor-head h3 {
+    color: var(--text-main);
+  }
+  [data-theme="dark"] .rel-summary-card.warn {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.4);
+  }
+  [data-theme="dark"] .rel-summary-card.warn .num {
+    color: #fca5a5;
+  }
+  [data-theme="dark"] .rel-pill {
+    background: #1a243d;
+    border-color: var(--slate-200);
+    color: var(--slate-700);
+  }
+  [data-theme="dark"] .rel-pill.prof { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
+  [data-theme="dark"] .rel-pill.spec { background: rgba(6, 182, 212, 0.16); border-color: rgba(6, 182, 212, 0.35); color: #67e8f9; }
+  [data-theme="dark"] .rel-pill.skill { background: rgba(139, 92, 246, 0.16); border-color: rgba(139, 92, 246, 0.35); color: #c4b5fd; }
+  [data-theme="dark"] .rel-actions-row { border-top-color: var(--slate-200); }
+  [data-theme="dark"] .rel-note {
+    background: rgba(20, 184, 166, 0.12);
+    border-color: rgba(20, 184, 166, 0.35);
+    color: #5eead4;
   }
 </style>
 {% endblock %}
@@ -528,7 +609,7 @@
               {% if row.linked %}
               <span class="adm-badge badge-emerald">✓ مرتبطة</span>
               {% else %}
-              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              <span class="adm-badge badge-danger">✗ غير مرتبطة</span>
               {% endif %}
             </td>
             <td>
@@ -576,7 +657,7 @@
               {% if row.linked %}
               <span class="adm-badge badge-emerald">✓ مرتبطة</span>
               {% else %}
-              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              <span class="adm-badge badge-danger">✗ غير مرتبطة</span>
               {% endif %}
             </td>
             <td>
@@ -631,7 +712,7 @@
               {% if row.linked %}
               <span class="adm-badge badge-emerald">✓ مرتبط</span>
               {% else %}
-              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبط</span>
+              <span class="adm-badge badge-danger">✗ غير مرتبط</span>
               {% endif %}
             </td>
             <td>
@@ -688,7 +769,7 @@
               {% if row.linked %}
               <span class="adm-badge badge-emerald">✓ مرتبطة</span>
               {% else %}
-              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              <span class="adm-badge badge-danger">✗ غير مرتبطة</span>
               {% endif %}
             </td>
             <td>
@@ -720,7 +801,7 @@
               {% if row.linked %}
               <span class="adm-badge badge-emerald">✓ مرتبطة</span>
               {% else %}
-              <span class="adm-badge" style="background:#fee2e2;color:#b91c1c;">✗ غير مرتبطة</span>
+              <span class="adm-badge badge-danger">✗ غير مرتبطة</span>
               {% endif %}
             </td>
             <td>
