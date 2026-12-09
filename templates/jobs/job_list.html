@@ -181,7 +181,7 @@
             <div class="jl-tags">
               {% if r.is_seek_matched %}<span class="jl-tag seek">🎯 نشاط طلبته </span>{% endif %}
               {% if "مطابق لمهنتك  " in r.reasons %}
-                <span class="jl-tag amber" style="background:#fef3c7; color:#92400e; font-weight:700;">🛠️ مطابق لمهنتك </span>
+                <span class="jl-tag amber">🛠️ مطابق لمهنتك </span>
               {% elif "مطابق لتخصصك " in r.reasons %}
                 <span class="jl-tag match">🎓 مطابق لتخصصك </span>
               {% elif r.is_match %}
@@ -319,7 +319,7 @@
             {% if j.activity_role %}<span class="emp-tag">👷 {{ j.activity_role.name }}</span>{% endif %}
             <span class="emp-tag">📅 {{ j.created_at|date:"Y/m/d" }}</span>
             {% if j.expires_at %}
-              <span class="emp-tag tag-expiry" style="color:#b45309; background:#fffbeb; font-weight:700;" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">
+              <span class="emp-tag tag-expiry" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">
                 ⏳ ينتهي بعد {{ j.days_remaining }} يوم
               </span>
             {% endif %}

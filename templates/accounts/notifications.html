@@ -509,6 +509,55 @@
   font-size: 0.9rem;
   color: #94a3b8;
 }
+
+/* ==================== الوضع الداكن ==================== */
+[data-theme="dark"] .notifications-header { box-shadow: var(--shadow-md); }
+[data-theme="dark"] .notif-header-icon {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  box-shadow: none;
+}
+[data-theme="dark"] .btn-mark-all-read { border-color: var(--slate-300); }
+[data-theme="dark"] .btn-mark-all-read:hover { background: var(--slate-100); }
+[data-theme="dark"] .btn-delete-all-read { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+[data-theme="dark"] .btn-delete-all-read:hover { background: rgba(239, 68, 68, 0.16); }
+
+[data-theme="dark"] .push-settings-card {
+  background: linear-gradient(135deg, #131c31, #172542);
+  box-shadow: var(--shadow-md);
+}
+[data-theme="dark"] .push-settings-icon { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+[data-theme="dark"] .push-status-badge.is-on { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+[data-theme="dark"] .push-cancel-reason {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
+}
+[data-theme="dark"] .push-toggle-btn.is-enable { background: var(--primary); border-color: var(--primary); }
+[data-theme="dark"] .push-toggle-btn.is-enable:hover { background: var(--primary-dark); }
+[data-theme="dark"] .push-toggle-btn.is-disable { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+[data-theme="dark"] .push-toggle-btn.is-disable:hover { background: rgba(239, 68, 68, 0.16); }
+
+[data-theme="dark"] .notif-tab { border-color: var(--slate-300); }
+[data-theme="dark"] .notif-tab:hover { border-color: var(--primary); }
+[data-theme="dark"] .notif-tab.is-active { background: var(--primary); border-color: var(--primary); }
+
+[data-theme="dark"] .notif-card { box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .notif-card.is-unread {
+  background: linear-gradient(to left, #131c31, #172542);
+  border-color: rgba(59, 130, 246, 0.35);
+  border-right-color: var(--primary);
+}
+[data-theme="dark"] .notif-source-icon { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+[data-theme="dark"] .notif-source-icon.src-application { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+[data-theme="dark"] .notif-source-icon.src-seek { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+[data-theme="dark"] .notif-source-icon.src-admin { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+[data-theme="dark"] .notif-source-icon.src-job { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+[data-theme="dark"] .badge-source.src-admin { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+[data-theme="dark"] .notif-btn-open { background: var(--primary); }
+[data-theme="dark"] .notif-btn-open:hover { background: var(--primary-dark); }
+[data-theme="dark"] .notif-btn-delete:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.16); }
+[data-theme="dark"] .notif-empty-state { border-color: var(--slate-300); }
 </style>
 {% endblock %}
 
@@ -533,7 +582,7 @@
       <form method="post" action="{% url 'accounts:notifications_mark_all_read' %}">
         {% csrf_token %}
         <button type="submit" class="btn-mark-all-read">
-          <i class="fa-solid fa-check-double" style="color: #059669;"></i> تحديد الكل كمقروء
+          <i class="fa-solid fa-check-double" style="color: var(--success);"></i> تحديد الكل كمقروء
         </button>
       </form>
       {% endif %}

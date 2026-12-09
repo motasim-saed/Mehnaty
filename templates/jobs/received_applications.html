@@ -8,7 +8,7 @@
   <!-- {% include 'partials/subscription_banner.html' %} -->
 
   <!-- ترويسة الصفحة ومعلومات الوظيفة والحد الأقصى للطلبات -->
-  <div style="background: white; border: 1px solid var(--slate-200); border-radius: 14px; padding: 1.4rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+  <div style="background: var(--white); border: 1px solid var(--slate-200); border-radius: 14px; padding: 1.4rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm);">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
       <div>
         <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--slate-900); margin: 0 0 .4rem;">
@@ -32,11 +32,11 @@
           {% endif %}
         </span>
         {% if job.is_applications_full or job.status == 'suspended' %}
-          <span style="background:#fee2e2; color:#991b1b; padding:.25rem .65rem; border-radius:20px; font-size:.8rem; font-weight:800;">
+          <span class="status-pill-soft danger" style="padding:.25rem .65rem; font-size:.8rem;">
             🔒 اكتمل العدد 
           </span>
         {% else %}
-          <span style="background:#ecfdf5; color:#065f46; padding:.25rem .65rem; border-radius:20px; font-size:.8rem; font-weight:700;">
+          <span class="status-pill-soft success" style="padding:.25rem .65rem; font-size:.8rem;">
             {% if job.max_applicants %}🟢 متبقي {{ job.remaining_applications_slots }} مقاعد للتقديم{% else %}🟢 مفتوحة للتقديم{% endif %}
           </span>
         {% endif %}
@@ -45,12 +45,12 @@
   </div>
 
   {% if not full_access and scored %}
-    <div style="background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+    <div class="locked-notice" style="margin-bottom: 1.5rem;">
       <div style="display:flex; align-items:center; gap:.75rem;">
         <span style="font-size: 1.4rem;">🔒</span>
         <div>
-          <strong style="color: #92400e; font-size: 0.95rem; display:block;">بيانات المتقدمين مقفلة</strong>
-          <span style="color: #b45309; font-size: 0.84rem;">يظهر لك تخصص وخبرة الشخص فقط لتتأكد من ملاءمتهم .</span>
+          <strong>بيانات المتقدمين مقفلة</strong>
+          <span class="locked-notice-sub">يظهر لك تخصص وخبرة الشخص فقط لتتأكد من ملاءمتهم .</span>
         </div>
       </div>
       <a href="{% url 'jobs:subscription_plans' %}" class="btn btn-warning btn-sm" style="font-weight:700; white-space:nowrap;">
@@ -62,7 +62,7 @@
   {% if scored %}
     <div style="display: flex; flex-direction: column; gap: 1rem;">
       {% for s in scored %}
-        <article style="background: white; border: 1px solid var(--slate-200); border-radius: 12px; padding: 1.2rem; display:flex; justify-content:space-between; align-items:center; gap: 1rem; flex-wrap: wrap;">
+        <article style="background: var(--white); border: 1px solid var(--slate-200); border-radius: 12px; padding: 1.2rem; display:flex; justify-content:space-between; align-items:center; gap: 1rem; flex-wrap: wrap;">
           <div style="flex: 1; min-width: 250px;">
             <div style="display:flex; align-items:center; gap:.6rem; margin-bottom:.5rem;">
               <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700;">
@@ -96,15 +96,15 @@
               {% endif %}
 
               {% if s.app.worker.city %}
-                <span style="background:#eff6ff; color:#1e40af; padding:.2rem .6rem; border-radius:6px; font-size:.82rem;">
+                <span class="status-pill-soft info" style="border-radius:6px;">
                   📍 {{ s.app.worker.city }}
                 </span>
               {% endif %}
 
               {% if s.is_match %}
-                <span style="background:#dcfce7; color:#15803d; padding:.2rem .6rem; border-radius:6px; font-size:.82rem; font-weight:700;">
-                  ✓ متطابق مع الوظيفة
-                </span>
+              <span class="status-pill-soft success" style="border-radius:6px;">
+                ✓ متطابق مع الوظيفة
+              </span>
               {% endif %}
             </div>
 
@@ -127,7 +127,7 @@
                   </a>
                 </div>
               {% elif s.app.status == 'accepted' %}
-                <span style="background:#dcfce7; color:#15803d; padding:.25rem .75rem; border-radius:20px; font-size:.82rem; font-weight:800;">✅ تم القبول</span>
+                <span class="status-pill-soft success">✅ تم القبول</span>
                 <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
                   {% if s.app.worker.clean_whatsapp_digits %}
                     <a href="https://wa.me/{{ s.app.worker.clean_whatsapp_digits }}" target="_blank"
@@ -147,7 +147,7 @@
                   {% endif %}
                 </div>
               {% elif s.app.status == 'rejected' %}
-                <span style="background:#fee2e2; color:#991b1b; padding:.25rem .75rem; border-radius:20px; font-size:.82rem; font-weight:800;">❌ تم الرفض</span>
+                <span class="status-pill-soft danger">❌ تم الرفض</span>
               {% endif %}
               <a href="{% url 'accounts:profile_detail' s.app.worker.username %}" class="btn btn-outline btn-sm">
                 عرض الملف  ←
@@ -162,7 +162,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div style="background:white; border:1px solid var(--slate-200); border-radius:12px; padding:3rem 1.5rem; text-align:center;">
+    <div style="background:var(--white); border:1px solid var(--slate-200); border-radius:12px; padding:3rem 1.5rem; text-align:center;">
       <div style="font-size:2.5rem; margin-bottom:.8rem;">📋</div>
       <h3 style="margin:0 0 .4rem; color:var(--slate-800);">لا توجد تقديمات على  الوظيفة </h3>
       <p style="color:var(--slate-500); font-size:.9rem; max-width:480px; margin:0 auto 1.2rem;">

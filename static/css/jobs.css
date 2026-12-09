@@ -2270,5 +2270,30 @@ textarea.seek-input {
   border-color: rgba(245, 158, 11, 0.35);
 }
 
+/* ==========================================================================
+   Job List (وظائفي) — theme-aware tags & status chips
+   ========================================================================== */
+.jl-tag.amber,
+.emp-tag.tag-expiry {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+  font-weight: 700;
+}
+[data-theme="dark"] .chip-open { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+[data-theme="dark"] .chip-closed { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+[data-theme="dark"] .chip-done { background: var(--slate-100); color: var(--slate-500); }
+[data-theme="dark"] .jl-card:hover,
+[data-theme="dark"] .emp-card:hover { border-color: rgba(59, 130, 246, 0.6); }
+[data-theme="dark"] .jl-card.is-seek-match { border-color: rgba(16, 185, 129, 0.5); }
+[data-theme="dark"] .jl-card.is-seek-match:hover { border-color: #34d399; }
+[data-theme="dark"] .jl-tag.match { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+[data-theme="dark"] .jl-tag.seek { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; }
+[data-theme="dark"] .jl-tag.tag-full { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+[data-theme="dark"] .jl-tag.tag-count { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border-color: rgba(59, 130, 246, 0.35); }
+[data-theme="dark"] .jl-tag.tag-locked { background: var(--slate-100); color: var(--slate-600); }
+[data-theme="dark"] .jl-tag.amber,
+[data-theme="dark"] .emp-tag.tag-expiry { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+
 
 

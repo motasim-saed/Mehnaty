@@ -171,21 +171,21 @@
     </section>
 
     {# ===== 5) الشخص الذي رشحك ===== #}
-    <section class="form-section referral-section" style="background: var(--slate-50); border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 1.25rem; margin-bottom: 2rem;">
+    <section class="form-section referral-section">
       <div class="section-title-wrap">
-        <h3 style="color: #0f766e; display: flex; align-items: center; gap: 0.5rem;">
+        <h3 class="referral-title">
           <span>🎁</span>
           <span>هل قمت بالتسجيل بواسطة شخص؟</span>
         </h3>
-        <p class="sec-hint" style="color: var(--slate-500); font-size: 0.88rem; margin-top: 0.35rem;">
+        <p class="sec-hint referral-hint">
           إذا قمت بالتسجيل بدعوة من شخص أدخل رقمه واسمه!
         </p>
       </div>
 
       <div class="form-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1rem;">
         <div class="form-group">
-          <label for="{{ form.referrer_phone.id_for_label }}" style="font-weight: 600;">
-            <i class="fa-solid fa-phone" style="color:#0f766e; margin-left:4px;"></i>
+          <label for="{{ form.referrer_phone.id_for_label }}" class="referral-label">
+            <i class="fa-solid fa-phone"></i>
             {{ form.referrer_phone.label }}
           </label>
           {{ form.referrer_phone }}
@@ -194,8 +194,8 @@
         </div>
 
         <div class="form-group">
-          <label for="{{ form.referrer_name.id_for_label }}" style="font-weight: 600;">
-            <i class="fa-solid fa-user-tag" style="color:#0f766e; margin-left:4px;"></i>
+          <label for="{{ form.referrer_name.id_for_label }}" class="referral-label">
+            <i class="fa-solid fa-user-tag"></i>
             {{ form.referrer_name.label }}
           </label>
           {{ form.referrer_name }}
