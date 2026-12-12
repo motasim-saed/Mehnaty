@@ -122,15 +122,15 @@
     {% if needs_academic_professions %}
     <div class="wdash-upgrade-banner">
       <div class="wdash-upgrade-text">
-        <strong>تم توثيق حسابك! أكمل مهنك ومهاراتك</strong>
-        <span>اختر المهن والمهارات المرتبطة بتخصصك لتظهر في سيرتك الذاتية وتطابقك مع الوظائف.</span>
+        <strong>تم انشاء  حسابك! أكمل مهنك ومهاراتك</strong>
+        <span>اختر المهن والمهارات المرتبطة بتخصصك لتعزيز سيرتك الذاتية وتطابقك مع الوظائف.</span>
       </div>
       <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding' %}">إدخال المهن والمهارات الآن</a>
     </div>
     {% elif has_new_skills %}
     <div class="wdash-upgrade-banner">
       <div class="wdash-upgrade-text">
-        <strong>{% if profile.skills.exists %}مهارات جديدة متاحة لحسابك{% else %}تم توثيق حسابك! أكمل مهاراتك{% endif %}</strong>
+        <strong>{% if profile.skills.exists %}مهارات جديدة متاحة لحسابك{% else %}تم انشاء حسابك! أكمل مهاراتك{% endif %}</strong>
         <span>{% if profile.skills.exists %}تمت إضافة مهارات جديدة لمهنتك/تخصصك — حدّد مهاراتك لتحديث سيرتك الذاتية.{% else %}أضف المهارات التي تتقنها لتظهر في سيرتك الذاتية.{% endif %}</span>
       </div>
       <a class="wdash-upgrade-btn" href="{% url 'accounts:academic_onboarding_skills' %}">أكمل المهارات الآن</a>

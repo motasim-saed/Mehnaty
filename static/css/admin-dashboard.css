@@ -282,6 +282,15 @@
   transition: all 0.2s;
 }
 
+/* Hide specific icons on main screen while keeping text */
+.btn-sm-action.hide-icons i,
+.adm-hero-actions .btn-adm-profession i,
+.adm-hero-actions .btn-adm-specialization i,
+.adm-section-header button i,
+.adm-filter-bar button[type="submit"] i {
+  display: none !important;
+}
+
 .btn-sm-action:hover {
   background: #1e3a8a;
   color: #fff;

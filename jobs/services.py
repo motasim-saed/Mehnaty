@@ -598,7 +598,7 @@ def get_available_workers_by_roles(employer_user, roles):
     from django.utils import timezone
     from django.db.models import Q
     from .models import DirectJobSeekRequest
-    from accounts.models import ShopProfile, InstitutionProfile
+    from accounts.models import ActivityRole, ShopProfile, InstitutionProfile
 
     roles = list(roles)
     if not roles or not employer_user:
@@ -614,6 +614,16 @@ def get_available_workers_by_roles(employer_user, roles):
             "has_both": False,
         }
         return [], 0, empty_summary
+
+    employer_shop = getattr(employer_user, "shop_profile", None)
+    employer_inst = getattr(employer_user, "institution_profile", None)
+    ActivityRole.attach_display_names(
+        roles,
+        shop=employer_shop,
+        activity=getattr(employer_shop, "activity", None) if employer_shop else None,
+        institution=employer_inst,
+        institution_type=getattr(employer_inst, "institution_type", None) if employer_inst else None,
+    )
 
     purge_expired_jobs()
     now = timezone.now()
@@ -658,7 +668,8 @@ def get_available_workers_by_roles(employer_user, roles):
     entries = [
         {
             "id": r.pk,
-            "name": r.name,
+            "name": r.display_name,
+            "default_name": r.name,
             "icon": r.icon,
             "count": len(role_user_map[r.pk]),
             "is_academic": bool(r.is_academic or getattr(r, "is_teaching", False)),

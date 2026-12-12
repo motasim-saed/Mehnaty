@@ -1,0 +1,222 @@
+{% extends "admin/change_form.html" %}
+
+{% block field_sets %}
+<div class="ar-track-switcher" id="arTrackSwitcher">
+  <div class="ar-track-header">
+    <span class="ar-track-title">1. اختر مسار الوظيفة الفرعية أولاً:</span>
+    <span class="ar-track-sub">تتغير الحقول بالأسفل تلقائياً حسب اختيارك (مهني أو أكاديمي)</span>
+  </div>
+  <div class="ar-track-buttons">
+    <button type="button" class="ar-track-btn" data-track="professional" id="arBtnProf">
+      <span class="ar-btn-icon">🔧</span>
+      <span class="ar-btn-text">
+        <strong>مهني</strong>
+        <small>يظهر المهن والأنشطة والمحلات والمهارات (بدون التخصصات)</small>
+      </span>
+    </button>
+    <button type="button" class="ar-track-btn" data-track="academic" id="arBtnAcad">
+      <span class="ar-btn-icon">🎓</span>
+      <span class="ar-btn-text">
+        <strong>أكاديمي</strong>
+        <small>يظهر التخصصات والمؤسسات التعليمية والمهارات (بدون المهن)</small>
+      </span>
+    </button>
+  </div>
+
+  <div class="ar-teaching-box" id="arTeachingBox" style="display:none;">
+    <span class="ar-teaching-label">📚 هل هذه الوظيفة  تدريسية؟</span>
+    <div class="ar-teaching-btns">
+      <button type="button" class="ar-teach-btn" data-teach="1" id="arBtnTeachYes">نعم — أكاديمي تدريسي (معلم / محاضر)</button>
+      <button type="button" class="ar-teach-btn" data-teach="0" id="arBtnTeachNo">لا — أكاديمي غير تدريسي (إدارة / محاسب / ...)</button>
+    </div>
+  </div>
+</div>
+
+{{ block.super }}
+
+<style>
+.ar-track-switcher {
+  border: 1px solid var(--border-color, #475569);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: var(--darkened-bg, rgba(30, 41, 59, 0.55));
+  direction: rtl;
+}
+.ar-track-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ar-track-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--body-fg, #f8fafc);
+}
+.ar-track-sub {
+  font-size: 12.5px;
+  color: var(--body-quiet-color, #94a3b8);
+}
+.ar-track-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.ar-track-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: right;
+  padding: 12px 14px;
+  border-radius: 9px;
+  border: 2px solid var(--border-color, #475569);
+  background: var(--body-bg, #0f172a);
+  color: var(--body-fg, #e2e8f0);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.ar-track-btn:hover {
+  border-color: var(--link-fg, #38bdf8);
+}
+.ar-track-btn.is-active[data-track="professional"] {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.16);
+}
+.ar-track-btn.is-active[data-track="academic"] {
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.18);
+}
+.ar-btn-icon {
+  font-size: 24px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.ar-btn-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ar-btn-text strong {
+  font-size: 14px;
+}
+.ar-btn-text small {
+  font-size: 11.5px;
+  color: var(--body-quiet-color, #94a3b8);
+}
+.ar-teaching-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-color, #475569);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ar-teaching-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--body-fg, #f8fafc);
+}
+.ar-teaching-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ar-teach-btn {
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-color, #475569);
+  background: var(--body-bg, #0f172a);
+  color: var(--body-fg, #e2e8f0);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ar-teach-btn.is-active {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+  color: #fff;
+}
+.form-row.field-is_academic,
+.form-row.field-is_teaching {
+  display: none !important;
+}
+</style>
+
+<script>
+(function() {
+  function syncTrackUI() {
+    const cbAcad = document.getElementById('id_is_academic');
+    const cbTeach = document.getElementById('id_is_teaching');
+    if (!cbAcad) return;
+
+    const isAcad = cbAcad.checked;
+    const isTeach = cbTeach ? cbTeach.checked : false;
+
+    const btnProf = document.getElementById('arBtnProf');
+    const btnAcad = document.getElementById('arBtnAcad');
+    const teachBox = document.getElementById('arTeachingBox');
+    const btnTeachYes = document.getElementById('arBtnTeachYes');
+    const btnTeachNo = document.getElementById('arBtnTeachNo');
+
+    if (btnProf) btnProf.classList.toggle('is-active', !isAcad);
+    if (btnAcad) btnAcad.classList.toggle('is-active', isAcad);
+    if (teachBox) teachBox.style.display = isAcad ? 'flex' : 'none';
+    if (btnTeachYes) btnTeachYes.classList.toggle('is-active', isTeach);
+    if (btnTeachNo) btnTeachNo.classList.toggle('is-active', !isTeach);
+
+    document.querySelectorAll('.track-academic-only').forEach(el => {
+      el.style.display = isAcad ? '' : 'none';
+    });
+    document.querySelectorAll('.track-professional-only').forEach(el => {
+      el.style.display = isAcad ? 'none' : '';
+    });
+
+    const rowProfSingle = document.querySelector('.form-row.field-profession');
+    const rowSpecSingle = document.querySelector('.form-row.field-specialization');
+    if (rowProfSingle) rowProfSingle.style.display = isAcad ? 'none' : '';
+    if (rowSpecSingle) rowSpecSingle.style.display = isAcad ? '' : 'none';
+
+    const trackKey = isAcad ? 'acad' : 'prof';
+    ['gm2m_id_skills', 'gm2m_id_skill_options'].forEach(boxId => {
+      const box = document.getElementById(boxId);
+      if (box) {
+        box.setAttribute('data-track-filter', trackKey);
+        if (window.__gm2mApplyFilter) {
+          window.__gm2mApplyFilter(box);
+        }
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const cbAcad = document.getElementById('id_is_academic');
+    const cbTeach = document.getElementById('id_is_teaching');
+    if (!cbAcad) return;
+
+    document.getElementById('arBtnProf')?.addEventListener('click', function() {
+      cbAcad.checked = false;
+      if (cbTeach) cbTeach.checked = false;
+      syncTrackUI();
+    });
+    document.getElementById('arBtnAcad')?.addEventListener('click', function() {
+      cbAcad.checked = true;
+      syncTrackUI();
+    });
+    document.getElementById('arBtnTeachYes')?.addEventListener('click', function() {
+      if (cbTeach) cbTeach.checked = true;
+      syncTrackUI();
+    });
+    document.getElementById('arBtnTeachNo')?.addEventListener('click', function() {
+      if (cbTeach) cbTeach.checked = false;
+      syncTrackUI();
+    });
+
+    syncTrackUI();
+  });
+})();
+</script>
+{% endblock %}
+

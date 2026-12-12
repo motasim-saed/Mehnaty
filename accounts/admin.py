@@ -16,7 +16,11 @@ from .models import (
     PaymentWallet,
     AcademicWorkerUser,
     ActivityRole,
+    ActivityRoleActivityLink,
+    ActivityRoleInstitutionLink,
+    ActivityRoleInstitutionTypeLink,
     ActivityRoleRequest,
+    ActivityRoleShopLink,
     CraftWorkerUser,
     College,
     DirectoryUnlock,
@@ -909,6 +913,57 @@ class WorkerProfileAdmin(admin.ModelAdmin):
         return "لا توجد سيرة ذاتية مرفوعة"
 
 
+class _RoleLinkInlineMixin:
+    extra = 1
+    autocomplete_fields = ("role",)
+    fields = ("role", "default_role_name", "custom_name", "role_track_badge", "role_is_active")
+    readonly_fields = ("default_role_name", "role_track_badge", "role_is_active")
+
+    @admin.display(description="الاسم الافتراضي")
+    def default_role_name(self, obj):
+        if obj and obj.role_id and obj.role:
+            return obj.role.name
+        return "—"
+
+    @admin.display(description="المسار")
+    def role_track_badge(self, obj):
+        if obj and obj.role_id and obj.role:
+            if obj.role.is_academic:
+                return "أكاديمي (تدريسي)" if obj.role.is_teaching else "أكاديمي"
+            return "مهني"
+        return "—"
+
+    @admin.display(description="مفعّلة", boolean=True)
+    def role_is_active(self, obj):
+        if obj and obj.role_id and obj.role:
+            return obj.role.is_active
+        return False
+
+
+class ActivityRoleActivityLinkInline(_RoleLinkInlineMixin, admin.TabularInline):
+    model = ActivityRoleActivityLink
+    verbose_name = "وظيفة فرعية مرتبطة بالنشاط"
+    verbose_name_plural = "الوظائف الفرعية المرتبطة بهذا النشاط (تعديل الاسم هنا يخص هذا النشاط فقط)"
+
+
+class ActivityRoleShopLinkInline(_RoleLinkInlineMixin, admin.TabularInline):
+    model = ActivityRoleShopLink
+    verbose_name = "وظيفة فرعية مرتبطة بالمحل"
+    verbose_name_plural = "الوظائف الفرعية المرتبطة بهذا المحل (تعديل الاسم هنا يخص هذا المحل فقط)"
+
+
+class ActivityRoleInstitutionTypeLinkInline(_RoleLinkInlineMixin, admin.TabularInline):
+    model = ActivityRoleInstitutionTypeLink
+    verbose_name = "وظيفة فرعية لنوع المؤسسة"
+    verbose_name_plural = "الوظائف الفرعية المرتبطة بنوع المؤسسة (تعديل الاسم هنا يخص هذا النوع فقط)"
+
+
+class ActivityRoleInstitutionLinkInline(_RoleLinkInlineMixin, admin.TabularInline):
+    model = ActivityRoleInstitutionLink
+    verbose_name = "وظيفة فرعية مرتبطة بالمؤسسة"
+    verbose_name_plural = "الوظائف الفرعية المرتبطة بهذه المؤسسة (تعديل الاسم هنا يخص هذه المؤسسة فقط)"
+
+
 # ================= بروفايل المحل =================
 @admin.register(ShopProfile)
 class ShopProfileAdmin(admin.ModelAdmin):
@@ -916,8 +971,27 @@ class ShopProfileAdmin(admin.ModelAdmin):
     list_filter = ("activity",)
     search_fields = ("shop_name", "user__username", "user__phone", "commercial_reg_no")
     raw_id_fields = ("user", "activity")
-    readonly_fields = ("shop_image_preview", "id_image_preview")
+    readonly_fields = ("shop_image_preview", "id_image_preview", "all_roles_for_shop")
+    inlines = [ActivityRoleShopLinkInline]
     list_per_page = 30
+
+    @admin.display(description="كل الوظائف الفرعية الظاهرة في حساب المحل")
+    def all_roles_for_shop(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        roles = list(obj.get_activity_roles())
+        if not roles:
+            return "لا توجد وظائف فرعية مرتبطة حالياً."
+        ActivityRole.attach_display_names(roles, shop=obj)
+        items = "".join(
+            f"<span style='display:inline-block;margin:2px 4px;padding:3px 9px;border-radius:12px;"
+            f"background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;'>"
+            f"{r.icon} {r.display_name}"
+            + (f" <small style='color:#64748b'>(الافتراضي: {r.name})</small>" if r.display_name != r.name else "")
+            + "</span>"
+            for r in roles
+        )
+        return mark_safe(items)
 
     @admin.display(description="صورة المحل")
     def shop_image_preview(self, obj):
@@ -1010,35 +1084,166 @@ class SkillOptionInline(admin.TabularInline):
     verbose_name_plural = "الاختيارات (كل خيار = مهنة فرعية)"
 
 
+class GroupedCollapsibleSelectMultiple(forms.CheckboxSelectMultiple):
+    """أداة اختيار متعدد مجمعة حسب الفئة وقابلة للطي والبحث داخل لوحة تحكم جانغو."""
+
+    template_name = "admin/widgets/grouped_m2m.html"
+
+    def __init__(self, group_fn, label_fn=None, tag_fn=None, track_fn=None, expand_single=True, attrs=None):
+        super().__init__(attrs=attrs)
+        self.group_fn = group_fn
+        self.label_fn = label_fn or (lambda obj: str(obj))
+        self.tag_fn = tag_fn
+        self.track_fn = track_fn
+        self.expand_single = expand_single
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        selected_ids = {str(v) for v in value} if value else set()
+        queryset = getattr(self.choices, "queryset", None)
+        grouped = {}
+        tags = []
+        seen_tags = set()
+
+        if queryset is not None:
+            for obj in queryset:
+                group_name = (self.group_fn(obj) or "بدون تصنيف").strip()
+                tag_name = (self.tag_fn(obj) or "").strip() if self.tag_fn else ""
+                if tag_name and tag_name not in seen_tags:
+                    seen_tags.add(tag_name)
+                    tags.append(tag_name)
+                if group_name not in grouped:
+                    grouped[group_name] = {"name": group_name, "tag": tag_name, "items": [], "selected_count": 0}
+                is_sel = str(obj.pk) in selected_ids
+                if is_sel:
+                    grouped[group_name]["selected_count"] += 1
+                grouped[group_name]["items"].append({
+                    "value": obj.pk,
+                    "label": self.label_fn(obj),
+                    "selected": is_sel,
+                    "track": self.track_fn(obj) if self.track_fn else "",
+                })
+
+        groups = list(grouped.values())
+        auto_expand = self.expand_single and len(groups) == 1
+        for grp in groups:
+            grp["expanded"] = auto_expand or grp["selected_count"] > 0
+
+        context["widget"]["groups"] = groups
+        context["widget"]["filter_tags"] = sorted(tags)
+        context["widget"]["total_selected"] = len(selected_ids)
+        return context
+
+    def render(self, name, value, attrs=None, renderer=None):
+        from django.template.loader import render_to_string
+
+        context = self.get_context(name, value, attrs)
+        return mark_safe(render_to_string(self.template_name, context))
+
+
 def _grouped_m2m_field(db_field, field):
-    """تنسيق عناصر قوائم الربط المتعدد في الإدارة لتظهر مصنفة باسم الفئة أو الكلية أو النشاط."""
+    """عرض حقول الربط المتعدد كمجموعات قابلة للطي والفلترة حسب الفئة/الكلية/النشاط."""
     if field is None:
         return field
     name = db_field.name
-    if name == "activities":
+    if name == "activity_categories":
+        field.help_text = ""
+        field.queryset = field.queryset.order_by("name")
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: "فئات الأنشطة التجارية",
+            label_fn=lambda obj: obj.name,
+        )
+    elif name == "activities":
+        field.help_text = ""
         field.queryset = field.queryset.select_related("category").order_by("category__name", "name")
-        field.label_from_instance = lambda obj: f"[{obj.category.name}] {obj.name}" if obj.category_id else obj.name
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: obj.category.name if obj.category_id else "بدون فئة",
+            label_fn=lambda obj: f"{obj.icon} {obj.name}".strip() if obj.icon else obj.name,
+        )
     elif name == "specializations":
+        field.help_text = ""
         field.queryset = field.queryset.select_related("college").order_by("college__name", "name")
-        field.label_from_instance = lambda obj: f"[{obj.college.name}] {obj.name}" if obj.college_id else obj.name
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: obj.college.name if obj.college_id else "بدون كلية",
+            label_fn=lambda obj: f"{obj.icon} {obj.name}".strip() if obj.icon else obj.name,
+        )
     elif name == "professions":
+        field.help_text = ""
         field.queryset = field.queryset.select_related("category").order_by("category__name", "name")
-        field.label_from_instance = lambda obj: f"[{obj.category.name}] {obj.name}" if obj.category_id else obj.name
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: obj.category.name if obj.category_id else "بدون فئة",
+            label_fn=lambda obj: f"{obj.icon} {obj.name}".strip() if obj.icon else obj.name,
+        )
     elif name == "shops":
-        field.queryset = field.queryset.select_related("activity").order_by("activity__name", "shop_name")
-        field.label_from_instance = lambda obj: f"[{obj.activity.name}] {obj.shop_name}" if obj.activity_id else obj.shop_name
+        field.help_text = ""
+        field.queryset = field.queryset.select_related("activity", "activity__category").order_by("activity__name", "shop_name")
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: obj.activity.name if obj.activity_id else "بدون نشاط",
+            label_fn=lambda obj: obj.shop_name,
+            tag_fn=lambda obj: obj.activity.category.name if (obj.activity_id and obj.activity.category_id) else "",
+        )
+    elif name == "institution_types":
+        field.help_text = ""
+        field.queryset = field.queryset.order_by("name")
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: "أنواع المؤسسات التعليمية",
+            label_fn=lambda obj: f"{obj.icon} {obj.name}".strip() if obj.icon else obj.name,
+        )
     elif name == "institutions":
+        field.help_text = ""
         field.queryset = field.queryset.select_related("institution_type").order_by("institution_type__name", "institution_name")
-        field.label_from_instance = lambda obj: f"[{obj.institution_type.name}] {obj.institution_name}" if obj.institution_type_id else obj.institution_name
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: obj.institution_type.name if obj.institution_type_id else "بدون نوع",
+            label_fn=lambda obj: obj.institution_name,
+        )
     elif name == "skills":
+        field.help_text = ""
         field.queryset = field.queryset.prefetch_related("specializations", "professions").order_by("name")
-        def _skill_label(obj):
-            groups = [s.name for s in obj.specializations.all()[:2]] + [p.name for p in obj.professions.all()[:2]]
-            return f"[{'، '.join(groups)}] {obj.name}" if groups else obj.name
-        field.label_from_instance = _skill_label
+        def _skill_group(obj):
+            specs = list(obj.specializations.all()[:1])
+            profs = list(obj.professions.all()[:1])
+            if profs and specs:
+                return f"مهنة: {profs[0].name} / تخصص: {specs[0].name}"
+            if profs:
+                return f"مهنة: {profs[0].name}"
+            if specs:
+                return f"تخصص: {specs[0].name}"
+            return "مهارات عامة"
+        def _skill_track(obj):
+            has_p = bool(list(obj.professions.all()[:1]))
+            has_s = bool(list(obj.specializations.all()[:1]))
+            if has_p and has_s:
+                return "both"
+            if has_p:
+                return "prof"
+            if has_s:
+                return "acad"
+            return "general"
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=_skill_group,
+            label_fn=lambda obj: f"{obj.icon} {obj.name}".strip() if obj.icon else obj.name,
+            track_fn=_skill_track,
+        )
     elif name == "skill_options":
-        field.queryset = field.queryset.select_related("skill").order_by("skill__name", "order", "label")
-        field.label_from_instance = lambda obj: f"[{obj.skill.name}] {obj.label}" if obj.skill_id else obj.label
+        field.help_text = ""
+        field.queryset = field.queryset.select_related("skill").prefetch_related("skill__professions", "skill__specializations").order_by("skill__name", "order", "label")
+        def _opt_track(obj):
+            if not obj.skill_id:
+                return "general"
+            has_p = bool(list(obj.skill.professions.all()[:1]))
+            has_s = bool(list(obj.skill.specializations.all()[:1]))
+            if has_p and has_s:
+                return "both"
+            if has_p:
+                return "prof"
+            if has_s:
+                return "acad"
+            return "general"
+        field.widget = GroupedCollapsibleSelectMultiple(
+            group_fn=lambda obj: obj.skill.name if obj.skill_id else "بدون مهارة",
+            label_fn=lambda obj: f"{obj.icon} {obj.label}".strip() if obj.icon else obj.label,
+            track_fn=_opt_track,
+        )
     return field
 
 
@@ -1048,7 +1253,6 @@ class SkillAdmin(admin.ModelAdmin):
     list_filter   = ("is_active", "specializations__college", "specializations", "professions__category", "professions")
     search_fields = ("name", "code", "question")
     list_editable = ("is_active",)
-    filter_horizontal = ("specializations", "professions")
     inlines = [SkillOptionInline]
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
@@ -1142,37 +1346,107 @@ class ShopActivityAdmin(admin.ModelAdmin):
     list_filter = ("category", "is_active",)
     search_fields = ("name", "description", "category__name")
     ordering = ("category__name", "name")
-    inlines = [ActivityRoleInline]
+    inlines = [ActivityRoleActivityLinkInline]
 
     @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
-        from django.db.models import Q
-
-        q = Q(activity=obj) | Q(activities=obj) | Q(shops__activity=obj)
-        if obj.category_id:
-            q |= Q(activity_categories=obj.category_id)
-        return ActivityRole.objects.filter(q, is_active=True).distinct().count()
+        return obj.all_active_roles().count()
 
 
 @admin.register(ActivityRole)
 class ActivityRoleAdmin(admin.ModelAdmin):
+    change_form_template = "admin/accounts/activityrole/change_form.html"
     list_display = ("name", "owner_display", "icon", "is_academic_badge", "is_teaching", "is_active", "created_at")
     list_filter = ("activity_categories", "activities", "institution_types", "is_academic", "is_teaching", "is_active")
     search_fields = ("name", "activity__name", "activities__name", "activity_categories__name", "institution_type__name", "institution_types__name", "description")
     list_editable = ("is_active", "is_teaching")
     exclude = ("activity", "institution_type")
+    readonly_fields = ("linked_summary",)
 
-    filter_horizontal = (
-        "activity_categories",
-        "activities",
-        "shops",
-        "institution_types",
-        "institutions",
-        "professions",
-        "specializations",
-        "skills",
-        "skill_options",
-    )
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = [
+            ("البيانات الأساسية للوظيفة الفرعية", {
+                "fields": ("is_academic", "is_teaching", "name", "icon", "description", "is_active"),
+            }),
+        ]
+        if obj is not None:
+            fieldsets.append(("ملخص الارتباطات الحالية", {
+                "fields": ("linked_summary",),
+            }))
+        fieldsets.extend([
+            ("المهن المرتبطة (للمسار المهني)", {
+                "fields": ("professions",),
+                "classes": ("track-professional-only",),
+            }),
+            ("التخصصات الأكاديمية المرتبطة (للمسار الأكاديمي)", {
+                "fields": ("specializations",),
+                "classes": ("track-academic-only",),
+            }),
+            ("المهارات المرتبطة", {
+                "fields": ("skills", "skill_options"),
+            }),
+            ("الأنشطة التجارية والمحلات", {
+                "fields": ("activity_categories", "activities", "shops"),
+            }),
+            ("المؤسسات التعليمية (للمسار الأكاديمي)", {
+                "fields": ("institution_types", "institutions"),
+                "classes": ("track-academic-only",),
+            }),
+            ("ربط مفرد إضافي (اختياري)", {
+                "fields": ("profession", "specialization", "skill"),
+                "classes": ("collapse",),
+            }),
+        ])
+        return fieldsets
+
+    @admin.display(description="كل العناصر المرتبطة حالياً")
+    def linked_summary(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        sections = []
+        if obj.is_academic:
+            specs = [s.name for s in obj.linked_specialization_objs()]
+            if specs:
+                sections.append(("التخصصات", specs, "#1d4ed8"))
+            itypes = [it.name for it in obj.institution_types.all()]
+            if obj.institution_type_id and obj.institution_type and obj.institution_type.name not in itypes:
+                itypes.insert(0, obj.institution_type.name)
+            if itypes:
+                sections.append(("أنواع المؤسسات", itypes, "#0f766e"))
+            insts = [i.institution_name for i in obj.institutions.all()]
+            if insts:
+                sections.append(("المؤسسات", insts, "#0369a1"))
+        else:
+            profs = [p.name for p in obj.linked_profession_objs()]
+            if profs:
+                sections.append(("المهن", profs, "#b45309"))
+
+        cats = [c.name for c in obj.activity_categories.all()]
+        if cats:
+            sections.append(("فئات الأنشطة", cats, "#7c3aed"))
+        acts = [a.name for a in obj.activities.all()]
+        if obj.activity_id and obj.activity and obj.activity.name not in acts:
+            acts.insert(0, obj.activity.name)
+        if acts:
+            sections.append(("الأنشطة", acts, "#047857"))
+        shops = [s.shop_name for s in obj.shops.all()]
+        if shops:
+            sections.append(("المحلات", shops, "#4338ca"))
+        skills = [s.name for s in obj.linked_skill_objs()]
+        if skills:
+            sections.append(("المهارات", skills, "#475569"))
+
+        if not sections:
+            return "لا توجد ارتباطات محددة بعد — اختر من القوائم بالأسفل ثم احفظ."
+        html_parts = []
+        for title, items, color in sections:
+            pills = "".join(
+                f"<span style='display:inline-block;margin:2px 3px;padding:2px 8px;border-radius:999px;"
+                f"background:{color};color:#fff;font-size:11.5px;font-weight:600;'>{item}</span>"
+                for item in items
+            )
+            html_parts.append(f"<div style='margin-bottom:6px;'><strong>{title}:</strong> {pills}</div>")
+        return mark_safe("".join(html_parts))
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
@@ -1194,16 +1468,11 @@ class InstitutionTypeAdmin(admin.ModelAdmin):
     list_filter = ("is_active",)
     search_fields = ("name",)
     list_editable = ("is_active",)
-    inlines = [InstitutionRoleInline]
+    inlines = [ActivityRoleInstitutionTypeLinkInline]
 
     @admin.display(description="الوظائف الفرعية")
     def roles_count(self, obj):
-        from django.db.models import Q
-
-        return ActivityRole.objects.filter(
-            Q(institution_type=obj) | Q(institution_types=obj) | Q(institutions__institution_type=obj),
-            is_active=True,
-        ).distinct().count()
+        return obj.all_active_roles().count()
 
 
 @admin.register(DirectoryUnlock)
@@ -1233,8 +1502,27 @@ class InstitutionProfileAdmin(admin.ModelAdmin):
     list_filter = ("institution_type",)
     search_fields = ("institution_name", "user__username", "user__phone", "institution_phone")
     raw_id_fields = ("user", "institution_type")
-    readonly_fields = ("institution_image_preview", "id_image_preview")
+    readonly_fields = ("institution_image_preview", "id_image_preview", "all_roles_for_institution")
+    inlines = [ActivityRoleInstitutionLinkInline]
     list_per_page = 30
+
+    @admin.display(description="كل الوظائف الفرعية الظاهرة في حساب المؤسسة")
+    def all_roles_for_institution(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        roles = list(obj.get_activity_roles())
+        if not roles:
+            return "لا توجد وظائف فرعية مرتبطة حالياً."
+        ActivityRole.attach_display_names(roles, institution=obj)
+        items = "".join(
+            f"<span style='display:inline-block;margin:2px 4px;padding:3px 9px;border-radius:12px;"
+            f"background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;'>"
+            f"{r.icon} {r.display_name}"
+            + (f" <small style='color:#64748b'>(الافتراضي: {r.name})</small>" if r.display_name != r.name else "")
+            + "</span>"
+            for r in roles
+        )
+        return mark_safe(items)
 
     @admin.display(description="صورة المؤسسة")
     def institution_image_preview(self, obj):

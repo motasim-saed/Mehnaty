@@ -1,0 +1,383 @@
+<div class="gm2m-box" id="gm2m_{{ widget.attrs.id|default:widget.name }}" data-field="{{ widget.name }}">
+  <div class="gm2m-toolbar">
+    <input type="text" class="gm2m-search" placeholder="🔍 ابحث في الفئات أو العناصر..." autocomplete="off">
+    {% if widget.filter_tags %}
+    <select class="gm2m-tag-filter" title="تصفية حسب الفئة الرئيسية">
+      <option value="">كل الفئات الرئيسية</option>
+      {% for tag in widget.filter_tags %}
+      <option value="{{ tag }}">{{ tag }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <div class="gm2m-actions">
+      <button type="button" class="gm2m-btn gm2m-filter-selected" data-active="0">المحددة (<span class="gm2m-total-selected">{{ widget.total_selected }}</span>)</button>
+      <button type="button" class="gm2m-btn gm2m-expand-all">فتح الكل</button>
+      <button type="button" class="gm2m-btn gm2m-collapse-all">إغلاق الكل</button>
+    </div>
+  </div>
+
+  <div class="gm2m-groups">
+    {% for group in widget.groups %}
+    <div class="gm2m-group {% if group.expanded %}is-open{% endif %} {% if group.selected_count %}has-selected{% endif %}" data-group-name="{{ group.name|lower }}" data-tag="{{ group.tag|default:'' }}">
+      <div class="gm2m-group-header" role="button" tabindex="0">
+        <span class="gm2m-arrow">&#9666;</span>
+        <span class="gm2m-group-title">{{ group.name }}</span>
+        <span class="gm2m-group-counts">
+          <span class="gm2m-sel-badge" {% if not group.selected_count %}style="display:none"{% endif %}>
+            محدد: <b class="gm2m-grp-sel">{{ group.selected_count }}</b>
+          </span>
+          <span class="gm2m-total-badge">{{ group.items|length }}</span>
+        </span>
+        <span class="gm2m-group-btns" onclick="event.stopPropagation()">
+          <button type="button" class="gm2m-mini-btn gm2m-select-group" title="تحديد كل عناصر هذه الفئة">تحديد الكل</button>
+          <button type="button" class="gm2m-mini-btn gm2m-clear-group" title="إلغاء تحديد عناصر هذه الفئة">إلغاء</button>
+        </span>
+      </div>
+      <div class="gm2m-group-body">
+        {% for item in group.items %}
+        <label class="gm2m-item {% if item.selected %}is-checked{% endif %}" data-item-name="{{ item.label|lower }}" data-track="{{ item.track|default:'' }}">
+          <input type="checkbox" name="{{ widget.name }}" value="{{ item.value }}" {% if item.selected %}checked{% endif %}>
+          <span class="gm2m-item-label">{{ item.label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="gm2m-empty">لا توجد عناصر متاحة.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<style>
+.gm2m-box {
+  border: 1px solid var(--border-color, #475569);
+  border-radius: 8px;
+  background: var(--body-bg, #1e293b);
+  color: var(--body-fg, #e2e8f0);
+  width: 100%;
+  max-width: 820px;
+  overflow: hidden;
+  direction: rtl;
+}
+.gm2m-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--darkened-bg, rgba(15, 23, 42, 0.45));
+  border-bottom: 1px solid var(--border-color, #475569);
+}
+.gm2m-search {
+  flex: 1 1 200px;
+  min-width: 160px;
+  padding: 6px 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--border-color, #475569) !important;
+  background: var(--body-bg, #0f172a) !important;
+  color: var(--body-fg, #f8fafc) !important;
+  font-size: 13px !important;
+}
+.gm2m-tag-filter {
+  padding: 6px 8px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--border-color, #475569) !important;
+  background: var(--body-bg, #0f172a) !important;
+  color: var(--body-fg, #f8fafc) !important;
+  font-size: 12.5px !important;
+  max-width: 190px;
+}
+.gm2m-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gm2m-btn, .gm2m-mini-btn {
+  cursor: pointer;
+  border: 1px solid var(--border-color, #475569);
+  background: var(--body-bg, #0f172a);
+  color: var(--body-fg, #e2e8f0);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s;
+}
+.gm2m-btn:hover, .gm2m-mini-btn:hover {
+  border-color: var(--link-fg, #38bdf8);
+}
+.gm2m-btn[data-active="1"] {
+  background: var(--primary, #2563eb);
+  color: #fff;
+  border-color: var(--primary, #2563eb);
+}
+.gm2m-mini-btn {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+.gm2m-groups {
+  display: block;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.gm2m-group {
+  display: block;
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--darkened-bg, rgba(30, 41, 59, 0.45));
+  margin-bottom: 6px;
+  box-sizing: border-box;
+}
+.gm2m-group:last-child {
+  margin-bottom: 0;
+}
+.gm2m-group.has-selected {
+  border-color: #3b82f6;
+}
+.gm2m-group-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.4;
+  box-sizing: border-box;
+  transition: background 0.15s;
+}
+.gm2m-group-header:hover {
+  background: rgba(59, 130, 246, 0.1);
+}
+.gm2m-arrow {
+  display: inline-block;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.15s;
+  color: var(--body-quiet-color, #94a3b8);
+  flex-shrink: 0;
+}
+.gm2m-group.is-open .gm2m-arrow {
+  transform: rotate(-90deg);
+}
+.gm2m-group-title {
+  flex: 1;
+}
+.gm2m-group-counts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.gm2m-sel-badge {
+  background: #2563eb;
+  color: #fff;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.gm2m-total-badge {
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--body-quiet-color, #94a3b8);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.gm2m-group-btns {
+  display: flex;
+  gap: 4px;
+}
+.gm2m-group-body {
+  display: none;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-color, #334155);
+  background: var(--body-bg, #0f172a);
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 6px;
+}
+.gm2m-group.is-open .gm2m-group-body {
+  display: grid;
+}
+.gm2m-item {
+  display: flex !important;
+  float: none !important;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px !important;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #334155);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500 !important;
+  margin: 0 !important;
+  width: auto !important;
+  box-sizing: border-box;
+  transition: background 0.12s, border-color 0.12s;
+}
+.gm2m-item:hover {
+  border-color: var(--link-fg, #38bdf8);
+}
+.gm2m-item.is-checked {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: #3b82f6;
+}
+.gm2m-item input[type="checkbox"] {
+  margin: 0;
+  accent-color: #2563eb;
+  flex-shrink: 0;
+}
+.gm2m-item-label {
+  line-height: 1.35;
+}
+.gm2m-empty {
+  padding: 14px;
+  text-align: center;
+  color: var(--body-quiet-color, #94a3b8);
+  font-size: 13px;
+}
+</style>
+
+<script>
+(function() {
+  if (window.__gm2mInitialized) return;
+  window.__gm2mInitialized = true;
+
+  function updateCounts(box) {
+    let totalSel = 0;
+    box.querySelectorAll('.gm2m-group').forEach(grp => {
+      const checked = grp.querySelectorAll('input[type="checkbox"]:checked').length;
+      totalSel += checked;
+      grp.classList.toggle('has-selected', checked > 0);
+      const badge = grp.querySelector('.gm2m-sel-badge');
+      const num = grp.querySelector('.gm2m-grp-sel');
+      if (num) num.textContent = checked;
+      if (badge) badge.style.display = checked > 0 ? '' : 'none';
+    });
+    const totalEl = box.querySelector('.gm2m-total-selected');
+    if (totalEl) totalEl.textContent = totalSel;
+  }
+
+  function applyFilter(box) {
+    if (!box) return;
+    const q = (box.querySelector('.gm2m-search')?.value || '').trim().toLowerCase();
+    const tagSel = (box.querySelector('.gm2m-tag-filter')?.value || '').trim();
+    const trackFilter = (box.getAttribute('data-track-filter') || '').trim();
+    const onlySelected = box.querySelector('.gm2m-filter-selected')?.getAttribute('data-active') === '1';
+
+    box.querySelectorAll('.gm2m-group').forEach(grp => {
+      const gName = grp.getAttribute('data-group-name') || '';
+      const gTag = grp.getAttribute('data-tag') || '';
+      if (tagSel && gTag !== tagSel) {
+        grp.style.display = 'none';
+        return;
+      }
+      const groupMatchesQuery = q && gName.includes(q);
+      let visibleItems = 0;
+
+      grp.querySelectorAll('.gm2m-item').forEach(item => {
+        const cb = item.querySelector('input[type="checkbox"]');
+        const iName = item.getAttribute('data-item-name') || '';
+        const iTrack = item.getAttribute('data-track') || '';
+        const matchTrack = !trackFilter
+          || (trackFilter === 'prof' && (iTrack === 'prof' || iTrack === 'both'))
+          || (trackFilter === 'acad' && (iTrack === 'acad' || iTrack === 'both'));
+        const matchQ = !q || groupMatchesQuery || iName.includes(q);
+        const matchSel = !onlySelected || (cb && cb.checked);
+        const show = matchTrack && matchQ && matchSel;
+        item.style.display = show ? '' : 'none';
+        if (show) visibleItems++;
+      });
+
+      grp.style.display = visibleItems > 0 ? '' : 'none';
+      if ((q || onlySelected) && visibleItems > 0) {
+        grp.classList.add('is-open');
+      }
+    });
+  }
+  window.__gm2mApplyFilter = applyFilter;
+
+  document.addEventListener('click', function(e) {
+    const header = e.target.closest('.gm2m-group-header');
+    if (header && !e.target.closest('.gm2m-group-btns')) {
+      header.closest('.gm2m-group').classList.toggle('is-open');
+      return;
+    }
+
+    const selGrp = e.target.closest('.gm2m-select-group');
+    if (selGrp) {
+      const grp = selGrp.closest('.gm2m-group');
+      grp.querySelectorAll('.gm2m-item').forEach(item => {
+        if (item.style.display !== 'none') {
+          const cb = item.querySelector('input[type="checkbox"]');
+          if (cb) { cb.checked = true; item.classList.add('is-checked'); }
+        }
+      });
+      grp.classList.add('is-open');
+      updateCounts(grp.closest('.gm2m-box'));
+      return;
+    }
+
+    const clrGrp = e.target.closest('.gm2m-clear-group');
+    if (clrGrp) {
+      const grp = clrGrp.closest('.gm2m-group');
+      grp.querySelectorAll('.gm2m-item input[type="checkbox"]').forEach(cb => {
+        cb.checked = false;
+        cb.closest('.gm2m-item').classList.remove('is-checked');
+      });
+      const box = grp.closest('.gm2m-box');
+      updateCounts(box);
+      applyFilter(box);
+      return;
+    }
+
+    const expAll = e.target.closest('.gm2m-expand-all');
+    if (expAll) {
+      expAll.closest('.gm2m-box').querySelectorAll('.gm2m-group').forEach(g => g.classList.add('is-open'));
+      return;
+    }
+
+    const colAll = e.target.closest('.gm2m-collapse-all');
+    if (colAll) {
+      colAll.closest('.gm2m-box').querySelectorAll('.gm2m-group').forEach(g => g.classList.remove('is-open'));
+      return;
+    }
+
+    const filtSel = e.target.closest('.gm2m-filter-selected');
+    if (filtSel) {
+      const next = filtSel.getAttribute('data-active') === '1' ? '0' : '1';
+      filtSel.setAttribute('data-active', next);
+      applyFilter(filtSel.closest('.gm2m-box'));
+      return;
+    }
+  });
+
+  document.addEventListener('change', function(e) {
+    const cb = e.target.closest('.gm2m-item input[type="checkbox"]');
+    if (cb) {
+      cb.closest('.gm2m-item').classList.toggle('is-checked', cb.checked);
+      const box = cb.closest('.gm2m-box');
+      updateCounts(box);
+      if (box.querySelector('.gm2m-filter-selected')?.getAttribute('data-active') === '1') {
+        applyFilter(box);
+      }
+      return;
+    }
+    if (e.target.classList.contains('gm2m-tag-filter')) {
+      applyFilter(e.target.closest('.gm2m-box'));
+    }
+  });
+
+  document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('gm2m-search')) {
+      applyFilter(e.target.closest('.gm2m-box'));
+    }
+  });
+})();
+</script>
+

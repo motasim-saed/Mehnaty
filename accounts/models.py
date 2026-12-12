@@ -2125,8 +2125,8 @@ class ShopActivity(models.Model):
         return self.roles.filter(is_active=True)
 
     def all_active_roles(self):
-        """كل الوظائف الفرعية المفعّلة المرتبطة بالنشاط أو بفئته (مفرد + متعدد)."""
-        q = Q(activity=self) | Q(activities=self)
+        """كل الوظائف الفرعية المفعّلة المرتبطة بالنشاط أو بفئته (مفرد + متعدد + روابط مخصصة)."""
+        q = Q(activity=self) | Q(activities=self) | Q(activity_links__activity=self)
         if self.category_id:
             q |= Q(activity_categories__id=self.category_id)
         return ActivityRole.objects.filter(Q(is_active=True) & q).distinct()
@@ -2173,12 +2173,6 @@ class ActivityRole(models.Model):
         related_name="roles",
         verbose_name="المؤسسات المرتبطة بالوظيفة",
         help_text="وظيفة فرعية واحدة يمكن ربطها بعدة مؤسسات.",
-    )
-    institution_types = models.ManyToManyField(
-        "InstitutionType",
-        blank=True,
-        related_name="roles_m2m",
-        verbose_name="أنواع المؤسسات (متعدد)",
     )
     institution_type = models.ForeignKey(
         "InstitutionType",
@@ -2263,12 +2257,7 @@ class ActivityRole(models.Model):
 
     def __str__(self):
         icon_part = f"{self.icon} " if self.icon else ""
-        owner = ""
-        if self.activity_id and self.activity:
-            owner = self.activity.name
-        elif self.institution_type_id and self.institution_type:
-            owner = self.institution_type.name
-        return f"{icon_part}{self.name} ({owner})" if owner else f"{icon_part}{self.name}"
+        return f"{icon_part}{self.name}"
 
     def clean(self):
         super().clean()
@@ -2291,6 +2280,96 @@ class ActivityRole(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         self.sync_profession_or_specialization()
+        self.sync_entity_links()
+
+    def sync_entity_links(self):
+        """مزامنة الروابط المفردة القديمة مع جداول الربط المخصصة (بالـ ID)."""
+        if not self.pk:
+            return
+        if self.activity_id:
+            ActivityRoleActivityLink.objects.get_or_create(role_id=self.pk, activity_id=self.activity_id)
+        if self.institution_type_id:
+            ActivityRoleInstitutionTypeLink.objects.get_or_create(
+                role_id=self.pk, institution_type_id=self.institution_type_id
+            )
+
+    @property
+    def display_name(self):
+        """الاسم المعروض في السياق الحالي (الاسم المخصص إن وُجد، وإلا الافتراضي)."""
+        return getattr(self, "_contextual_name", None) or self.name
+
+    def get_display_name(self, *, shop=None, activity=None, institution=None, institution_type=None):
+        """جلب اسم الوظيفة الفرعية المخصص لمحل أو نشاط أو مؤسسة معينة، أو الاسم الافتراضي."""
+        if shop is not None:
+            shop_id = getattr(shop, "pk", shop)
+            link = ActivityRoleShopLink.objects.filter(role_id=self.pk, shop_id=shop_id).values_list("custom_name", flat=True).first()
+            if link:
+                return link
+            if activity is None:
+                activity = getattr(shop, "activity_id", None)
+        if activity is not None:
+            act_id = getattr(activity, "pk", activity)
+            link = ActivityRoleActivityLink.objects.filter(role_id=self.pk, activity_id=act_id).values_list("custom_name", flat=True).first()
+            if link:
+                return link
+        if institution is not None:
+            inst_id = getattr(institution, "pk", institution)
+            link = ActivityRoleInstitutionLink.objects.filter(role_id=self.pk, institution_id=inst_id).values_list("custom_name", flat=True).first()
+            if link:
+                return link
+            if institution_type is None:
+                institution_type = getattr(institution, "institution_type_id", None)
+        if institution_type is not None:
+            it_id = getattr(institution_type, "pk", institution_type)
+            link = ActivityRoleInstitutionTypeLink.objects.filter(role_id=self.pk, institution_type_id=it_id).values_list("custom_name", flat=True).first()
+            if link:
+                return link
+        return self.name
+
+    @classmethod
+    def attach_display_names(cls, roles, *, shop=None, activity=None, institution=None, institution_type=None):
+        """تعيين الاسم المخصص (`_contextual_name`) لقائمة وظائف باستعلام واحد فقط لكل مستوى."""
+        roles_list = list(roles)
+        if not roles_list:
+            return roles_list
+        role_ids = [r.pk for r in roles_list if getattr(r, "pk", None)]
+        if not role_ids:
+            return roles_list
+
+        name_map = {}
+        if institution_type is None and institution is not None:
+            institution_type = getattr(institution, "institution_type_id", None)
+        if institution_type is not None:
+            it_id = getattr(institution_type, "pk", institution_type)
+            for rid, cname in ActivityRoleInstitutionTypeLink.objects.filter(
+                role_id__in=role_ids, institution_type_id=it_id
+            ).exclude(custom_name="").values_list("role_id", "custom_name"):
+                name_map[rid] = cname
+        if institution is not None:
+            inst_id = getattr(institution, "pk", institution)
+            for rid, cname in ActivityRoleInstitutionLink.objects.filter(
+                role_id__in=role_ids, institution_id=inst_id
+            ).exclude(custom_name="").values_list("role_id", "custom_name"):
+                name_map[rid] = cname
+
+        if activity is None and shop is not None:
+            activity = getattr(shop, "activity_id", None)
+        if activity is not None:
+            act_id = getattr(activity, "pk", activity)
+            for rid, cname in ActivityRoleActivityLink.objects.filter(
+                role_id__in=role_ids, activity_id=act_id
+            ).exclude(custom_name="").values_list("role_id", "custom_name"):
+                name_map[rid] = cname
+        if shop is not None:
+            shop_id = getattr(shop, "pk", shop)
+            for rid, cname in ActivityRoleShopLink.objects.filter(
+                role_id__in=role_ids, shop_id=shop_id
+            ).exclude(custom_name="").values_list("role_id", "custom_name"):
+                name_map[rid] = cname
+
+        for r in roles_list:
+            r._contextual_name = name_map.get(r.pk) or r.name
+        return roles_list
 
     def sync_profession_or_specialization(self):
         """مزامنة تلقائية: يضمن وجود مهنة أو تخصص لكل وظيفة فرعية وربطها به،
@@ -2383,9 +2462,14 @@ class InstitutionType(models.Model):
         return self.roles.filter(is_active=True)
 
     def all_active_roles(self):
-        """كل الوظائف الفرعية المفعّلة المرتبطة بنوع المؤسسة (مفرد + متعدد)."""
+        """كل الوظائف الفرعية المفعّلة المرتبطة بنوع المؤسسة (مفرد + متعدد + روابط مخصصة)."""
         return ActivityRole.objects.filter(
-            Q(is_active=True) & (Q(institution_type=self) | Q(institution_types=self))
+            Q(is_active=True)
+            & (
+                Q(institution_type=self)
+                | Q(institution_types=self)
+                | Q(institution_type_links__institution_type=self)
+            )
         ).distinct()
 
 
@@ -2653,10 +2737,14 @@ class ShopProfile(models.Model):
         from django.db.models import Q
         q = Q()
         if self.activity_id:
-            q |= Q(activity_id=self.activity_id) | Q(activities__id=self.activity_id)
+            q |= (
+                Q(activity_id=self.activity_id)
+                | Q(activities__id=self.activity_id)
+                | Q(activity_links__activity_id=self.activity_id)
+            )
             if getattr(self.activity, "category_id", None):
                 q |= Q(activity_categories__id=self.activity.category_id)
-        q |= Q(shops=self)
+        q |= Q(shops=self) | Q(shop_links__shop_id=self.pk)
         if not q:
             return ActivityRole.objects.none()
         return ActivityRole.objects.filter(q, is_active=True).distinct().order_by("name")
@@ -2729,8 +2817,12 @@ class InstitutionProfile(models.Model):
         from django.db.models import Q
         q = Q()
         if self.institution_type_id:
-            q |= Q(institution_type_id=self.institution_type_id) | Q(institution_types__id=self.institution_type_id)
-        q |= Q(institutions=self)
+            q |= (
+                Q(institution_type_id=self.institution_type_id)
+                | Q(institution_types__id=self.institution_type_id)
+                | Q(institution_type_links__institution_type_id=self.institution_type_id)
+            )
+        q |= Q(institutions=self) | Q(institution_links__institution_id=self.pk)
         if not q:
             return ActivityRole.objects.none()
         return ActivityRole.objects.filter(q, is_active=True).distinct().order_by("name")
@@ -2754,6 +2846,220 @@ class InstitutionProfile(models.Model):
                 except Exception:
                     continue
         super().save(*args, **kwargs)
+
+
+class ActivityRoleActivityLink(models.Model):
+    """ربط الوظيفة الفرعية بنشاط تجاري بالـ ID مع إمكانية تخصيص الاسم لهذا النشاط فقط."""
+
+    role = models.ForeignKey(
+        ActivityRole, on_delete=models.CASCADE, related_name="activity_links", verbose_name="الوظيفة الفرعية"
+    )
+    activity = models.ForeignKey(
+        ShopActivity, on_delete=models.CASCADE, related_name="role_links", verbose_name="النشاط التجاري"
+    )
+    custom_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name="الاسم المخصص لهذا النشاط",
+        help_text="اتركه فارغاً ليظهر الاسم الافتراضي للوظيفة، أو اكتب اسماً مخصصاً لهذا النشاط فقط.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("role", "activity")
+        ordering = ["activity__name", "role__name"]
+        verbose_name = "ربط وظيفة بنشاط"
+        verbose_name_plural = "روابط الوظائف بالأنشطة"
+
+    def __str__(self):
+        label = self.custom_name or (self.role.name if self.role_id else "—")
+        act = self.activity.name if self.activity_id else "—"
+        return f"{label} ← {act}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.role_id and self.activity_id:
+            self.role.activities.add(self.activity_id)
+
+    def delete(self, *args, **kwargs):
+        role = self.role
+        act_id = self.activity_id
+        super().delete(*args, **kwargs)
+        if role and act_id:
+            role.activities.remove(act_id)
+            if role.activity_id == act_id:
+                ActivityRole.objects.filter(pk=role.pk).update(activity=None)
+
+
+class ActivityRoleShopLink(models.Model):
+    """ربط الوظيفة الفرعية بمحل معين بالـ ID مع إمكانية تخصيص الاسم لهذا المحل فقط."""
+
+    role = models.ForeignKey(
+        ActivityRole, on_delete=models.CASCADE, related_name="shop_links", verbose_name="الوظيفة الفرعية"
+    )
+    shop = models.ForeignKey(
+        ShopProfile, on_delete=models.CASCADE, related_name="role_links", verbose_name="المحل"
+    )
+    custom_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name="الاسم المخصص لهذا المحل",
+        help_text="اتركه فارغاً ليظهر الاسم الافتراضي، أو اكتب اسماً خاصاً يظهر لهذا المحل فقط.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("role", "shop")
+        ordering = ["shop__shop_name", "role__name"]
+        verbose_name = "ربط وظيفة بمحل"
+        verbose_name_plural = "روابط الوظائف بالمحلات"
+
+    def __str__(self):
+        label = self.custom_name or (self.role.name if self.role_id else "—")
+        shop_name = self.shop.shop_name if self.shop_id else "—"
+        return f"{label} ← {shop_name}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.role_id and self.shop_id:
+            self.role.shops.add(self.shop_id)
+
+    def delete(self, *args, **kwargs):
+        role = self.role
+        shop_id = self.shop_id
+        super().delete(*args, **kwargs)
+        if role and shop_id:
+            role.shops.remove(shop_id)
+
+
+class ActivityRoleInstitutionTypeLink(models.Model):
+    """ربط الوظيفة الفرعية بنوع مؤسسة تعليمية بالـ ID مع إمكانية تخصيص الاسم."""
+
+    role = models.ForeignKey(
+        ActivityRole, on_delete=models.CASCADE, related_name="institution_type_links", verbose_name="الوظيفة الفرعية"
+    )
+    institution_type = models.ForeignKey(
+        InstitutionType, on_delete=models.CASCADE, related_name="role_links", verbose_name="نوع المؤسسة"
+    )
+    custom_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name="الاسم المخصص لنوع المؤسسة",
+        help_text="اتركه فارغاً ليظهر الاسم الافتراضي، أو اكتب اسماً مخصصاً لهذا النوع من المؤسسات.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("role", "institution_type")
+        ordering = ["institution_type__name", "role__name"]
+        verbose_name = "ربط وظيفة بنوع مؤسسة"
+        verbose_name_plural = "روابط الوظائف بأنواع المؤسسات"
+
+    def __str__(self):
+        label = self.custom_name or (self.role.name if self.role_id else "—")
+        it_name = self.institution_type.name if self.institution_type_id else "—"
+        return f"{label} ← {it_name}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.role_id and self.institution_type_id:
+            self.role.institution_types.add(self.institution_type_id)
+
+    def delete(self, *args, **kwargs):
+        role = self.role
+        it_id = self.institution_type_id
+        super().delete(*args, **kwargs)
+        if role and it_id:
+            role.institution_types.remove(it_id)
+            if role.institution_type_id == it_id:
+                ActivityRole.objects.filter(pk=role.pk).update(institution_type=None)
+
+
+class ActivityRoleInstitutionLink(models.Model):
+    """ربط الوظيفة الفرعية بمؤسسة تعليمية معينة بالـ ID مع إمكانية تخصيص الاسم لهذه المؤسسة فقط."""
+
+    role = models.ForeignKey(
+        ActivityRole, on_delete=models.CASCADE, related_name="institution_links", verbose_name="الوظيفة الفرعية"
+    )
+    institution = models.ForeignKey(
+        InstitutionProfile, on_delete=models.CASCADE, related_name="role_links", verbose_name="المؤسسة التعليمية"
+    )
+    custom_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name="الاسم المخصص لهذه المؤسسة",
+        help_text="اتركه فارغاً ليظهر الاسم الافتراضي، أو اكتب اسماً خاصاً يظهر لهذه المؤسسة فقط.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("role", "institution")
+        ordering = ["institution__institution_name", "role__name"]
+        verbose_name = "ربط وظيفة بمؤسسة"
+        verbose_name_plural = "روابط الوظائف بالمؤسسات"
+
+    def __str__(self):
+        label = self.custom_name or (self.role.name if self.role_id else "—")
+        inst_name = self.institution.institution_name if self.institution_id else "—"
+        return f"{label} ← {inst_name}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.role_id and self.institution_id:
+            self.role.institutions.add(self.institution_id)
+
+    def delete(self, *args, **kwargs):
+        role = self.role
+        inst_id = self.institution_id
+        super().delete(*args, **kwargs)
+        if role and inst_id:
+            role.institutions.remove(inst_id)
+
+
+def _sync_role_m2m_links(sender, instance, action, reverse, model, pk_set, **kwargs):
+    """مزامنة تلقائية بين حقول ManyToMany في ActivityRole وجداول الروابط ذات الأسماء المخصصة."""
+    if action not in {"post_add", "post_remove", "post_clear"}:
+        return
+    if reverse:
+        return
+
+    mapping = {
+        ShopActivity: (ActivityRoleActivityLink, "activity_id"),
+        ShopProfile: (ActivityRoleShopLink, "shop_id"),
+        InstitutionType: (ActivityRoleInstitutionTypeLink, "institution_type_id"),
+        InstitutionProfile: (ActivityRoleInstitutionLink, "institution_id"),
+    }
+    entry = mapping.get(model)
+    if entry is None:
+        return
+    link_cls, fk_field = entry
+
+    if action == "post_add" and pk_set:
+        existing = set(
+            link_cls.objects.filter(role_id=instance.pk, **{f"{fk_field}__in": pk_set}).values_list(fk_field, flat=True)
+        )
+        to_create = [
+            link_cls(role_id=instance.pk, **{fk_field: target_id})
+            for target_id in pk_set
+            if target_id not in existing
+        ]
+        if to_create:
+            link_cls.objects.bulk_create(to_create, ignore_conflicts=True)
+    elif action == "post_remove" and pk_set:
+        link_cls.objects.filter(role_id=instance.pk, **{f"{fk_field}__in": pk_set}).delete()
+    elif action == "post_clear":
+        link_cls.objects.filter(role_id=instance.pk).delete()
+
+
+from django.db.models.signals import m2m_changed as _m2m_changed
+_m2m_changed.connect(_sync_role_m2m_links, sender=ActivityRole.activities.through)
+_m2m_changed.connect(_sync_role_m2m_links, sender=ActivityRole.shops.through)
+_m2m_changed.connect(_sync_role_m2m_links, sender=ActivityRole.institution_types.through)
+_m2m_changed.connect(_sync_role_m2m_links, sender=ActivityRole.institutions.through)
 
 
 class ActivityRoleRequest(models.Model):

@@ -1101,14 +1101,26 @@ def subscription_plans(request):
 
 @login_required
 def api_get_roles(request, activity_id):
-    """API: جلب الوظائف الفرعية لنشاط معين (FK + M2M) (AJAX)."""
-    from accounts.models import ShopActivity
+    """API: جلب الوظائف الفرعية لنشاط معين (FK + M2M + الاسم المخصص) (AJAX)."""
+    from accounts.models import ActivityRole, ShopActivity
 
     activity = ShopActivity.objects.filter(pk=activity_id).first()
     if activity is None:
         return JsonResponse([], safe=False)
-    roles = activity.all_active_roles().values("id", "name", "icon", "is_academic", "description")
-    return JsonResponse(list(roles), safe=False)
+    roles = list(activity.all_active_roles())
+    ActivityRole.attach_display_names(roles, activity=activity)
+    data = [
+        {
+            "id": r.pk,
+            "name": r.display_name,
+            "default_name": r.name,
+            "icon": r.icon,
+            "is_academic": r.is_academic,
+            "description": r.description,
+        }
+        for r in roles
+    ]
+    return JsonResponse(data, safe=False)
 
 
 @login_required
