@@ -1,0 +1,95 @@
+{% extends "admin/change_list.html" %}
+
+{% block search %}
+<div class="ar-top-filter-bar" role="navigation" aria-label="تصفية حسب الفئة المستهدفة">
+  <span class="ar-top-filter-label">تصفية سريعة:</span>
+  <div class="ar-top-filter-pills">
+    <a href="{{ track_url_all }}"
+       class="ar-top-pill {% if track_filter_active == 'all' %}is-active is-all{% endif %}">
+      <span>الكل</span>
+      <span class="ar-top-count">{{ track_count_all }}</span>
+    </a>
+    <a href="{{ track_url_prof }}"
+       class="ar-top-pill {% if track_filter_active == 'prof' %}is-active is-prof{% endif %}">
+      <span>🔧 المهن</span>
+      <span class="ar-top-count">{{ track_count_prof }}</span>
+    </a>
+    <a href="{{ track_url_acad }}"
+       class="ar-top-pill {% if track_filter_active == 'acad' %}is-active is-acad{% endif %}">
+      <span>🎓 التخصصات</span>
+      <span class="ar-top-count">{{ track_count_acad }}</span>
+    </a>
+  </div>
+</div>
+
+{{ block.super }}
+
+<style>
+.ar-top-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 8px;
+  background: var(--darkened-bg, rgba(30, 41, 59, 0.55));
+  direction: rtl;
+}
+.ar-top-filter-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--body-quiet-color, #94a3b8);
+}
+.ar-top-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ar-top-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color, #475569);
+  background: var(--body-bg, #0f172a);
+  color: var(--body-fg, #e2e8f0) !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.ar-top-pill:hover {
+  border-color: #64748b;
+  transform: translateY(-1px);
+}
+.ar-top-count {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.18);
+  color: inherit;
+}
+.ar-top-pill.is-active {
+  color: #ffffff !important;
+  border-color: transparent;
+}
+.ar-top-pill.is-active .ar-top-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+.ar-top-pill.is-active.is-all {
+  background: #0f766e;
+}
+.ar-top-pill.is-active.is-prof {
+  background: #b45309;
+}
+.ar-top-pill.is-active.is-acad {
+  background: #1d4ed8;
+}
+</style>
+{% endblock %}
+

@@ -1356,10 +1356,11 @@ class ShopActivityAdmin(admin.ModelAdmin):
 @admin.register(ActivityRole)
 class ActivityRoleAdmin(admin.ModelAdmin):
     change_form_template = "admin/accounts/activityrole/change_form.html"
-    list_display = ("name", "owner_display", "icon", "is_academic_badge", "is_teaching", "is_active", "created_at")
+    change_list_template = "admin/accounts/activityrole/change_list.html"
+    list_display = ("name", "owner_display", "link_status_badge", "is_academic_badge", "is_active", "created_at")
     list_filter = ("activity_categories", "activities", "institution_types", "is_academic", "is_teaching", "is_active")
     search_fields = ("name", "activity__name", "activities__name", "activity_categories__name", "institution_type__name", "institution_types__name", "description")
-    list_editable = ("is_active", "is_teaching")
+    list_editable = ("is_active",)
     exclude = ("activity", "institution_type")
     readonly_fields = ("linked_summary",)
 
@@ -1451,6 +1452,28 @@ class ActivityRoleAdmin(admin.ModelAdmin):
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
 
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("profession", "specialization")
+            .prefetch_related("professions", "specializations")
+        )
+
+    @admin.display(description="الارتباط بالمهن/التخصصات")
+    def link_status_badge(self, obj):
+        profs = obj.linked_profession_objs()
+        specs = obj.linked_specialization_objs()
+        if profs and specs:
+            return badge(f"مرتبط ({len(profs)} مهنة، {len(specs)} تخصص)", bg="#047857")
+        if specs:
+            label = f"مرتبط ({len(specs)} تخصص)" if len(specs) > 1 else f"مرتبط: {specs[0].name}"
+            return badge(label, bg="#047857")
+        if profs:
+            label = f"مرتبط ({len(profs)} مهنة)" if len(profs) > 1 else f"مرتبط: {profs[0].name}"
+            return badge(label, bg="#047857")
+        return badge("غير مرتبط", bg="#b91c1c")
+
     @admin.display(description="الجهة التابعة لها")
     def owner_display(self, obj):
         return obj.owner_name()
@@ -1460,6 +1483,40 @@ class ActivityRoleAdmin(admin.ModelAdmin):
         if obj.is_academic:
             return badge("أكاديمي", bg="#1d4ed8")
         return badge("مهني", bg="#b45309")
+
+    def changelist_view(self, request, extra_context=None):
+        def _build_track_url(is_academic_val):
+            params = request.GET.copy()
+            params.pop("p", None)
+            if is_academic_val is None:
+                params.pop("is_academic__exact", None)
+            else:
+                params["is_academic__exact"] = is_academic_val
+            qs = params.urlencode()
+            return f"?{qs}" if qs else "?"
+
+        current = request.GET.get("is_academic__exact")
+        if current == "0":
+            active = "prof"
+        elif current == "1":
+            active = "acad"
+        else:
+            active = "all"
+
+        prof_count = ActivityRole.objects.filter(is_academic=False).count()
+        acad_count = ActivityRole.objects.filter(is_academic=True).count()
+
+        extra_context = extra_context or {}
+        extra_context.update({
+            "track_filter_active": active,
+            "track_url_all": _build_track_url(None),
+            "track_url_prof": _build_track_url("0"),
+            "track_url_acad": _build_track_url("1"),
+            "track_count_all": prof_count + acad_count,
+            "track_count_prof": prof_count,
+            "track_count_acad": acad_count,
+        })
+        return super().changelist_view(request, extra_context=extra_context)
 
 
 @admin.register(InstitutionType)
