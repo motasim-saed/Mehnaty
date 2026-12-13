@@ -211,7 +211,10 @@ def admin_dashboard(request):
             total_workers=Count("id", filter=Q(role=User.Roles.WORKER)),
             total_shops=Count("id", filter=Q(role=User.Roles.SHOP_OWNER)),
             total_institutions=Count("id", filter=Q(role=User.Roles.INSTITUTION)),
-            pending_verifications=Count("id", filter=Q(verification_status=User.VerificationStatus.PENDING)),
+            pending_verifications=Count(
+                "id",
+                filter=Q(verification_status=User.VerificationStatus.PENDING, profile_completed=True),
+            ),
         )
         worker_aggs = WorkerProfile.objects.aggregate(
             total_professional=Count("id", filter=Q(worker_type=WorkerProfile.WorkerType.PROFESSIONAL)),
@@ -260,11 +263,20 @@ def admin_dashboard(request):
         }
         cache.set(cache_key, context, 60)
 
-    # المحافظ تُجلب خارج الكاش لأنها قابلة للتغيير بشكل متكرر
+    # المحافظ وطلبات التوثيق والوظائف الفرعية تُجلب خارج الكاش لأنها قابلة للتغيير بشكل متكرر
+    context = dict(context)
     context["wallets"] = PaymentWallet.objects.all().order_by("order", "name")
     context["pending_role_requests_count"] = ActivityRoleRequest.objects.filter(
         status=ActivityRoleRequest.Status.PENDING
     ).count()
+    context["pending_verifications"] = (
+        User.objects.exclude(is_staff=True, is_superuser=True)
+        .filter(
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=True,
+        )
+        .count()
+    )
 
     return render(request, "admin/dashboard.html", context)
 
@@ -1588,7 +1600,10 @@ def admin_institutions(request):
     inst_aggs = User.objects.filter(role=User.Roles.INSTITUTION).aggregate(
         total_institutions=Count("id"),
         verified_institutions=Count("id", filter=Q(verification_status=User.VerificationStatus.VERIFIED)),
-        pending_institutions=Count("id", filter=Q(verification_status=User.VerificationStatus.PENDING)),
+        pending_institutions=Count(
+            "id",
+            filter=Q(verification_status=User.VerificationStatus.PENDING, profile_completed=True),
+        ),
     )
 
     inst_paginator = Paginator(insts_qs, 30)
@@ -1672,7 +1687,10 @@ def admin_shops(request):
     shop_aggs = User.objects.filter(role=User.Roles.SHOP_OWNER).aggregate(
         total_shops=Count("id"),
         verified_shops=Count("id", filter=Q(verification_status=User.VerificationStatus.VERIFIED)),
-        pending_shops=Count("id", filter=Q(verification_status=User.VerificationStatus.PENDING)),
+        pending_shops=Count(
+            "id",
+            filter=Q(verification_status=User.VerificationStatus.PENDING, profile_completed=True),
+        ),
     )
 
     shop_paginator = Paginator(shops_qs, 30)

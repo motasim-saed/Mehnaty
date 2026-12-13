@@ -160,6 +160,11 @@ class PlatformSettings(models.Model):
         verbose_name="إلزام إكمال البيانات بعد عدد من فتح ملفات الأشخاص",
         help_text="عدد ملفات الأشخاص التي يمكن للمستخدم فتحها قبل إلزامه بإكمال بياناته (0 = بدون إلزام).",
     )
+    unverified_employer_max_requests = models.PositiveIntegerField(
+        default=0,
+        verbose_name="الحد الأقصى لطلبات الوظائف للمحلات والمؤسسات قبل توثيق الحساب",
+        help_text="عدد طلبات الوظائف المباشرة التي يمكن للمحل أو المؤسسة استقبالها قبل توثيق الحساب وإكمال بياناته، وبعدها يتوقف ظهوره للباحثين حتى يتم التوثيق (0 = بدون حد).",
+    )
 
     class Meta:
         verbose_name = "إعدادات المنصة والباقات"
@@ -1686,7 +1691,8 @@ class AcademicWorkerUserManager(UserManager):
 class PendingVerificationUserManager(UserManager):
     def get_queryset(self):
         return super().get_queryset().filter(
-            verification_status=User.VerificationStatus.PENDING
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=True,
         )
 
 

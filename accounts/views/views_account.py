@@ -682,7 +682,10 @@ def pending_applicants(request):
 
     # فلترة الحالة
     if status_filter == "pending":
-        scoped = base_all.filter(verification_status=User.VerificationStatus.PENDING)
+        scoped = base_all.filter(
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=True,
+        )
     elif status_filter == "verified":
         scoped = base_all.filter(verification_status=User.VerificationStatus.VERIFIED)
     elif status_filter == "rejected":
@@ -692,7 +695,10 @@ def pending_applicants(request):
 
     # إحصائيات الحالة الشاملة
     status_counts = {
-        "pending": base_all.filter(verification_status=User.VerificationStatus.PENDING).count(),
+        "pending": base_all.filter(
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=True,
+        ).count(),
         "verified": base_all.filter(verification_status=User.VerificationStatus.VERIFIED).count(),
         "rejected": base_all.filter(verification_status=User.VerificationStatus.REJECTED).count(),
         "all": base_all.count(),

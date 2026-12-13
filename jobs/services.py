@@ -439,27 +439,108 @@ def worker_matching_role_ids_by_track(profile, roles=None):
     return result
 
 
+def employer_received_seek_requests_count(employer_profile):
+    """عدد طلبات التوظيف المباشرة التي وصلت لهذا المحل أو المؤسسة."""
+    from django.db.models import Q
+    from accounts.models import InstitutionProfile, ShopProfile
+    from .models import DirectJobSeekRequest
+
+    if employer_profile is None or not getattr(employer_profile, "pk", None):
+        return 0
+
+    role_ids = list(employer_profile.get_activity_roles().values_list("pk", flat=True))
+    role_filter = Q(activity_role__isnull=True)
+    if role_ids:
+        role_filter |= Q(activity_role_id__in=role_ids)
+
+    if isinstance(employer_profile, ShopProfile):
+        q = Q(target_shop=employer_profile)
+        if employer_profile.activity_id:
+            q |= Q(target_shop__isnull=True, activity_id=employer_profile.activity_id) & role_filter
+        return DirectJobSeekRequest.objects.filter(q).count()
+
+    if isinstance(employer_profile, InstitutionProfile):
+        q = Q(target_institution=employer_profile)
+        if employer_profile.institution_type_id:
+            q |= (
+                Q(target_institution__isnull=True, target_institution_type_id=employer_profile.institution_type_id)
+                & role_filter
+            )
+        return DirectJobSeekRequest.objects.filter(q).count()
+
+    return 0
+
+
+def is_employer_visible_for_seek(employer_profile, limit=None):
+    """هل يظهر المحل أو المؤسسة للمهنيين والأكاديميين عند طلب وظيفة؟
+
+    - الحساب المرفوض (rejected) لا يظهر.
+    - الحساب الموثق بعد إكمال البيانات (verified + profile_completed) يظهر دائماً.
+    - الحساب غير الموثق يظهر بمجرد إنشائه، ويتوقف ظهوره بعد انتهاء عدد الطلبات المحدد قبل التوثيق.
+    """
+    from accounts.models import PlatformSettings, User
+
+    if employer_profile is None:
+        return False
+    user = getattr(employer_profile, "user", None)
+    if user is None:
+        return False
+    if user.verification_status == User.VerificationStatus.REJECTED:
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+    if user.verification_status == User.VerificationStatus.VERIFIED and user.profile_completed:
+        return True
+
+    if limit is None:
+        limit = int(getattr(PlatformSettings.get_settings(), "unverified_employer_max_requests", 0) or 0)
+    if limit <= 0:
+        return True
+    return employer_received_seek_requests_count(employer_profile) < limit
+
+
 def role_ids_with_demand():
-    """معرّفات الوظائف الفرعية التي يوجد عليها طلب فعلي (جهة معتمدة أو إعلان مفتوح)."""
+    """معرّفات الوظائف الفرعية التي يوجد عليها طلب فعلي (جهة ظاهرة للباحثين أو إعلان مفتوح)."""
     from django.db.models import Q
     from django.utils import timezone
 
-    from accounts.models import InstitutionProfile, ShopProfile
+    from accounts.models import InstitutionProfile, PlatformSettings, ShopProfile
 
     from .models import Job
 
     purge_expired_jobs()
     now = timezone.now()
-    shop_ids = set(
-        ShopProfile.objects.filter(
-            user__verification_status="verified", roles__is_active=True
-        ).values_list("roles__id", flat=True)
-    )
-    institution_ids = set(
-        InstitutionProfile.objects.filter(
-            user__verification_status="verified", roles__is_active=True
-        ).values_list("roles__id", flat=True)
-    )
+    limit = int(getattr(PlatformSettings.get_settings(), "unverified_employer_max_requests", 0) or 0)
+    if limit <= 0:
+        shop_ids = set(
+            ShopProfile.objects.exclude(user__verification_status="rejected")
+            .filter(roles__is_active=True)
+            .values_list("roles__id", flat=True)
+        )
+        institution_ids = set(
+            InstitutionProfile.objects.exclude(user__verification_status="rejected")
+            .filter(roles__is_active=True)
+            .values_list("roles__id", flat=True)
+        )
+    else:
+        shop_ids = set()
+        for shop in (
+            ShopProfile.objects.exclude(user__verification_status="rejected")
+            .filter(roles__is_active=True)
+            .select_related("user")
+            .distinct()
+        ):
+            if is_employer_visible_for_seek(shop, limit=limit):
+                shop_ids.update(shop.roles.filter(is_active=True).values_list("id", flat=True))
+        institution_ids = set()
+        for inst in (
+            InstitutionProfile.objects.exclude(user__verification_status="rejected")
+            .filter(roles__is_active=True)
+            .select_related("user")
+            .distinct()
+        ):
+            if is_employer_visible_for_seek(inst, limit=limit):
+                institution_ids.update(inst.roles.filter(is_active=True).values_list("id", flat=True))
     job_ids = set(
         Job.objects.filter(status=Job.Status.OPEN)
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))

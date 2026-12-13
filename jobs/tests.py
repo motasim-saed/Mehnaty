@@ -378,3 +378,151 @@ class ExpiredJobAutoDeleteTests(TestCase):
         self.assertFalse(Job.objects.filter(pk=expired_job.pk).exists())
         self.assertTrue(Job.objects.filter(pk=active_job.pk).exists())
         self.assertTrue(Job.objects.filter(pk=permanent_job.pk).exists())
+
+
+class UnverifiedEmployerSeekVisibilityTests(TestCase):
+    def setUp(self):
+        from accounts.models import PlatformSettings, Specialization
+
+        self.settings_obj = PlatformSettings.get_settings()
+        self.settings_obj.free_mode_enabled = True
+        self.settings_obj.unverified_employer_max_requests = 1
+        self.settings_obj.save()
+
+        self.prof = Profession.objects.create(name="كهربائي")
+        self.spec = Specialization.objects.create(name="رياضيات")
+
+        self.pro_user = User.objects.create_user(
+            username="pro_worker_vis",
+            phone="778100001",
+            password="pass",
+            full_name="مهني باحث",
+            role=User.Roles.WORKER,
+            verification_status="verified",
+            profile_completed=True,
+            city="صنعاء",
+        )
+        WorkerProfile.objects.create(
+            user=self.pro_user,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            profession=self.prof,
+        )
+
+        self.acad_user = User.objects.create_user(
+            username="acad_worker_vis",
+            phone="778100002",
+            password="pass",
+            full_name="أكاديمي باحث",
+            role=User.Roles.WORKER,
+            verification_status="verified",
+            profile_completed=True,
+            city="صنعاء",
+        )
+        WorkerProfile.objects.create(
+            user=self.acad_user,
+            worker_type=WorkerProfile.WorkerType.ACADEMIC,
+            spec_main=self.spec,
+        )
+
+        self.activity = ShopActivity.objects.create(name="ورشة كهرباء", is_active=True)
+        self.shop_role = ActivityRole.objects.create(
+            name="فني كهرباء",
+            activity=self.activity,
+            profession=self.prof,
+            is_active=True,
+        )
+        self.shop_user = User.objects.create_user(
+            username="unverified_shop_1",
+            phone="778100003",
+            password="pass",
+            full_name="صاحب محل غير موثق",
+            role=User.Roles.SHOP_OWNER,
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=False,
+            city="صنعاء",
+        )
+        self.shop = ShopProfile.objects.create(
+            user=self.shop_user,
+            shop_name="محل النور للكهرباء",
+            activity=self.activity,
+        )
+        self.shop.roles.add(self.shop_role)
+
+        self.inst_type = InstitutionType.objects.create(name="معهد لغات", is_active=True)
+        self.inst_role = ActivityRole.objects.create(
+            name="مدرس رياضيات",
+            institution_type=self.inst_type,
+            specialization=self.spec,
+            is_academic=True,
+            is_active=True,
+        )
+        self.inst_user = User.objects.create_user(
+            username="unverified_inst_1",
+            phone="778100004",
+            password="pass",
+            full_name="مدير معهد غير موثق",
+            role=User.Roles.INSTITUTION,
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=False,
+            city="صنعاء",
+        )
+        self.inst = InstitutionProfile.objects.create(
+            user=self.inst_user,
+            institution_name="معهد الأفق",
+            institution_type=self.inst_type,
+        )
+        self.inst.roles.add(self.inst_role)
+
+    def test_unverified_shop_and_institution_appear_until_limit_then_hide_until_verified(self):
+        from jobs.services import is_employer_visible_for_seek
+
+        # 1. بمجرد إنشاء الحساب (غير موثق): يظهر للمهني والأكاديمي
+        self.assertTrue(is_employer_visible_for_seek(self.shop))
+        self.assertTrue(is_employer_visible_for_seek(self.inst))
+
+        self.client.force_login(self.pro_user)
+        resp_pro = self.client.get(reverse("jobs:seek_step1"))
+        self.assertEqual(resp_pro.status_code, 200)
+        self.assertContains(resp_pro, "ورشة كهرباء")
+
+        api_resp = self.client.get(reverse("jobs:api_get_shops", args=[self.activity.pk]))
+        self.assertEqual(api_resp.status_code, 200)
+        self.assertEqual(len(api_resp.json()), 1)
+
+        self.client.force_login(self.acad_user)
+        resp_acad = self.client.get(reverse("jobs:seek_step1"))
+        self.assertEqual(resp_acad.status_code, 200)
+        self.assertContains(resp_acad, "معهد لغات")
+
+        # 2. بعد وصول الطلب المحدد (1 طلب) قبل التوثيق: يتوقف ظهورهما
+        DirectJobSeekRequest.objects.create(
+            user=self.pro_user,
+            activity=self.activity,
+            activity_role=self.shop_role,
+            target_shop=self.shop,
+            seek_track="professional",
+        )
+        DirectJobSeekRequest.objects.create(
+            user=self.acad_user,
+            target_institution=self.inst,
+            target_institution_type=self.inst_type,
+            activity_role=self.inst_role,
+            seek_track="academic",
+        )
+        self.assertFalse(is_employer_visible_for_seek(self.shop))
+        self.assertFalse(is_employer_visible_for_seek(self.inst))
+
+        self.client.force_login(self.pro_user)
+        resp_pro_after = self.client.get(reverse("jobs:seek_step1"))
+        self.assertNotContains(resp_pro_after, "ورشة كهرباء")
+        api_resp_after = self.client.get(reverse("jobs:api_get_shops", args=[self.activity.pk]))
+        self.assertEqual(len(api_resp_after.json()), 0)
+
+        # 3. بعد توثيق الحساب وإكمال البيانات من الإدارة: يعود للظهور
+        self.shop_user.profile_completed = True
+        self.shop_user.save(update_fields=["profile_completed"])
+        self.shop_user.mark_verified()
+        self.assertTrue(is_employer_visible_for_seek(self.shop))
+
+        resp_pro_verified = self.client.get(reverse("jobs:seek_step1"))
+        self.assertContains(resp_pro_verified, "ورشة كهرباء")

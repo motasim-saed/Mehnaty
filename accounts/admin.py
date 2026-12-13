@@ -173,6 +173,7 @@ class PlatformSettingsAdmin(admin.ModelAdmin):
                 "complete_profile_after_job_requests",
                 "complete_profile_after_job_opens",
                 "complete_profile_after_profile_opens",
+                "unverified_employer_max_requests",
             ),
             "description": "حدد عدد العمليات المسموحة للمستخدم قبل إلزامه بإكمال بيانات ملفه الشخصي (القيمة 0 تعني بدون إلزام).",
         }),
@@ -756,7 +757,10 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
     def get_queryset(self, request):
         return (
             super().get_queryset(request)
-            .filter(verification_status=User.VerificationStatus.PENDING)
+            .filter(
+                verification_status=User.VerificationStatus.PENDING,
+                profile_completed=True,
+            )
             .order_by("date_joined")
         )
 

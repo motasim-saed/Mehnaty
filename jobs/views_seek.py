@@ -106,9 +106,14 @@ def seek_job_step1(request):
 
     if all_matched_ids:
         from django.db.models import Q
+        from .services import is_employer_visible_for_seek
+
+        unverified_limit = int(
+            getattr(PlatformSettings.get_settings(), "unverified_employer_max_requests", 0) or 0
+        )
 
         shops = (
-            ShopProfile.objects.filter(user__verification_status="verified")
+            ShopProfile.objects.exclude(user__verification_status="rejected")
             .filter(
                 Q(roles__id__in=all_matched_ids, roles__is_active=True)
                 | Q(activity__roles__id__in=all_matched_ids, activity__roles__is_active=True)
@@ -119,6 +124,8 @@ def seek_job_step1(request):
             .distinct()
         )
         for shop in shops:
+            if not is_employer_visible_for_seek(shop, limit=unverified_limit):
+                continue
             roles_by_track = {"professional": [], "academic": []}
             for role in shop.get_activity_roles():
                 for track in ("professional", "academic"):
@@ -129,7 +136,7 @@ def seek_job_step1(request):
                     shop_cards_by_track[track].append({"shop": shop, "roles": roles})
 
         institutions = (
-            InstitutionProfile.objects.filter(user__verification_status="verified")
+            InstitutionProfile.objects.exclude(user__verification_status="rejected")
             .filter(
                 Q(roles__id__in=all_matched_ids, roles__is_active=True)
                 | Q(institution_type__roles__id__in=all_matched_ids, institution_type__roles__is_active=True)
@@ -139,6 +146,8 @@ def seek_job_step1(request):
             .distinct()
         )
         for institution in institutions:
+            if not is_employer_visible_for_seek(institution, limit=unverified_limit):
+                continue
             roles_by_track = {"professional": [], "academic": []}
             for role in institution.get_activity_roles():
                 for track in ("professional", "academic"):
@@ -465,15 +474,20 @@ def seek_job_submit(request):
         r_notes = request.POST.get(f"notes_role_{role_obj.pk}", "").strip() or notes
         return r_qual, r_notes
 
+    from .services import is_employer_visible_for_seek
+
+    unverified_limit = int(getattr(settings, "unverified_employer_max_requests", 0) or 0)
     created_count = 0
 
     # المحلات المحددة: طلب مباشر لصاحب المحل بوظيفة مرتبطة به ومطابقة لملف المستخدم فقط
     for shop_id, role_id in shop_role_pairs:
         try:
-            shop = ShopProfile.objects.select_related("activity").get(
-                pk=shop_id, user__verification_status="verified"
-            )
+            shop = ShopProfile.objects.select_related("activity", "user").exclude(
+                user__verification_status="rejected"
+            ).get(pk=shop_id)
         except ShopProfile.DoesNotExist:
+            continue
+        if not is_employer_visible_for_seek(shop, limit=unverified_limit):
             continue
         role = shop.get_activity_roles().filter(pk=role_id).first()
         if role is None or not worker_matches_role(worker_profile, role, track):
@@ -501,10 +515,12 @@ def seek_job_submit(request):
     # المؤسسات التعليمية المحددة: طلب مباشر للمؤسسة بوظيفة فرعية مطابقة فقط
     for inst_id, role_id in institution_role_pairs:
         try:
-            institution = InstitutionProfile.objects.select_related("institution_type").get(
-                pk=inst_id, user__verification_status="verified"
-            )
+            institution = InstitutionProfile.objects.select_related("institution_type", "user").exclude(
+                user__verification_status="rejected"
+            ).get(pk=inst_id)
         except InstitutionProfile.DoesNotExist:
+            continue
+        if not is_employer_visible_for_seek(institution, limit=unverified_limit):
             continue
         role = institution.get_activity_roles().filter(pk=role_id).first()
         if role is None or not worker_matches_role(worker_profile, role, track):
@@ -725,9 +741,8 @@ def my_seek_requests(request):
         elif r.activity_id:
             shop_qs = ShopProfile.objects.filter(
                 activity=r.activity,
-                user__verification_status="verified",
                 user__posted_jobs__isnull=False,
-            ).select_related("user")
+            ).exclude(user__verification_status="rejected").select_related("user")
             if r.activity_role_id:
                 role_shops = shop_qs.filter(roles__id=r.activity_role_id)
                 if role_shops.exists():
@@ -746,9 +761,8 @@ def my_seek_requests(request):
             from accounts.models import InstitutionProfile
             inst_qs = InstitutionProfile.objects.filter(
                 institution_type=r.target_institution_type,
-                user__verification_status="verified",
                 user__posted_jobs__isnull=False,
-            ).select_related("user")
+            ).exclude(user__verification_status="rejected").select_related("user")
             if r.activity_role_id:
                 role_insts = inst_qs.filter(roles__id=r.activity_role_id)
                 if role_insts.exists():
@@ -1126,27 +1140,34 @@ def api_get_roles(request, activity_id):
 @login_required
 def api_get_shops_for_activity(request, activity_id):
     """API: جلب المحلات المتاحة لنشاط معين (AJAX)."""
-    shops = ShopProfile.objects.filter(
-        activity_id=activity_id,
-        user__verification_status="verified",
-    ).select_related("user").values(
-        "id", "shop_name", "user__city", "address", "user__full_name"
+    from .services import is_employer_visible_for_seek
+
+    unverified_limit = int(
+        getattr(PlatformSettings.get_settings(), "unverified_employer_max_requests", 0) or 0
+    )
+    shops = (
+        ShopProfile.objects.filter(activity_id=activity_id)
+        .exclude(user__verification_status="rejected")
+        .select_related("user")
     )
     data = []
     for s in shops:
+        if not is_employer_visible_for_seek(s, limit=unverified_limit):
+            continue
         data.append({
-            "id": s["id"],
-            "name": s["shop_name"],
-            "city": s["user__city"] or "",
-            "address": s["address"] or "",
+            "id": s.id,
+            "name": s.shop_name,
+            "city": s.user.city or "",
+            "address": s.address or "",
             "type": "shop",
         })
     return JsonResponse(data, safe=False)
 
 
 def _role_employer_counts(role):
-    """حساب عدد المحلات والمؤسسات الموثقة المرتبطة بالوظيفة الفرعية (مباشرةً أو عبر النشاط/الفئة/نوع المؤسسة)."""
+    """حساب عدد المحلات والمؤسسات المتاحة للباحثين والمرتبطة بالوظيفة الفرعية."""
     from django.db.models import Q
+    from .services import is_employer_visible_for_seek
 
     shop_q = Q(roles=role)
     act_ids = set()
@@ -1167,8 +1188,26 @@ def _role_employer_counts(role):
     if type_ids:
         inst_q |= Q(institution_type_id__in=type_ids)
 
-    shops_count = ShopProfile.objects.filter(user__verification_status="verified").filter(shop_q).distinct().count()
-    institutions_count = InstitutionProfile.objects.filter(user__verification_status="verified").filter(inst_q).distinct().count()
+    unverified_limit = int(
+        getattr(PlatformSettings.get_settings(), "unverified_employer_max_requests", 0) or 0
+    )
+    shops_qs = (
+        ShopProfile.objects.exclude(user__verification_status="rejected")
+        .filter(shop_q)
+        .select_related("user")
+        .distinct()
+    )
+    insts_qs = (
+        InstitutionProfile.objects.exclude(user__verification_status="rejected")
+        .filter(inst_q)
+        .select_related("user")
+        .distinct()
+    )
+    if unverified_limit <= 0:
+        return shops_qs.count(), insts_qs.count()
+
+    shops_count = sum(1 for s in shops_qs if is_employer_visible_for_seek(s, limit=unverified_limit))
+    institutions_count = sum(1 for i in insts_qs if is_employer_visible_for_seek(i, limit=unverified_limit))
     return shops_count, institutions_count
 
 

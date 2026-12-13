@@ -1396,3 +1396,67 @@ class SubscriptionReferralCounterTests(TestCase):
         self.assertTrue(new_user.is_verified())
         self.assertIsNone(new_user.get_active_subscription())
         self.assertFalse(new_user.subscriptions.exists())
+
+    def test_admin_pending_verification_only_shows_profile_completed_users(self):
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+        from .admin import PendingVerificationUserAdmin
+        from .models import PendingVerificationUser
+
+        admin_user = User.objects.create_superuser(
+            username="admin_pending_filter",
+            phone="779400001",
+            password="adminPass123",
+            full_name="مدير",
+        )
+        u_completed = User.objects.create_user(
+            username="779400002",
+            phone="779400002",
+            password="pass123456",
+            full_name="مكمل بياناته",
+            role=User.Roles.SHOP_OWNER,
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=True,
+            is_active=True,
+        )
+        u_incomplete = User.objects.create_user(
+            username="779400003",
+            phone="779400003",
+            password="pass123456",
+            full_name="مسجل فقط بدون رفع بيانات",
+            role=User.Roles.SHOP_OWNER,
+            verification_status=User.VerificationStatus.PENDING,
+            profile_completed=False,
+            is_active=True,
+        )
+
+        # 1. بروكسي مركز التوثيق في Django Admin
+        pks = list(PendingVerificationUser.objects.values_list("pk", flat=True))
+        self.assertIn(u_completed.pk, pks)
+        self.assertNotIn(u_incomplete.pk, pks)
+
+        req = RequestFactory().get("/supermehnaty/accounts/pendingverificationuser/")
+        req.user = admin_user
+        ma = PendingVerificationUserAdmin(PendingVerificationUser, AdminSite())
+        qs_pks = list(ma.get_queryset(req).values_list("pk", flat=True))
+        self.assertIn(u_completed.pk, qs_pks)
+        self.assertNotIn(u_incomplete.pk, qs_pks)
+
+        # 2. شاشة pending_applicants الافتراضية (status=pending)
+        self.client.force_login(admin_user)
+        resp = self.client.get(reverse("accounts:pending_applicants"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, u_completed.full_name)
+        self.assertNotContains(resp, u_incomplete.full_name)
+
+        # 3. تنبيه لوحة الإدارة (admin_dashboard) يحسب فقط من أكملوا ورفعوا بياناتهم
+        dash_resp = self.client.get(reverse("admin_dashboard"))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertEqual(dash_resp.context["pending_verifications"], 1)
+        self.assertContains(dash_resp, "يوجد 1 حساب بانتظار المراجعة والتوثيق!")
+
+        u_completed.mark_verified()
+        dash_resp_after = self.client.get(reverse("admin_dashboard"))
+        self.assertEqual(dash_resp_after.status_code, 200)
+        self.assertEqual(dash_resp_after.context["pending_verifications"], 0)
+        self.assertNotContains(dash_resp_after, "مراجعة الحسابات المعلقة")
