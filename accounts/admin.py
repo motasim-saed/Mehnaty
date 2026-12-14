@@ -918,10 +918,12 @@ class WorkerProfileAdmin(admin.ModelAdmin):
 
 
 class _RoleLinkInlineMixin:
-    extra = 1
-    autocomplete_fields = ("role",)
+    extra = 0
     fields = ("role", "default_role_name", "custom_name", "role_track_badge", "role_is_active")
-    readonly_fields = ("default_role_name", "role_track_badge", "role_is_active")
+    readonly_fields = ("role", "default_role_name", "role_track_badge", "role_is_active")
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
     @admin.display(description="الاسم الافتراضي")
     def default_role_name(self, obj):
@@ -1393,9 +1395,8 @@ class ActivityRoleAdmin(admin.ModelAdmin):
             ("الأنشطة التجارية والمحلات", {
                 "fields": ("activity_categories", "activities", "shops"),
             }),
-            ("المؤسسات التعليمية (للمسار الأكاديمي)", {
+            ("المؤسسات والجهات التعليمية", {
                 "fields": ("institution_types", "institutions"),
-                "classes": ("track-academic-only",),
             }),
             ("ربط مفرد إضافي (اختياري)", {
                 "fields": ("profession", "specialization", "skill"),
@@ -1413,18 +1414,19 @@ class ActivityRoleAdmin(admin.ModelAdmin):
             specs = [s.name for s in obj.linked_specialization_objs()]
             if specs:
                 sections.append(("التخصصات", specs, "#1d4ed8"))
-            itypes = [it.name for it in obj.institution_types.all()]
-            if obj.institution_type_id and obj.institution_type and obj.institution_type.name not in itypes:
-                itypes.insert(0, obj.institution_type.name)
-            if itypes:
-                sections.append(("أنواع المؤسسات", itypes, "#0f766e"))
-            insts = [i.institution_name for i in obj.institutions.all()]
-            if insts:
-                sections.append(("المؤسسات", insts, "#0369a1"))
         else:
             profs = [p.name for p in obj.linked_profession_objs()]
             if profs:
                 sections.append(("المهن", profs, "#b45309"))
+
+        itypes = [it.name for it in obj.institution_types.all()]
+        if obj.institution_type_id and obj.institution_type and obj.institution_type.name not in itypes:
+            itypes.insert(0, obj.institution_type.name)
+        if itypes:
+            sections.append(("أنواع المؤسسات", itypes, "#0f766e"))
+        insts = [i.institution_name for i in obj.institutions.all()]
+        if insts:
+            sections.append(("المؤسسات", insts, "#0369a1"))
 
         cats = [c.name for c in obj.activity_categories.all()]
         if cats:
