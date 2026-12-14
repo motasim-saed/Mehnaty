@@ -99,12 +99,14 @@ if DATABASE_URL and not USE_SQLITE:
     import dj_database_url
 
     DATABASES = {
-        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=60, ssl_require=True)
+        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=True)
     }
-    # ضروري عند استخدام Supabase Pooler (منفذ 6543) لمنع أخطاء prepared statement
+    # ضروري عند استخدام Supabase Pooler (منفذ 6543) لمنع أخطاء prepared statement واستنفاد الاتصالات
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
-    DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 25)
+    _db_opts = DATABASES["default"].setdefault("OPTIONS", {})
+    _db_opts.setdefault("connect_timeout", 25)
+    _db_opts["prepare_threshold"] = None
 
     # تجاوز أعطال DNS المحلية: حلّ العنوان مسبقاً وتمرير hostaddr لـ libpq،
     # مع اللجوء إلى DNS عام أو عنوان مخزّن عند تعذّر محلّل النظام.

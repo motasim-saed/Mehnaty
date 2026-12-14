@@ -1460,3 +1460,261 @@ class SubscriptionReferralCounterTests(TestCase):
         self.assertEqual(dash_resp_after.status_code, 200)
         self.assertEqual(dash_resp_after.context["pending_verifications"], 0)
         self.assertNotContains(dash_resp_after, "مراجعة الحسابات المعلقة")
+
+
+class OnboardingPromptAndImmediateFreePlanTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        from .models import (
+            College,
+            InstitutionType,
+            PlatformSettings,
+            Profession,
+            ProfessionCategory,
+            ShopActivity,
+            ShopActivityCategory,
+            Skill,
+            Specialization,
+            SubscriptionPlan,
+        )
+        self.prof_cat = ProfessionCategory.objects.create(name="مهن اختبارية", is_active=True)
+        self.prof = Profession.objects.create(name="كهربائي", category=self.prof_cat, is_active=True)
+        self.skill = Skill.objects.create(name="تمديدات منزلية", is_active=True)
+        self.skill.professions.add(self.prof)
+
+        self.college = College.objects.create(name="كلية الهندسة", is_active=True)
+        self.spec = Specialization.objects.create(name="هندسة مدنية", college=self.college, is_active=True)
+        self.acad_skill = Skill.objects.create(name="تحليل إنشائي", is_active=True)
+        self.acad_skill.specializations.add(self.spec)
+
+        self.shop_cat = ShopActivityCategory.objects.create(name="خدمات", is_active=True)
+        self.shop_act = ShopActivity.objects.create(name="صيانة", category=self.shop_cat, is_active=True)
+        self.inst_type = InstitutionType.objects.create(name="معهد", is_active=True)
+
+        self.free_pro = SubscriptionPlan.objects.create(
+            name="باقة المهني المجانية",
+            target_role=SubscriptionPlan.TargetRole.PROFESSIONAL,
+            duration_days=14,
+            price=0,
+            is_free=True,
+            job_requests_limit=2,
+            direct_seek_limit=1,
+            is_active=True,
+        )
+        self.free_shop = SubscriptionPlan.objects.create(
+            name="باقة المحل المجانية",
+            target_role=SubscriptionPlan.TargetRole.SHOP_OWNER,
+            duration_days=14,
+            price=0,
+            is_free=True,
+            job_posts_limit=2,
+            applicant_unlocks_limit=2,
+            is_active=True,
+        )
+        self.free_inst = SubscriptionPlan.objects.create(
+            name="باقة المؤسسة المجانية",
+            target_role=SubscriptionPlan.TargetRole.INSTITUTION,
+            duration_days=14,
+            price=0,
+            is_free=True,
+            job_posts_limit=2,
+            applicant_unlocks_limit=2,
+            is_active=True,
+        )
+        self.paid_pro = SubscriptionPlan.objects.create(
+            name="باقة المهني المدفوعة",
+            target_role=SubscriptionPlan.TargetRole.PROFESSIONAL,
+            duration_days=30,
+            price=5000,
+            is_free=False,
+            job_requests_limit=10,
+            direct_seek_limit=5,
+            is_active=True,
+        )
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def test_academic_and_professional_onboarding_card_hides_after_first_open_or_skip(self):
+        # 1) أكاديمي: تظهر البطاقة ثم تختفي بمجرد فتح شاشة المهن والمهارات أو الضغط على تخطي
+        acad = User.objects.create_user(
+            username="779500001",
+            phone="779500001",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            full_name="أكاديمي جديد",
+            is_active=True,
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        acad_profile = WorkerProfile.objects.create(
+            user=acad,
+            worker_type=WorkerProfile.WorkerType.ACADEMIC,
+            spec_main=self.spec,
+        )
+        self.client.force_login(acad)
+        dash1 = self.client.get(reverse("accounts:dashboard"))
+        self.assertTrue(dash1.context["needs_academic_professions"])
+
+        # فتح شاشة المهن والمهارات ثم تخطي
+        skip_resp = self.client.get(reverse("accounts:academic_onboarding") + "?skip=1")
+        self.assertRedirects(skip_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
+        acad_profile.refresh_from_db()
+        self.assertTrue(acad_profile.onboarding_skills_prompt_dismissed)
+
+        dash2 = self.client.get(reverse("accounts:dashboard"))
+        self.assertFalse(dash2.context["needs_academic_professions"])
+        self.assertFalse(dash2.context["has_new_skills"])
+
+        # 2) مهني: تظهر البطاقة ثم تختفي بمجرد فتح شاشة المهارات لمرة واحدة
+        pro = User.objects.create_user(
+            username="779500002",
+            phone="779500002",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            full_name="مهني جديد",
+            is_active=True,
+            verification_status=User.VerificationStatus.VERIFIED,
+        )
+        pro_profile = WorkerProfile.objects.create(
+            user=pro,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            profession=self.prof,
+        )
+        self.client.force_login(pro)
+        pro_dash1 = self.client.get(reverse("accounts:dashboard"))
+        self.assertTrue(pro_dash1.context["has_new_skills"])
+
+        # فتح شاشة المهارات فقط (بدون حفظ) يُخفي البطاقة من لوحة التحكم
+        skills_get = self.client.get(reverse("accounts:academic_onboarding_skills"))
+        self.assertEqual(skills_get.status_code, 200)
+        pro_profile.refresh_from_db()
+        self.assertTrue(pro_profile.onboarding_skills_prompt_dismissed)
+
+        pro_dash2 = self.client.get(reverse("accounts:dashboard"))
+        self.assertFalse(pro_dash2.context["has_new_skills"])
+
+    @patch("accounts.views.views_auth.send_sms_otp", return_value=(True, "ok", None))
+    def test_free_plan_granted_immediately_on_registration_when_free_mode_off(self, *_):
+        from .models import PlatformSettings, UserSubscription
+        ps = PlatformSettings.get_settings()
+        ps.free_mode_enabled = False
+        ps.default_plan_professional = self.free_pro
+        ps.default_plan_shop = self.free_shop
+        ps.default_plan_institution = self.free_inst
+        ps.save()
+
+        # تسجيل مهني: يحصل على الباقة المجانية فوراً قبل التوثيق وقبل تفعيل OTP
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "مهني فوري",
+                "gender": "male",
+                "phone": "779600001",
+                "profession_category": self.prof_cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        u_pro = User.objects.get(username="779600001")
+        self.assertEqual(u_pro.verification_status, User.VerificationStatus.PENDING)
+        self.assertTrue(u_pro.free_plan_granted)
+        self.assertFalse(u_pro.registered_in_free_mode)
+        self.assertTrue(u_pro.subscriptions.filter(plan=self.free_pro, status=UserSubscription.Status.ACTIVE).exists())
+        # لا تُمنح مرة ثانية
+        self.assertIsNone(u_pro.apply_default_plan("professional"))
+        self.assertEqual(u_pro.subscriptions.count(), 1)
+
+        # بعد انتهاء مدة الباقة المجانية تختفي من الحساب وقائمة الباقات
+        sub = u_pro.subscriptions.first()
+        sub.end_date = timezone.now() - timedelta(hours=1)
+        sub.save()
+        u_pro.is_active = True
+        u_pro.save()
+        self.client.force_login(u_pro)
+        plans_resp = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertEqual(plans_resp.status_code, 200)
+        plan_ids = [p.id for p in plans_resp.context["worker_plans"]]
+        self.assertNotIn(self.free_pro.id, plan_ids)
+        self.assertIn(self.paid_pro.id, plan_ids)
+        self.assertFalse(plans_resp.context["subscription_info"]["is_active"])
+
+        # تسجيل محل ومؤسسة: يحصلان على الباقة المجانية فوراً
+        self.client.logout()
+        self.client.post(
+            reverse("accounts:register_shop"),
+            {
+                "full_name": "صاحب محل فوري",
+                "gender": "male",
+                "phone": "779600002",
+                "age": "35",
+                "city": "إب",
+                "address": "شارع تعز",
+                "shop_name": "محل فوري",
+                "activity_category": self.shop_cat.pk,
+                "activity": self.shop_act.pk,
+            },
+        )
+        u_shop = User.objects.get(username="779600002")
+        self.assertTrue(u_shop.subscriptions.filter(plan=self.free_shop, status=UserSubscription.Status.ACTIVE).exists())
+
+        self.client.post(
+            reverse("accounts:register_institution"),
+            {
+                "full_name": "مدير مؤسسة",
+                "gender": "male",
+                "phone": "779600003",
+                "age": "40",
+                "city": "إب",
+                "address": "شارع الجامعة",
+                "institution_name": "معهد فوري",
+                "institution_type": self.inst_type.pk,
+            },
+        )
+        u_inst = User.objects.get(username="779600003")
+        self.assertTrue(u_inst.subscriptions.filter(plan=self.free_inst, status=UserSubscription.Status.ACTIVE).exists())
+
+    @patch("accounts.views.views_auth.send_sms_otp", return_value=(True, "ok", None))
+    def test_free_plan_hidden_and_not_granted_when_free_mode_enabled(self, *_):
+        from .models import PlatformSettings
+        ps = PlatformSettings.get_settings()
+        ps.free_mode_enabled = True
+        ps.free_mode_expires_at = None
+        ps.default_plan_professional = self.free_pro
+        ps.save()
+
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "مهني في الوضع المجاني",
+                "gender": "male",
+                "phone": "779600004",
+                "profession_category": self.prof_cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        u = User.objects.get(username="779600004")
+        self.assertFalse(u.subscriptions.exists())
+        self.assertFalse(u.free_plan_granted)
+        self.assertTrue(u.registered_in_free_mode)
+
+        # الزائر غير المسجل والمستخدم المسجل لا يريان الباقة المجانية عند تفعيل الوضع المجاني
+        anon_plans = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertNotIn(self.free_pro.id, [p.id for p in anon_plans.context["worker_plans"]])
+
+        u.is_active = True
+        u.save()
+        self.client.force_login(u)
+        auth_plans = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertNotIn(self.free_pro.id, [p.id for p in auth_plans.context["worker_plans"]])
+        self.assertTrue(auth_plans.context["subscription_info"]["is_free_mode"])
+
+        # حتى لو تم إيقاف الوضع المجاني لاحقاً، من فتح حسابه في الوضع المجاني لا يحصل على الباقة المجانية ولا يراها
+        ps.free_mode_enabled = False
+        ps.save()
+        auth_plans_after = self.client.get(reverse("jobs:subscription_plans"))
+        self.assertFalse(u.subscriptions.exists())
+        self.assertNotIn(self.free_pro.id, [p.id for p in auth_plans_after.context["worker_plans"]])

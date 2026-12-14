@@ -391,6 +391,19 @@ def academic_onboarding(request):
         messages.error(request, "هذه الصفحة مخصصة لحسابات  الاشخاص فقط.")
         return redirect("accounts:dashboard")
 
+    if not profile.onboarding_skills_prompt_dismissed:
+        profile.onboarding_skills_prompt_dismissed = True
+        profile.save(update_fields=["onboarding_skills_prompt_dismissed"])
+
+    if request.GET.get("skip") == "1":
+        save_user_progress(
+            request.user,
+            step=User.AuthProgressStep.COMPLETED,
+            url=reverse("accounts:dashboard"),
+            onboarding_completed=True,
+        )
+        return redirect("accounts:dashboard")
+
     categories = ProfessionCategory.objects.filter(is_active=True).prefetch_related("professions")
     professions = Profession.objects.filter(is_active=True).select_related("category")
     selected_professions = [p.pk for p in (profile.profession, profile.profession_2, profile.profession_3) if p]
@@ -524,7 +537,8 @@ def academic_onboarding_skills(request):
         profile.skills.set(skill_ids)
         from django.utils import timezone
         profile.skills_last_saved_at = timezone.now()
-        profile.save(update_fields=["skill_answers", "skills_last_saved_at"])
+        profile.onboarding_skills_prompt_dismissed = True
+        profile.save(update_fields=["skill_answers", "skills_last_saved_at", "onboarding_skills_prompt_dismissed"])
         messages.success(request, " تم حفظ المهارات بنجاح!")
         action = request.POST.get("action", "save")
         if action == "view_cv":
@@ -538,6 +552,18 @@ def academic_onboarding_skills(request):
             onboarding_completed=True,
         )
         return redirect(target_url)
+
+    previous_skills_last_saved_at = profile.skills_last_saved_at
+    update_prompt_fields = []
+    if not profile.onboarding_skills_prompt_dismissed:
+        profile.onboarding_skills_prompt_dismissed = True
+        update_prompt_fields.append("onboarding_skills_prompt_dismissed")
+    if profile.skills_last_saved_at is not None:
+        from django.utils import timezone
+        profile.skills_last_saved_at = timezone.now()
+        update_prompt_fields.append("skills_last_saved_at")
+    if update_prompt_fields:
+        profile.save(update_fields=update_prompt_fields)
 
     save_user_progress(
         request.user,
@@ -644,7 +670,7 @@ def academic_onboarding_skills(request):
             "profile": profile,
             "selected_skills": selected_skills,
             "selected_options": selected_options,
-            "skills_last_saved_at": profile.skills_last_saved_at,
+            "skills_last_saved_at": previous_skills_last_saved_at,
             "screens": screens,
             "total_screens": len(screens),
         },

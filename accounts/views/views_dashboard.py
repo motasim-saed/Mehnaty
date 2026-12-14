@@ -119,7 +119,12 @@ def dashboard(request):
         if profile and request.user.is_worker() and request.user.is_verified():
             from accounts.models import Skill
             from django.db.models import Q
-            if profile.is_academic() and not profile.profession_id and not profile.skills.exists():
+            if (
+                not profile.onboarding_skills_prompt_dismissed
+                and profile.is_academic()
+                and not profile.profession_id
+                and not profile.skills.exists()
+            ):
                 needs_academic_professions = True
             worker_specs = []
             if getattr(profile, "spec_main_id", None):
@@ -153,12 +158,14 @@ def dashboard(request):
                         Q(created_at__gt=profile.skills_last_saved_at) |
                         Q(updated_at__gt=profile.skills_last_saved_at)
                     ).exclude(pk__in=selected_skills_ids).exists()
-                else:
-                    # مستخدم لم يسبق له حفظ مهاراته مطلقاً
+                elif not profile.onboarding_skills_prompt_dismissed:
+                    # مستخدم لم يسبق له حفظ مهاراته مطلقاً ولم يفتح شاشة المهارات بعد
                     if not selected_skills_ids:
                         has_new_skills = relevant_skills.exists()
                     else:
                         has_new_skills = False
+                else:
+                    has_new_skills = False
         annotated_activities = get_activities_for_worker(request.user)
         matched_activities = [a for a in annotated_activities if a["is_matched"]][:6]
         annotated_jobs = get_jobs_for_worker(request.user)

@@ -266,6 +266,7 @@ def _register_worker(request, worker_type_fixed):
 
                     if disc_source:
                         user.discovery_source = disc_source
+                    user.registered_in_free_mode = PlatformSettings.get_settings().is_free_mode_active
                     user.save()
                     profile_kwargs = dict(
                         user=user,
@@ -292,6 +293,7 @@ def _register_worker(request, worker_type_fixed):
                         )
                     _profile = WorkerProfile.objects.create(**profile_kwargs)
                     _process_referral_and_discovery(user, cd, source=disc_source)
+                    user.apply_default_plan(worker_type)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
@@ -911,6 +913,7 @@ def register_shop(request):
                         city=cd.get("city", ""),
                         profile_completed=False,
                         is_active=False, # يُفعَّل بعد التحقق من الرمز
+                        registered_in_free_mode=PlatformSettings.get_settings().is_free_mode_active,
                     )
                     user.set_unusable_password()
                     user.save()
@@ -924,6 +927,7 @@ def register_shop(request):
                         notes=cd.get("notes", ""),
                     )
                     _process_referral_and_discovery(user, cd)
+                    user.apply_default_plan()
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_shop.html", {"form": form})
@@ -970,6 +974,7 @@ def register_institution(request):
                         city=cd.get("city", ""),
                         profile_completed=False,
                         is_active=False,
+                        registered_in_free_mode=PlatformSettings.get_settings().is_free_mode_active,
                     )
                     user.set_unusable_password()
                     user.save()
@@ -985,6 +990,7 @@ def register_institution(request):
                         notes=cd.get("notes", ""),
                     )
                     _process_referral_and_discovery(user, cd)
+                    user.apply_default_plan()
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_institution.html", {"form": form})

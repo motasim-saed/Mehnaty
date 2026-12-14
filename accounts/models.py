@@ -628,6 +628,16 @@ class User(AbstractUser):
         blank=True,
         verbose_name="تاريخ انتهاء الاشتراك",
     )
+    free_plan_granted = models.BooleanField(
+        default=False,
+        verbose_name="تم منحه الباقة المجانية",
+        help_text="يُفعّل لمرة واحدة عند منح المستخدم الباقة المجانية الافتراضية.",
+    )
+    registered_in_free_mode = models.BooleanField(
+        default=False,
+        verbose_name="تم فتح حسابه في الوضع المجاني",
+        help_text="يُحدد ما إذا كان الحساب قد أُنشئ أثناء تفعيل الوضع المجاني الشامل.",
+    )
     discovery_source = models.ForeignKey(
         PlatformDiscoverySource,
         on_delete=models.SET_NULL,
@@ -940,13 +950,16 @@ class User(AbstractUser):
         return False
 
     def apply_default_plan(self, worker_type=None):
-        """منح الباقة الافتراضية التي يحددها الأدمن لكل فئة عند إنشاء الحساب.
+        """منح الباقة الافتراضية/المجانية لكل فئة عند إنشاء الحساب لمرة واحدة فقط.
 
         تُنشئ اشتراكاً فعلياً (UserSubscription) فتُصبح حدود الباقة — التي يضبطها
         الأدمن — هي المرجع لعدد الوظائف المنشورة، وعدد الكوادر المفتوحة، وعدد
-        الطلبات المتاحة. تُرجع الباقة الممنوحة أو None إن لم تُضبط باقة افتراضية.
+        الطلبات المتاحة. لا تُمنح إذا كان الحساب قد فُتح في الوضع المجاني أو
+        سبق منحه الباقة المجانية أو لديه سجل اشتراكات.
         """
         if self.is_superuser or self.is_staff:
+            return None
+        if self.free_plan_granted or self.registered_in_free_mode or self.subscriptions.exists():
             return None
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
@@ -955,12 +968,18 @@ class User(AbstractUser):
             profile = getattr(self, "worker_profile", None)
             worker_type = getattr(profile, "worker_type", None)
         plan = settings.resolve_default_plan(self.role, worker_type)
-        if plan is None or not plan.is_active:
-            return None
-        if not plan.matches_user(self, worker_type):
-            return None
-        # لا تُمنح الباقة إن كان لدى الحساب أي اشتراك سابق أو حالي
-        if self.subscriptions.exists():
+        if plan is None or not plan.is_active or not plan.matches_user(self, worker_type):
+            plan = None
+            free_candidates = (
+                SubscriptionPlan.objects.filter(is_active=True)
+                .filter(models.Q(is_free=True) | models.Q(price=0))
+                .order_by("order", "id")
+            )
+            for cand in free_candidates:
+                if cand.matches_user(self, worker_type):
+                    plan = cand
+                    break
+        if plan is None:
             return None
         now = timezone.now()
         end_date = now + timedelta(days=max(1, plan.duration_days))
@@ -971,15 +990,19 @@ class User(AbstractUser):
             end_date=end_date,
             status=UserSubscription.Status.ACTIVE,
             is_paid=plan.is_free or plan.price == 0,
-            notes="باقة افتراضية تُمنح تلقائياً عند إنشاء الحساب",
+            notes="باقة مجانية تُمنح تلقائياً لمرة واحدة عند إنشاء الحساب",
         )
         # الاعتماد كلياً على حدود الباقة الممنوحة وعدم ترك رصيد تجربة احتياطي بعد انتهائها
+        self.free_plan_granted = True
+        self.is_subscribed = True
+        self.subscription_expires_at = end_date
         self.free_jobs_quota = 0
         self.free_seek_quota = 0
         self.free_posts_quota = 0
         self.free_unlocks_quota = 0
         self.free_trial_expires_at = None
         self.save(update_fields=[
+            "free_plan_granted", "is_subscribed", "subscription_expires_at",
             "free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota",
             "free_trial_expires_at",
         ])
@@ -2543,6 +2566,11 @@ class WorkerProfile(models.Model):
         null=True, blank=True,
         verbose_name="تاريخ آخر حفظ للمهارات",
         help_text="يُستخدم لتحديد ما إذا كانت هناك مهارات جديدة أضيفت للتخصص بعد آخر حفظ.",
+    )
+    onboarding_skills_prompt_dismissed = models.BooleanField(
+        default=False,
+        verbose_name="تم إخفاء بطاقة المهن والمهارات",
+        help_text="يُفعّل تلقائياً بمجرد فتح شاشة إدخال المهن والمهارات أو تخطيها أو حفظها.",
     )
     bio = models.TextField(blank=True, verbose_name="نبذة تعريفية")
     notes = models.TextField(

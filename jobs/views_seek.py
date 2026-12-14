@@ -991,6 +991,13 @@ def subscription_plans(request):
     current_plan_id = None
 
     if request.user.is_authenticated:
+        if (
+            not (request.user.is_staff or request.user.is_superuser)
+            and not getattr(request.user, "free_plan_granted", False)
+            and not getattr(request.user, "registered_in_free_mode", False)
+            and not request.user.subscriptions.exists()
+        ):
+            request.user.apply_default_plan()
         request.user.refresh_subscription_status()
         subscription_info = request.user.get_subscription_details()
         active_sub = subscription_info.get("sub") or request.user.get_active_subscription()
@@ -1039,8 +1046,8 @@ def subscription_plans(request):
                 p.is_gift = is_free_plan
                 if is_free_plan:
                     p.gift_badge = "هدية مجانية عند إنشاء الحساب"
-                    # تظهر فقط للحساب الجديد بلا سجل اشتراكات، أو أثناء سريانها كباقة حالية
-                    if is_current or show_gift_plans:
+                    # لا تظهر الباقة المجانية للمستخدم مطلقاً إلا إذا كان مشتركاً بها حالياً
+                    if is_current:
                         decorated.append(p)
                 else:
                     decorated.append(p)
@@ -1056,15 +1063,19 @@ def subscription_plans(request):
         tab_param = request.GET.get("tab")
         active_tab = tab_param if tab_param in ("worker", "employer") else user_category
     else:
-        # للزوار غير المسجلين: إظهار جميع الباقات وتوضيح باقة الهدية عند إنشاء الحساب
-        for p in worker_plans:
-            if p.is_free or p.price == 0:
-                p.is_gift = True
-                p.gift_badge = "هدية مجانية عند إنشاء الحساب"
-        for p in employer_plans:
-            if p.is_free or p.price == 0:
-                p.is_gift = True
-                p.gift_badge = "هدية مجانية عند إنشاء الحساب"
+        # للزوار غير المسجلين: إظهار الباقات وتوضيح باقة الهدية عند إنشاء الحساب (وتُخفى الباقة المجانية في الوضع المجاني)
+        if settings.is_free_mode_active:
+            worker_plans = [p for p in worker_plans if not (p.is_free or p.price == 0)]
+            employer_plans = [p for p in employer_plans if not (p.is_free or p.price == 0)]
+        else:
+            for p in worker_plans:
+                if p.is_free or p.price == 0:
+                    p.is_gift = True
+                    p.gift_badge = "هدية مجانية عند إنشاء الحساب"
+            for p in employer_plans:
+                if p.is_free or p.price == 0:
+                    p.is_gift = True
+                    p.gift_badge = "هدية مجانية عند إنشاء الحساب"
 
         tab_param = request.GET.get("tab")
         active_tab = tab_param if tab_param in ("worker", "employer") else "worker"
