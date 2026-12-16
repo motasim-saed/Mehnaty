@@ -1145,6 +1145,29 @@ def admin_subscriptions_view(request):
         if not next_url.startswith("/"):
             next_url = reverse("admin_subscriptions")
 
+        if action == "update_profile_limits":
+            ps = PlatformSettings.get_settings()
+            for field in (
+                "complete_profile_after_job_posts",
+                "complete_profile_after_profile_opens",
+                "complete_profile_after_job_requests",
+                "complete_profile_after_job_opens",
+            ):
+                raw_val = (request.POST.get(field) or "0").strip()
+                try:
+                    val = max(0, int(raw_val))
+                except (TypeError, ValueError):
+                    val = 0
+                setattr(ps, field, val)
+            ps.save(update_fields=[
+                "complete_profile_after_job_posts",
+                "complete_profile_after_profile_opens",
+                "complete_profile_after_job_requests",
+                "complete_profile_after_job_opens",
+            ])
+            messages.success(request, "تم حفظ حدود الاستخدام قبل إكمال البيانات بنجاح.")
+            return redirect(next_url)
+
         target_user = User.objects.filter(
             pk=user_id, is_staff=False, is_superuser=False
         ).select_related("worker_profile").first()
@@ -1381,6 +1404,7 @@ def admin_subscriptions_view(request):
         "q": q,
         "counts": counts,
         "filtered_count": filtered_count,
+        "platform_settings": PlatformSettings.get_settings(),
     }
     return render(request, "admin/subscriptions.html", context)
 

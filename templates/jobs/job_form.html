@@ -3,7 +3,7 @@
 {% block content %}
 <div class="auth-wrap auth-form-narrow">
   <div class="auth-card">
-    <h2> نشر طلب وظيفة</h2>
+    <h2>{% if is_edit %}تعديل الوظيفة{% else %} نشر طلب وظيفة{% endif %}</h2>
     {% if is_institution_owner %}
     <p class="muted">اختر نوع التوظيف أولاً — ثم أكمل الفورم المناسب.</p>
     <div class="form-group form-group-gap">
@@ -116,7 +116,7 @@
         {% if form.notes.errors %}<div class="field-error">{{ form.notes.errors }}</div>{% endif %}
       </div>
 
-      <button class="btn btn-primary btn-submit-block" type="submit">نشر الطلب</button>
+      <button class="btn btn-primary btn-submit-block" type="submit">{% if is_edit %}حفظ التعديلات{% else %}نشر الطلب{% endif %}</button>
     </form>
   </div>
 </div>

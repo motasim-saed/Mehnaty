@@ -1718,3 +1718,59 @@ class OnboardingPromptAndImmediateFreePlanTests(TestCase):
         auth_plans_after = self.client.get(reverse("jobs:subscription_plans"))
         self.assertFalse(u.subscriptions.exists())
         self.assertNotIn(self.free_pro.id, [p.id for p in auth_plans_after.context["worker_plans"]])
+
+
+class RegistrationEditFlowTests(TestCase):
+    def setUp(self):
+        from .models import Profession, ProfessionCategory
+
+        self.cat = ProfessionCategory.objects.create(name="مهن البناء", is_active=True)
+        self.prof = Profession.objects.create(name="بناء", category=self.cat, is_active=True)
+
+    @patch("accounts.views.views_auth.get_gateway_sim_info", return_value={"sim_number": "771511800", "online": True})
+    @patch("accounts.views.views_auth.get_phone_lockout_status", return_value={"is_locked": False, "is_permanent": False, "remaining_seconds": 0, "tier": 0, "failed_attempts": 0, "attempts_left": 5, "total_failed": 0, "tier_label": ""})
+    @patch("accounts.views.views_auth.send_sms_otp", return_value=(True, "ok", None))
+    def test_verify_otp_edit_data_returns_to_registration_with_saved_data_and_updates_user(self, *_):
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "الاسم الأول",
+                "gender": "male",
+                "phone": "779700001",
+                "profession_category": self.cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertRedirects(resp, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+
+        # شاشة التحقق تعرض زر تعديل البيانات
+        verify_resp = self.client.get(reverse("accounts:verify_otp"))
+        self.assertEqual(verify_resp.status_code, 200)
+        self.assertContains(verify_resp, "تعديل البيانات")
+        edit_url = f"{reverse('accounts:register_professional')}?edit=1"
+        self.assertContains(verify_resp, edit_url)
+
+        # فتح شاشة التسجيل للتعديل يعرض البيانات المحفوظة مسبقاً
+        edit_get = self.client.get(edit_url)
+        self.assertEqual(edit_get.status_code, 200)
+        self.assertContains(edit_get, "الاسم الأول")
+        self.assertContains(edit_get, "779700001")
+
+        # حفظ التعديل يحدث نفس المستخدم بدون إنشاء حساب مكرر
+        edit_post = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "is_editing_registration": "1",
+                "full_name": "الاسم المعدل",
+                "gender": "male",
+                "phone": "779700001",
+                "profession_category": self.cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertRedirects(edit_post, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        self.assertEqual(User.objects.filter(phone="779700001").count(), 1)
+        u = User.objects.get(phone="779700001")
+        self.assertEqual(u.full_name, "الاسم المعدل")

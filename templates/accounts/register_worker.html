@@ -19,6 +19,7 @@
   <form method="post" class="worker-form" id="workerRegisterForm" hx-boost="false" novalidate>
     {% csrf_token %}
     <input type="hidden" name="worker_type" value="{{ worker_type }}">
+    {% if is_editing_registration %}<input type="hidden" name="is_editing_registration" value="1">{% endif %}
 
     {% if form.non_field_errors %}
       <div class="alert alert-error">{{ form.non_field_errors }}</div>

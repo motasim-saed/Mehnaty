@@ -207,40 +207,148 @@ def register_choice(request):
     return render(request, "accounts/register_choice.html")
 
 
+def _get_editing_registration_user(request, expected_role, expected_worker_type=None):
+    """جلب الحساب غير المفعّل الجاري تعديله من شاشة التحقق عبر الجلسة."""
+    is_edit_req = (
+        request.GET.get("edit") == "1"
+        or request.POST.get("is_editing_registration") == "1"
+    )
+    if not is_edit_req:
+        return None
+    uid = request.session.get("editing_registration_user_id") or request.session.get("otp_user_id")
+    if not uid:
+        return None
+    user = (
+        User.objects.select_related("worker_profile", "shop_profile", "institution_profile")
+        .filter(pk=uid, is_active=False, role=expected_role)
+        .first()
+    )
+    if user is None:
+        return None
+    if expected_worker_type is not None:
+        wp = getattr(user, "worker_profile", None)
+        if wp is None or wp.worker_type != expected_worker_type:
+            return None
+    return user
+
+
+def _build_edit_registration_initial(user):
+    """بناء القيم الابتدائية لشاشة التسجيل من بيانات الحساب قيد التحقق."""
+    from ..models import ReferralRecord
+
+    initial = {
+        "full_name": user.full_name,
+        "phone": user.phone,
+        "whatsapp": user.whatsapp if user.whatsapp and user.whatsapp != user.phone else "",
+        "has_separate_whatsapp": bool(user.whatsapp and user.whatsapp != user.phone),
+        "email": user.email,
+        "gender": user.gender,
+        "age": user.age,
+        "notes": user.notes,
+        "city": user.city,
+        "how_heard": str(user.discovery_source_id) if user.discovery_source_id else "",
+    }
+    ref = ReferralRecord.objects.filter(referred_user=user).first()
+    if ref:
+        initial["referrer_phone"] = ref.referrer_phone
+        initial["referrer_name"] = ref.referrer_name
+
+    if user.role == User.Roles.WORKER:
+        wp = getattr(user, "worker_profile", None)
+        if wp:
+            initial["worker_type"] = wp.worker_type
+            if wp.worker_type == WorkerProfile.WorkerType.PROFESSIONAL:
+                profs = [p.pk for p in (wp.profession, wp.profession_2, wp.profession_3) if p]
+                initial["professions"] = profs
+                if wp.profession and wp.profession.category_id:
+                    initial["profession_category"] = wp.profession.category_id
+            else:
+                initial["degree"] = wp.degree
+                specs = [s.pk for s in (wp.spec_main, wp.spec_second) if s]
+                initial["specializations"] = specs
+                if wp.spec_main and wp.spec_main.college_id:
+                    initial["college"] = wp.spec_main.college_id
+    elif user.role == User.Roles.SHOP_OWNER:
+        sp = getattr(user, "shop_profile", None)
+        if sp:
+            initial.update({
+                "shop_name": sp.shop_name,
+                "activity": sp.activity_id,
+                "address": sp.address,
+                "latitude": sp.latitude,
+                "longitude": sp.longitude,
+            })
+    elif user.role == User.Roles.INSTITUTION:
+        ip = getattr(user, "institution_profile", None)
+        if ip:
+            initial.update({
+                "institution_name": ip.institution_name,
+                "institution_type": ip.institution_type_id,
+                "address": ip.address,
+                "latitude": ip.latitude,
+                "longitude": ip.longitude,
+            })
+    return initial
+
+
+def _resolve_discovery_source(how_heard_raw):
+    how_heard_raw = str(how_heard_raw or "").strip()
+    disc_source = None
+    if how_heard_raw.isdigit():
+        disc_source = PlatformDiscoverySource.objects.filter(pk=int(how_heard_raw)).first()
+    if not disc_source and how_heard_raw:
+        from django.db.models import Q
+        disc_source = PlatformDiscoverySource.objects.filter(
+            Q(name__iexact=how_heard_raw) | Q(name__icontains=how_heard_raw)
+        ).first()
+    return disc_source, how_heard_raw
+
+
 @never_cache
 @ensure_csrf_cookie
 def _register_worker(request, worker_type_fixed):
     """نواة التسجيل المشتركة — كل نوع له مسار مستقل تماماً + تحقق OTP."""
     FormClass = get_worker_form(worker_type_fixed)
+    editing_user = _get_editing_registration_user(
+        request, User.Roles.WORKER, expected_worker_type=worker_type_fixed
+    )
+    extra_ctx = {
+        "worker_type": worker_type_fixed,
+        "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed == "academic" else []),
+        "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed == "professional" else []),
+        "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed == "academic" else []),
+        "is_editing_registration": editing_user is not None,
+    }
 
     if request.method == "POST":
-        form = FormClass(request.POST, request.FILES)
-        pending_user = find_user_by_phone(request.POST.get("phone", ""))
-        if pending_user and not pending_user.is_active and pending_user.role == User.Roles.WORKER:
-            return _resume_or_issue_register_otp(request, pending_user)
+        if editing_user is not None:
+            form = FormClass(request.POST, request.FILES, instance=editing_user, editing_user=editing_user)
+        else:
+            form = FormClass(request.POST, request.FILES)
+            pending_user = find_user_by_phone(request.POST.get("phone", ""))
+            if pending_user and not pending_user.is_active and pending_user.role == User.Roles.WORKER:
+                return _resume_or_issue_register_otp(request, pending_user)
+
         if form.is_valid():
             cd = form.cleaned_data
             worker_type = worker_type_fixed
             username_digits = re.sub(r"\D", "", cd.get("phone", ""))
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
-                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
-            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
-            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
+                return render(request, "accounts/register_worker.html", {"form": form, **extra_ctx})
+
             existing = find_user_by_phone(cd.get("phone"))
-            if existing:
-                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — استعادة الرمز الفعال أو إرسال رمز جديد
+            if existing and (editing_user is None or existing.pk != editing_user.pk):
                 if not existing.is_active and existing.role == User.Roles.WORKER:
                     return _resume_or_issue_register_otp(request, existing)
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
-            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
-            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
+                return render(request, "accounts/register_worker.html", {"form": form, **extra_ctx})
+
+            old_phone = editing_user.phone if editing_user is not None else ""
             try:
                 with transaction.atomic():
                     user = form.save(commit=False)
                     user.role = User.Roles.WORKER
-                    # اسم المستخدم يُولّد تلقائياً من رقم الهاتف (أرقام فقط)
                     user.username = username_digits
                     user.full_name = cd.get("full_name", "")
                     user.phone = cd.get("phone", "")
@@ -249,27 +357,18 @@ def _register_worker(request, worker_type_fixed):
                     user.gender = cd.get("gender", "")
                     user.age = cd.get("age") or None
                     user.notes = cd.get("notes", "")
-                    user.city = ""
-                    user.profile_completed = False
-                    # الدخول عبر رمز التحقق المرسل للجوال — لا كلمة مرور
-                    user.set_unusable_password()
-                    user.is_active = False # يُفعَّل بعد التحقق من الرمز
-                    how_heard_raw = str(cd.get("how_heard") or "").strip()
-                    disc_source = None
-                    if how_heard_raw.isdigit():
-                        disc_source = PlatformDiscoverySource.objects.filter(pk=int(how_heard_raw)).first()
-                    if not disc_source and how_heard_raw:
-                        from django.db.models import Q
-                        disc_source = PlatformDiscoverySource.objects.filter(
-                            Q(name__iexact=how_heard_raw) | Q(name__icontains=how_heard_raw)
-                        ).first()
+                    if editing_user is None:
+                        user.city = ""
+                        user.profile_completed = False
+                        user.set_unusable_password()
+                        user.is_active = False
+                        user.registered_in_free_mode = PlatformSettings.get_settings().is_free_mode_active
 
-                    if disc_source:
-                        user.discovery_source = disc_source
-                    user.registered_in_free_mode = PlatformSettings.get_settings().is_free_mode_active
+                    disc_source, how_heard_raw = _resolve_discovery_source(cd.get("how_heard"))
+                    user.discovery_source = disc_source
                     user.save()
+
                     profile_kwargs = dict(
-                        user=user,
                         worker_type=worker_type,
                         gender=cd.get("gender", ""),
                         how_heard=disc_source.name[:50] if disc_source else how_heard_raw[:50],
@@ -291,21 +390,30 @@ def _register_worker(request, worker_type_fixed):
                             spec_main=specs[0] if len(specs) > 0 else None,
                             spec_second=specs[1] if len(specs) > 1 else None,
                         )
-                    _profile = WorkerProfile.objects.create(**profile_kwargs)
-                    _process_referral_and_discovery(user, cd, source=disc_source)
-                    user.apply_default_plan(worker_type)
+                    if editing_user is not None:
+                        WorkerProfile.objects.update_or_create(user=user, defaults=profile_kwargs)
+                    else:
+                        WorkerProfile.objects.create(user=user, **profile_kwargs)
+                        _process_referral_and_discovery(user, cd, source=disc_source)
+                        user.apply_default_plan(worker_type)
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
-            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
-            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
+                return render(request, "accounts/register_worker.html", {"form": form, **extra_ctx})
+
+            request.session.pop("editing_registration_user_id", None)
+            if editing_user is not None:
+                messages.success(request, "تم تحديث بياناتك بنجاح.")
+                if old_phone == user.phone:
+                    return _resume_or_issue_register_otp(request, user)
             _issue_register_otp(request, user, account_label="حسابك")
             return redirect("accounts:verify_otp")
     else:
-        form = FormClass(initial={"worker_type": worker_type_fixed})
-    return render(request, "accounts/register_worker.html", {"form": form, "worker_type": worker_type_fixed,             "skills": (Skill.objects.filter(is_active=True).select_related("specialization") if worker_type_fixed=="academic" else []),
-            "professions": (Profession.objects.filter(is_active=True).select_related("category") if worker_type_fixed=="professional" else []),
-            "specializations": (Specialization.objects.filter(is_active=True).select_related("college") if worker_type_fixed=="academic" else []),})
+        if editing_user is not None:
+            request.session["editing_registration_user_id"] = editing_user.pk
+            form = FormClass(initial=_build_edit_registration_initial(editing_user), editing_user=editing_user)
+        else:
+            form = FormClass(initial={"worker_type": worker_type_fixed})
+    return render(request, "accounts/register_worker.html", {"form": form, **extra_ctx})
 
 
 # ---------- التحقق برمز الجوال (OTP) ----------
@@ -673,8 +781,22 @@ def verify_otp(request):
     expiry_minutes = getattr(settings, "OTP_EXPIRY_MINUTES", 10)
     expiry_label = f"{expiry_minutes} دقائق" if 3 <= expiry_minutes <= 10 else f"{expiry_minutes} دقيقة"
 
+    edit_registration_url = ""
+    if user is not None and not user.is_active:
+        if user.role == User.Roles.WORKER:
+            wp = getattr(user, "worker_profile", None)
+            if wp and wp.worker_type == WorkerProfile.WorkerType.ACADEMIC:
+                edit_registration_url = f"{reverse('accounts:register_academic')}?edit=1"
+            else:
+                edit_registration_url = f"{reverse('accounts:register_professional')}?edit=1"
+        elif user.role == User.Roles.SHOP_OWNER:
+            edit_registration_url = f"{reverse('accounts:register_shop')}?edit=1"
+        elif user.role == User.Roles.INSTITUTION:
+            edit_registration_url = f"{reverse('accounts:register_institution')}?edit=1"
+
     context = {
         "phone": phone,
+        "edit_registration_url": edit_registration_url,
         "delivery_method": request.session.get("otp_delivery_method", "phone"),
         "masked_email": request.session.get("otp_masked_email") or (_mask_email(user.email) if user and getattr(user, "email", None) else ""),
         "sender_email": getattr(settings, "DEFAULT_FROM_EMAIL", "") or getattr(settings, "EMAIL_HOST_USER", ""),
@@ -880,125 +1002,214 @@ def register_worker(request):
 @ensure_csrf_cookie
 def register_shop(request):
     """تسجيل صاحب المحل — نفس دورة العامل: إنشاء حساب غير مفعّل + تحقق OTP."""
+    editing_user = _get_editing_registration_user(request, User.Roles.SHOP_OWNER)
     if request.method == "POST":
-        form = ShopRegisterForm(request.POST, request.FILES)
-        pending_user = find_user_by_phone(request.POST.get("phone", ""))
-        if pending_user and not pending_user.is_active and pending_user.role == User.Roles.SHOP_OWNER:
-            return _resume_or_issue_register_otp(request, pending_user)
+        if editing_user is not None:
+            form = ShopRegisterForm(request.POST, request.FILES, editing_user=editing_user)
+        else:
+            form = ShopRegisterForm(request.POST, request.FILES)
+            pending_user = find_user_by_phone(request.POST.get("phone", ""))
+            if pending_user and not pending_user.is_active and pending_user.role == User.Roles.SHOP_OWNER:
+                return _resume_or_issue_register_otp(request, pending_user)
         if form.is_valid():
             cd = form.cleaned_data
             username_digits = re.sub(r"\D", "", cd.get("phone", ""))
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
-                return render(request, "accounts/register_shop.html", {"form": form})
+                return render(request, "accounts/register_shop.html", {"form": form, "is_editing_registration": editing_user is not None})
             existing = find_user_by_phone(cd.get("phone"))
-            if existing:
-                # تسجيل غير مكتمل سابقاً (لم يوثّق الرقم) — استعادة الرمز الفعال أو إرسال رمز جديد
+            if existing and (editing_user is None or existing.pk != editing_user.pk):
                 if not existing.is_active and existing.role == User.Roles.SHOP_OWNER:
                     return _resume_or_issue_register_otp(request, existing)
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_shop.html", {"form": form})
+                return render(request, "accounts/register_shop.html", {"form": form, "is_editing_registration": editing_user is not None})
+
+            old_phone = editing_user.phone if editing_user is not None else ""
             try:
                 with transaction.atomic():
-                    user = User(
-                        username=username_digits,
-                        role=User.Roles.SHOP_OWNER,
-                        full_name=cd.get("full_name", ""),
-                        phone=cd.get("phone", ""),
-                        whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
-                        email=(cd.get("email") or "").strip(),
-                        gender=cd.get("gender", ""),
-                        age=cd.get("age") or None,
-                        notes=cd.get("notes", ""),
-                        city=cd.get("city", ""),
-                        profile_completed=False,
-                        is_active=False, # يُفعَّل بعد التحقق من الرمز
-                        registered_in_free_mode=PlatformSettings.get_settings().is_free_mode_active,
-                    )
-                    user.set_unusable_password()
-                    user.save()
-                    ShopProfile.objects.create(
-                        user=user,
-                        shop_name=cd.get("shop_name", ""),
-                        activity=cd.get("activity"),
-                        address=cd.get("address", ""),
-                        latitude=cd.get("latitude"),
-                        longitude=cd.get("longitude"),
-                        notes=cd.get("notes", ""),
-                    )
-                    _process_referral_and_discovery(user, cd)
-                    user.apply_default_plan()
+                    if editing_user is not None:
+                        user = editing_user
+                        user.username = username_digits
+                        user.full_name = cd.get("full_name", "")
+                        user.phone = cd.get("phone", "")
+                        user.whatsapp = cd.get("whatsapp", "") or cd.get("phone", "")
+                        user.email = (cd.get("email") or "").strip()
+                        user.gender = cd.get("gender", "")
+                        user.age = cd.get("age") or None
+                        user.notes = cd.get("notes", "")
+                        user.city = cd.get("city", "")
+                        disc_source, _ = _resolve_discovery_source(cd.get("how_heard"))
+                        user.discovery_source = disc_source
+                        user.save()
+                        ShopProfile.objects.update_or_create(
+                            user=user,
+                            defaults={
+                                "shop_name": cd.get("shop_name", ""),
+                                "activity": cd.get("activity"),
+                                "address": cd.get("address", ""),
+                                "latitude": cd.get("latitude"),
+                                "longitude": cd.get("longitude"),
+                                "notes": cd.get("notes", ""),
+                            },
+                        )
+                    else:
+                        user = User(
+                            username=username_digits,
+                            role=User.Roles.SHOP_OWNER,
+                            full_name=cd.get("full_name", ""),
+                            phone=cd.get("phone", ""),
+                            whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
+                            email=(cd.get("email") or "").strip(),
+                            gender=cd.get("gender", ""),
+                            age=cd.get("age") or None,
+                            notes=cd.get("notes", ""),
+                            city=cd.get("city", ""),
+                            profile_completed=False,
+                            is_active=False, # يُفعَّل بعد التحقق من الرمز
+                            registered_in_free_mode=PlatformSettings.get_settings().is_free_mode_active,
+                        )
+                        disc_source, _ = _resolve_discovery_source(cd.get("how_heard"))
+                        user.discovery_source = disc_source
+                        user.set_unusable_password()
+                        user.save()
+                        ShopProfile.objects.create(
+                            user=user,
+                            shop_name=cd.get("shop_name", ""),
+                            activity=cd.get("activity"),
+                            address=cd.get("address", ""),
+                            latitude=cd.get("latitude"),
+                            longitude=cd.get("longitude"),
+                            notes=cd.get("notes", ""),
+                        )
+                        _process_referral_and_discovery(user, cd, source=disc_source)
+                        user.apply_default_plan()
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_shop.html", {"form": form})
+                return render(request, "accounts/register_shop.html", {"form": form, "is_editing_registration": editing_user is not None})
+
+            request.session.pop("editing_registration_user_id", None)
+            if editing_user is not None:
+                messages.success(request, "تم تحديث بيانات محلك بنجاح.")
+                if old_phone == user.phone:
+                    return _resume_or_issue_register_otp(request, user)
             _issue_register_otp(request, user, account_label="حساب محلك")
             return redirect("accounts:verify_otp")
     else:
-        form = ShopRegisterForm()
-    return render(request, "accounts/register_shop.html", {"form": form})
+        if editing_user is not None:
+            request.session["editing_registration_user_id"] = editing_user.pk
+            form = ShopRegisterForm(initial=_build_edit_registration_initial(editing_user), editing_user=editing_user)
+        else:
+            form = ShopRegisterForm()
+    return render(request, "accounts/register_shop.html", {"form": form, "is_editing_registration": editing_user is not None})
 
 
 @never_cache
 @ensure_csrf_cookie
 def register_institution(request):
     """تسجيل صاحب المؤسسة التعليمية (مدرسة، معهد، جامعة، أكاديمية، مركز تدريب) مع تحقق OTP."""
+    editing_user = _get_editing_registration_user(request, User.Roles.INSTITUTION)
     if request.method == "POST":
-        form = InstitutionRegisterForm(request.POST, request.FILES)
-        pending_user = find_user_by_phone(request.POST.get("phone", ""))
-        if pending_user and not pending_user.is_active and pending_user.role == User.Roles.INSTITUTION:
-            return _resume_or_issue_register_otp(request, pending_user)
+        if editing_user is not None:
+            form = InstitutionRegisterForm(request.POST, request.FILES, editing_user=editing_user)
+        else:
+            form = InstitutionRegisterForm(request.POST, request.FILES)
+            pending_user = find_user_by_phone(request.POST.get("phone", ""))
+            if pending_user and not pending_user.is_active and pending_user.role == User.Roles.INSTITUTION:
+                return _resume_or_issue_register_otp(request, pending_user)
         if form.is_valid():
             cd = form.cleaned_data
             username_digits = re.sub(r"\D", "", cd.get("phone", ""))
             if not username_digits:
                 form.add_error("phone", "رقم الهاتف غير صالح.")
-                return render(request, "accounts/register_institution.html", {"form": form})
+                return render(request, "accounts/register_institution.html", {"form": form, "is_editing_registration": editing_user is not None})
             existing = find_user_by_phone(cd.get("phone"))
-            if existing:
+            if existing and (editing_user is None or existing.pk != editing_user.pk):
                 if not existing.is_active and existing.role == User.Roles.INSTITUTION:
                     return _resume_or_issue_register_otp(request, existing)
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_institution.html", {"form": form})
+                return render(request, "accounts/register_institution.html", {"form": form, "is_editing_registration": editing_user is not None})
+
+            old_phone = editing_user.phone if editing_user is not None else ""
             try:
                 with transaction.atomic():
-                    user = User(
-                        username=username_digits,
-                        role=User.Roles.INSTITUTION,
-                        full_name=cd.get("full_name", ""),
-                        phone=cd.get("phone", ""),
-                        whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
-                        email=(cd.get("email") or "").strip(),
-                        gender=cd.get("gender", ""),
-                        age=cd.get("age") or None,
-                        notes=cd.get("notes", ""),
-                        city=cd.get("city", ""),
-                        profile_completed=False,
-                        is_active=False,
-                        registered_in_free_mode=PlatformSettings.get_settings().is_free_mode_active,
-                    )
-                    user.set_unusable_password()
-                    user.save()
-                    InstitutionProfile.objects.create(
-                        user=user,
-                        institution_name=cd.get("institution_name", ""),
-                        institution_type=cd.get("institution_type"),
-                        institution_phone=cd.get("phone", ""),
-                        manager_name=cd.get("full_name", ""),
-                        address=cd.get("address", ""),
-                        latitude=cd.get("latitude"),
-                        longitude=cd.get("longitude"),
-                        notes=cd.get("notes", ""),
-                    )
-                    _process_referral_and_discovery(user, cd)
-                    user.apply_default_plan()
+                    if editing_user is not None:
+                        user = editing_user
+                        user.username = username_digits
+                        user.full_name = cd.get("full_name", "")
+                        user.phone = cd.get("phone", "")
+                        user.whatsapp = cd.get("whatsapp", "") or cd.get("phone", "")
+                        user.email = (cd.get("email") or "").strip()
+                        user.gender = cd.get("gender", "")
+                        user.age = cd.get("age") or None
+                        user.notes = cd.get("notes", "")
+                        user.city = cd.get("city", "")
+                        disc_source, _ = _resolve_discovery_source(cd.get("how_heard"))
+                        user.discovery_source = disc_source
+                        user.save()
+                        InstitutionProfile.objects.update_or_create(
+                            user=user,
+                            defaults={
+                                "institution_name": cd.get("institution_name", ""),
+                                "institution_type": cd.get("institution_type"),
+                                "institution_phone": cd.get("phone", ""),
+                                "manager_name": cd.get("full_name", ""),
+                                "address": cd.get("address", ""),
+                                "latitude": cd.get("latitude"),
+                                "longitude": cd.get("longitude"),
+                                "notes": cd.get("notes", ""),
+                            },
+                        )
+                    else:
+                        user = User(
+                            username=username_digits,
+                            role=User.Roles.INSTITUTION,
+                            full_name=cd.get("full_name", ""),
+                            phone=cd.get("phone", ""),
+                            whatsapp=cd.get("whatsapp", "") or cd.get("phone", ""),
+                            email=(cd.get("email") or "").strip(),
+                            gender=cd.get("gender", ""),
+                            age=cd.get("age") or None,
+                            notes=cd.get("notes", ""),
+                            city=cd.get("city", ""),
+                            profile_completed=False,
+                            is_active=False,
+                            registered_in_free_mode=PlatformSettings.get_settings().is_free_mode_active,
+                        )
+                        disc_source, _ = _resolve_discovery_source(cd.get("how_heard"))
+                        user.discovery_source = disc_source
+                        user.set_unusable_password()
+                        user.save()
+                        InstitutionProfile.objects.create(
+                            user=user,
+                            institution_name=cd.get("institution_name", ""),
+                            institution_type=cd.get("institution_type"),
+                            institution_phone=cd.get("phone", ""),
+                            manager_name=cd.get("full_name", ""),
+                            address=cd.get("address", ""),
+                            latitude=cd.get("latitude"),
+                            longitude=cd.get("longitude"),
+                            notes=cd.get("notes", ""),
+                        )
+                        _process_referral_and_discovery(user, cd, source=disc_source)
+                        user.apply_default_plan()
             except IntegrityError:
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
-                return render(request, "accounts/register_institution.html", {"form": form})
+                return render(request, "accounts/register_institution.html", {"form": form, "is_editing_registration": editing_user is not None})
+
+            request.session.pop("editing_registration_user_id", None)
+            if editing_user is not None:
+                messages.success(request, "تم تحديث بيانات المؤسسة التعليمية بنجاح.")
+                if old_phone == user.phone:
+                    return _resume_or_issue_register_otp(request, user)
             _issue_register_otp(request, user, account_label="حساب المؤسسة التعليمية")
             return redirect("accounts:verify_otp")
     else:
-        form = InstitutionRegisterForm()
-    return render(request, "accounts/register_institution.html", {"form": form})
+        if editing_user is not None:
+            request.session["editing_registration_user_id"] = editing_user.pk
+            form = InstitutionRegisterForm(initial=_build_edit_registration_initial(editing_user), editing_user=editing_user)
+        else:
+            form = InstitutionRegisterForm()
+    return render(request, "accounts/register_institution.html", {"form": form, "is_editing_registration": editing_user is not None})
 
 
 @never_cache

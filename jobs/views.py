@@ -97,11 +97,52 @@ def job_list(request):
     return render(request, "jobs/job_list.html", {"jobs": jobs})
 
 
+def _assign_job_derived_fields(job, user):
+    """تعبئة الحقول المشتقة للوظيفة من بيانات صاحب العمل والدور الوظيفي."""
+    try:
+        shop = user.shop_profile
+    except Exception:
+        shop = None
+    if shop is not None and getattr(shop, "activity_id", None):
+        job.activity = shop.activity
+
+    if not job.city and getattr(user, "city", ""):
+        job.city = user.city
+    if not job.district and getattr(user, "district", ""):
+        job.district = user.district
+
+    if job.activity_role and not job.profession_required:
+        from accounts.models import Profession
+        from .services import normalize_ar
+        role_norm = normalize_ar(job.activity_role.name)
+        for p in Profession.objects.all():
+            if normalize_ar(p.name) == role_norm:
+                job.profession_required = p
+                break
+
+    if job.activity_role:
+        if getattr(job.activity_role, "is_academic", False) or getattr(job.activity_role, "is_teaching", False):
+            job.target_worker = Job.TargetWorker.ACADEMIC
+        else:
+            job.target_worker = Job.TargetWorker.PROFESSIONAL
+    elif job.profession_required:
+        job.target_worker = Job.TargetWorker.PROFESSIONAL
+
+
+def _can_act_before_full_profile(user):
+    """يسمح للمستخدم بالتصرف ضمن الحد المسموح بعد إنشاء الحساب مباشرة ما لم يكن مرفوضاً أو مكملاً لبياناته بانتظار التوثيق."""
+    if user.is_verified():
+        return True
+    if user.is_rejected_verification():
+        return False
+    return not user.profile_completed
+
+
 @login_required
 @role_required(["shop_owner", "institution"])
 def job_create(request):
-    if not request.user.is_verified():
-        messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك نشر طلبات حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
+    if not request.user.is_employer() and not request.user.is_staff and not request.user.is_superuser:
+        messages.error(request, "فقط أصحاب المحلات والمؤسسات يمكنهم إنشاء وظائف.")
         return redirect("accounts:dashboard")
 
     if request.user.requires_complete_profile_for_action("job_post"):
@@ -110,6 +151,10 @@ def job_create(request):
             "لقد وصلت إلى الحد المسموح لنشر الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
         )
         return redirect("accounts:complete_profile")
+
+    if not _can_act_before_full_profile(request.user):
+        messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك نشر طلبات حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
+        return redirect("accounts:dashboard")
 
     if not request.user.can_post_job():
         messages.warning(
@@ -124,38 +169,7 @@ def job_create(request):
         if form.is_valid():
             job = form.save(commit=False)
             job.shop_owner = request.user
-            # النشاط من نشاط المحل نفسه — المؤسسات التعليمية بلا نشاط تجاري
-            try:
-                shop = request.user.shop_profile
-            except Exception:
-                shop = None
-            if shop is not None and getattr(shop, "activity_id", None):
-                job.activity = shop.activity
-
-            # المدينة والمديرية تلقائياً من بيانات صاحب العمل إذا لم تُحدد
-            if not job.city and getattr(request.user, "city", ""):
-                job.city = request.user.city
-            if not job.district and getattr(request.user, "district", ""):
-                job.district = request.user.district
-
-            # ربط المهنة المطلوبة تلقائياً مع جدول Profession إذا تطابقت مع مسمى الدور الشاغر
-            if job.activity_role and not job.profession_required:
-                from accounts.models import Profession
-                from .services import normalize_ar
-                role_norm = normalize_ar(job.activity_role.name)
-                for p in Profession.objects.all():
-                    if normalize_ar(p.name) == role_norm:
-                        job.profession_required = p
-                        break
-
-            # تحديد الفئة المستهدفة تلقائياً بناءً على الدور الفرعي (أكاديمي أم مهني)
-            if job.activity_role:
-                if getattr(job.activity_role, "is_academic", False) or getattr(job.activity_role, "is_teaching", False):
-                    job.target_worker = Job.TargetWorker.ACADEMIC
-                else:
-                    job.target_worker = Job.TargetWorker.PROFESSIONAL
-            elif job.profession_required:
-                job.target_worker = Job.TargetWorker.PROFESSIONAL
+            _assign_job_derived_fields(job, request.user)
 
             # حدود الباقة: مدة بقاء الإعلان + الحد الأقصى للمتقدمين
             validity_days = request.user.get_job_ad_validity_days()
@@ -186,7 +200,62 @@ def job_create(request):
         "teaching_map_json": json.dumps({str(k): v for k, v in form.teaching_map.items()}),
         "is_institution_owner": getattr(form, "owner_institution_type", None) is not None,
         "kind": form.kind,
+        "is_edit": False,
     })
+
+
+@login_required
+@role_required(["shop_owner", "institution"])
+def job_edit(request, pk):
+    """تعديل الوظيفة — مسموح فقط لصاحب المحل أو المؤسسة الذي أنشأها."""
+    job = get_object_or_404(Job, pk=pk)
+    if not request.user.is_employer() or job.shop_owner_id != request.user.pk:
+        messages.error(request, "غير مسموح لك بتعديل وظيفة لم تقم بإنشائها.")
+        return redirect("jobs:job_detail", pk=job.pk)
+
+    default_kind = (
+        JobForm.KIND_TEACHER
+        if getattr(job.activity_role, "is_teaching", False)
+        else JobForm.KIND_STAFF
+    )
+    if request.method == "POST":
+        kind = request.POST.get("kind", default_kind)
+        form = JobForm(request.POST, instance=job, user=request.user, kind=kind)
+        if form.is_valid():
+            updated_job = form.save(commit=False)
+            _assign_job_derived_fields(updated_job, request.user)
+            updated_job.save()
+            messages.success(request, "تم حفظ تعديلات الوظيفة بنجاح.")
+            return redirect("jobs:job_detail", pk=updated_job.pk)
+    else:
+        kind = request.GET.get("kind", default_kind)
+        form = JobForm(instance=job, user=request.user, kind=kind)
+
+    import json
+    return render(request, "jobs/job_form.html", {
+        "form": form,
+        "job": job,
+        "teaching_map_json": json.dumps({str(k): v for k, v in form.teaching_map.items()}),
+        "is_institution_owner": getattr(form, "owner_institution_type", None) is not None,
+        "kind": form.kind,
+        "is_edit": True,
+    })
+
+
+@login_required
+@role_required(["shop_owner", "institution"])
+def job_delete(request, pk):
+    """حذف الوظيفة — مسموح فقط لصاحب المحل أو المؤسسة الذي أنشأها."""
+    job = get_object_or_404(Job, pk=pk)
+    if not request.user.is_employer() or job.shop_owner_id != request.user.pk:
+        messages.error(request, "غير مسموح لك بحذف وظيفة لم تقم بإنشائها.")
+        return redirect("jobs:job_detail", pk=job.pk)
+
+    if request.method == "POST":
+        job.delete()
+        messages.success(request, "تم حذف الوظيفة بنجاح.")
+        return redirect("jobs:job_list")
+    return redirect("jobs:job_detail", pk=job.pk)
 
 
 @login_required
@@ -218,7 +287,7 @@ def job_detail(request, pk):
     can_apply = (
         request.user.is_authenticated
         and request.user.is_worker()
-        and request.user.is_verified()
+        and _can_act_before_full_profile(request.user)
         and full_access
         and job.can_receive_applications
     )
@@ -246,16 +315,16 @@ def job_detail(request, pk):
 @login_required
 @role_required("worker")
 def job_apply(request, pk):
-    if not request.user.is_verified():
-        messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
-        return redirect("accounts:dashboard")
-
     if request.user.requires_complete_profile_for_action("job_request"):
         messages.warning(
             request,
             "لقد وصلت إلى الحد المسموح لطلبات الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
         )
         return redirect("accounts:complete_profile")
+
+    if not _can_act_before_full_profile(request.user):
+        messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
+        return redirect("accounts:dashboard")
 
     purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)

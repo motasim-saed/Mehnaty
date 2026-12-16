@@ -222,6 +222,14 @@
       <p class="otp-note">
         إذا لم يصل الرمز الآن، يمكنك إدخاله لاحقاً في شاشة تسجيل الدخول.
       </p>
+      {% if edit_registration_url %}
+      <div style="margin-top: 12px; display: flex; justify-content: center;">
+        <a href="{{ edit_registration_url }}" class="btn btn-outline btn-sm" style="border-radius: 10px; font-weight: 700;">
+          <i class="fa-solid fa-pen-to-square" style="margin-left: 4px;"></i>
+          <span>تعديل البيانات</span>
+        </a>
+      </div>
+      {% endif %}
       <!-- <div style="margin-top: 10px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 0.85rem;">
         <a href="{% url 'accounts:login' %}" class="auth-footer-link">الذهاب إلى تسجيل الدخول</a>
         <span style="color: #cbd5e1;">|</span>

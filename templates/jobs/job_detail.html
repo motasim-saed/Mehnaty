@@ -347,10 +347,23 @@
           {% endif %}
         </p>
       </div>
-      <a href="{% url 'jobs:received_applications' job.pk %}" class="btn-owner-apps">
-        <span> المتقدمين ({{ job.applications.count }})</span>
-        <span>←</span>
-      </a>
+      <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
+        <a href="{% url 'jobs:received_applications' job.pk %}" class="btn-owner-apps">
+          <span> المتقدمين ({{ job.applications.count }})</span>
+          <span>←</span>
+        </a>
+        {% if user.role == 'shop_owner' or user.role == 'institution' %}
+          <a href="{% url 'jobs:job_edit' job.pk %}" class="btn btn-outline btn-sm" style="border-radius:10px; font-weight:700;">
+            ✏️ تعديل الوظيفة
+          </a>
+          <form method="post" action="{% url 'jobs:job_delete' job.pk %}" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذه الوظيفة نهائياً؟');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; border-radius:10px; font-weight:700;">
+              🗑️ حذف الوظيفة
+            </button>
+          </form>
+        {% endif %}
+      </div>
     </div>
   {% endif %}
 

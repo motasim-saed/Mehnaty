@@ -1110,7 +1110,9 @@ class User(AbstractUser):
             and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
         ):
             return True
-        return self.is_trial_period_active() and self.free_jobs_quota > 0
+        if self.is_trial_period_active() and self.free_jobs_quota > 0:
+            return True
+        return self._has_pre_profile_allowance("job_request") or self._has_pre_profile_allowance("job_open")
 
     def use_job_application_quota(self):
         """خصم وظيفة واحدة من رصيد الفتح/التقديم أو تسجيلها في الاشتراك."""
@@ -1158,7 +1160,9 @@ class User(AbstractUser):
             and (not self.subscription_expires_at or self.subscription_expires_at >= timezone.now())
         ):
             return True
-        return self.is_trial_period_active() and self.free_seek_quota > 0
+        if self.is_trial_period_active() and self.free_seek_quota > 0:
+            return True
+        return self._has_pre_profile_allowance("job_request")
 
     def use_seek_request_quota(self):
         """خصم طلب توظيف مباشر واحد من الرصيد أو تسجيله في الاشتراك."""
@@ -1208,7 +1212,9 @@ class User(AbstractUser):
             if not sub.plan or sub.plan.job_posts_limit == 0:
                 return True
             return sub.job_posts_used < sub.plan.job_posts_limit
-        return self.is_trial_period_active() and self.free_posts_quota > 0
+        if self.is_trial_period_active() and self.free_posts_quota > 0:
+            return True
+        return self._has_pre_profile_allowance("job_post")
 
     def use_job_post_quota(self):
         """خصم إعلان وظيفة واحد من رصيد صاحب العمل."""
@@ -1246,11 +1252,15 @@ class User(AbstractUser):
         ):
             return True
         # الباقة التجريبية (الرصيد المجاني) تُعتبر فعّالة فقط ضمن مدتها الزمنية ومع بقاء رصيد
-        if not self.is_trial_period_active():
-            return False
+        if self.is_trial_period_active():
+            if self.is_worker():
+                if self.free_jobs_quota > 0 or self.free_seek_quota > 0:
+                    return True
+            elif self.free_posts_quota > 0 or self.free_unlocks_quota > 0:
+                return True
         if self.is_worker():
-            return self.free_jobs_quota > 0 or self.free_seek_quota > 0
-        return self.free_posts_quota > 0 or self.free_unlocks_quota > 0
+            return self._has_pre_profile_allowance("job_request") or self._has_pre_profile_allowance("job_open")
+        return self._has_pre_profile_allowance("profile_open")
 
     # ---------- فتح ملفات الأشخاص في دليل الكوادر ----------
     def get_directory_unlock_stats(self):
@@ -1295,7 +1305,9 @@ class User(AbstractUser):
         if self.has_unlocked_worker(worker):
             return True
         stats = self.get_directory_unlock_stats()
-        return bool(stats.get("unlimited") or (stats.get("remaining") or 0) > 0)
+        if stats.get("unlimited") or (stats.get("remaining") or 0) > 0:
+            return True
+        return self._has_pre_profile_allowance("profile_open", worker)
 
     def unlock_worker(self, worker):
         """فتح ملف كادر: يسجل الفتح مرة واحدة ويخصم من رصيد الباقة أو التجربة."""
@@ -1306,7 +1318,7 @@ class User(AbstractUser):
         if not self.can_unlock_worker(worker):
             return False
 
-        DirectoryUnlock.objects.create(employer=self, worker=worker)
+        DirectoryUnlock.objects.get_or_create(employer=self, worker=worker)
         sub = self.get_active_subscription()
         if sub is not None and sub.plan and sub.plan.applicant_unlocks_limit > 0:
             sub.applicant_unlocks_used += 1
@@ -1315,6 +1327,37 @@ class User(AbstractUser):
             self.free_unlocks_quota -= 1
             self.save(update_fields=["free_unlocks_quota"])
         return True
+
+    def _has_pre_profile_allowance(self, action, target_obj=None):
+        """هل ما زال للمستخدم رصيد مسموح من الإدارة قبل إلزامه بإكمال البيانات؟"""
+        if self.is_superuser or self.is_staff or self.profile_completed or self.is_rejected_verification():
+            return False
+        settings = PlatformSettings.get_settings()
+        if action == "job_post":
+            limit = int(getattr(settings, "complete_profile_after_job_posts", 0) or 0)
+            return limit > 0 and self.posted_jobs.count() < limit
+        if action == "job_request":
+            limit = int(getattr(settings, "complete_profile_after_job_requests", 0) or 0)
+            if limit <= 0:
+                return False
+            return (self.job_applications.count() + self.direct_job_requests.count()) < limit
+        if action == "job_open":
+            limit = int(getattr(settings, "complete_profile_after_job_opens", 0) or 0)
+            if limit <= 0:
+                return False
+            if target_obj is not None and self.job_open_records.filter(job=target_obj).exists():
+                return True
+            return self.job_open_records.count() < limit
+        if action == "profile_open":
+            if target_obj is not None and target_obj == self:
+                return False
+            limit = int(getattr(settings, "complete_profile_after_profile_opens", 0) or 0)
+            if limit <= 0:
+                return False
+            if target_obj is not None and self.profile_open_records.filter(target=target_obj).exists():
+                return True
+            return self.profile_open_records.count() < limit
+        return False
 
     def requires_complete_profile_for_action(self, action, target_obj=None):
         """التحقق مما إذا كان المستخدم ملزماً بإكمال بياناته بعد بلوغ الحد المحدد من الإدارة."""

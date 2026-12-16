@@ -343,6 +343,78 @@
     </div>
   </div>
 
+  <!-- حدود الاستخدام بعد إنشاء الحساب وقبل إكمال البيانات -->
+  <div class="sub-filter-bar" style="border-color:#bae6fd; background:#f8fafc;">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
+      <div>
+        <strong style="color:#0f172a; font-size:.98rem;">🔓 حدود الاستخدام المسموحة بعد إنشاء الحساب وقبل إكمال البيانات</strong>
+        <div style="color:#475569; font-size:.82rem;">بعد استنفاد العدد المحدد هنا، يُطلب من المستخدم إكمال بياناته للمتابعة (0 = بدون إلزام).</div>
+      </div>
+    </div>
+    <form method="post" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:.75rem; align-items:end;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_profile_limits">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">نشر وظائف </label>
+        <input type="number" min="0" name="complete_profile_after_job_posts" value="{{ platform_settings.complete_profile_after_job_posts|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">فتح ملفات  </label>
+        <input type="number" min="0" name="complete_profile_after_profile_opens" value="{{ platform_settings.complete_profile_after_profile_opens|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">طلب وظائف </label>
+        <input type="number" min="0" name="complete_profile_after_job_requests" value="{{ platform_settings.complete_profile_after_job_requests|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">فتح وظائف </label>
+        <input type="number" min="0" name="complete_profile_after_job_opens" value="{{ platform_settings.complete_profile_after_job_opens|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <button type="submit" class="btn-adm" style="background:#0f766e; color:#fff; width:100%; justify-content:center;">
+          <span>💾 حفظ الحدود</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- حدود الاستخدام بعد إنشاء الحساب وقبل إكمال البيانات -->
+  <div class="sub-filter-bar" style="border-color:#bae6fd; background:#f8fafc;">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
+      <div>
+        <strong style="color:#0f172a; font-size:.98rem;">🔓 حدود الاستخدام المسموحة بعد إنشاء الحساب وقبل إكمال البيانات</strong>
+        <div style="color:#475569; font-size:.82rem;">بعد استنفاد العدد المحدد هنا، يُطلب من المستخدم إكمال بياناته للمتابعة (0 = بدون إلزام).</div>
+      </div>
+    </div>
+    <form method="post" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:.75rem; align-items:end;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_profile_limits">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">نشر وظائف (المحل / المؤسسة)</label>
+        <input type="number" min="0" name="complete_profile_after_job_posts" value="{{ platform_settings.complete_profile_after_job_posts|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">فتح ملفات العمال (المحل / المؤسسة)</label>
+        <input type="number" min="0" name="complete_profile_after_profile_opens" value="{{ platform_settings.complete_profile_after_profile_opens|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">طلب وظائف (المهني / الأكاديمي)</label>
+        <input type="number" min="0" name="complete_profile_after_job_requests" value="{{ platform_settings.complete_profile_after_job_requests|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <label style="display:block; font-size:.8rem; font-weight:700; color:#334155; margin-bottom:.25rem;">فتح وظائف (المهني / الأكاديمي)</label>
+        <input type="number" min="0" name="complete_profile_after_job_opens" value="{{ platform_settings.complete_profile_after_job_opens|default:0 }}" class="sub-input" style="width:100%; min-width:0;">
+      </div>
+      <div>
+        <button type="submit" class="btn-adm" style="background:#0f766e; color:#fff; width:100%; justify-content:center;">
+          <span>💾 حفظ الحدود</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
   <!-- شريط الفلاتر والعدادات -->
   <div class="sub-filter-bar">
     <div class="sub-filter-chips">

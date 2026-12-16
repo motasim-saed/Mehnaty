@@ -358,6 +358,7 @@ class BaseWorkerRegisterForm(forms.ModelForm):
     )
 
     def __init__(self, *args, **kwargs):
+        self.editing_user = kwargs.pop("editing_user", None)
         super().__init__(*args, **kwargs)
         _populate_how_heard_choices(self.fields["how_heard"])
 
@@ -367,7 +368,10 @@ class BaseWorkerRegisterForm(forms.ModelForm):
 
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم الهاتف")
-        if User.objects.filter(phone=v).exists():
+        qs = User.objects.filter(phone=v)
+        if self.editing_user is not None:
+            qs = qs.exclude(pk=self.editing_user.pk)
+        if qs.exists():
             raise forms.ValidationError("هذا الرقم مسجل مسبقاً — سجّل الدخول به بدل إنشاء حساب جديد.")
         return v
 
@@ -623,12 +627,16 @@ class ShopRegisterForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
+        self.editing_user = kwargs.pop("editing_user", None)
         super().__init__(*args, **kwargs)
         _populate_how_heard_choices(self.fields["how_heard"])
 
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم الهاتف")
-        if User.objects.filter(phone=v).exists():
+        qs = User.objects.filter(phone=v)
+        if self.editing_user is not None:
+            qs = qs.exclude(pk=self.editing_user.pk)
+        if qs.exists():
             raise forms.ValidationError("هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
         return v
 
@@ -756,12 +764,16 @@ class InstitutionRegisterForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
+        self.editing_user = kwargs.pop("editing_user", None)
         super().__init__(*args, **kwargs)
         _populate_how_heard_choices(self.fields["how_heard"])
 
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم جوال المدير")
-        if User.objects.filter(phone=v).exists():
+        qs = User.objects.filter(phone=v)
+        if self.editing_user is not None:
+            qs = qs.exclude(pk=self.editing_user.pk)
+        if qs.exists():
             raise forms.ValidationError("هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
         return v
 

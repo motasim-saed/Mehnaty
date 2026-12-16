@@ -526,3 +526,145 @@ class UnverifiedEmployerSeekVisibilityTests(TestCase):
 
         resp_pro_verified = self.client.get(reverse("jobs:seek_step1"))
         self.assertContains(resp_pro_verified, "ورشة كهرباء")
+
+
+class JobPermissionsAndPreProfileTests(TestCase):
+    def setUp(self):
+        from accounts.models import (
+            ActivityRole,
+            InstitutionProfile,
+            InstitutionType,
+            PlatformSettings,
+            Profession,
+            ShopActivity,
+            ShopProfile,
+            WorkerProfile,
+        )
+
+        self.ps = PlatformSettings.get_settings()
+        self.ps.free_mode_enabled = False
+        self.ps.complete_profile_after_job_posts = 1
+        self.ps.complete_profile_after_profile_opens = 1
+        self.ps.complete_profile_after_job_requests = 1
+        self.ps.complete_profile_after_job_opens = 1
+        self.ps.save()
+
+        self.prof = Profession.objects.create(name="نجار اختبار", is_active=True)
+        self.activity = ShopActivity.objects.create(name="نجارة اختبار", is_active=True)
+        self.role = ActivityRole.objects.create(
+            name="نجار", activity=self.activity, profession=self.prof, is_active=True
+        )
+        self.inst_type = InstitutionType.objects.create(name="مدرسة اختبار", is_active=True)
+        self.inst_role = ActivityRole.objects.create(
+            name="معلم اختبار", institution_type=self.inst_type, is_academic=True, is_active=True
+        )
+
+        self.shop1 = User.objects.create_user(
+            username="779100001", phone="779100001", password="pass",
+            full_name="محل 1", role=User.Roles.SHOP_OWNER,
+            verification_status=User.VerificationStatus.PENDING, profile_completed=False,
+        )
+        ShopProfile.objects.create(user=self.shop1, shop_name="محل 1", activity=self.activity)
+
+        self.shop2 = User.objects.create_user(
+            username="779100002", phone="779100002", password="pass",
+            full_name="محل 2", role=User.Roles.SHOP_OWNER,
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+        )
+        ShopProfile.objects.create(user=self.shop2, shop_name="محل 2", activity=self.activity)
+
+        self.inst1 = User.objects.create_user(
+            username="779100003", phone="779100003", password="pass",
+            full_name="مؤسسة 1", role=User.Roles.INSTITUTION,
+            verification_status=User.VerificationStatus.PENDING, profile_completed=False,
+        )
+        InstitutionProfile.objects.create(user=self.inst1, institution_name="مؤسسة 1", institution_type=self.inst_type)
+
+        self.worker1 = User.objects.create_user(
+            username="779100004", phone="779100004", password="pass",
+            full_name="عامل 1", role=User.Roles.WORKER,
+            verification_status=User.VerificationStatus.PENDING, profile_completed=False,
+        )
+        WorkerProfile.objects.create(user=self.worker1, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof)
+
+        self.worker2 = User.objects.create_user(
+            username="779100005", phone="779100005", password="pass",
+            full_name="عامل 2", role=User.Roles.WORKER,
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+        )
+        WorkerProfile.objects.create(user=self.worker2, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof)
+
+    def test_only_creator_employer_can_create_edit_and_delete_job(self):
+        # العامل لا يمكنه إنشاء وظيفة
+        self.client.force_login(self.worker2)
+        resp_worker = self.client.get(reverse("jobs:job_create"))
+        self.assertRedirects(resp_worker, reverse("accounts:dashboard"), fetch_redirect_response=False)
+
+        # صاحب المحل 1 ينشئ وظيفة بمجرد إنشاء حسابه (قبل إكمال البيانات)
+        self.client.force_login(self.shop1)
+        resp_create = self.client.post(
+            reverse("jobs:job_create"),
+            {
+                "title": "مطلوب نجار",
+                "activity_role": self.role.pk,
+                "shift_one_from": "08:00",
+                "shift_one_to": "16:00",
+                "description": "خبرة",
+            },
+        )
+        self.assertRedirects(resp_create, reverse("jobs:job_list"), fetch_redirect_response=False)
+        job = Job.objects.get(shop_owner=self.shop1)
+
+        # بعد نفاذ الحد (1) يُطلب منه إكمال بياناته
+        resp_create2 = self.client.get(reverse("jobs:job_create"))
+        self.assertRedirects(resp_create2, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+        # صاحب المحل 2 لا يمكنه تعديل أو حذف وظيفة صاحب المحل 1
+        self.client.force_login(self.shop2)
+        resp_other_edit = self.client.post(reverse("jobs:job_edit", args=[job.pk]), {"title": "تعديل غير مصرح"})
+        self.assertRedirects(resp_other_edit, reverse("jobs:job_detail", args=[job.pk]), fetch_redirect_response=False)
+        job.refresh_from_db()
+        self.assertEqual(job.title, "مطلوب نجار")
+
+        resp_other_del = self.client.post(reverse("jobs:job_delete", args=[job.pk]))
+        self.assertRedirects(resp_other_del, reverse("jobs:job_detail", args=[job.pk]), fetch_redirect_response=False)
+        self.assertTrue(Job.objects.filter(pk=job.pk).exists())
+
+        # صاحب المحل 1 (المنشئ) فقط يمكنه تعديل وحذف وظيفته
+        self.client.force_login(self.shop1)
+        resp_own_edit = self.client.post(
+            reverse("jobs:job_edit", args=[job.pk]),
+            {
+                "title": "مطلوب نجار محترف",
+                "activity_role": self.role.pk,
+                "shift_one_from": "09:00",
+                "shift_one_to": "17:00",
+                "description": "خبرة محدثة",
+            },
+        )
+        self.assertRedirects(resp_own_edit, reverse("jobs:job_detail", args=[job.pk]), fetch_redirect_response=False)
+        job.refresh_from_db()
+        self.assertEqual(job.title, "مطلوب نجار محترف")
+
+        resp_own_del = self.client.post(reverse("jobs:job_delete", args=[job.pk]))
+        self.assertRedirects(resp_own_del, reverse("jobs:job_list"), fetch_redirect_response=False)
+        self.assertFalse(Job.objects.filter(pk=job.pk).exists())
+
+    def test_pre_profile_limits_for_employer_profile_open_and_worker_job_open_apply(self):
+        # صاحب المحل يفتح ملف عامل 1 (مسموح 1) ثم يُطلب إكمال البيانات عند ملف عامل 2
+        self.client.force_login(self.shop1)
+        r1 = self.client.get(reverse("accounts:profile_detail", args=[self.worker1.username]))
+        self.assertEqual(r1.status_code, 200)
+        r2 = self.client.get(reverse("accounts:profile_detail", args=[self.worker2.username]))
+        self.assertRedirects(r2, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+        # العامل 1 يفتح وظيفة 1 ويقدم عليها ثم يُطلب إكمال البيانات عند وظيفة 2
+        j1 = Job.objects.create(shop_owner=self.shop2, title="وظيفة 1", activity=self.activity, activity_role=self.role)
+        j2 = Job.objects.create(shop_owner=self.shop2, title="وظيفة 2", activity=self.activity, activity_role=self.role)
+        self.client.force_login(self.worker1)
+        rj1 = self.client.get(reverse("jobs:job_detail", args=[j1.pk]))
+        self.assertEqual(rj1.status_code, 200)
+        ra1 = self.client.post(reverse("jobs:job_apply", args=[j1.pk]), {"message": "أرغب بالعمل"})
+        self.assertRedirects(ra1, reverse("jobs:my_applications"), fetch_redirect_response=False)
+        rj2 = self.client.get(reverse("jobs:job_detail", args=[j2.pk]))
+        self.assertRedirects(rj2, reverse("accounts:complete_profile"), fetch_redirect_response=False)
