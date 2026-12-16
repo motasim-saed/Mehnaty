@@ -543,7 +543,7 @@ class UserSubscriptionInline(admin.TabularInline):
 class UserAdmin(BaseUserAdmin):
     list_display = (
         "avatar_thumb", "username", "full_name", "role_display", "phone", "city",
-        "verification_badge", "is_subscribed", "is_active", "is_staff",
+        "account_entry_badge", "verification_badge", "is_subscribed", "is_active", "is_staff",
     )
     list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active")
 
@@ -564,7 +564,7 @@ class UserAdmin(BaseUserAdmin):
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
 
     fieldsets = BaseUserAdmin.fieldsets + (
-        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
+        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city", "otp_delivery_method")}),
         ("الرصيد والاشتراكات", {
             "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
         }),
@@ -580,6 +580,10 @@ class UserAdmin(BaseUserAdmin):
         }),
     )
 
+    @admin.display(description="حالة الحساب والدخول")
+    def account_entry_badge(self, obj):
+        return _account_entry_badge_for(obj)
+
     @admin.display(description="حالة التوثيق")
     def verification_badge(self, obj):
         if obj.verification_status == User.VerificationStatus.VERIFIED:
@@ -587,6 +591,14 @@ class UserAdmin(BaseUserAdmin):
         if obj.verification_status == User.VerificationStatus.REJECTED:
             return badge("يحتاج تصحيح", bg="#dc2626")
         return badge("⏳ قيد المراجعة", bg="#d97706")
+
+
+def _account_entry_badge_for(obj):
+    if obj.is_active and obj.last_login is not None:
+        return badge("✓ تم التحقق والدخول", bg="#059669")
+    if obj.is_active:
+        return badge("⏳ تحقق ولم يدخل المنصة", bg="#d97706")
+    return badge("✗ لم يتم التحقق", bg="#dc2626")
 
 
 def _verification_badge_for(obj):
@@ -614,7 +626,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
     list_per_page = 30
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
     fieldsets = BaseUserAdmin.fieldsets + (
-        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city")}),
+        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city", "otp_delivery_method")}),
         ("الرصيد والاشتراكات", {
             "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
         }),
@@ -637,6 +649,10 @@ class _FilteredUserAdminBase(BaseUserAdmin):
             return thumb(url, width=38, height=38, radius=19)
         return mark_safe('<span style="color:#94a3b8;font-size:11px;">—</span>')
 
+    @admin.display(description="حالة الحساب والدخول")
+    def account_entry_badge(self, obj):
+        return _account_entry_badge_for(obj)
+
     @admin.display(description="حالة التوثيق")
     def verification_badge(self, obj):
         return _verification_badge_for(obj)
@@ -646,7 +662,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
 class ShopUserAdmin(_FilteredUserAdminBase):
     """ فرز أصحاب المحلات والأنشطة التجارية."""
 
-    list_display = ("avatar_thumb", "username", "shop_name_display", "phone", "city", "verification_badge", "date_joined")
+    list_display = ("avatar_thumb", "username", "shop_name_display", "phone", "city", "account_entry_badge", "verification_badge", "date_joined")
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "shop_profile__shop_name", "city")
 
@@ -665,7 +681,7 @@ class ShopUserAdmin(_FilteredUserAdminBase):
 class InstitutionUserAdmin(_FilteredUserAdminBase):
     """ فرز المؤسسات والجهات التعليمية."""
 
-    list_display = ("avatar_thumb", "username", "institution_name_display", "phone", "city", "verification_badge", "date_joined")
+    list_display = ("avatar_thumb", "username", "institution_name_display", "phone", "city", "account_entry_badge", "verification_badge", "date_joined")
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "institution_profile__institution_name", "city")
 
@@ -686,7 +702,7 @@ class CraftWorkerUserAdmin(_FilteredUserAdminBase):
 
     list_display = (
         "avatar_thumb", "username", "full_name", "profession_display", "phone", "city",
-        "verification_badge", "date_joined",
+        "account_entry_badge", "verification_badge", "date_joined",
     )
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "city", "worker_profile__national_id")
@@ -705,7 +721,7 @@ class AcademicWorkerUserAdmin(_FilteredUserAdminBase):
 
     list_display = (
         "avatar_thumb", "username", "full_name", "specialization_display", "university_display",
-        "phone", "city", "verification_badge", "date_joined",
+        "phone", "city", "account_entry_badge", "verification_badge", "date_joined",
     )
     list_filter = ("verification_status", "city", "is_active")
     search_fields = (
@@ -735,7 +751,7 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
 
     list_display = (
         "user_photo_thumb", "id_image_thumb", "username", "full_name", "role", "phone", "city",
-        "verification_badge", "review_link", "date_joined",
+        "account_entry_badge", "verification_badge", "review_link", "date_joined",
     )
     list_filter = ("role", "city")
     search_fields = ("username", "full_name", "phone", "city")

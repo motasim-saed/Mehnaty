@@ -345,6 +345,12 @@ def _register_worker(request, worker_type_fixed):
                 return render(request, "accounts/register_worker.html", {"form": form, **extra_ctx})
 
             old_phone = editing_user.phone if editing_user is not None else ""
+            old_email = (editing_user.email or "").strip() if editing_user is not None else ""
+            old_channel = (
+                (editing_user.otp_delivery_method or request.session.get("otp_delivery_method") or User.OtpDeliveryMethod.PHONE).strip().lower()
+                if editing_user is not None
+                else ""
+            )
             try:
                 with transaction.atomic():
                     user = form.save(commit=False)
@@ -400,13 +406,11 @@ def _register_worker(request, worker_type_fixed):
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_worker.html", {"form": form, **extra_ctx})
 
-            request.session.pop("editing_registration_user_id", None)
             if editing_user is not None:
                 messages.success(request, "تم تحديث بياناتك بنجاح.")
-                if old_phone == user.phone:
-                    return _resume_or_issue_register_otp(request, user)
-            _issue_register_otp(request, user, account_label="حسابك")
-            return redirect("accounts:verify_otp")
+            return _finish_registration_otp(
+                request, user, editing_user, old_phone, old_email, old_channel, account_label="حسابك"
+            )
     else:
         if editing_user is not None:
             request.session["editing_registration_user_id"] = editing_user.pk
@@ -468,6 +472,7 @@ def _issue_otp(request, user, purpose="register"):
     user.pending_otp_purpose = purpose
     user.pending_otp_issued_at = now_dt
     user.pending_otp_expires_at = expires_at
+    user.otp_delivery_method = User.OtpDeliveryMethod.PHONE
     user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
     user.last_visited_url = reverse("accounts:verify_otp")
     user.save(
@@ -476,6 +481,7 @@ def _issue_otp(request, user, purpose="register"):
             "pending_otp_purpose",
             "pending_otp_issued_at",
             "pending_otp_expires_at",
+            "otp_delivery_method",
             "auth_progress_step",
             "last_visited_url",
         ]
@@ -523,28 +529,29 @@ def _clear_otp(request):
         request.session.pop(key, None)
 
 
-def _issue_register_otp(request, user, channel=None, account_label="حسابك"):
+def _issue_register_otp(request, user, channel=None, account_label="حسابك", is_edit=False):
     """إصدار رمز تحقق التسجيل عبر البريد الإلكتروني أو الجوال حسب اختيار المستخدم."""
     selected = (channel or request.POST.get("otp_channel") or "phone").strip().lower()
     has_email = bool((user.email or "").strip())
+    prefix = "" if is_edit else f"تم إنشاء {account_label} — "
     if selected == "email" and has_email:
         code = _issue_email_otp(request, user, purpose="register")
         if code is False:
             fallback_code = _issue_otp(request, user, purpose="register")
             messages.warning(
                 request,
-                f"تم إنشاء {account_label} — تعذر الإرسال للبريد الإلكتروني حالياً، لذلك تم إرسال رمز التحقق إلى جوالك.",
+                f"{prefix}تعذر الإرسال للبريد الإلكتروني حالياً، لذلك تم إرسال رمز التحقق إلى جوالك.",
             )
             return fallback_code
         if code:
             messages.success(
                 request,
-                f"تم إنشاء {account_label} — أدخل رمز التحقق المرسل إلى بريدك الإلكتروني لإتمام التسجيل.",
+                f"{prefix}أدخل رمز التحقق المرسل إلى بريدك الإلكتروني لإتمام التسجيل.",
             )
         else:
             messages.warning(
                 request,
-                f"تم إنشاء {account_label} — يرجى مراجعة شاشة التحقق لإتمام التسجيل.",
+                f"{prefix}يرجى مراجعة شاشة التحقق لإتمام التسجيل.",
             )
         return code
 
@@ -552,22 +559,62 @@ def _issue_register_otp(request, user, channel=None, account_label="حسابك")
     if code:
         messages.success(
             request,
-            f"تم إنشاء {account_label} — أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.",
+            f"{prefix}أدخل رمز التحقق المرسل إلى جوالك لإتمام التسجيل.",
         )
     else:
         messages.warning(
             request,
-            f"تم إنشاء {account_label} — يرجى مراجعة شاشة التحقق لإتمام التسجيل.",
+            f"{prefix}يرجى مراجعة شاشة التحقق لإتمام التسجيل.",
         )
     return code
+
+
+def _finish_registration_otp(request, user, editing_user, old_phone, old_email, old_channel, account_label="حسابك"):
+    """إتمام خطوة التوجيه لرمز التحقق بعد التسجيل أو تعديل البيانات مع احترام تغيير قناة التحقق."""
+    request.session.pop("editing_registration_user_id", None)
+    if editing_user is not None:
+        selected_channel = (request.POST.get("otp_channel") or "phone").strip().lower()
+        current_email = (user.email or "").strip()
+        effective_channel = (
+            User.OtpDeliveryMethod.EMAIL
+            if (selected_channel == "email" and current_email)
+            else User.OtpDeliveryMethod.PHONE
+        )
+        email_changed_for_email = (
+            effective_channel == User.OtpDeliveryMethod.EMAIL
+            and old_email != current_email
+        )
+        if (
+            old_phone == user.phone
+            and effective_channel == old_channel
+            and not email_changed_for_email
+        ):
+            return _resume_or_issue_register_otp(request, user)
+        _issue_register_otp(
+            request, user, channel=effective_channel, account_label=account_label, is_edit=True
+        )
+        return redirect("accounts:verify_otp")
+    _issue_register_otp(request, user, account_label=account_label)
+    return redirect("accounts:verify_otp")
 
 
 def _resume_or_issue_register_otp(request, existing):
     """استعادة رمز التحقق الفعال لحساب غير مفعّل أو إرسال رمز جديد دون إهدار الرصيد اليومي."""
     selected = (request.POST.get("otp_channel") or "").strip().lower()
     has_email = bool((existing.email or "").strip())
+    current_method = (
+        existing.otp_delivery_method
+        or request.session.get("otp_delivery_method")
+        or User.OtpDeliveryMethod.PHONE
+    ).strip().lower()
+    if selected == "email" and has_email:
+        target_method = User.OtpDeliveryMethod.EMAIL
+    elif selected == "phone":
+        target_method = User.OtpDeliveryMethod.PHONE
+    else:
+        target_method = current_method
 
-    if existing.has_active_pending_otp():
+    if existing.has_active_pending_otp() and target_method == current_method:
         sync_otp_session_from_user(request, existing)
         mark_pending_flow_cookie(request, existing.pk, User.AuthProgressStep.VERIFY_OTP)
         channel_label = (
@@ -1025,6 +1072,12 @@ def register_shop(request):
                 return render(request, "accounts/register_shop.html", {"form": form, "is_editing_registration": editing_user is not None})
 
             old_phone = editing_user.phone if editing_user is not None else ""
+            old_email = (editing_user.email or "").strip() if editing_user is not None else ""
+            old_channel = (
+                (editing_user.otp_delivery_method or request.session.get("otp_delivery_method") or User.OtpDeliveryMethod.PHONE).strip().lower()
+                if editing_user is not None
+                else ""
+            )
             try:
                 with transaction.atomic():
                     if editing_user is not None:
@@ -1087,13 +1140,11 @@ def register_shop(request):
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_shop.html", {"form": form, "is_editing_registration": editing_user is not None})
 
-            request.session.pop("editing_registration_user_id", None)
             if editing_user is not None:
                 messages.success(request, "تم تحديث بيانات محلك بنجاح.")
-                if old_phone == user.phone:
-                    return _resume_or_issue_register_otp(request, user)
-            _issue_register_otp(request, user, account_label="حساب محلك")
-            return redirect("accounts:verify_otp")
+            return _finish_registration_otp(
+                request, user, editing_user, old_phone, old_email, old_channel, account_label="حساب محلك"
+            )
     else:
         if editing_user is not None:
             request.session["editing_registration_user_id"] = editing_user.pk
@@ -1130,6 +1181,12 @@ def register_institution(request):
                 return render(request, "accounts/register_institution.html", {"form": form, "is_editing_registration": editing_user is not None})
 
             old_phone = editing_user.phone if editing_user is not None else ""
+            old_email = (editing_user.email or "").strip() if editing_user is not None else ""
+            old_channel = (
+                (editing_user.otp_delivery_method or request.session.get("otp_delivery_method") or User.OtpDeliveryMethod.PHONE).strip().lower()
+                if editing_user is not None
+                else ""
+            )
             try:
                 with transaction.atomic():
                     if editing_user is not None:
@@ -1196,13 +1253,11 @@ def register_institution(request):
                 form.add_error("phone", "هذا الرقم مسجل مسبقاً — سجّل الدخول برمز التحقق.")
                 return render(request, "accounts/register_institution.html", {"form": form, "is_editing_registration": editing_user is not None})
 
-            request.session.pop("editing_registration_user_id", None)
             if editing_user is not None:
                 messages.success(request, "تم تحديث بيانات المؤسسة التعليمية بنجاح.")
-                if old_phone == user.phone:
-                    return _resume_or_issue_register_otp(request, user)
-            _issue_register_otp(request, user, account_label="حساب المؤسسة التعليمية")
-            return redirect("accounts:verify_otp")
+            return _finish_registration_otp(
+                request, user, editing_user, old_phone, old_email, old_channel, account_label="حساب المؤسسة التعليمية"
+            )
     else:
         if editing_user is not None:
             request.session["editing_registration_user_id"] = editing_user.pk
@@ -1424,6 +1479,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     user.pending_otp_purpose = purpose
     user.pending_otp_issued_at = now
     user.pending_otp_expires_at = expires_at
+    user.otp_delivery_method = User.OtpDeliveryMethod.EMAIL
     user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
     user.last_visited_url = reverse("accounts:verify_otp")
     user.save(
@@ -1432,6 +1488,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
             "pending_otp_purpose",
             "pending_otp_issued_at",
             "pending_otp_expires_at",
+            "otp_delivery_method",
             "auth_progress_step",
             "last_visited_url",
         ]

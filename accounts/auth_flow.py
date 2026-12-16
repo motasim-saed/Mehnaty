@@ -112,6 +112,10 @@ def sync_otp_session_from_user(request, user):
         request.session["otp_issued_at"] = user.pending_otp_issued_at.isoformat()
     else:
         request.session.pop("otp_issued_at", None)
+    if getattr(user, "otp_delivery_method", ""):
+        request.session["otp_delivery_method"] = user.otp_delivery_method
+        if user.otp_delivery_method != "email":
+            request.session.pop("otp_masked_email", None)
 
 
 def clear_pending_session(request):

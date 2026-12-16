@@ -555,6 +555,10 @@ class User(AbstractUser):
         MALE = "male", "ذكر"
         FEMALE = "female", "أنثى"
 
+    class OtpDeliveryMethod(models.TextChoices):
+        PHONE = "phone", "رسالة نصية (SMS)"
+        EMAIL = "email", "البريد الإلكتروني"
+
     role = models.CharField(max_length=20, choices=Roles.choices, verbose_name="نوع الحساب")
     full_name = models.CharField(max_length=150, blank=True, verbose_name="الاسم الكامل")
     phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
@@ -691,6 +695,13 @@ class User(AbstractUser):
         null=True,
         blank=True,
         verbose_name="وقت انتهاء رمز التحقق",
+    )
+    otp_delivery_method = models.CharField(
+        max_length=20,
+        choices=OtpDeliveryMethod.choices,
+        default="",
+        blank=True,
+        verbose_name="طريقة التحقق المختارة",
     )
 
     def has_active_pending_otp(self):

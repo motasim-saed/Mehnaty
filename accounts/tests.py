@@ -1774,3 +1774,80 @@ class RegistrationEditFlowTests(TestCase):
         self.assertEqual(User.objects.filter(phone="779700001").count(), 1)
         u = User.objects.get(phone="779700001")
         self.assertEqual(u.full_name, "الاسم المعدل")
+
+    @override_settings(GOOGLE_SCRIPT_EMAIL_URL="", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    @patch("accounts.views.views_auth.get_gateway_sim_info", return_value={"sim_number": "771511800", "online": True})
+    @patch("accounts.views.views_auth.get_phone_lockout_status", return_value={"is_locked": False, "is_permanent": False, "remaining_seconds": 0, "tier": 0, "failed_attempts": 0, "attempts_left": 5, "total_failed": 0, "tier_label": ""})
+    @patch("accounts.views.views_auth.send_sms_otp", return_value=(True, "ok", None))
+    def test_edit_registration_switches_channel_email_to_phone_and_phone_to_email(self, mock_sms, *_):
+        from django.core import mail
+
+        # 1) التسجيل عبر البريد الإلكتروني
+        resp = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "full_name": "سالم",
+                "gender": "male",
+                "phone": "779700002",
+                "email": "salem@example.com",
+                "otp_channel": "email",
+                "profession_category": self.cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertRedirects(resp, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        u = User.objects.get(phone="779700002")
+        self.assertEqual(u.otp_delivery_method, User.OtpDeliveryMethod.EMAIL)
+        self.assertEqual(self.client.session.get("otp_delivery_method"), "email")
+        self.assertEqual(len(mail.outbox), 1)
+        mock_sms.assert_not_called()
+
+        # 2) تعديل البيانات واختيار التحقق عبر الرقم بدلاً من البريد
+        self.client.get(f"{reverse('accounts:register_professional')}?edit=1")
+        edit_to_phone = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "is_editing_registration": "1",
+                "full_name": "سالم",
+                "gender": "male",
+                "phone": "779700002",
+                "email": "salem@example.com",
+                "otp_channel": "phone",
+                "profession_category": self.cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertRedirects(edit_to_phone, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        u.refresh_from_db()
+        self.assertEqual(u.otp_delivery_method, User.OtpDeliveryMethod.PHONE)
+        self.assertEqual(self.client.session.get("otp_delivery_method"), "phone")
+        mock_sms.assert_called_once()
+        verify_phone_resp = self.client.get(reverse("accounts:verify_otp"))
+        self.assertEqual(verify_phone_resp.context["delivery_method"], "phone")
+
+        # 3) تعديل البيانات مجدداً واختيار التحقق عبر البريد بدلاً من الرقم
+        self.client.get(f"{reverse('accounts:register_professional')}?edit=1")
+        edit_to_email = self.client.post(
+            reverse("accounts:register_professional"),
+            {
+                "worker_type": "professional",
+                "is_editing_registration": "1",
+                "full_name": "سالم",
+                "gender": "male",
+                "phone": "779700002",
+                "email": "salem.new@example.com",
+                "otp_channel": "email",
+                "profession_category": self.cat.pk,
+                "professions": [str(self.prof.pk)],
+            },
+        )
+        self.assertRedirects(edit_to_email, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        u.refresh_from_db()
+        self.assertEqual(u.otp_delivery_method, User.OtpDeliveryMethod.EMAIL)
+        self.assertEqual(self.client.session.get("otp_delivery_method"), "email")
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[1].to, ["salem.new@example.com"])
+        verify_email_resp = self.client.get(reverse("accounts:verify_otp"))
+        self.assertEqual(verify_email_resp.context["delivery_method"], "email")
