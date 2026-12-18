@@ -1,15 +1,41 @@
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from .models import Application, Job
-from .serializers import ApplicationSerializer, JobSerializer
+from .serializers import ApplicationSerializer, JobLockedSerializer, JobSerializer
 from .services import purge_expired_jobs
 
 
 class JobViewSet(viewsets.ModelViewSet):
     serializer_class = JobSerializer
     permission_classes = [IsAuthenticated]
+
+    def _worker_can_view_details(self, user, job=None):
+        if user.is_superuser or user.is_staff or not user.is_worker():
+            return True
+        if user.is_blocked_by_verification_limit("job_open", job):
+            return False
+        return user.has_job_application_quota()
+
+    def get_serializer_class(self):
+        user = self.request.user
+        if user.is_authenticated and user.is_worker() and not self._worker_can_view_details(user):
+            return JobLockedSerializer
+        return JobSerializer
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        user = request.user
+        if user.is_worker():
+            if not self._worker_can_view_details(user, instance):
+                serializer = JobLockedSerializer(instance, context=self.get_serializer_context())
+                return Response(serializer.data)
+            if instance.shop_owner_id != user.pk:
+                user.record_opened_job(instance)
+        serializer = JobSerializer(instance, context=self.get_serializer_context())
+        return Response(serializer.data)
 
     def get_queryset(self):
         purge_expired_jobs()
@@ -24,7 +50,12 @@ class JobViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user.is_employer():
             raise PermissionDenied("فقط أصحاب المحلات والمؤسسات يمكنهم نشر وظائف.")
+        if not user.can_post_job():
+            if user.is_blocked_by_verification_limit("job_post"):
+                raise PermissionDenied("تم إيقاف النشر حتى إكمال بياناتك وتوثيق حسابك.")
+            raise PermissionDenied("لقد استنفدت رصيد نشر الوظائف — يرجى الاشتراك للمتابعة.")
         serializer.save(shop_owner=user)
+        user.use_job_post_quota()
 
     def perform_update(self, serializer):
         user = self.request.user

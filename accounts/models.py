@@ -1101,11 +1101,33 @@ class User(AbstractUser):
         ))
         return counters
 
+    def is_blocked_by_verification_limit(self, action=None, target_obj=None):
+        """هل المستخدم محجوب عن التفاصيل/الإجراءات بسبب التوثيق أو استهلاك الحد المفتوح قبله؟
+
+        - الإدارة والمشرفون غير محجوبين.
+        - المرفوض توثيقه محجوب دائماً.
+        - قبل إكمال البيانات وتوثيق الحساب (not profile_completed): يُحجب بمجرد استهلاك الحد المحدد من الإدارة.
+        - بعد إكمال البيانات وقبل اعتماد الإدارة (not is_verified): محجوب حتى يتم توثيقه.
+        """
+        if self.is_superuser or self.is_staff:
+            return False
+        if self.is_rejected_verification():
+            return True
+        if not self.profile_completed:
+            if action is not None:
+                return self.requires_complete_profile_for_action(action, target_obj)
+            return self.has_reached_complete_profile_limit()
+        if not self.is_verified():
+            return True
+        return False
+
     def has_job_application_quota(self):
         """هل يحق للعامل فتح/التقديم على وظيفة متاحة؟"""
         if self.is_superuser or self.is_staff:
             return True
         if not self.is_worker():
+            return False
+        if self.is_blocked_by_verification_limit("job_open") or self.is_blocked_by_verification_limit("job_request"):
             return False
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
@@ -1156,6 +1178,8 @@ class User(AbstractUser):
         if self.is_superuser or self.is_staff:
             return True
         if not self.is_worker():
+            return False
+        if self.is_blocked_by_verification_limit("job_request"):
             return False
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
@@ -1215,6 +1239,8 @@ class User(AbstractUser):
             return True
         if not self.is_employer():
             return False
+        if self.is_blocked_by_verification_limit("job_post"):
+            return False
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
             return True
@@ -1248,9 +1274,12 @@ class User(AbstractUser):
         return False
 
     def has_full_directory_access(self):
-        """وصول لدليل العمال (استعراض القائمة): مشترك، فترة تجريبية سارية، أو وضع مجاني."""
+        """وصول لدليل العمال (استعراض القائمة): مشترك، فترة تجريبية سارية، أو وضع مجاني (ما لم يُحجب بحد التوثيق)."""
         if self.is_superuser or self.is_staff:
             return True
+        action = "job_open" if self.is_worker() else "profile_open"
+        if self.is_blocked_by_verification_limit(action):
+            return False
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
             return True
@@ -1311,6 +1340,8 @@ class User(AbstractUser):
     def can_unlock_worker(self, worker):
         if self.is_superuser or self.is_staff:
             return True
+        if self.is_blocked_by_verification_limit("profile_open", worker):
+            return False
         if PlatformSettings.get_settings().is_free_mode_active:
             return True
         if self.has_unlocked_worker(worker):
@@ -1562,8 +1593,15 @@ class User(AbstractUser):
             status_badge = "badge-expired"
             state = "free"
 
-        has_quota = is_free_mode or has_package or (is_trial and has_role_trial)
-        has_directory_access = bool(self.is_superuser or self.is_staff or is_active)
+        verification_blocked = self.is_blocked_by_verification_limit(
+            "job_open" if self.is_worker() else "profile_open"
+        )
+        has_quota = bool(
+            self.is_superuser
+            or self.is_staff
+            or ((is_free_mode or has_package or (is_trial and has_role_trial)) and not verification_blocked)
+        )
+        has_directory_access = bool(self.is_superuser or self.is_staff or (is_active and not verification_blocked))
 
         # حساب الرصيد المتبقي بدقة للاشتراك النشط (وعند انتهاء الباقة تُصفّر جميع العدادات)
         plan_job_requests_remaining = None
@@ -1603,6 +1641,8 @@ class User(AbstractUser):
             "is_trial": is_trial,
             "is_trial_time_active": trial_time_active,
             "has_directory_access": has_directory_access,
+            "verification_blocked": verification_blocked,
+            "is_verified": self.is_verified(),
             "unlock_stats": unlock_stats,
             "state": state,
             "account_type": account_type,

@@ -917,7 +917,25 @@ def seek_inbox(request):
             it for it in inbox
             if it["request"].activity_role_id and it["request"].activity_role_id in role_ids
         ]
-    return render(request, "jobs/seek_inbox.html", {"inbox": inbox, "total": len(inbox), "has_roles": has_roles})
+    subscription_info = request.user.get_subscription_details()
+    full_access = request.user.has_full_directory_access()
+    if not request.user.is_verified():
+        from .services import is_employer_visible_for_seek
+        emp_profile = sp or ip
+        if emp_profile is not None and not is_employer_visible_for_seek(emp_profile):
+            full_access = False
+            subscription_info["verification_blocked"] = True
+    return render(
+        request,
+        "jobs/seek_inbox.html",
+        {
+            "inbox": inbox,
+            "total": len(inbox),
+            "has_roles": has_roles,
+            "full_access": full_access,
+            "subscription_info": subscription_info,
+        },
+    )
 
 
 @login_required
@@ -926,12 +944,34 @@ def seek_decision(request, pk, decision):
     """قرار صاحب العمل على طلب باحث: تواصل / توظيف / إغلاق (رفض)."""
     from django.shortcuts import get_object_or_404
 
+    if not request.user.has_full_directory_access():
+        if request.user.is_blocked_by_verification_limit("profile_open"):
+            messages.warning(
+                request,
+                "تم إيقاف عرض التفاصيل حتى إكمال بياناتك وتوثيق حسابك.",
+            )
+            if not request.user.profile_completed:
+                return redirect("accounts:complete_profile")
+            return redirect("accounts:dashboard")
+        messages.warning(
+            request,
+            "بيانات الباحثين والتواصل معهم متاحة للمشتركين فقط — يرجى تفعيل إحدى باقات الاشتراك.",
+        )
+        return redirect("jobs:subscription_plans")
+
     req = get_object_or_404(DirectJobSeekRequest.objects.select_related("user", "user__worker_profile", "activity", "activity_role"), pk=pk)
     # تحقق أن الطلب يخص هذا صاحب العمل فعلاً (يظهر في صندوقه)
     inbox_ids = {item["request"].pk for item in get_seek_inbox_for_employer(request.user)}
     if req.pk not in inbox_ids:
         messages.error(request, "هذا الطلب غير موجه لنشاطك.")
         return redirect("jobs:seek_inbox")
+
+    if decision in ("contact", "hire") and not request.user.unlock_worker(req.user):
+        messages.warning(
+            request,
+            "لقد استنفدت رصيد فتح الملفات المتاح لك — يرجى ترقية باقتك للتواصل مع الكوادر.",
+        )
+        return redirect("jobs:subscription_plans")
 
     fields_to_update = ["status"]
     if decision == "contact":

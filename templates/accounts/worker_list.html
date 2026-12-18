@@ -219,10 +219,9 @@
                 {% endif %}
               {% endif %}
 
-              {# المحافظة والمكان ظاهر للجميع #}
-              {% if w.user.city %}
+              {# المحافظة والمكان ظاهر للمشتركين فقط #}
+              {% if subscription_info.has_directory_access and w.user.city %}
                 <div class="worker-detail-row">
-                  <!-- <span class="ico">📍</span> -->
                   <span style="color: var(--primary); font-weight: 700; font-size: 0.86rem;">
                     محافظة {{ w.user.city }}
                   </span>
@@ -253,10 +252,24 @@
                 </a>
               {% endif %}
             {% else %}
-              <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn-action-primary btn-action-locked">
-                <span>🔒 اشترك لعرض التفاصيل</span>
-                <span>←</span>
-              </a>
+              {% if subscription_info.verification_blocked %}
+                {% if not user.profile_completed %}
+                  <a href="{% url 'accounts:complete_profile' %}" class="btn-action-primary btn-action-locked">
+                    <span>🔒 أكمل بياناتك للتوثيق</span>
+                    <span>←</span>
+                  </a>
+                {% else %}
+                  <a href="{% url 'accounts:dashboard' %}" class="btn-action-primary btn-action-locked">
+                    <span>🔒 بانتظار التوثيق</span>
+                    <span>←</span>
+                  </a>
+                {% endif %}
+              {% else %}
+                <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn-action-primary btn-action-locked">
+                  <span>🔒 اشترك لعرض التفاصيل</span>
+                  <span>←</span>
+                </a>
+              {% endif %}
             {% endif %}
           </div>
 

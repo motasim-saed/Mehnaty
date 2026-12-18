@@ -156,6 +156,32 @@
     <a href="{% url 'jobs:seek_step1' %}" class="btn btn-outline btn-sm">📝 نشر طلب مباشر ←</a>
   </div>
 
+  {% if not full_access and annotated %}
+    <div class="locked-notice" style="margin-bottom: 1.2rem;">
+      <div style="display:flex; align-items:center; gap:.75rem;">
+        <span style="font-size: 1.4rem;">🔒</span>
+        <div>
+          {% if subscription_info.verification_blocked %}
+            <strong>تم إيقاف عرض التفاصيل حتى التوثيق</strong>
+            <span class="locked-notice-sub">لقد استنفدت الحد المسموح قبل توثيق الحساب — يظهر العنوان فقط بدون تفاصيل حتى إكمال البيانات وتوثيق الحساب.</span>
+          {% else %}
+            <strong>تفاصيل الوظائف متاحة للمشتركين فقط</strong>
+            <span class="locked-notice-sub">يظهر عنوان الوظيفة فقط بدون أي تفاصيل — اشترك لكشف التفاصيل والتقديم.</span>
+          {% endif %}
+        </div>
+      </div>
+      {% if subscription_info.verification_blocked %}
+        {% if not user.profile_completed %}
+          <a href="{% url 'accounts:complete_profile' %}" class="btn btn-warning btn-sm" style="font-weight:700; white-space:nowrap;">إكمال البيانات والتوثيق ←</a>
+        {% else %}
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-warning btn-sm" style="font-weight:700; white-space:nowrap;">حالة التوثيق ←</a>
+        {% endif %}
+      {% else %}
+        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn btn-warning btn-sm" style="font-weight:700; white-space:nowrap;">🌟 اشترك الآن ←</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
   {% if annotated %}
     <div class="jl-grid">
       {% for r in annotated %}
@@ -220,52 +246,47 @@
             </div>
           </article>
         {% else %}
-          <!-- بطاقة معاينة مقفولة (يظهر نوع الوظيفة والمحافظة فقط لحفظ المصداقية وتشجيع الاشتراك) -->
+          <!-- بطاقة معاينة مقفولة (يظهر العنوان فقط بدون أي تفاصيل) -->
           <article class="jl-card jl-card-locked">
             <div class="jl-card-top">
               <h2 class="jl-card-title"><a href="{% url 'jobs:job_detail' r.job.pk %}">{{ r.job.role_display|default:r.job.title }}</a></h2>
               <div class="jl-card-chips">
-                <span class="lock-badge-pill">🔒 معاينة متاحة</span>
+                <span class="lock-badge-pill">🔒 مقفلة</span>
                 <span class="jl-status-chip {% if r.job.is_applications_full or r.job.status == 'suspended' %}chip-closed{% else %}chip-open{% endif %}">
                   {% if r.job.is_applications_full or r.job.status == 'suspended' %}🔒 معلقة (اكتملت الطلبات){% else %}🟢 متاحة{% endif %}
                 </span>
               </div>
             </div>
             <div class="jl-employer">
-              <span class="jl-employer-icon">🏢</span>
+              <span class="jl-employer-icon">🔒</span>
               <div>
                 <div class="jl-employer-name" style="color:var(--slate-500);font-weight:600;">
-                  منشأة  [محجوب للمشتركين]
+                  {% if subscription_info.verification_blocked %}التفاصيل مقفلة حتى التوثيق{% else %}التفاصيل متاحة للمشتركين فقط{% endif %}
                 </div>
-                {% if r.job.city %}
-                  <div class="jl-employer-city" style="color:var(--primary);font-weight:700;">
-                    📍 محافظة {{ r.job.city }}
-                  </div>
-                {% endif %}
               </div>
             </div>
             <div class="jl-tags">
-              <span class="jl-tag match">✓ شاغرة في تخصصك</span>
-              {% if is_admin_viewer or user == r.job.shop_owner %}
-                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
-                  <span class="jl-tag tag-full">🔒 اكتمل العدد ({{ r.job.applications.count }}/{{ r.job.max_applicants }})</span>
-                {% else %}
-                  <span class="jl-tag tag-count">📥 استقبلت {{ r.job.applications.count }}{% if r.job.max_applicants %} من {{ r.job.max_applicants }}{% endif %} طلبات</span>
-                {% endif %}
-              {% else %}
-                {% if r.job.is_applications_full or r.job.status == 'suspended' %}
-                  <span class="jl-tag tag-full">🔒 معلقة (مكتملة)</span>
-                {% else %}
-                  <span class="jl-tag tag-count">🟢 متاحة للتقديم</span>
-                {% endif %}
-              {% endif %}
-              <span class="jl-tag tag-locked">🔒 الراتب والدوام محجوبان</span>
+              <span class="jl-tag tag-locked">🔒 التفاصيل محجوبة</span>
             </div>
             <div class="jl-card-btn">
-              <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-apply-card btn-locked-cta" onclick="event.stopPropagation()">
-                <span>🌟 اشترك للتقديم</span>
-                <span>←</span>
-              </a>
+              {% if subscription_info.verification_blocked %}
+                {% if not user.profile_completed %}
+                  <a href="{% url 'accounts:complete_profile' %}" class="btn-apply-card btn-locked-cta" onclick="event.stopPropagation()">
+                    <span>أكمل بياناتك والتوثيق</span>
+                    <span>←</span>
+                  </a>
+                {% else %}
+                  <a href="{% url 'accounts:dashboard' %}" class="btn-apply-card btn-locked-cta" onclick="event.stopPropagation()">
+                    <span>بانتظار التوثيق</span>
+                    <span>←</span>
+                  </a>
+                {% endif %}
+              {% else %}
+                <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="btn-apply-card btn-locked-cta" onclick="event.stopPropagation()">
+                  <span>🌟 اشترك للتقديم</span>
+                  <span>←</span>
+                </a>
+              {% endif %}
             </div>
           </article>
         {% endif %}

@@ -49,73 +49,65 @@ def create_user_notification(
 
 def notify_matching_workers_for_job(job):
     """
-    إشعار العمال والأكاديميين المطابقين للوظيفة المنشورة فوراً:
-    - إذا كان العامل مشتركاً: يظهر له زر 'قم بالتصفح' مع رابط الوظيفة.
-    - إذا كان غير مشترك: يظهر له 'قم بالاشتراك للاطلاع عليها' مع رابط باقات الاشتراك.
+    إشعار جميع العمال والأكاديميين المطابقين للوظيفة المنشورة فوراً (بدون حد):
+    - يتم الفحص أولاً بدقة حسب المهنة أو التخصص أو المهارات المرتبطة بالوظيفة الفرعية.
+    - إذا كان للعامل صلاحية الوصول: يظهر له رابط الوظيفة للتصفح والتقديم.
+    - إذا كان محجوباً بسبب حد التوثيق أو غير مشترك في الوضع المدفوع: يصل العنوان فقط بدون أي تفاصيل.
     """
     if not job or job.status != "open":
         return 0
 
     try:
-        workers_qs = User.objects.filter(role=User.Roles.WORKER, is_active=True).select_related("worker_profile")
+        from jobs.services import job_match_for_worker
 
-        # 1. تصفية حسب المسار (أكاديمي أم مهني)
-        if job.target_worker == "academic":
-            workers_qs = workers_qs.filter(worker_profile__worker_type=WorkerProfile.WorkerType.ACADEMIC)
-        elif job.target_worker == "professional":
-            workers_qs = workers_qs.filter(worker_profile__worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
-
-        # 2. تصفية حسب المهنة المطلوبة إذا حُددت
-        if job.profession_required_id:
-            workers_qs = workers_qs.filter(
-                worker_profile__professions__id=job.profession_required_id
+        workers_qs = (
+            User.objects.filter(role=User.Roles.WORKER, is_active=True)
+            .exclude(verification_status=User.VerificationStatus.REJECTED)
+            .exclude(pk=job.shop_owner_id)
+            .select_related(
+                "worker_profile",
+                "worker_profile__profession",
+                "worker_profile__profession_2",
+                "worker_profile__profession_3",
+                "worker_profile__spec_main",
+                "worker_profile__spec_second",
             )
-
-        # استبعاد صاحب العمل إذا كان له حساب عامل
-        workers_qs = workers_qs.exclude(pk=job.shop_owner_id).distinct()
-
-        # تجنب إرسال إشعارات جماعية ضخمة دفعة واحدة
-        matched_workers = list(workers_qs[:200])
-        if not matched_workers:
-            return 0
+            .prefetch_related("worker_profile__skills")
+        )
 
         job_url = reverse("jobs:job_detail", kwargs={"pk": job.pk})
         plans_url = reverse("jobs:subscription_plans")
+        complete_profile_url = reverse("accounts:complete_profile")
+        dashboard_url = reverse("accounts:dashboard")
 
         notifications_created = 0
-        for worker in matched_workers:
-            # فحص حالة الاشتراك وصلاحية فتح الملفات والتقديم
-            has_active_sub = False
-            can_open_files = False
-            try:
-                has_active_sub = (
-                    worker.get_active_subscription() is not None
-                    or (
-                        worker.is_subscribed
-                        and (
-                            not worker.subscription_expires_at
-                            or worker.subscription_expires_at >= timezone.now()
-                        )
-                    )
-                )
-                # صلاحية فتح الملفات والتقديم على الوظيفة
-                can_open_files = worker.has_job_application_quota()
-            except Exception:
-                has_active_sub = False
-                can_open_files = False
+        for worker in workers_qs.iterator(chunk_size=200):
+            profile = getattr(worker, "worker_profile", None)
+            if profile is None:
+                continue
+
+            # الفحص المسبق الدقيق حسب المهنة / التخصص / المهارات المرتبطة بالوظيفة الفرعية
+            _, is_match, _ = job_match_for_worker(job, profile, getattr(worker, "city", "") or "")
+            if not is_match:
+                continue
+
+            is_blocked = worker.is_blocked_by_verification_limit("job_open", job)
+            has_access = False
+            if not is_blocked:
+                try:
+                    has_access = worker.has_job_application_quota()
+                except Exception:
+                    has_access = False
 
             title = f"💼 فرصة عمل جديدة: {job.title}"
 
-            if has_active_sub and can_open_files:
-                # 1. مشترك ولديه صلاحية فتح الملفات والتقديم
+            if has_access:
                 message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». قم بالتصفح والتقديم الآن!"
                 link = job_url
-            elif has_active_sub and not can_open_files:
-                # 2. مشترك ولكن ليس لديه رصيد لفتح الملفات/التقديم (استنفد الرصيد)
-                message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». لقد استنفدت رصيدك لفتح الملفات، قم بترقية أو تجديد باقتك للاطلاع عليها والتقديم!"
-                link = plans_url
+            elif is_blocked:
+                message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». يرجى إكمال بياناتك وتوثيق حسابك للاطلاع على التفاصيل والتقديم!"
+                link = complete_profile_url if not worker.profile_completed else dashboard_url
             else:
-                # 3. غير مشترك إطلاقاً
                 message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». قم بالاشتراك في باقات مِهنَتي للاطلاع عليها والتقديم!"
                 link = plans_url
 
@@ -201,18 +193,32 @@ def notify_worker_application_decision(application, decision):
 
 
 def notify_matching_employers_for_seek_request(seek_request):
-    """إشعار أصحاب الأعمال عند نشر طلب توظيف مباشر يطابق نشاطهم أو وظيفتهم الفرعية."""
+    """إشعار جميع أصحاب الأعمال (محلات ومؤسسات) المطابقين للطلب المباشر بدون حد:
+    - الفحص المسبق للباحث وأدوار الجهة حسب المهنة/التخصص/المهارات المرتبطة بالوظيفة الفرعية.
+    - إخفاء التفاصيل عن غير المشتركين أو المحجوبين بحد التوثيق (العنوان فقط).
+    """
     if not seek_request:
         return 0
 
     try:
-        from jobs.services import get_seek_inbox_for_employer
+        from jobs.services import role_track, seek_match_for_employer, worker_matches_role
 
-        # استهداف أصحاب المحلات والمؤسسات الموثقين
-        employers = User.objects.filter(
-            role__in=[User.Roles.SHOP_OWNER, User.Roles.INSTITUTION],
-            is_active=True,
-        ).exclude(pk=seek_request.user_id)
+        # فحص مسبق أن الباحث يطابق الوظيفة الفرعية بالمهنة أو التخصص أو المهارات
+        if seek_request.activity_role is not None:
+            seeker_profile = getattr(seek_request.user, "worker_profile", None)
+            req_track = getattr(seek_request, "seek_track", None) or role_track(seek_request.activity_role)
+            if seeker_profile is None or not worker_matches_role(seeker_profile, seek_request.activity_role, req_track):
+                return 0
+
+        employers = (
+            User.objects.filter(
+                role__in=[User.Roles.SHOP_OWNER, User.Roles.INSTITUTION],
+                is_active=True,
+            )
+            .exclude(verification_status=User.VerificationStatus.REJECTED)
+            .exclude(pk=seek_request.user_id)
+            .select_related("shop_profile", "institution_profile")
+        )
 
         role_name = (
             seek_request.activity_role.name
@@ -223,26 +229,48 @@ def notify_matching_employers_for_seek_request(seek_request):
         seeker_name = seek_request.user.display_name or "كادر مهني"
         city_str = f" في {seek_request.city}" if seek_request.city else ""
 
-        title = "🎯 طلب توظيف مباشر في مجالك!"
-        message = f"كادر متاح الآن ({seeker_name}) يبحث عن عمل في تخصص «{role_name}»{city_str}. اضغط للمعاينة والتواصل المباشر معه."
-        link = reverse("jobs:seek_inbox")
+        inbox_url = reverse("jobs:seek_inbox")
+        plans_url = reverse("jobs:subscription_plans")
+        complete_profile_url = reverse("accounts:complete_profile")
+        dashboard_url = reverse("accounts:dashboard")
 
         count = 0
-        for employer in employers[:50]:
-            # التحقق هل الطلب يلائم هذا الصاحب عمل
-            inbox_items = get_seek_inbox_for_employer(employer)
-            matching_ids = {item["request"].pk for item in inbox_items}
-            if seek_request.pk in matching_ids:
-                create_user_notification(
-                    user=employer,
-                    title=title,
-                    message=message,
-                    notification_type=Notification.NotificationType.INFO,
-                    link=link,
-                    source=Notification.Source.SEEK,
-                    is_system=False,
-                )
-                count += 1
+        for employer in employers.iterator(chunk_size=200):
+            score, is_match, _ = seek_match_for_employer(seek_request, employer)
+            if not is_match:
+                continue
+
+            is_blocked = employer.is_blocked_by_verification_limit("profile_open")
+            has_access = False
+            if not is_blocked:
+                try:
+                    has_access = employer.has_full_directory_access()
+                except Exception:
+                    has_access = False
+
+            if has_access:
+                title = "🎯 طلب توظيف مباشر في مجالك!"
+                message = f"كادر متاح الآن ({seeker_name}) يبحث عن عمل في تخصص «{role_name}»{city_str}. اضغط للمعاينة والتواصل المباشر معه."
+                link = inbox_url
+            elif is_blocked:
+                title = f"🎯 كادر متاح في تخصص «{role_name}»"
+                message = f"يتوفر كادر جديد يبحث عن عمل في تخصص «{role_name}». يرجى إكمال بياناتك وتوثيق حسابك للاطلاع على التفاصيل والتواصل."
+                link = complete_profile_url if not employer.profile_completed else dashboard_url
+            else:
+                title = f"🎯 كادر متاح في تخصص «{role_name}»"
+                message = f"يتوفر كادر جديد يبحث عن عمل في تخصص «{role_name}». قم بالاشتراك في باقات مِهنَتي للاطلاع على التفاصيل والتواصل."
+                link = plans_url
+
+            create_user_notification(
+                user=employer,
+                title=title,
+                message=message,
+                notification_type=Notification.NotificationType.INFO,
+                link=link,
+                source=Notification.Source.SEEK,
+                is_system=False,
+            )
+            count += 1
         return count
     except Exception as e:
         logger.error(f"[Notification Engine] خطأ في إشعار أصحاب العمل بطلب الباحث #{getattr(seek_request, 'pk', None)}: {e}")

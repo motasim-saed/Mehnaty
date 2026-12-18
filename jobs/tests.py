@@ -668,3 +668,277 @@ class JobPermissionsAndPreProfileTests(TestCase):
         self.assertRedirects(ra1, reverse("jobs:my_applications"), fetch_redirect_response=False)
         rj2 = self.client.get(reverse("jobs:job_detail", args=[j2.pk]))
         self.assertRedirects(rj2, reverse("accounts:complete_profile"), fetch_redirect_response=False)
+
+
+class NotificationAndAccessLockTests(TestCase):
+    def setUp(self):
+        from accounts.models import (
+            ActivityRole,
+            InstitutionProfile,
+            InstitutionType,
+            PlatformSettings,
+            Profession,
+            ShopActivity,
+            ShopProfile,
+            Skill,
+            Specialization,
+            SubscriptionPlan,
+            UserSubscription,
+            WorkerProfile,
+        )
+
+        self.ps = PlatformSettings.get_settings()
+        self.ps.free_mode_enabled = False
+        self.ps.complete_profile_after_job_opens = 1
+        self.ps.complete_profile_after_profile_opens = 1
+        self.ps.save()
+
+        self.prof_match = Profession.objects.create(name="نجار موبيليا", is_active=True)
+        self.prof_other = Profession.objects.create(name="سباك", is_active=True)
+        self.spec_match = Specialization.objects.create(name="فيزياء", is_active=True)
+        self.skill_match = Skill.objects.create(name="تقطيع خشب", is_active=True)
+
+        self.activity = ShopActivity.objects.create(name="ورشة نجارة", is_active=True)
+        self.role_carpenter = ActivityRole.objects.create(
+            name="نجار", activity=self.activity, profession=self.prof_match, skill=self.skill_match, is_active=True
+        )
+        self.role_plumber = ActivityRole.objects.create(
+            name="سباك", activity=self.activity, profession=self.prof_other, is_active=True
+        )
+        self.inst_type = InstitutionType.objects.create(name="مدرسة ثانوية", is_active=True)
+        self.role_teacher = ActivityRole.objects.create(
+            name="معلم فيزياء",
+            institution_type=self.inst_type,
+            specialization=self.spec_match,
+            is_academic=True,
+            is_teaching=True,
+            is_active=True,
+        )
+
+        self.shop_owner = User.objects.create_user(
+            username="778100001", phone="778100001", password="pass",
+            full_name="صاحب ورشة", role=User.Roles.SHOP_OWNER, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+        )
+        self.shop_profile = ShopProfile.objects.create(
+            user=self.shop_owner, shop_name="ورشة الأمل", activity=self.activity
+        )
+        self.shop_profile.roles.add(self.role_carpenter)
+
+        self.other_shop_owner = User.objects.create_user(
+            username="778100002", phone="778100002", password="pass",
+            full_name="صاحب ورشة 2", role=User.Roles.SHOP_OWNER, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+        )
+        self.other_shop_profile = ShopProfile.objects.create(
+            user=self.other_shop_owner, shop_name="ورشة السباكة", activity=self.activity
+        )
+        self.other_shop_profile.roles.add(self.role_plumber)
+
+        self.inst_owner = User.objects.create_user(
+            username="778100003", phone="778100003", password="pass",
+            full_name="مدير مدرسة", role=User.Roles.INSTITUTION, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+        )
+        self.inst_profile = InstitutionProfile.objects.create(
+            user=self.inst_owner, institution_name="مدرسة النجاح", institution_type=self.inst_type
+        )
+        self.inst_profile.roles.add(self.role_teacher)
+
+        self.worker_prof = User.objects.create_user(
+            username="778200001", phone="778200001", password="pass",
+            full_name="أحمد النجار", role=User.Roles.WORKER, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+            free_jobs_quota=0, free_seek_quota=0,
+        )
+        WorkerProfile.objects.create(
+            user=self.worker_prof, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof_match
+        )
+
+        self.worker_skill = User.objects.create_user(
+            username="778200002", phone="778200002", password="pass",
+            full_name="خالد الماهر", role=User.Roles.WORKER, city="عدن",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+            free_jobs_quota=0, free_seek_quota=0,
+        )
+        wp_skill = WorkerProfile.objects.create(
+            user=self.worker_skill, worker_type=WorkerProfile.WorkerType.PROFESSIONAL
+        )
+        wp_skill.skills.add(self.skill_match)
+
+        self.worker_other = User.objects.create_user(
+            username="778200003", phone="778200003", password="pass",
+            full_name="سالم السباك", role=User.Roles.WORKER, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+            free_jobs_quota=0, free_seek_quota=0,
+        )
+        WorkerProfile.objects.create(
+            user=self.worker_other, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof_other
+        )
+
+        self.worker_acad = User.objects.create_user(
+            username="778200004", phone="778200004", password="pass",
+            full_name="د. سارة", role=User.Roles.WORKER, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+            free_jobs_quota=0, free_seek_quota=0,
+        )
+        WorkerProfile.objects.create(
+            user=self.worker_acad, worker_type=WorkerProfile.WorkerType.ACADEMIC, spec_main=self.spec_match
+        )
+
+        self.worker_plan = SubscriptionPlan.objects.create(
+            name="باقة كوادر", target_role=SubscriptionPlan.TargetRole.WORKER, duration_days=30, price=100, is_active=True
+        )
+        self.employer_plan = SubscriptionPlan.objects.create(
+            name="باقة منشآت", target_role=SubscriptionPlan.TargetRole.EMPLOYER, duration_days=30, price=200, is_active=True
+        )
+        self.UserSubscription = UserSubscription
+
+    def tearDown(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_job_notifications_precheck_by_profession_skill_and_paid_mode_title_only(self):
+        from accounts.models import NotificationRecipient
+        from accounts.services.notifications import notify_matching_workers_for_job
+
+        job = Job.objects.create(
+            shop_owner=self.shop_owner,
+            title="مطلوب نجار محترف",
+            activity=self.activity,
+            activity_role=self.role_carpenter,
+            profession_required=self.prof_match,
+            target_worker=Job.TargetWorker.PROFESSIONAL,
+            description="تفاصيل سرية للراتب والمكان",
+            salary_offer=5000,
+        )
+        count = notify_matching_workers_for_job(job)
+        self.assertEqual(count, 2)  # worker_prof + worker_skill
+
+        self.assertTrue(NotificationRecipient.objects.filter(user=self.worker_prof).exists())
+        self.assertTrue(NotificationRecipient.objects.filter(user=self.worker_skill).exists())
+        self.assertFalse(NotificationRecipient.objects.filter(user=self.worker_other).exists())
+        self.assertFalse(NotificationRecipient.objects.filter(user=self.worker_acad).exists())
+
+        # غير المشترك في الوضع المدفوع يصل له رابط الباقات والعنوان فقط بدون تفاصيل
+        rec = NotificationRecipient.objects.get(user=self.worker_prof)
+        self.assertIn(reverse("jobs:subscription_plans"), rec.notification.link)
+        self.assertNotIn("تفاصيل سرية", rec.notification.message)
+
+    def test_seek_notifications_precheck_employer_roles_and_hide_details_for_unsubscribed(self):
+        from accounts.models import NotificationRecipient
+        from accounts.services.notifications import notify_matching_employers_for_seek_request
+        from jobs.models import DirectJobSeekRequest
+
+        seek = DirectJobSeekRequest.objects.create(
+            user=self.worker_prof,
+            activity=self.activity,
+            activity_role=self.role_carpenter,
+            seek_track="professional",
+            city="صنعاء",
+        )
+        count = notify_matching_employers_for_seek_request(seek)
+        # فقط الورشة التي لديها دور النجار تستلم الإشعار (وليس ورشة السباكة أو المدرسة)
+        self.assertEqual(count, 1)
+        rec = NotificationRecipient.objects.get(user=self.shop_owner)
+        # صاحب المحل غير مشترك في الوضع المدفوع => لا يظهر اسم العامل ولا مدينته في الإشعار
+        self.assertNotIn("أحمد النجار", rec.notification.message)
+        self.assertNotIn("صنعاء", rec.notification.message)
+        self.assertIn(reverse("jobs:subscription_plans"), rec.notification.link)
+
+    def test_free_mode_verification_limit_locks_ui_and_api(self):
+        from rest_framework.test import APIClient
+
+        self.ps.free_mode_enabled = True
+        self.ps.save()
+
+        unverified_worker = User.objects.create_user(
+            username="778200099", phone="778200099", password="pass",
+            full_name="عامل غير موثق", role=User.Roles.WORKER, city="صنعاء",
+            verification_status=User.VerificationStatus.PENDING, profile_completed=False,
+        )
+        WorkerProfile.objects.create(
+            user=unverified_worker, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof_match
+        )
+        j1 = Job.objects.create(
+            shop_owner=self.shop_owner, title="نجار أبواب", activity=self.activity,
+            activity_role=self.role_carpenter, profession_required=self.prof_match,
+            description="وصف خاص", salary_offer=4000,
+        )
+        j2 = Job.objects.create(
+            shop_owner=self.shop_owner, title="نجار نوافذ", activity=self.activity,
+            activity_role=self.role_carpenter, profession_required=self.prof_match,
+            description="وصف سري جداً", salary_offer=6000,
+        )
+
+        # قبل استهلاك الحد المفتوح: الـ API يعرض التفاصيل
+        api_client = APIClient()
+        api_client.force_authenticate(user=unverified_worker)
+        resp_before = api_client.get(f"/jobs/api/jobs/{j1.pk}/")
+        self.assertEqual(resp_before.status_code, 200)
+        self.assertFalse(resp_before.data.get("is_locked"))
+        self.assertEqual(resp_before.data.get("description"), "وصف خاص")
+
+        # بعد استهلاك الحد المفتوح (1 وظيفة): يُحجب j2 في الـ API والواجهة حتى في الوضع المجاني!
+        resp_after = api_client.get(f"/jobs/api/jobs/{j2.pk}/")
+        self.assertEqual(resp_after.status_code, 200)
+        self.assertTrue(resp_after.data.get("is_locked"))
+        self.assertEqual(resp_after.data.get("lock_reason"), "verification_required")
+        self.assertNotIn("description", resp_after.data)
+        self.assertNotIn("salary_offer", resp_after.data)
+
+        self.client.force_login(unverified_worker)
+        list_resp = self.client.get(reverse("jobs:job_list"))
+        self.assertContains(list_resp, "تم إيقاف عرض التفاصيل حتى التوثيق")
+        self.assertNotContains(list_resp, "وصف سري جداً")
+
+    def test_paid_mode_shop_and_worker_api_and_seek_inbox_locking(self):
+        from rest_framework.test import APIClient
+        from jobs.models import DirectJobSeekRequest
+
+        self.ps.free_mode_enabled = False
+        self.ps.save()
+
+        DirectJobSeekRequest.objects.create(
+            user=self.worker_prof,
+            activity=self.activity,
+            activity_role=self.role_carpenter,
+            seek_track="professional",
+            city="صنعاء",
+            notes="خبرة 10 سنوات",
+        )
+
+        # صاحب محل غير مشترك في الوضع المدفوع: يرى العنوان فقط في seek_inbox و API الكوادر
+        self.client.force_login(self.shop_owner)
+        inbox_resp = self.client.get(reverse("jobs:seek_inbox"))
+        self.assertEqual(inbox_resp.status_code, 200)
+        self.assertContains(inbox_resp, "التفاصيل مقفلة")
+        self.assertNotContains(inbox_resp, "أحمد النجار")
+        self.assertNotContains(inbox_resp, "خبرة 10 سنوات")
+
+        api_client = APIClient()
+        api_client.force_authenticate(user=self.shop_owner)
+        workers_api = api_client.get("/accounts/api/workers/")
+        self.assertEqual(workers_api.status_code, 200)
+        self.assertTrue(workers_api.data[0]["is_locked"])
+        self.assertEqual(workers_api.data[0]["lock_reason"], "subscription_required")
+        self.assertNotIn("user", workers_api.data[0])
+
+        # بعد الاشتراك: تظهر التفاصيل كاملة
+        from datetime import timedelta
+        from django.utils import timezone
+        self.UserSubscription.objects.create(
+            user=self.shop_owner,
+            plan=self.employer_plan,
+            start_date=timezone.now(),
+            end_date=timezone.now() + timedelta(days=30),
+            status=self.UserSubscription.Status.ACTIVE,
+            is_paid=True,
+        )
+        inbox_sub_resp = self.client.get(reverse("jobs:seek_inbox"))
+        self.assertContains(inbox_sub_resp, "أحمد النجار")
+        self.assertContains(inbox_sub_resp, "خبرة 10 سنوات")
+
+        workers_api_sub = api_client.get("/accounts/api/workers/")
+        self.assertEqual(workers_api_sub.status_code, 200)
+        self.assertIn("user", workers_api_sub.data[0])

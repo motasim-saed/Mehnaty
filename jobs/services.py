@@ -1057,9 +1057,15 @@ def seek_match_for_employer(seek_request, employer_user):
         else "مهنة الباحث تناسب الدور"
     )
 
-    # إذا كان الطلب موجهاً لنوع مؤسسة تعليمية محددة: يصل لجميع مؤسسات هذا النوع
+    # إذا كان الطلب موجهاً لنوع مؤسسة تعليمية محددة: يصل لمؤسسات هذا النوع المطابقة للدور
     if req_target_inst_type_id:
         if institution is not None and getattr(institution, "institution_type_id", None) == req_target_inst_type_id:
+            if req_role is not None:
+                inst_role_ids = set(institution.roles.filter(is_active=True).values_list("pk", flat=True))
+                if not inst_role_ids:
+                    inst_role_ids = set(institution.get_activity_roles().values_list("pk", flat=True))
+                if inst_role_ids and req_role.pk not in inst_role_ids:
+                    return 0, False, ["الوظيفة الفرعية لا تطابق أدوار مؤسستك"]
             score = 180
             reasons = ["موجه لنوع مؤسستك"]
             # تطابق المصطلح الصحيح مع الدور يرفع الترتيب فقط — ولا يمنع وصول الطلب
@@ -1103,8 +1109,16 @@ def seek_match_for_employer(seek_request, employer_user):
             return score, True, reasons
         return 0, False, []
 
-    # طلب عام (غير مخصص لجهة بعينها): يُعرض لجميع أصحاب العمل في النشاط
+    # طلب عام (غير مخصص لجهة بعينها): يُعرض لجميع أصحاب العمل في النشاط المطابقين للدور الفرعي
     if shop is not None:
+        if req_role is not None:
+            shop_role_ids = set(shop.roles.filter(is_active=True).values_list("pk", flat=True))
+            if not shop_role_ids:
+                shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
+            if shop_role_ids and req_role.pk not in shop_role_ids:
+                return 0, False, ["الوظيفة الفرعية لا تطابق أدوار محلك"]
+            if seeker_profile is not None and not role_matches:
+                return 0, False, ["مهنة/تخصص/مهارة الباحث لا تطابق الوظيفة الفرعية"]
         # نفس النشاط (مطعم -> كل المطاعم) => التوزيع الأساسي
         if req_activity_id and shop.activity_id and req_activity_id == shop.activity_id:
             score += 100
@@ -1123,8 +1137,13 @@ def seek_match_for_employer(seek_request, employer_user):
             reasons.append(match_reason)
 
     if institution is not None:
-        # المؤسسات تستقبل فقط الطلبات المطابقة لدورها في المسار نفسه (مهنة/تخصص)
+        # المؤسسات تستقبل فقط الطلبات المطابقة لدورها في المسار نفسه (مهنة/تخصص/مهارة)
         if req_role and getattr(req_role, "name", ""):
+            inst_role_ids = set(institution.roles.filter(is_active=True).values_list("pk", flat=True))
+            if not inst_role_ids:
+                inst_role_ids = set(institution.get_activity_roles().values_list("pk", flat=True))
+            if inst_role_ids and req_role.pk not in inst_role_ids:
+                return 0, False, ["الوظيفة الفرعية لا تطابق أدوار مؤسستك"]
             if role_matches:
                 score += 100
                 reasons.append(

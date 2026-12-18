@@ -223,10 +223,23 @@
     {% if not has_quota and matched_jobs_total > 0 %}
       <div class="wdash-upgrade-banner">
         <div class="wdash-upgrade-text">
-          <strong>🔒 التفاصيل  متاحة للمشتركين فقط</strong>
-          <span>يظهر نوع الوظيفة والمحافظة فقط — اشترك لكشف التفاصيل</span>
+          {% if subscription_info.verification_blocked %}
+            <strong>🔒 تم إيقاف عرض التفاصيل حتى التوثيق</strong>
+            <span>يظهر العنوان فقط بدون تفاصيل — أكمل بياناتك ووثّق حسابك للمتابعة</span>
+          {% else %}
+            <strong>🔒 التفاصيل متاحة للمشتركين فقط</strong>
+            <span>يظهر العنوان فقط بدون تفاصيل — اشترك لكشف التفاصيل</span>
+          {% endif %}
         </div>
-        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="wdash-upgrade-btn">🌟 اشترك←</a>
+        {% if subscription_info.verification_blocked %}
+          {% if not user.profile_completed %}
+            <a href="{% url 'accounts:complete_profile' %}" class="wdash-upgrade-btn">إكمال البيانات ←</a>
+          {% else %}
+            <a href="{% url 'accounts:dashboard' %}" class="wdash-upgrade-btn">بانتظار التوثيق</a>
+          {% endif %}
+        {% else %}
+          <a href="{% url 'jobs:subscription_plans' %}?tab=worker" class="wdash-upgrade-btn">🌟 اشترك←</a>
+        {% endif %}
       </div>
     {% endif %}
 
@@ -248,10 +261,10 @@
                 {% elif r.job.shop_owner.institution_profile %}
                   <span class="wdash-chip"> {{ r.job.shop_owner.institution_profile.institution_name }}</span>
                 {% endif %}
+                {% if r.job.city %}<span class="wdash-chip wdash-chip-city">📍 {{ r.job.city }}</span>{% endif %}
               {% else %}
-                <span class="wdash-chip wdash-chip-hidden">🏪 [محجوب للمشتركين]</span>
+                <span class="wdash-chip wdash-chip-hidden">🔒 [محجوب]</span>
               {% endif %}
-              {% if r.job.city %}<span class="wdash-chip wdash-chip-city">📍 {{ r.job.city }}</span>{% endif %}
               {% if r.job.is_applications_full or r.job.status == 'suspended' %}
                 <span class="wdash-chip wdash-chip-locked">🔒 معلقة (مكتملة)</span>
               {% else %}

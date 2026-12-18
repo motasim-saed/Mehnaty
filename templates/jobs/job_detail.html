@@ -43,10 +43,10 @@
             {% endif %}
           {% endif %}
           
-          {% if job.city %}
+          {% if full_access and job.city %}
             <span class="jd-hero-meta-item" style="color:var(--primary); font-weight:700;">
               <span>📍</span>
-              <span>محافظة {{ job.city }}{% if full_access and job.district %} — {{ job.district }}{% endif %}</span>
+              <span>محافظة {{ job.city }}{% if job.district %} — {{ job.district }}{% endif %}</span>
             </span>
           {% endif %}
 
@@ -243,23 +243,40 @@
           🔐
         </div>
         <h3 style="font-size: 1.35rem; font-weight: 900; color: var(--slate-900); margin: 0 0 0.5rem;">
-           الوظيفة ({{ job.role_display|default:job.title }})  بمحافظة {{ job.city }}
+           {{ job.role_display|default:job.title }}
         </h3>
-        <p style="max-width: 540px; color: var(--slate-600); font-size: 0.95rem; line-height: 1.7; margin: 0 0 1.2rem;">
-             تأكد أن الوظيفة متطابقة مع تخصصك وفي منطقتك.<br>
-          لكشف اسم ورقم جهة العمل، والراتب و الدوام، وتقديم طلبك  يرجى تفعيل اشتراكك في  مِهنَتي.
-        </p>
+        {% if subscription_info.verification_blocked %}
+          <p style="max-width: 540px; color: var(--slate-600); font-size: 0.95rem; line-height: 1.7; margin: 0 0 1.2rem;">
+            تم إيقاف عرض التفاصيل بعد استهلاك الحد المسموح قبل توثيق الحساب — يرجى إكمال بياناتك وتوثيق حسابك للاطلاع على التفاصيل والتقديم.
+          </p>
+          {% if not user.profile_completed %}
+            <a href="{% url 'accounts:complete_profile' %}" style="display: inline-flex; align-items: center; gap: 0.6rem; background: linear-gradient(135deg, #d97706, #b45309); color: #fff; padding: 0.85rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1rem; text-decoration: none;">
+              <span>إكمال البيانات والتوثيق</span>
+              <span>←</span>
+            </a>
+          {% else %}
+            <a href="{% url 'accounts:dashboard' %}" style="display: inline-flex; align-items: center; gap: 0.6rem; background: linear-gradient(135deg, #475569, #334155); color: #fff; padding: 0.85rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1rem; text-decoration: none;">
+              <span>حالة التوثيق</span>
+              <span>←</span>
+            </a>
+          {% endif %}
+        {% else %}
+          <p style="max-width: 540px; color: var(--slate-600); font-size: 0.95rem; line-height: 1.7; margin: 0 0 1.2rem;">
+            التفاصيل الكاملة متاحة للمشتركين فقط.<br>
+            لكشف اسم ورقم جهة العمل، والراتب والدوام، وتقديم طلبك يرجى تفعيل اشتراكك في مِهنَتي.
+          </p>
 
-        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1.5rem;">
-          <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف اسم ورقم جهة العمل</span>
-          <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف الراتب و الدوام</span>
-          <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ التقديم الفوري </span>
-        </div>
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1.5rem;">
+            <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف اسم ورقم جهة العمل</span>
+            <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ كشف الراتب والدوام</span>
+            <span style="background: var(--slate-100); color: var(--slate-700); padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.82rem; font-weight: 600;">✓ التقديم الفوري</span>
+          </div>
 
-        <a href="{% url 'jobs:subscription_plans' %}?tab=worker" style="display: inline-flex; align-items: center; gap: 0.6rem; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; padding: 0.85rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1rem; text-decoration: none; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); transition: all 0.2s ease;">
-          <span>🌟الاشتراك  والتقديم</span>
-          <span>←</span>
-        </a>
+          <a href="{% url 'jobs:subscription_plans' %}?tab=worker" style="display: inline-flex; align-items: center; gap: 0.6rem; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; padding: 0.85rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1rem; text-decoration: none; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3); transition: all 0.2s ease;">
+            <span>🌟 الاشتراك والتقديم</span>
+            <span>←</span>
+          </a>
+        {% endif %}
       </div>
     </div>
   {% endif %}
