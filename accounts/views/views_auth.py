@@ -1530,38 +1530,38 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     html_body = f"""<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 12px;">
+<body style="margin:0;padding:0;background-color:#f8fafc;font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:20px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 8px 24px rgba(15,23,42,0.06);">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
           <tr>
-            <td style="background:linear-gradient(135deg,#0f172a 0%,#0284c7 100%);padding:26px 24px;text-align:center;">
-              <div style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:0.5px;">مِهنَتي</div>
-              <div style="font-size:13px;color:#bae6fd;margin-top:4px;">{header_subtitle}</div>
+            <td style="background-color:#0f172a;padding:18px 24px;text-align:center;border-radius:8px 8px 0 0;">
+              <div style="font-size:20px;font-weight:700;color:#ffffff;">منصة مِهنَتي</div>
+              <div style="font-size:13px;color:#cbd5e1;margin-top:4px;">{header_subtitle}</div>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 24px;text-align:right;color:#1e293b;line-height:1.8;">
-              <p style="margin:0 0 12px;font-size:16px;font-weight:700;">مرحباً {safe_name}،</p>
-              <p style="margin:0 0 20px;font-size:14px;color:#475569;">
+            <td style="padding:24px;text-align:right;line-height:1.8;">
+              <p style="margin:0 0 12px;font-size:15px;font-weight:700;">مرحباً {safe_name}،</p>
+              <p style="margin:0 0 18px;font-size:14px;color:#334155;">
                 {body_intro}
               </p>
-              <div style="background-color:#f8fafc;border:2px dashed #0284c7;border-radius:12px;padding:18px 14px;text-align:center;margin:0 0 20px;">
-                <div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;">رمز التحقق</div>
-                <div dir="ltr" style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0f172a;font-family:'Courier New',Courier,monospace;">{safe_code}</div>
+              <div style="background-color:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:14px;text-align:center;margin:0 0 18px;">
+                <div style="font-size:12px;color:#64748b;margin-bottom:4px;">رمز التحقق</div>
+                <div dir="ltr" style="font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;font-family:monospace;">{safe_code}</div>
               </div>
-              <div style="background-color:#eff6ff;border-right:4px solid #0284c7;border-radius:8px;padding:10px 14px;margin:0 0 18px;font-size:13px;color:#1e3a8a;">
-                ⏱️ هذا الرمز صالح لمدة <strong>{expiry_label}</strong> فقط.
-              </div>
+              <p style="margin:0 0 14px;font-size:13px;color:#334155;">
+                هذا الرمز صالح لمدة <strong>{expiry_label}</strong> فقط.
+              </p>
               <p style="margin:0;font-size:12.5px;color:#64748b;line-height:1.7;">
                 {body_footer}
               </p>
             </td>
           </tr>
           <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 24px;text-align:center;font-size:12px;color:#94a3b8;">
-              © منصة مِهنَتي — رسالة تلقائية، يرجى عدم الرد عليها.
+            <td style="border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:12px;color:#64748b;">
+              منصة مِهنَتي
             </td>
           </tr>
         </table>

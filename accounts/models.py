@@ -1102,12 +1102,12 @@ class User(AbstractUser):
         return counters
 
     def is_blocked_by_verification_limit(self, action=None, target_obj=None):
-        """هل المستخدم محجوب عن التفاصيل/الإجراءات بسبب التوثيق أو استهلاك الحد المفتوح قبله؟
+        """هل المستخدم محجوب عن رؤية التفاصيل بسبب رفض الحساب أو استهلاك الحد المفتوح قبل إكمال البيانات؟
 
         - الإدارة والمشرفون غير محجوبين.
         - المرفوض توثيقه محجوب دائماً.
-        - قبل إكمال البيانات وتوثيق الحساب (not profile_completed): يُحجب بمجرد استهلاك الحد المحدد من الإدارة.
-        - بعد إكمال البيانات وقبل اعتماد الإدارة (not is_verified): محجوب حتى يتم توثيقه.
+        - قبل إكمال البيانات (not profile_completed): يُحجب بمجرد استهلاك الحد المحدد من الإدارة.
+        - بعد إكمال البيانات وبانتظار التوثيق (profile_completed and not is_verified): يُسمح له بالرؤية ويُحجب الفعل فقط.
         """
         if self.is_superuser or self.is_staff:
             return False
@@ -1117,9 +1117,15 @@ class User(AbstractUser):
             if action is not None:
                 return self.requires_complete_profile_for_action(action, target_obj)
             return self.has_reached_complete_profile_limit()
-        if not self.is_verified():
-            return True
         return False
+
+    def is_action_blocked_by_verification(self):
+        """هل المستخدم محجوب عن تنفيذ الأفعال (تقديم، نشر، تواصل، فتح ملف) بانتظار التوثيق أو لرفضه؟"""
+        if self.is_superuser or self.is_staff:
+            return False
+        if self.is_rejected_verification():
+            return True
+        return bool(self.profile_completed and not self.is_verified())
 
     def has_job_application_quota(self):
         """هل يحق للعامل فتح/التقديم على وظيفة متاحة؟"""
@@ -1179,7 +1185,7 @@ class User(AbstractUser):
             return True
         if not self.is_worker():
             return False
-        if self.is_blocked_by_verification_limit("job_request"):
+        if self.is_action_blocked_by_verification() or self.is_blocked_by_verification_limit("job_request"):
             return False
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
@@ -1239,7 +1245,7 @@ class User(AbstractUser):
             return True
         if not self.is_employer():
             return False
-        if self.is_blocked_by_verification_limit("job_post"):
+        if self.is_action_blocked_by_verification() or self.is_blocked_by_verification_limit("job_post"):
             return False
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
@@ -1340,7 +1346,7 @@ class User(AbstractUser):
     def can_unlock_worker(self, worker):
         if self.is_superuser or self.is_staff:
             return True
-        if self.is_blocked_by_verification_limit("profile_open", worker):
+        if self.is_action_blocked_by_verification() or self.is_blocked_by_verification_limit("profile_open", worker):
             return False
         if PlatformSettings.get_settings().is_free_mode_active:
             return True

@@ -942,3 +942,85 @@ class NotificationAndAccessLockTests(TestCase):
         workers_api_sub = api_client.get("/accounts/api/workers/")
         self.assertEqual(workers_api_sub.status_code, 200)
         self.assertIn("user", workers_api_sub.data[0])
+
+    def test_seek_submit_notifies_all_rows_and_close_allowed_for_unsubscribed(self):
+        from accounts.models import NotificationRecipient
+        from jobs.models import DirectJobSeekRequest
+
+        self.ps.free_mode_enabled = True
+        self.ps.save()
+
+        # عامل لديه مهنة النجار + التخصص الأكاديمي (أو مهنة إضافية)
+        multi_worker = User.objects.create_user(
+            username="778200088", phone="778200088", password="pass",
+            full_name="كادر متعدد", role=User.Roles.WORKER, city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED, profile_completed=True,
+        )
+        from accounts.models import WorkerProfile
+        WorkerProfile.objects.create(
+            user=multi_worker,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            profession=self.prof_match,
+            profession_2=self.prof_other,
+        )
+
+        self.client.force_login(multi_worker)
+        resp = self.client.post(
+            reverse("jobs:seek_submit"),
+            {
+                "track": "professional",
+                "city": "صنعاء",
+                "activity_role_pairs": [
+                    f"{self.activity.pk}:{self.role_carpenter.pk}",
+                    f"{self.activity.pk}:{self.role_plumber.pk}",
+                ],
+            },
+            follow=False,
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(DirectJobSeekRequest.objects.filter(user=multi_worker).count(), 2)
+        # يجب أن يصل الإشعار لكلا المحلين (ورشة الأمل للنجار + ورشة السباكة للسباك)
+        self.assertTrue(NotificationRecipient.objects.filter(user=self.shop_owner).exists())
+        self.assertTrue(NotificationRecipient.objects.filter(user=self.other_shop_owner).exists())
+
+        # في الوضع المدفوع: غير المشترك يمكنه إغلاق الطلب (close) لكن لا يمكنه التواصل (contact)
+        self.ps.free_mode_enabled = False
+        self.ps.save()
+        req = DirectJobSeekRequest.objects.filter(user=multi_worker, activity_role=self.role_carpenter).first()
+        self.client.force_login(self.shop_owner)
+        resp_contact = self.client.get(reverse("jobs:seek_decision", args=[req.pk, "contact"]))
+        self.assertRedirects(resp_contact, reverse("jobs:subscription_plans"), fetch_redirect_response=False)
+        resp_close = self.client.get(reverse("jobs:seek_decision", args=[req.pk, "close"]))
+        self.assertRedirects(resp_close, reverse("jobs:seek_inbox"), fetch_redirect_response=False)
+        req.refresh_from_db()
+        self.assertEqual(req.status, DirectJobSeekRequest.Status.CLOSED)
+
+    def test_pending_verification_user_can_view_details_but_action_is_blocked(self):
+        self.ps.free_mode_enabled = True
+        self.ps.save()
+
+        pending_worker = User.objects.create_user(
+            username="778200077", phone="778200077", password="pass",
+            full_name="عامل بانتظار التوثيق", role=User.Roles.WORKER, city="صنعاء",
+            verification_status=User.VerificationStatus.PENDING, profile_completed=True,
+        )
+        from accounts.models import WorkerProfile
+        WorkerProfile.objects.create(
+            user=pending_worker, worker_type=WorkerProfile.WorkerType.PROFESSIONAL, profession=self.prof_match
+        )
+        job = Job.objects.create(
+            shop_owner=self.shop_owner, title="نجار أثاث", activity=self.activity,
+            activity_role=self.role_carpenter, profession_required=self.prof_match,
+            description="تفاصيل الوظيفة الظاهرة للمراجعة", salary_offer=5000,
+        )
+
+        self.client.force_login(pending_worker)
+        detail_resp = self.client.get(reverse("jobs:job_detail", args=[job.pk]))
+        self.assertEqual(detail_resp.status_code, 200)
+        # يرى التفاصيل ولا يُمنع من الرؤية، ولكن التقديم محجوب
+        self.assertTrue(detail_resp.context["full_access"])
+        self.assertFalse(detail_resp.context["can_apply"])
+        self.assertContains(detail_resp, "تفاصيل الوظيفة الظاهرة للمراجعة")
+
+        apply_resp = self.client.post(reverse("jobs:job_apply", args=[job.pk]), {"message": "تقديم"})
+        self.assertRedirects(apply_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)

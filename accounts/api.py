@@ -25,8 +25,6 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
             return False
         if not user.has_full_directory_access():
             return False
-        if worker_user is not None and not user.can_unlock_worker(worker_user):
-            return False
         return True
 
     def get_serializer_class(self):
@@ -41,7 +39,7 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
         if not self._employer_can_view_details(user, instance.user):
             serializer = WorkerProfileLockedSerializer(instance, context=self.get_serializer_context())
             return Response(serializer.data)
-        if not user.unlock_worker(instance.user):
+        if not user.is_action_blocked_by_verification() and not user.unlock_worker(instance.user):
             serializer = WorkerProfileLockedSerializer(instance, context=self.get_serializer_context())
             return Response(serializer.data)
         user.record_opened_profile(instance.user)

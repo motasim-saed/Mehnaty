@@ -1,9 +1,34 @@
 import logging
+import sys
+import threading
+from django.conf import settings
+from django.db import close_old_connections
 from django.urls import reverse
 from django.utils import timezone
 from accounts.models import Notification, NotificationRecipient, User, WorkerProfile
 
 logger = logging.getLogger(__name__)
+
+
+def _run_in_background_if_live(fn, *args, **kwargs):
+    """تشغيل الإشعارات الجماعية في خيط خلفي حتى لا يتأخر رد الطلب أو يصل للتايم آوت مع الأعداد الكبيرة."""
+    from django.core import mail
+
+    if getattr(settings, "TESTING", False) or "test" in sys.argv or hasattr(mail, "outbox"):
+        return fn(*args, **kwargs)
+
+    def _runner():
+        close_old_connections()
+        try:
+            fn(*args, **kwargs)
+        except Exception as exc:
+            logger.error(f"[Notification Engine] خطأ في الخيط الخلفي: {exc}")
+        finally:
+            close_old_connections()
+
+    t = threading.Thread(target=_runner, daemon=True)
+    t.start()
+    return True
 
 
 def create_user_notification(
@@ -127,6 +152,19 @@ def notify_matching_workers_for_job(job):
     except Exception as e:
         logger.error(f"[Notification Engine] خطأ أثناء إشعار العمال بالوظيفة #{getattr(job, 'pk', None)}: {e}")
         return 0
+
+
+def notify_matching_workers_for_job_async(job_id):
+    """إطلاق إشعارات الوظيفة المنشورة في الخلفية بدون حظر طلب النشر."""
+    def _task():
+        from jobs.models import Job
+        job = Job.objects.select_related(
+            "activity", "activity_role", "profession_required", "shop_owner"
+        ).filter(pk=job_id).first()
+        if job:
+            notify_matching_workers_for_job(job)
+
+    return _run_in_background_if_live(_task)
 
 
 def notify_employer_new_applicant(application):
@@ -275,6 +313,31 @@ def notify_matching_employers_for_seek_request(seek_request):
     except Exception as e:
         logger.error(f"[Notification Engine] خطأ في إشعار أصحاب العمل بطلب الباحث #{getattr(seek_request, 'pk', None)}: {e}")
         return 0
+
+
+def notify_matching_employers_for_seek_requests_async(seek_request_ids):
+    """إشعار أصحاب الأعمال لجميع صفوف الطلب المباشر المنشأة دفعة واحدة في الخلفية."""
+    ids = [int(i) for i in (seek_request_ids or []) if i]
+    if not ids:
+        return 0
+
+    def _task():
+        from jobs.models import DirectJobSeekRequest
+        reqs = list(
+            DirectJobSeekRequest.objects.filter(pk__in=ids)
+            .select_related(
+                "user", "user__worker_profile",
+                "activity", "activity_role",
+                "target_shop", "target_institution", "target_institution_type",
+            )
+            .order_by("id")
+        )
+        total = 0
+        for req in reqs:
+            total += notify_matching_employers_for_seek_request(req)
+        return total
+
+    return _run_in_background_if_live(_task)
 
 
 def notify_worker_seek_decision(seek_request, decision, employer):

@@ -181,10 +181,10 @@ def job_create(request):
             job.save()
             request.user.use_job_post_quota()
 
-            # إشعار الكوادر المطابقين للوظيفة (مشترك: تصفح | غير مشترك: اشترك للاطلاع)
+            # إشعار الكوادر المطابقين للوظيفة في الخلفية بدون تأخير الاستجابة
             try:
-                from accounts.services.notifications import notify_matching_workers_for_job
-                notify_matching_workers_for_job(job)
+                from accounts.services.notifications import notify_matching_workers_for_job_async
+                notify_matching_workers_for_job_async(job.pk)
             except Exception:
                 pass
 

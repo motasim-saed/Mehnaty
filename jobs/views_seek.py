@@ -381,6 +381,9 @@ def seek_job_submit(request):
     # مدة بقاء طلب التوظيف المباشر حسب الباقة/الإعدادات العامة
     seek_days = request.user.get_direct_seek_validity_days()
     seek_expires_at = timezone.now() + timedelta(days=seek_days) if seek_days > 0 else None
+    prev_max_seek_id = (
+        request.user.direct_job_requests.order_by("-id").values_list("id", flat=True).first() or 0
+    )
 
     # فحص الحد الأقصى للاختيارات
     settings = PlatformSettings.get_settings()
@@ -690,12 +693,16 @@ def seek_job_submit(request):
         return _seek_redirect(track)
     request.user.use_seek_request_quota()
 
-    # إشعار أصحاب الأعمال والأنشطة والوظائف الفرعية بطلب الباحث الجديد
+    # إشعار أصحاب الأعمال والأنشطة والوظائف الفرعية لكل صف تم إنشاؤه من طلب الباحث الجديد
     try:
-        from accounts.services.notifications import notify_matching_employers_for_seek_request
-        latest_seek = request.user.direct_job_requests.order_by("-id").first()
-        if latest_seek:
-            notify_matching_employers_for_seek_request(latest_seek)
+        from accounts.services.notifications import notify_matching_employers_for_seek_requests_async
+        new_seek_ids = list(
+            request.user.direct_job_requests.filter(id__gt=prev_max_seek_id)
+            .order_by("id")
+            .values_list("id", flat=True)
+        )
+        if new_seek_ids:
+            notify_matching_employers_for_seek_requests_async(new_seek_ids)
     except Exception:
         pass
 
@@ -944,20 +951,9 @@ def seek_decision(request, pk, decision):
     """قرار صاحب العمل على طلب باحث: تواصل / توظيف / إغلاق (رفض)."""
     from django.shortcuts import get_object_or_404
 
-    if not request.user.has_full_directory_access():
-        if request.user.is_blocked_by_verification_limit("profile_open"):
-            messages.warning(
-                request,
-                "تم إيقاف عرض التفاصيل حتى إكمال بياناتك وتوثيق حسابك.",
-            )
-            if not request.user.profile_completed:
-                return redirect("accounts:complete_profile")
-            return redirect("accounts:dashboard")
-        messages.warning(
-            request,
-            "بيانات الباحثين والتواصل معهم متاحة للمشتركين فقط — يرجى تفعيل إحدى باقات الاشتراك.",
-        )
-        return redirect("jobs:subscription_plans")
+    if decision not in ("contact", "hire", "close"):
+        messages.error(request, "قرار غير معروف.")
+        return redirect("jobs:seek_inbox")
 
     req = get_object_or_404(DirectJobSeekRequest.objects.select_related("user", "user__worker_profile", "activity", "activity_role"), pk=pk)
     # تحقق أن الطلب يخص هذا صاحب العمل فعلاً (يظهر في صندوقه)
@@ -966,12 +962,31 @@ def seek_decision(request, pk, decision):
         messages.error(request, "هذا الطلب غير موجه لنشاطك.")
         return redirect("jobs:seek_inbox")
 
-    if decision in ("contact", "hire") and not request.user.unlock_worker(req.user):
-        messages.warning(
-            request,
-            "لقد استنفدت رصيد فتح الملفات المتاح لك — يرجى ترقية باقتك للتواصل مع الكوادر.",
-        )
-        return redirect("jobs:subscription_plans")
+    if decision in ("contact", "hire"):
+        if request.user.is_action_blocked_by_verification():
+            messages.warning(
+                request,
+                "حسابك قيد المراجعة والتوثيق — يمكنك الاطلاع على الطلبات، لكن التواصل والتوظيف متاحان بعد اعتماد التوثيق.",
+            )
+            return redirect("jobs:seek_inbox")
+        if not request.user.has_full_directory_access():
+            if request.user.is_blocked_by_verification_limit("profile_open"):
+                messages.warning(
+                    request,
+                    "تم إيقاف التواصل حتى إكمال بياناتك وتوثيق حسابك.",
+                )
+                return redirect("accounts:complete_profile")
+            messages.warning(
+                request,
+                "بيانات الباحثين والتواصل معهم متاحة للمشتركين فقط — يرجى تفعيل إحدى باقات الاشتراك.",
+            )
+            return redirect("jobs:subscription_plans")
+        if not request.user.unlock_worker(req.user):
+            messages.warning(
+                request,
+                "لقد استنفدت رصيد فتح الملفات المتاح لك — يرجى ترقية باقتك للتواصل مع الكوادر.",
+            )
+            return redirect("jobs:subscription_plans")
 
     fields_to_update = ["status"]
     if decision == "contact":
