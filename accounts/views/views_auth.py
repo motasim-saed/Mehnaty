@@ -1498,78 +1498,24 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     request.session["otp_masked_email"] = _mask_email(user.email)
     mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)
 
-    from django.utils.html import escape as _html_escape
-
     expiry_label = f"{expiry_minutes} دقائق" if 3 <= expiry_minutes <= 10 else f"{expiry_minutes} دقيقة"
-    safe_name = _html_escape(user.display_name)
-    safe_code = _html_escape(str(code))
 
     if purpose == "register":
         subject = "رمز التحقق لتأكيد حسابك - مهنتي"
-        header_subtitle = "تأكيد إنشاء الحساب والتحقق الأمني"
-        body_intro = (
-            "شكراً لتسجيلك في منصة <strong>مهنتي</strong>. استخدم رمز التحقق التالي لتأكيد حسابك وإتمام التسجيل:"
-        )
         body_plain_intro = f"رمز التحقق الخاص بك لتأكيد حسابك في منصة مهنتي هو: {code}"
         body_footer = "إذا لم تقم بإنشاء حساب في منصة مهنتي، يمكنك تجاهل هذه الرسالة بأمان."
     else:
         subject = "رمز التحقق لاستعادة كلمة المرور - مهنتي"
-        header_subtitle = "استعادة كلمة المرور والتحقق الأمني"
-        body_intro = (
-            "تلقّينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة <strong>مهنتي</strong>. استخدم رمز التحقق التالي لإتمام العملية:"
-        )
         body_plain_intro = f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مهنتي هو: {code}"
         body_footer = "إذا لم تقم بطلب استعادة كلمة المرور، يمكنك تجاهل هذه الرسالة بأمان؛ لن يتم إجراء أي تغيير على حسابك."
 
     body = (
         f"مرحباً {user.display_name}،\n\n"
         f"{body_plain_intro}\n"
-        f"الرمز صالح لمدة {expiry_label}.\n\n"
-        "إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة."
+        f"هذا الرمز صالح لمدة {expiry_label} فقط.\n\n"
+        f"{body_footer}\n\n"
+        "منصة مهنتي"
     )
-    html_body = f"""<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:20px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
-          <tr>
-            <td style="background-color:#0f172a;padding:18px 24px;text-align:center;border-radius:8px 8px 0 0;">
-              <div style="font-size:20px;font-weight:700;color:#ffffff;">منصة مهنتي</div>
-              <div style="font-size:13px;color:#cbd5e1;margin-top:4px;">{header_subtitle}</div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px;text-align:right;line-height:1.8;">
-              <p style="margin:0 0 12px;font-size:15px;font-weight:700;">مرحباً {safe_name}،</p>
-              <p style="margin:0 0 18px;font-size:14px;color:#334155;">
-                {body_intro}
-              </p>
-              <div style="background-color:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:14px;text-align:center;margin:0 0 18px;">
-                <div style="font-size:12px;color:#64748b;margin-bottom:4px;">رمز التحقق</div>
-                <div dir="ltr" style="font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;font-family:monospace;">{safe_code}</div>
-              </div>
-              <p style="margin:0 0 14px;font-size:13px;color:#334155;">
-                هذا الرمز صالح لمدة <strong>{expiry_label}</strong> فقط.
-              </p>
-              <p style="margin:0;font-size:12.5px;color:#64748b;line-height:1.7;">
-                {body_footer}
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:12px;color:#64748b;">
-              منصة مهنتي
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
 
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or "mehnatye@gmail.com"
     google_script_url = getattr(settings, "GOOGLE_SCRIPT_EMAIL_URL", "")
@@ -1580,7 +1526,6 @@ def _issue_email_otp(request, user, purpose="reset_password"):
                 "to": user.email,
                 "subject": subject,
                 "body": body,
-                "htmlBody": html_body,
                 "secret": getattr(settings, "GOOGLE_SCRIPT_EMAIL_SECRET", ""),
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -1598,7 +1543,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
                     if parsed.get("ok") is False:
                         raise RuntimeError(parsed.get("error") or "Google Apps Script error")
         else:
-            send_mail(subject, body, from_email, [user.email], fail_silently=False, html_message=html_body)
+            send_mail(subject, body, from_email, [user.email], fail_silently=False)
     except Exception:
         logger.exception("Failed to send OTP email to user_id=%s", user.pk)
         if not getattr(settings, "OTP_DEV_MODE", False):
