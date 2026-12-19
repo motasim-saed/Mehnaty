@@ -1505,20 +1505,20 @@ def _issue_email_otp(request, user, purpose="reset_password"):
     safe_code = _html_escape(str(code))
 
     if purpose == "register":
-        subject = "رمز التحقق لتأكيد حسابك — مِهنَتي"
+        subject = "رمز التحقق لتأكيد حسابك - مهنتي"
         header_subtitle = "تأكيد إنشاء الحساب والتحقق الأمني"
         body_intro = (
-            "شكراً لتسجيلك في منصة <strong>مِهنَتي</strong>. استخدم رمز التحقق التالي لتأكيد حسابك وإتمام التسجيل:"
+            "شكراً لتسجيلك في منصة <strong>مهنتي</strong>. استخدم رمز التحقق التالي لتأكيد حسابك وإتمام التسجيل:"
         )
-        body_plain_intro = f"رمز التحقق الخاص بك لتأكيد حسابك في منصة مِهنَتي هو: {code}"
-        body_footer = "إذا لم تقم بإنشاء حساب في منصة مِهنَتي، يمكنك تجاهل هذه الرسالة بأمان."
+        body_plain_intro = f"رمز التحقق الخاص بك لتأكيد حسابك في منصة مهنتي هو: {code}"
+        body_footer = "إذا لم تقم بإنشاء حساب في منصة مهنتي، يمكنك تجاهل هذه الرسالة بأمان."
     else:
-        subject = "رمز التحقق لاستعادة كلمة المرور — مِهنَتي"
+        subject = "رمز التحقق لاستعادة كلمة المرور - مهنتي"
         header_subtitle = "استعادة كلمة المرور والتحقق الأمني"
         body_intro = (
-            "تلقّينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة <strong>مِهنَتي</strong>. استخدم رمز التحقق التالي لإتمام العملية:"
+            "تلقّينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة <strong>مهنتي</strong>. استخدم رمز التحقق التالي لإتمام العملية:"
         )
-        body_plain_intro = f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مِهنَتي هو: {code}"
+        body_plain_intro = f"رمز التحقق الخاص بك لإعادة تعيين كلمة المرور في منصة مهنتي هو: {code}"
         body_footer = "إذا لم تقم بطلب استعادة كلمة المرور، يمكنك تجاهل هذه الرسالة بأمان؛ لن يتم إجراء أي تغيير على حسابك."
 
     body = (
@@ -1537,7 +1537,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
           <tr>
             <td style="background-color:#0f172a;padding:18px 24px;text-align:center;border-radius:8px 8px 0 0;">
-              <div style="font-size:20px;font-weight:700;color:#ffffff;">منصة مهنَتي</div>
+              <div style="font-size:20px;font-weight:700;color:#ffffff;">منصة مهنتي</div>
               <div style="font-size:13px;color:#cbd5e1;margin-top:4px;">{header_subtitle}</div>
             </td>
           </tr>
@@ -1561,7 +1561,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
           </tr>
           <tr>
             <td style="border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:12px;color:#64748b;">
-              منصة مهنَتي
+              منصة مهنتي
             </td>
           </tr>
         </table>
@@ -1692,7 +1692,7 @@ def forgot_password_view(request):
             else:
                 code = _issue_otp(request, user, purpose="reset_password")
                 if code:
-                    messages.success(request, "تم إلغاء كلمة المرور السابقة وإرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
+                    messages.success(request, "تم ارسال  رمز التحقق الى جوالك  لإعادة تعيين كلمة السر.")
                     return redirect("accounts:verify_otp")
                 else:
                     messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")

@@ -43,6 +43,7 @@ urlpatterns = [
     path("dashboard/", views.dashboard, name="dashboard"),
     path("complete-profile/", views.complete_profile, name="complete_profile"),
     path("upload-cv/", views.upload_cv, name="upload_cv"),
+    path("cv/<int:user_id>/", views.worker_cv_download, name="worker_cv_download"),
     path("pending-applicants/", views.pending_applicants, name="pending_applicants"),
     path("pending-applicants/<int:pk>/review/", views.review_applicant, name="review_applicant"),
     path("verification/fix/", views.fix_verification, name="fix_verification"),

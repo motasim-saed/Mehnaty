@@ -47,6 +47,7 @@ from .views_account import (
     terms_page,
     privacy_page,
     upload_cv,
+    worker_cv_download,
 )
 
 from .views_dashboard import (

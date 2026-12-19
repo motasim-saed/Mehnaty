@@ -19,7 +19,7 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -812,7 +812,7 @@ def review_applicant(request, pk):
     """
     اعتماد أو رفض/إرجاع المتقدم مع إمكانية التحديث المباشر عبر AJAX.
     """
-    from django.http import JsonResponse
+    from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
     user = get_object_or_404(User, pk=pk)
 
     if request.method == "POST":
@@ -914,3 +914,35 @@ def upload_cv(request):
         "profile": profile,
         "has_cv": bool(profile.cv_file),
     })
+
+
+@login_required
+def worker_cv_download(request, user_id):
+    """نقطة وصول محمية للسيرة الذاتية — رابطها لا ينتهي ولا يفتحها إلا محل أو مؤسسة (أو صاحب السيرة والإدارة)."""
+    user = request.user
+    is_allowed = (
+        user.is_superuser
+        or user.is_staff
+        or user.pk == user_id
+        or user.is_employer()
+    )
+    if not is_allowed:
+        return HttpResponseForbidden(
+            "غير مصرح لك بفتح السيرة الذاتية — متاح فقط لأصحاب المحلات والمؤسسات."
+        )
+    from ..models import WorkerProfile
+
+    wp = get_object_or_404(WorkerProfile, user_id=user_id)
+    if not wp.cv_file:
+        raise Http404("لا توجد سيرة ذاتية مرفوعة.")
+    storage = wp.cv_file.storage
+    if hasattr(storage, "bucket"):
+        try:
+            signed_url = storage.url(wp.cv_file.name, expire=300)
+            return redirect(signed_url)
+        except TypeError:
+            return redirect(wp.cv_file.url)
+    import mimetypes
+
+    content_type = mimetypes.guess_type(wp.cv_file.name)[0] or "application/pdf"
+    return FileResponse(wp.cv_file.open("rb"), content_type=content_type)

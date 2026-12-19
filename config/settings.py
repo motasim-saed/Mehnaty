@@ -121,6 +121,12 @@ if DATABASE_URL and not USE_SQLITE:
         except Exception:  # noqa: BLE001
             pass
 else:
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "DATABASE_URL is required when DEBUG=False (refusing to boot on SQLite in production)."
+        )
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -186,8 +192,6 @@ if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
     except ImportError:
         pass
 
-    supabase_custom_domain = f"{SUPABASE_PROJECT_REF}.supabase.co/storage/v1/object/public/{SUPABASE_STORAGE_BUCKET_NAME}"
-
     STORAGES = {
         "default": {
             "BACKEND": "config.storage_backends.SupabaseMediaStorage",
@@ -198,9 +202,9 @@ if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
                 "endpoint_url": SUPABASE_STORAGE_ENDPOINT,
                 "region_name": SUPABASE_STORAGE_REGION,
                 "file_overwrite": False,
-                "querystring_auth": False,
+                "querystring_auth": True,
+                "querystring_expire": 259200,  # 3 أيام (259200 ثانية) لروابط الصور الموقعة
                 "default_acl": None,
-                "custom_domain": supabase_custom_domain,
                 "addressing_style": "path",
                 "signature_version": "s3v4",
             },
@@ -209,7 +213,7 @@ if SUPABASE_STORAGE_ACCESS_KEY and SUPABASE_STORAGE_SECRET_KEY:
             "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
         },
     }
-    MEDIA_URL = f"https://{supabase_custom_domain}/"
+    MEDIA_URL = f"https://{SUPABASE_PROJECT_REF}.storage.supabase.co/storage/v1/s3/{SUPABASE_STORAGE_BUCKET_NAME}/"
 else:
     STORAGES = {
         "default": {

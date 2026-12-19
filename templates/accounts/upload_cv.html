@@ -20,7 +20,7 @@
       <span style="font-size:1.3rem;">✅</span>
       <div>
         <strong style="color:#15803d;font-size:.9rem;display:block;">يوجد سيرة ذاتية مرفوعة</strong>
-        <a href="{{ profile.cv_file.url }}" target="_blank"
+        <a href="{% url 'accounts:worker_cv_download' request.user.pk %}" target="_blank"
            style="color:#16a34a;font-size:.82rem;font-weight:700;text-decoration:none;">
           👁 عرض 
         </a>

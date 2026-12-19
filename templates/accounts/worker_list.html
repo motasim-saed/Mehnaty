@@ -247,7 +247,7 @@
                 <span>←</span>
               </a>
               {% if w.cv_file and unlock_stats.unlimited or w.cv_file and w.user_id in unlocked_worker_ids %}
-                <a href="{{ w.cv_file.url }}" target="_blank" class="btn-action-cv" title="تحميل السيرة الذاتية">
+                <a href="{% url 'accounts:worker_cv_download' w.user_id %}" target="_blank" class="btn-action-cv" title="تحميل السيرة الذاتية">
                   <span>📄 السيرة الذاتية</span>
                 </a>
               {% endif %}

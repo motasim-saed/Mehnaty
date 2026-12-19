@@ -165,7 +165,7 @@
       </div>
       <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
         {% if wp.cv_file %}
-          <a href="{{ wp.cv_file.url }}" target="_blank"
+          <a href="{% url 'accounts:worker_cv_download' profile_user.pk %}" target="_blank"
              style="display: inline-flex; align-items: center; gap: 0.4rem; background: var(--white); color: #0369a1; border: 1.5px solid #7dd3fc; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
             <i class="fa-solid fa-eye"></i> عرض
           </a>
@@ -176,7 +176,7 @@
         </a>
       </div>
     </div>
-    {% elif wp.cv_file and full_access or wp.cv_file and request.user == profile_user %}
+    {% elif wp.cv_file and full_access and request.user.is_employer or wp.cv_file and full_access and request.user.is_staff or wp.cv_file and request.user == profile_user %}
     {# إذا كان صاحب عمل مشترك يزور ملف الأكاديمي ولديه cv_file #}
     <div class="no-print" style="margin: 1.25rem 1rem 0; background: var(--slate-50); border: 1.5px solid var(--slate-200); border-radius: 14px; padding: 0.85rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
       <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -186,7 +186,7 @@
           <span style="display: block; color: var(--slate-500); font-size: 0.82rem;">قام الشخص برفع سيرته الذاتية</span>
         </div>
       </div>
-      <a href="{{ wp.cv_file.url }}" target="_blank"
+      <a href="{% url 'accounts:worker_cv_download' profile_user.pk %}" target="_blank"
          style="display: inline-flex; align-items: center; gap: 0.4rem; background: #2563eb; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 10px; text-decoration: none;">
         <i class="fa-solid fa-file-arrow-down"></i> فتح   
       </a>

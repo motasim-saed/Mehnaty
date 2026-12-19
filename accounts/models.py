@@ -613,6 +613,10 @@ class User(AbstractUser):
         default=3,
         verbose_name="رصيد إعلانات الوظائف المجانية لأصحاب العمل",
     )
+    job_posts_lifetime = models.PositiveIntegerField(
+        default=0,
+        verbose_name="إجمالي الوظائف المنشورة (تراكمي)",
+    )
     free_unlocks_quota = models.PositiveIntegerField(
         default=0,
         verbose_name="رصيد فتح الملفات  المجاني لأصحاب العمل",
@@ -1260,23 +1264,29 @@ class User(AbstractUser):
         return self._has_pre_profile_allowance("job_post")
 
     def use_job_post_quota(self):
-        """خصم إعلان وظيفة واحد من رصيد صاحب العمل."""
+        """خصم إعلان وظيفة واحد من رصيد صاحب العمل وتسجيل إجمالي ما نشره."""
         if self.is_superuser or self.is_staff:
             return True
         if not self.is_employer():
             return False
+        self.job_posts_lifetime = (self.job_posts_lifetime or 0) + 1
+        update_user_fields = ["job_posts_lifetime"]
         settings = PlatformSettings.get_settings()
         if settings.is_free_mode_active:
+            self.save(update_fields=update_user_fields)
             return True
         sub = self.get_active_subscription()
         if sub:
             sub.job_posts_used += 1
             sub.save(update_fields=["job_posts_used"])
+            self.save(update_fields=update_user_fields)
             return True
         if self.is_trial_period_active() and self.free_posts_quota > 0:
             self.free_posts_quota -= 1
-            self.save(update_fields=["free_posts_quota"])
+            update_user_fields.append("free_posts_quota")
+            self.save(update_fields=update_user_fields)
             return True
+        self.save(update_fields=update_user_fields)
         return False
 
     def has_full_directory_access(self):
@@ -1383,7 +1393,7 @@ class User(AbstractUser):
         settings = PlatformSettings.get_settings()
         if action == "job_post":
             limit = int(getattr(settings, "complete_profile_after_job_posts", 0) or 0)
-            return limit > 0 and self.posted_jobs.count() < limit
+            return limit > 0 and self.job_posts_lifetime < limit
         if action == "job_request":
             limit = int(getattr(settings, "complete_profile_after_job_requests", 0) or 0)
             if limit <= 0:
@@ -1414,7 +1424,7 @@ class User(AbstractUser):
         settings = PlatformSettings.get_settings()
         if action == "job_post":
             limit = int(getattr(settings, "complete_profile_after_job_posts", 0) or 0)
-            return limit > 0 and self.posted_jobs.count() >= limit
+            return limit > 0 and self.job_posts_lifetime >= limit
         if action == "job_request":
             limit = int(getattr(settings, "complete_profile_after_job_requests", 0) or 0)
             if limit <= 0:
