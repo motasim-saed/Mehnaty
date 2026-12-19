@@ -1692,7 +1692,7 @@ def forgot_password_view(request):
             else:
                 code = _issue_otp(request, user, purpose="reset_password")
                 if code:
-                    messages.success(request, "تم ارسال  رمز التحقق الى جوالك  لإعادة تعيين كلمة السر.")
+                    messages.success(request, "تم إرسال رمز التحقق إلى جوالك لإعادة تعيين كلمة السر.")
                     return redirect("accounts:verify_otp")
                 else:
                     messages.error(request, f"لقد استنفدت الحد الأقصى لإرسال الرمز ({max_daily} مرات في اليوم).")
