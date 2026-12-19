@@ -1867,3 +1867,166 @@ class RegistrationEditFlowTests(TestCase):
         self.assertEqual(mail.outbox[1].to, ["salem.new@example.com"])
         verify_email_resp = self.client.get(reverse("accounts:verify_otp"))
         self.assertEqual(verify_email_resp.context["delivery_method"], "email")
+
+
+class SecurityFixesTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.worker = User.objects.create_user(
+            username="770111222",
+            phone="770111222",
+            full_name="عامل اختبار",
+            password="pass123456",
+            role=User.Roles.WORKER,
+            verification_status=User.VerificationStatus.PENDING,
+            is_active=True,
+        )
+        self.shop_user = User.objects.create_user(
+            username="770333444",
+            phone="770333444",
+            full_name="صاحب محل اختبار",
+            password="pass123456",
+            role=User.Roles.SHOP_OWNER,
+            verification_status=User.VerificationStatus.PENDING,
+            is_active=True,
+        )
+
+    def test_pending_applicants_and_review_require_staff(self):
+        User.objects.filter(pk=self.worker.pk).update(verification_status=User.VerificationStatus.PENDING)
+        self.worker.refresh_from_db()
+        self.assertEqual(self.worker.verification_status, User.VerificationStatus.PENDING)
+
+        self.client.force_login(self.shop_user)
+        r_list = self.client.get(reverse("accounts:pending_applicants"))
+        self.assertEqual(r_list.status_code, 302)
+        self.assertIn("login", r_list.url)
+
+        r_review = self.client.post(
+            reverse("accounts:review_applicant", args=[self.worker.pk]),
+            {"action": "approve"},
+        )
+        self.assertEqual(r_review.status_code, 302)
+        self.assertIn("login", r_review.url)
+        self.worker.refresh_from_db()
+        self.assertEqual(self.worker.verification_status, User.VerificationStatus.PENDING)
+
+    def test_shop_profile_serializer_excludes_sensitive_fields(self):
+        from .models import ShopProfile
+        from .serializers import ShopProfileSerializer
+
+        sp = ShopProfile.objects.create(
+            user=self.shop_user,
+            shop_name="متجر الأمان",
+            commercial_reg_no="CR-99999",
+            id_image="shop_ids/secret.webp",
+        )
+        data = ShopProfileSerializer(sp).data
+        self.assertNotIn("id_image", data)
+        self.assertNotIn("commercial_reg_no", data)
+        self.assertEqual(data["shop_name"], "متجر الأمان")
+
+    def test_worker_cv_download_requires_access_and_rate_limits(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        wp = WorkerProfile.objects.create(
+            user=self.worker,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            cv_file=SimpleUploadedFile("cv.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+        )
+        # صاحب محل غير مشترك وغير موثق يُمنع (403)
+        self.client.force_login(self.shop_user)
+        resp = self.client.get(reverse("accounts:worker_cv_download", args=[self.worker.pk]))
+        self.assertEqual(resp.status_code, 403)
+
+        # تجاوز حد المعدل (20 في الساعة) يرجع 429
+        cache.set(f"cv_dl_rate:{self.shop_user.pk}", 20, timeout=3600)
+        resp_rate = self.client.get(reverse("accounts:worker_cv_download", args=[self.worker.pk]))
+        self.assertEqual(resp_rate.status_code, 429)
+        wp.cv_file.delete(save=False)
+
+    def test_sms_lockout_is_24h_and_tracks_ip_and_session(self):
+        from unittest.mock import MagicMock
+        from .services.sms_gateway import get_phone_lockout_status, record_failed_attempt, reset_phone_lockout
+
+        mock_cursor = MagicMock()
+        # محاكاة المستوى 2 (10 محاولات) وبلوغ المحاولة 15
+        mock_cursor.fetchone.return_value = (4, 2, False)
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value = mock_cursor
+        mock_cm.__exit__.return_value = False
+
+        with patch("accounts.services.sms_gateway.connection.cursor", return_value=mock_cm):
+            res = record_failed_attempt("770999888", client_ip="10.0.0.1", session_key="sess-1")
+            self.assertTrue(res["is_locked"])
+            self.assertFalse(res["is_permanent"])
+            self.assertEqual(res["tier"], 3)
+            self.assertEqual(res["remaining_seconds"], 86400)
+
+        # تتبع IP و الجلسة: 5 محاولات خاطئة تقفل الجلسة/IP مؤقتاً حتى لرقم آخر
+        for _ in range(5):
+            ip_res = record_failed_attempt("", client_ip="10.0.0.2", session_key="sess-2")
+        self.assertTrue(ip_res["is_locked"])
+        self.assertFalse(ip_res["is_permanent"])
+        status = get_phone_lockout_status("", client_ip="10.0.0.2", session_key="sess-2")
+        self.assertTrue(status["is_locked"])
+        reset_phone_lockout("", client_ip="10.0.0.2", session_key="sess-2")
+        status_after = get_phone_lockout_status("", client_ip="10.0.0.2", session_key="sess-2")
+        self.assertFalse(status_after["is_locked"])
+
+    def test_worker_api_returns_locked_serializer_when_blocked_by_verification(self):
+        wp = WorkerProfile.objects.create(
+            user=self.worker,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+        )
+        User.objects.filter(pk=self.shop_user.pk).update(
+            profile_completed=True,
+            verification_status=User.VerificationStatus.PENDING,
+        )
+        self.shop_user.refresh_from_db()
+        self.client.force_login(self.shop_user)
+        resp = self.client.get(f"/accounts/api/workers/{wp.pk}/")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data.get("is_locked"))
+        self.assertNotIn("national_id", data)
+        self.assertNotIn("cv_file", data)
+
+    def test_daily_otp_counter_persisted_in_database(self):
+        from .models import DailyOtpCounter
+        from .views.views_auth import _get_daily_otp_count, _increment_daily_otp_count
+
+        phone = "770888999"
+        self.assertEqual(_get_daily_otp_count(phone), 0)
+        self.assertEqual(_increment_daily_otp_count(phone), 1)
+        self.assertEqual(_increment_daily_otp_count(phone), 2)
+        cache.clear()
+        self.assertEqual(_get_daily_otp_count(phone), 2)
+        self.assertEqual(DailyOtpCounter.objects.filter(phone=phone).first().count, 2)
+
+    def test_login_ignores_unsafe_next_redirect(self):
+        resp = self.client.post(
+            reverse("accounts:login") + "?next=https://evil.example/phish",
+            {"phone": self.worker.phone, "password": "pass123456"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertNotIn("evil.example", resp.url)
+
+    def test_push_subscribe_cannot_steal_other_users_endpoint(self):
+        import json
+        from .models import WebPushDevice
+
+        WebPushDevice.objects.create(
+            user=self.worker,
+            endpoint="https://push.example/sub-123",
+            p256dh="k1",
+            auth="a1",
+        )
+        self.client.force_login(self.shop_user)
+        resp = self.client.post(
+            reverse("accounts:api_push_subscribe"),
+            data=json.dumps({"endpoint": "https://push.example/sub-123", "keys": {"p256dh": "k2", "auth": "a2"}}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 403)
+        device = WebPushDevice.objects.get(endpoint="https://push.example/sub-123")
+        self.assertEqual(device.user_id, self.worker.pk)

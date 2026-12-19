@@ -54,7 +54,19 @@ class ShopProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ShopProfile
-        fields = "__all__"
+        fields = [
+            "id",
+            "user",
+            "shop_name",
+            "activity",
+            "activity_type",
+            "address",
+            "latitude",
+            "longitude",
+            "description",
+            "notes",
+            "shop_image",
+        ]
 
 
 class ShopProfileLockedSerializer(serializers.ModelSerializer):

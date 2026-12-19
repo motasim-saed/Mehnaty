@@ -24,6 +24,7 @@
     </div>
 
     <div class="adm-hero-actions">
+      {% if request.user.is_staff %}
       <!-- زر الانتقال للوحة دجانجو -->
       <a href="{% url 'admin:index' %}" class="btn-adm btn-adm-primary" title="الانتقال إلى لوحة إدارة دجانجو">
         <i class="fa-solid fa-sliders"></i>
@@ -48,6 +49,7 @@
         <span>🎁 نظام النشر والإحالات</span>
       </a>
 
+     
       <!-- زر المتقدمون -->
       <a href="{% url 'accounts:pending_applicants' %}" class="btn-adm" style="background:#7c3aed; color:#fff;" title="المتقدمون  ">
         <i class="fa-solid fa-user-check"></i>
@@ -59,6 +61,7 @@
         <i class="fa-solid fa-circle-check"></i>
         <span>الحسابات الموثقة</span>
       </a>
+    
 
       <!-- زر ربط الوظائف الفرعية بالمهن والمهارات والتخصصات -->
       <a href="{% url 'admin_relations' %}" class="btn-adm" style="background:#0f766e; color:#fff;" title="ربط الوظائف الفرعية بالمهن والمهارات والتخصصات">
@@ -77,6 +80,7 @@
         <i class="fa-solid fa-wallet"></i>
         <span> إضافة محفظة دفع</span>
       </button>
+        {% endif %}
     </div>
   </div>
 
@@ -137,7 +141,7 @@
     </div>
   </div>
 
-  {% if pending_verifications > 0 %}
+  {% if pending_verifications > 0 and request.user.is_staff %}
   <div class="adm-alert-danger">
     <div style="display: flex; align-items: center; gap: 0.75rem;">
       <span class="adm-alert-danger-ico"><i class="fa-solid fa-triangle-exclamation"></i></span>

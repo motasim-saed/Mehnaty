@@ -21,6 +21,8 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
     def _employer_can_view_details(self, user, worker_user=None):
         if user.is_superuser or user.is_staff:
             return True
+        if user.is_action_blocked_by_verification():
+            return False
         if user.is_blocked_by_verification_limit("profile_open", worker_user):
             return False
         if not user.has_full_directory_access():
@@ -39,9 +41,10 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
         if not self._employer_can_view_details(user, instance.user):
             serializer = WorkerProfileLockedSerializer(instance, context=self.get_serializer_context())
             return Response(serializer.data)
-        if not user.is_action_blocked_by_verification() and not user.unlock_worker(instance.user):
-            serializer = WorkerProfileLockedSerializer(instance, context=self.get_serializer_context())
-            return Response(serializer.data)
+        if not (user.is_superuser or user.is_staff):
+            if user.is_action_blocked_by_verification() or not user.unlock_worker(instance.user):
+                serializer = WorkerProfileLockedSerializer(instance, context=self.get_serializer_context())
+                return Response(serializer.data)
         user.record_opened_profile(instance.user)
         serializer = WorkerProfileSerializer(instance, context=self.get_serializer_context())
         return Response(serializer.data)
@@ -61,6 +64,8 @@ class ShopListAPI(viewsets.ReadOnlyModelViewSet):
     def _worker_can_view_details(self, user, shop_user=None):
         if user.is_superuser or user.is_staff:
             return True
+        if user.is_action_blocked_by_verification():
+            return False
         if user.is_blocked_by_verification_limit("profile_open", shop_user):
             return False
         return user.has_job_application_quota()

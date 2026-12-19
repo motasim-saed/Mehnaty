@@ -31,6 +31,7 @@ from ..auth_flow import (
     clear_pending_flow_cookie,
     clear_pending_session,
     find_user_by_phone,
+    is_safe_resume_path,
     mark_pending_flow_cookie,
     read_pending_flow_cookie,
     resolve_pending_user,
@@ -89,6 +90,8 @@ class _GatewayCall:
         import sys
         return getattr(sys.modules["accounts.views"], self.name)(*args, **kwargs)
 
+
+from ..services.sms_gateway import extract_request_meta
 
 get_gateway_sim_info = _GatewayCall("get_gateway_sim_info")
 get_phone_lockout_status = _GatewayCall("get_phone_lockout_status")
@@ -427,31 +430,54 @@ def _make_otp_code():
 
 
 def _get_daily_otp_count(phone):
-    """حساب عدد مرات إرسال الرمز لرقم الجوال اليوم لمنع الضغط والـ Spam."""
+    """حساب عدد مرات إرسال الرمز لرقم الجوال اليوم من قاعدة البيانات لمنع الضغط والـ Spam."""
     if not phone:
         return 0
     digits = re.sub(r"\D", "", str(phone))
-    today_str = timezone.now().strftime("%Y-%m-%d")
-    cache_key = f"otp_daily_{today_str}_{digits}"
-    return cache.get(cache_key, 0)
+    if not digits:
+        return 0
+    from ..models import DailyOtpCounter
+
+    today = timezone.localdate()
+    return (
+        DailyOtpCounter.objects.filter(phone=digits, date=today)
+        .values_list("count", flat=True)
+        .first()
+        or 0
+    )
 
 
 def _increment_daily_otp_count(phone):
-    """زيادة عداد الإرسال اليومي لرقم الجوال."""
+    """زيادة عداد الإرسال اليومي لرقم الجوال بشكل ذري في قاعدة البيانات."""
     if not phone:
         return 0
     digits = re.sub(r"\D", "", str(phone))
-    today_str = timezone.now().strftime("%Y-%m-%d")
-    cache_key = f"otp_daily_{today_str}_{digits}"
-    current = cache.get(cache_key, 0)
-    cache.set(cache_key, current + 1, timeout=86400)
-    return current + 1
+    if not digits:
+        return 0
+    from django.db.models import F
+    from ..models import DailyOtpCounter
+
+    today = timezone.localdate()
+    with transaction.atomic():
+        obj, created = DailyOtpCounter.objects.select_for_update().get_or_create(
+            phone=digits,
+            date=today,
+            defaults={"count": 1},
+        )
+        if not created:
+            DailyOtpCounter.objects.filter(pk=obj.pk).update(
+                count=F("count") + 1,
+                updated_at=timezone.now(),
+            )
+            obj.refresh_from_db(fields=["count"])
+        return obj.count
 
 
 def _issue_otp(request, user, purpose="register"):
     """إصدار رمز وتخزينه في قاعدة البيانات والجلسة والكاش مع صلاحية 10 دقائق وفحص الحد اليومي وقفل الأمان."""
     phone = user.phone or user.username or ""
-    lockout = get_phone_lockout_status(phone)
+    client_ip, session_key = extract_request_meta(request)
+    lockout = get_phone_lockout_status(phone, client_ip=client_ip, session_key=session_key)
     if lockout.get("is_locked"):
         return None
 
@@ -647,7 +673,8 @@ def _resume_or_issue_register_otp(request, existing):
 
 def _complete_otp_verification(request, user, phone, code):
     """إتمام التحقق بالرمز والانتقال إما لشاشة تعيين كلمة المرور أو للوحة التحكم."""
-    reset_phone_lockout(phone)
+    client_ip, session_key = extract_request_meta(request)
+    reset_phone_lockout(phone, client_ip=client_ip, session_key=session_key)
     mark_sms_verified(phone, code)
 
     delivery_method = request.session.get("otp_delivery_method", "phone")
@@ -772,9 +799,10 @@ def verify_otp(request):
         return redirect("accounts:login")
 
     dev_mode = getattr(settings, "OTP_DEV_MODE", False)
+    client_ip, session_key = extract_request_meta(request)
 
     # فحص القفل الأمني التصاعدي
-    lockout = get_phone_lockout_status(phone)
+    lockout = get_phone_lockout_status(phone, client_ip=client_ip, session_key=session_key)
 
     remaining_seconds = 0
     if user is not None and user.pending_otp_expires_at:
@@ -863,8 +891,8 @@ def verify_otp(request):
     if request.method == "POST":
         # إذا كان الحساب مقفلاً حالياً، نرفض المحاولة فوراً
         if lockout.get("is_locked"):
-            if lockout.get("is_permanent") or lockout.get("tier") == 3:
-                messages.error(request, "تم إيقاف التحقق لهذا الرقم نهائياً (15 محاولة خاطئة) لحماية الحساب. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            if lockout.get("tier") == 3:
+                messages.error(request, "تم قفل التحقق مؤقتاً لمدة 24 ساعة بسبب تكرار المحاولات الخاطئة (15 محاولة). يرجى المحاولة بعد انتهاء المدة.")
             elif lockout.get("tier") == 2:
                 messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')} (10 محاولات إجمالية). يرجى الانتظار حتى انتهاء الوقت.")
             else:
@@ -884,13 +912,13 @@ def verify_otp(request):
         if code and expected and (code == expected or (dev_mode and code == str(getattr(settings, "OTP_DEV_CODE", "1234")))):
             if user is not None:
                 return _complete_otp_verification(request, user, phone, code)
-            reset_phone_lockout(phone)
+            reset_phone_lockout(phone, client_ip=client_ip, session_key=session_key)
             mark_sms_verified(phone, code)
             _clear_otp(request)
             return redirect("accounts:login")
 
         # عند إدخال كود خاطئ: تسجيل المحاولة في نظام القفل الأمني التصاعدي
-        fail_status = record_failed_attempt(phone)
+        fail_status = record_failed_attempt(phone, client_ip=client_ip, session_key=session_key)
         context["lockout"] = fail_status
 
         if fail_status.get("is_locked"):
@@ -900,8 +928,8 @@ def verify_otp(request):
             if user is not None:
                 user.clear_pending_otp(save=True)
             tier = fail_status.get("tier", 1)
-            if fail_status.get("is_permanent") or tier == 3:
-                messages.error(request, "تم إيقاف التحقق لهذا الحساب لحماية بياناتك من التخمين. يرجى التواصل مع خدمة العملاء لفك الحظر.")
+            if tier == 3:
+                messages.error(request, "تم قفل التحقق مؤقتاً لمدة 24 ساعة لحماية بياناتك من التخمين. يرجى المحاولة بعد انتهاء المدة.")
             elif tier == 2:
                 messages.error(request, "تم قفل شاشة التحقق مؤقتاً لمدة ساعة كاملة بسبب تكرار إدخال رمز غير صحيح.")
             else:
@@ -925,10 +953,11 @@ def resend_otp(request):
     phone = user.phone or user.username or phone_hint
 
     # فحص القفل الأمني
-    lockout = get_phone_lockout_status(phone)
+    client_ip, session_key = extract_request_meta(request)
+    lockout = get_phone_lockout_status(phone, client_ip=client_ip, session_key=session_key)
     if lockout.get("is_locked"):
-        if lockout.get("is_permanent") or lockout.get("tier") == 3:
-            messages.error(request, "التحقق مقفل نهائياً لرقمك (15 محاولة خاطئة) — يرجى التواصل مع خدمة العملاء.")
+        if lockout.get("tier") == 3:
+            messages.error(request, "التحقق مقفل حالياً لمدة 24 ساعة بسبب تكرار المحاولات الخاطئة.")
         else:
             messages.error(request, f"التحقق مقفل حالياً لرقمك لمدة {lockout.get('tier_label')}.")
         return redirect("accounts:verify_otp")
@@ -1326,7 +1355,8 @@ def login_view(request):
                 login(request, user)
                 clear_pending_flow_cookie(request)
                 messages.success(request, f"مرحباً بك يا {user.display_name}! تم تسجيل الدخول بنجاح.")
-                next_url = request.GET.get("next") or user.get_resume_url()
+                raw_next = request.POST.get("next") or request.GET.get("next") or ""
+                next_url = raw_next if is_safe_resume_path(raw_next) else user.get_resume_url()
                 return redirect(next_url)
 
             # 2) كلمة المرور صحيحة لكن الحساب غير مفعّل
@@ -1371,7 +1401,8 @@ def login_view(request):
                     # تم حذف كلمة المرور السابقة عند طلب نسيت كلمة المرور
                     if user.has_active_pending_otp():
                         if is_code_format:
-                            fail_status = record_failed_attempt(phone_for_otp)
+                            client_ip, session_key = extract_request_meta(request)
+                            fail_status = record_failed_attempt(phone_for_otp, client_ip=client_ip, session_key=session_key)
                             if fail_status.get("is_locked"):
                                 user.clear_pending_otp(save=True)
                                 sync_otp_session_from_user(request, user)
@@ -1397,7 +1428,8 @@ def login_view(request):
                 elif not user.has_usable_password():
                     if user.has_active_pending_otp():
                         if is_code_format:
-                            fail_status = record_failed_attempt(phone_for_otp)
+                            client_ip, session_key = extract_request_meta(request)
+                            fail_status = record_failed_attempt(phone_for_otp, client_ip=client_ip, session_key=session_key)
                             if fail_status.get("is_locked"):
                                 user.clear_pending_otp(save=True)
                                 sync_otp_session_from_user(request, user)
@@ -1421,7 +1453,8 @@ def login_view(request):
                         form.add_error(None, "تم استنفاد الحد الأقصى لإرسال الرمز لهذا اليوم (3 مرات) أو الحساب مقفل.")
                 else:
                     if user.has_active_pending_otp() and is_code_format:
-                        fail_status = record_failed_attempt(phone_for_otp)
+                        client_ip, session_key = extract_request_meta(request)
+                        fail_status = record_failed_attempt(phone_for_otp, client_ip=client_ip, session_key=session_key)
                         if fail_status.get("is_locked"):
                             user.clear_pending_otp(save=True)
                             sync_otp_session_from_user(request, user)
@@ -1574,7 +1607,8 @@ def forgot_password_view(request):
                 return render(request, "accounts/forgot_password.html", {"form": form})
 
             target_phone = user.phone or phone
-            lockout = get_phone_lockout_status(target_phone)
+            client_ip, session_key = extract_request_meta(request)
+            lockout = get_phone_lockout_status(target_phone, client_ip=client_ip, session_key=session_key)
             if lockout.get("is_locked"):
                 sync_otp_session_from_user(request, user)
                 mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.VERIFY_OTP)

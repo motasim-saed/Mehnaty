@@ -19,7 +19,7 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -230,15 +230,19 @@ def api_push_subscribe(request):
         auth = keys.get("auth", "")
         ua = request.META.get("HTTP_USER_AGENT", "")[:250]
 
+        existing = WebPushDevice.objects.filter(endpoint=endpoint).exclude(user=request.user).first()
+        if existing is not None:
+            return JsonResponse({"ok": False, "error": "Endpoint already registered"}, status=403)
+
         device, created = WebPushDevice.objects.update_or_create(
+            user=request.user,
             endpoint=endpoint,
             defaults={
-                "user": request.user,
                 "p256dh": p256dh,
                 "auth": auth,
                 "user_agent": ua,
                 "is_active": True,
-            }
+            },
         )
         return JsonResponse({"ok": True, "created": created})
     except Exception as e:
@@ -678,8 +682,7 @@ def academic_onboarding_skills(request):
 
 
 
-@login_required
-@login_required
+@staff_member_required
 def pending_applicants(request):
     """
     شاشة إدارة وفرز المتقدمين للتوثيق والاعتماد:
@@ -807,12 +810,12 @@ def pending_applicants(request):
     )
 
 
-@login_required
+@staff_member_required
 def review_applicant(request, pk):
     """
     اعتماد أو رفض/إرجاع المتقدم مع إمكانية التحديث المباشر عبر AJAX.
     """
-    from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+    from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
     user = get_object_or_404(User, pk=pk)
 
     if request.method == "POST":
@@ -918,23 +921,51 @@ def upload_cv(request):
 
 @login_required
 def worker_cv_download(request, user_id):
-    """نقطة وصول محمية للسيرة الذاتية — رابطها لا ينتهي ولا يفتحها إلا محل أو مؤسسة (أو صاحب السيرة والإدارة)."""
+    """نقطة وصول محمية للسيرة الذاتية — تتحقق من الصلاحية والتوثيق والاشتراك والحصة وحد المعدل."""
     user = request.user
-    is_allowed = (
-        user.is_superuser
-        or user.is_staff
-        or user.pk == user_id
-        or user.is_employer()
-    )
-    if not is_allowed:
+    is_admin = user.is_superuser or user.is_staff
+    is_owner = user.pk == user_id
+    if not (is_admin or is_owner or user.is_employer()):
         return HttpResponseForbidden(
             "غير مصرح لك بفتح السيرة الذاتية — متاح فقط لأصحاب المحلات والمؤسسات."
         )
     from ..models import WorkerProfile
 
-    wp = get_object_or_404(WorkerProfile, user_id=user_id)
+    wp = get_object_or_404(WorkerProfile.objects.select_related("user"), user_id=user_id)
+    target_user = wp.user
+
+    if not is_admin and not is_owner:
+        rate_key = f"cv_dl_rate:{user.pk}"
+        rate_count = cache.get(rate_key, 0)
+        if rate_count >= 20:
+            return HttpResponse(
+                "تم تجاوز الحد المسموح لتنزيل السير الذاتية، يرجى المحاولة لاحقاً.",
+                status=429,
+            )
+        if user.requires_complete_profile_for_action("profile_open", target_user):
+            return HttpResponseForbidden(
+                "لقد وصلت إلى الحد المسموح لفتح الملفات — يرجى إكمال بياناتك وتوثيق حسابك للمتابعة."
+            )
+        if not user.has_full_directory_access():
+            return HttpResponseForbidden(
+                "تنزيل السيرة الذاتية متاح للمشتركين فقط — يرجى الاشتراك في إحدى الباقات."
+            )
+
     if not wp.cv_file:
         raise Http404("لا توجد سيرة ذاتية مرفوعة.")
+
+    if not is_admin and not is_owner:
+        if not user.unlock_worker(target_user):
+            return HttpResponseForbidden(
+                "لقد استنفدت رصيد فتح الملفات — يرجى ترقية باقتك لفتح المزيد من الملفات."
+            )
+        user.record_opened_profile(target_user)
+        if not cache.add(rate_key, 1, timeout=3600):
+            try:
+                cache.incr(rate_key)
+            except ValueError:
+                cache.set(rate_key, rate_count + 1, timeout=3600)
+
     storage = wp.cv_file.storage
     if hasattr(storage, "bucket"):
         try:

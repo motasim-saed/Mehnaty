@@ -3609,3 +3609,22 @@ class WebPushDevice(models.Model):
         return f"PushDevice: {self.user.display_name} ({self.created_at.strftime('%Y-%m-%d')})"
 
 
+class DailyOtpCounter(models.Model):
+    """عداد إرسال رموز OTP اليومي لكل رقم هاتف (مخزن في قاعدة البيانات بدل ذاكرة العملية)."""
+
+    phone = models.CharField(max_length=32, db_index=True, verbose_name="رقم الهاتف")
+    date = models.DateField(db_index=True, verbose_name="التاريخ")
+    count = models.PositiveIntegerField(default=0, verbose_name="عدد الإرسالات")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="آخر تحديث")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["phone", "date"], name="uniq_daily_otp_phone_date"),
+        ]
+        verbose_name = "عداد OTP اليومي"
+        verbose_name_plural = "عدادات OTP اليومية"
+
+    def __str__(self):
+        return f"{self.phone} ({self.date}): {self.count}"
+
+
