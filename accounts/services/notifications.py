@@ -133,7 +133,7 @@ def notify_matching_workers_for_job(job):
                 message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». يرجى إكمال بياناتك وتوثيق حسابك للاطلاع على التفاصيل والتقديم!"
                 link = complete_profile_url if not worker.profile_completed else dashboard_url
             else:
-                message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». قم بالاشتراك في باقات مِهنَتي للاطلاع عليها والتقديم!"
+                message = f"هناك وظيفة جديدة تناسب تخصصك: «{job.title}». جددالاشتراك في باقات مِهنَتي للاطلاع عليها والتقديم!"
                 link = plans_url
 
             create_user_notification(

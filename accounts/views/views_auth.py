@@ -1537,7 +1537,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
           <tr>
             <td style="background-color:#0f172a;padding:18px 24px;text-align:center;border-radius:8px 8px 0 0;">
-              <div style="font-size:20px;font-weight:700;color:#ffffff;">منصة مِهنَتي</div>
+              <div style="font-size:20px;font-weight:700;color:#ffffff;">منصة مهنَتي</div>
               <div style="font-size:13px;color:#cbd5e1;margin-top:4px;">{header_subtitle}</div>
             </td>
           </tr>
@@ -1561,7 +1561,7 @@ def _issue_email_otp(request, user, purpose="reset_password"):
           </tr>
           <tr>
             <td style="border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:12px;color:#64748b;">
-              منصة مِهنَتي
+              منصة مهنَتي
             </td>
           </tr>
         </table>
@@ -1660,14 +1660,12 @@ def forgot_password_view(request):
                     },
                 )
 
-            # حذف كلمة المرور السابقة وتفعيل حالة انتظار استعادة كلمة المرور
-            user.set_unusable_password()
+            # تفعيل حالة انتظار استعادة كلمة المرور مع إبقاء كلمة المرور الحالية صالحة حتى إتمام التحقق
             user.password_reset_pending = True
             user.auth_progress_step = User.AuthProgressStep.VERIFY_OTP
             user.last_visited_url = reverse("accounts:verify_otp")
             user.save(
                 update_fields=[
-                    "password",
                     "password_reset_pending",
                     "auth_progress_step",
                     "last_visited_url",

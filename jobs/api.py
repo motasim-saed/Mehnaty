@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -6,6 +9,7 @@ from rest_framework.response import Response
 from .models import Application, Job
 from .serializers import ApplicationSerializer, JobLockedSerializer, JobSerializer
 from .services import purge_expired_jobs
+from .views import _assign_job_derived_fields
 
 
 class JobViewSet(viewsets.ModelViewSet):
@@ -48,13 +52,30 @@ class JobViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if not user.is_employer():
+        if not user.is_employer() and not user.is_staff and not user.is_superuser:
             raise PermissionDenied("فقط أصحاب المحلات والمؤسسات يمكنهم نشر وظائف.")
         if not user.can_post_job():
             if user.is_blocked_by_verification_limit("job_post"):
                 raise PermissionDenied("تم إيقاف النشر حتى إكمال بياناتك وتوثيق حسابك.")
             raise PermissionDenied("لقد استنفدت رصيد نشر الوظائف — يرجى الاشتراك للمتابعة.")
-        serializer.save(shop_owner=user)
+        job = serializer.save(shop_owner=user)
+        _assign_job_derived_fields(job, user)
+        validity_days = user.get_job_ad_validity_days()
+        job.expires_at = (
+            timezone.now() + timedelta(days=validity_days) if validity_days > 0 else None
+        )
+        job.max_applicants = user.get_max_job_applicants()
+        job.save(
+            update_fields=[
+                "activity",
+                "city",
+                "district",
+                "profession_required",
+                "target_worker",
+                "expires_at",
+                "max_applicants",
+            ]
+        )
         user.use_job_post_quota()
 
     def perform_update(self, serializer):

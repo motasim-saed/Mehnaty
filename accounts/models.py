@@ -1848,8 +1848,8 @@ class CraftWorkerUser(User):
 
     class Meta:
         proxy = True
-        verbose_name = "عامل  / مهني"
-        verbose_name_plural = "فرز العمال الحرفيين والمهنيين"
+        verbose_name = "مهني"
+        verbose_name_plural = "فرز العمال  المهنيين"
 
 
 class AcademicWorkerUser(User):
@@ -1859,8 +1859,8 @@ class AcademicWorkerUser(User):
 
     class Meta:
         proxy = True
-        verbose_name = "متعلّم / أكاديمي "
-        verbose_name_plural = "فرز المتعلمين والمعلمين"
+        verbose_name = "أكاديمي "
+        verbose_name_plural = "فرز المتعلمين "
 
 
 class PendingVerificationUser(User):
@@ -1908,7 +1908,7 @@ class CraftWorkerSubscription(UserSubscription):
 
     class Meta:
         proxy = True
-        verbose_name = "اشتراك مهني / حرفي"
+        verbose_name = "اشتراك مهني  "
         verbose_name_plural = "اشتراكات المهنيين "
 
 

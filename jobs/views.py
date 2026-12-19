@@ -269,7 +269,6 @@ def job_detail(request, pk):
                 "لقد وصلت إلى الحد المسموح لفتح الوظائف قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
             )
             return redirect("accounts:complete_profile")
-        request.user.record_opened_job(job)
     already_applied = (
         request.user.is_authenticated
         and request.user.is_worker()
@@ -283,6 +282,9 @@ def job_detail(request, pk):
         score, is_match, reasons = job_match_for_worker(job, profile, getattr(request.user, "city", "") or "")
         match = {"score": score, "is_match": is_match, "reasons": reasons}
         full_access = request.user.has_job_application_quota()
+
+    if request.user != job.shop_owner and full_access:
+        request.user.record_opened_job(job)
 
     can_apply = (
         request.user.is_authenticated

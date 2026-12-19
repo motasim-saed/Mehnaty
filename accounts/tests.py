@@ -213,7 +213,7 @@ class AuthProgressAndOtpFlowTests(TestCase):
         self.assertTrue(user.is_active)
         self.assertEqual(user.auth_progress_step, User.AuthProgressStep.SET_PASSWORD)
 
-    def test_forgot_password_deletes_old_password_and_allows_otp_on_login(self, *_):
+    def test_forgot_password_keeps_old_password_until_reset_and_allows_otp_on_login(self, *_):
         user = User.objects.create_user(
             username="773333444",
             phone="773333444",
@@ -229,23 +229,30 @@ class AuthProgressAndOtpFlowTests(TestCase):
         self.assertRedirects(forgot_resp, reverse("accounts:verify_otp"), fetch_redirect_response=False)
 
         user.refresh_from_db()
-        self.assertFalse(user.has_usable_password())
+        self.assertTrue(user.has_usable_password())
         self.assertTrue(user.password_reset_pending)
         self.assertTrue(user.pending_otp_code)
         otp_code = user.pending_otp_code
 
-        # محاولة الدخول بكلمة المرور القديمة من متصفح آخر
+        # قبل التحقق: كلمة المرور القديمة ما زالت تعمل وتسجّل الدخول وتلغي حالة الاستعادة المعلقة
         cache.clear()
-        fresh_client = Client()
-        old_pw_resp = fresh_client.post(
+        old_pw_client = Client()
+        old_pw_resp = old_pw_client.post(
             reverse("accounts:login"),
             {"phone": "773333444", "password": "oldPassword99"},
         )
-        self.assertEqual(old_pw_resp.status_code, 200)
-        self.assertContains(old_pw_resp, "تم طلب كود تحقق")
-        self.assertContains(old_pw_resp, reverse("accounts:verify_otp"))
+        self.assertRedirects(old_pw_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertFalse(user.password_reset_pending)
+
+        # طلب استعادة كلمة المرور مرة أخرى لإتمام مسار التحقق عبر OTP وتعيين كلمة مرور جديدة
+        forgot_resp2 = self.client.post(reverse("accounts:forgot_password"), {"phone": "773333444"})
+        self.assertRedirects(forgot_resp2, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        user.refresh_from_db()
+        otp_code = user.pending_otp_code
 
         # إدخال رمز التحقق الصحيح في شاشة تسجيل الدخول
+        fresh_client = Client()
         otp_login_resp = fresh_client.post(
             reverse("accounts:login"),
             {"phone": "773333444", "password": otp_code},
@@ -262,6 +269,15 @@ class AuthProgressAndOtpFlowTests(TestCase):
         user.refresh_from_db()
         self.assertFalse(user.password_reset_pending)
         self.assertTrue(user.check_password("newPassword88"))
+        self.assertFalse(user.check_password("oldPassword99"))
+
+        # بعد التحقق وتعيين كلمة المرور الجديدة: القديمة تفشل في تسجيل الدخول
+        after_reset_client = Client()
+        old_pw_fail_resp = after_reset_client.post(
+            reverse("accounts:login"),
+            {"phone": "773333444", "password": "oldPassword99"},
+        )
+        self.assertEqual(old_pw_fail_resp.status_code, 200)
 
     def test_expired_otp_in_login_redirects_to_verify_otp(self, *_):
         user = self._create_pending_worker("774444555")

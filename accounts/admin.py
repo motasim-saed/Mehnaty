@@ -806,7 +806,7 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
             decision = request.POST.get("decision")
             if decision == "approve":
                 target.mark_verified()
-                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح، وتفعيل باقته المجانية وحذف الصور المرفوعة", messages.SUCCESS)
+                self.message_user(request, f"تم اعتماد وتوثيق {target.username} بنجاح، وتفعيل باقته المجانية", messages.SUCCESS)
                 return redirect("admin:accounts_pendingverificationuser_changelist")
             if decision == "reject":
                 target.verification_status = User.VerificationStatus.REJECTED
@@ -871,9 +871,9 @@ class PendingVerificationUserAdmin(_FilteredUserAdminBase):
                 add("العنوان", p.address)
                 add("السجل التجاري", p.commercial_reg_no)
                 if p.shop_image:
-                    images.append(("صورة المحل / الواجهة", p.shop_image.url))
+                    images.append(("صورة المحل ", p.shop_image.url))
                 if p.id_image:
-                    images.append(("صورة البطاقة الشخصية", p.id_image.url))
+                    images.append(("صورة البطاقة ", p.id_image.url))
             except Exception:
                 pass
         if hasattr(user, "institution_profile"):
@@ -1776,7 +1776,7 @@ class NotificationAdmin(admin.ModelAdmin):
         ("الفئة المستهدفة واستلام الإشعار", {
             "fields": ("target_group", "specific_users"),
             "description": (
-                "اختر الفئة المستهدفة: (الجميع، المهنيين، الأكاديميين، المحلات، المؤسسات، أو مستخدمين محددين). "
+                "اختر الفئة المستهدفة: (الجميع، المهنيين، الأكاديميين، المحلات، المؤسسات،). "
                 "سيتم إنشاء وتوزيع الإشعار على كافة المستخدمين التابعين للفئة فور الحفظ."
             ),
         }),

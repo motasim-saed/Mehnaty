@@ -430,13 +430,13 @@ def worker_list(request):
         worker.display_track = selected_type
 
     if is_admin:
-        page_title = "دليل الكوادر (المهنيين والأكاديميين)"
+        page_title = "  (المهنيين والأكاديميين)"
     elif selected_type == WorkerProfile.WorkerType.ACADEMIC:
         page_title = "الأكاديميين"
     elif selected_type == WorkerProfile.WorkerType.PROFESSIONAL:
         page_title = "المهنيين"
     else:
-        page_title = "دليل الكوادر (المهنيين والأكاديميين)"
+        page_title = "  (المهنيين والأكاديميين)"
 
     unlock_stats = (
         request.user.get_directory_unlock_stats()
@@ -482,7 +482,7 @@ def profile_detail(request, username):
     if request.user != profile_user and request.user.requires_complete_profile_for_action("profile_open", profile_user):
         messages.warning(
             request,
-            "لقد وصلت إلى الحد المسموح لفتح ملفات الأشخاص قبل إكمال البيانات — يرجى إكمال بياناتك للمتابعة.",
+            "لقد وصلت إلى الحد المسموح لفتح الملفات — يرجى إكمال بياناتك للمتابعة.",
         )
         return redirect("accounts:complete_profile")
 
@@ -493,7 +493,7 @@ def profile_detail(request, username):
         if not full_access:
             messages.warning(
                 request,
-                "بيانات الكوادر وتفاصيل التواصل متاحة لأصحاب العمل المشتركين فقط — يرجى تفعيل إحدى باقات الاشتراك.",
+                "البيانات   والتفاصيل  متاح للمشتركين فقط — يرجى الاشتراك إحدى الباقات .",
             )
             return redirect("jobs:subscription_plans")
         # فتح الملف يُحسب مرة واحدة فقط من رصيد الباقة/التجربة
@@ -504,8 +504,8 @@ def profile_detail(request, username):
                 extra = f" (المتاح حالياً: {stats.get('remaining', 0)} ملف)"
             messages.warning(
                 request,
-                "لقد استنفدت رصيد فتح الملفات  المتاح لك" + extra
-                + " — يرجى ترقية باقتك لفتح ملفات إضافية.",
+                "لقد استنفدت رصيد فتح الملفات " + extra
+                + "   يرجى ترقية باقتك لفتح ملفات .",
             )
             return redirect("jobs:subscription_plans")
 
@@ -550,7 +550,7 @@ def complete_profile(request):
     if user.is_staff or user.is_superuser:
         return redirect("admin_dashboard")
     if user.profile_completed:
-        messages.info(request, "بيانات حسابك مكتملة بالفعل.")
+        messages.info(request, "بيانات حسابك مكتملة .")
         return redirect("accounts:profile_detail", username=user.username)
 
     role = user.role
@@ -599,7 +599,7 @@ def complete_profile(request):
                     else:
                         profile.daily_rate = cd.get("daily_rate")
                     profile.save()
-                messages.success(request, "تم إكمال ورفع بياناتك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                messages.success(request, "تم إكمال  بياناتك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
                 return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
@@ -651,7 +651,7 @@ def complete_profile(request):
                     if cd.get("shop_image"):
                         profile.shop_image = cd["shop_image"]
                     profile.save()
-                messages.success(request, "تم إكمال ورفع بيانات محلك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                messages.success(request, "تم إكمال  بيانات محلك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
                 return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
@@ -695,7 +695,7 @@ def complete_profile(request):
                     if cd.get("institution_image"):
                         profile.institution_image = cd["institution_image"]
                     profile.save()
-                messages.success(request, "تم إكمال ورفع بيانات المؤسسة بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
+                messages.success(request, "تم إكمال  بيانات المؤسسة بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
                 return redirect("accounts:profile_detail", username=user.username)
         else:
             initial = {
@@ -730,7 +730,7 @@ def fix_verification(request):
 
     # الحساب الموثق مغلق التعديل — لا وصول مباشر بالرابط بعد الاعتماد
     if user.is_verified() and not user.is_superuser:
-        messages.info(request, "حسابك موثق ومعتمد — البيانات الشخصية مغلقة ولا يمكن تعديلها.")
+        messages.info(request, "حسابك موثق  — البيانات الشخصية مغلقة , لا يمكن تعديلها.")
         return redirect("accounts:dashboard")
 
     if role == User.Roles.WORKER:

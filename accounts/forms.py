@@ -813,7 +813,7 @@ def _configure_complete_profile_email(form, require_email: bool) -> None:
         field.widget.attrs["required"] = "required"
     else:
         field.required = False
-        field.label = "البريد الإلكتروني (اختياري)"
+        field.label = "البريد الإلكتروني "
 
 
 class BaseWorkerCompleteProfileForm(forms.Form):
@@ -843,7 +843,7 @@ class BaseWorkerCompleteProfileForm(forms.Form):
     id_image = forms.ImageField(
         required=False,
         label="صورة البطاقة الشخصية *",
-        help_text="صورة واضحة للبطاقة الشخصية . تستخدم للتوثيق فقط قم بتغطية صورتك والرقم الوطني اذا تريد ",
+        help_text="صورة واضحة للبطاقة الشخصية . تستخدم للتوثيق فقط , قم بتغطية صورتك والرقم الوطني اذا تريد ",
     )
     email = forms.EmailField(
         required=False,
@@ -949,9 +949,9 @@ class ShopCompleteProfileForm(forms.Form):
         self._require_id_image = require_id_image
         self._require_shop_image = require_shop_image
         if not require_id_image:
-            self.fields["id_image"].label = "صورة البطاقة الشخصية (تحديث اختياري)"
+            self.fields["id_image"].label = "صورة البطاقة الشخصية (تحديث )"
         if not require_shop_image:
-            self.fields["shop_image"].label = "صورة المحل (تحديث اختياري)"
+            self.fields["shop_image"].label = "صورة المحل (تحديث )"
         _configure_complete_profile_email(self, require_email)
 
     def clean_id_image(self):
@@ -995,9 +995,9 @@ class InstitutionCompleteProfileForm(forms.Form):
         self._require_id_image = require_id_image
         self._require_institution_image = require_institution_image
         if not require_id_image:
-            self.fields["id_image"].label = "صورة البطاقة الشخصية للمدير (تحديث اختياري)"
+            self.fields["id_image"].label = "صورة البطاقة الشخصية للمدير (تحديث )"
         if not require_institution_image:
-            self.fields["institution_image"].label = "صورة للمؤسسة / الشعار (تحديث اختياري)"
+            self.fields["institution_image"].label = "صورة للمؤسسة / الشعار (تحديث )"
         _configure_complete_profile_email(self, require_email)
 
     def clean_id_image(self):
@@ -1083,11 +1083,11 @@ class WorkerCorrectionForm(forms.Form):
 class ShopCorrectionForm(forms.Form):
     """فورم تصحيح وتحديث بيانات المحل / النشاط التجاري."""
 
-    shop_name = forms.CharField(label="اسم المحل / المنشأة", max_length=150, required=True)
+    shop_name = forms.CharField(label="اسم المنشأة", max_length=150, required=True)
 
-    full_name = forms.CharField(label="اسم المالك / المدير", max_length=150, required=True)
+    full_name = forms.CharField(label="اسم  المدير", max_length=150, required=True)
 
-    city = forms.CharField(label="المدينة / المحافظة", max_length=100, required=True)
+    city = forms.CharField(label="المدينة  ", max_length=100, required=True)
 
     address = forms.CharField(label="العنوان التفصيلي", max_length=255, required=False)
 
@@ -1104,7 +1104,7 @@ class ShopCorrectionForm(forms.Form):
     )
 
     shop_image = forms.ImageField(
-        label="تحديث صورة المحل / الواجهة",
+        label="تحديث صورة المحل  ",
         required=False,
         help_text="ارفع صورة واضحة للمحل أو اللافتة.",
     )

@@ -477,7 +477,7 @@ def academic_onboarding_skills(request):
             "type": "spec",
             "obj": spec,
             "name": spec.name,
-            "icon": getattr(spec, "icon", None) or "🎓",
+            "icon": getattr(spec, "icon", None) or "",
             "skills_qs": Skill.objects.filter(is_active=True, specializations=spec).exclude(code__startswith="opt_"),
         })
 
@@ -486,7 +486,7 @@ def academic_onboarding_skills(request):
             "type": "profession",
             "obj": prof,
             "name": prof.name,
-            "icon": getattr(prof, "icon", None) or "🛠️",
+            "icon": getattr(prof, "icon", None) or "",
             "skills_qs": Skill.objects.filter(is_active=True, professions=prof).exclude(code__startswith="opt_"),
         })
 
@@ -874,10 +874,10 @@ def privacy_page(request):
 @login_required
 @role_required("worker")
 def upload_cv(request):
-    """رفع أو استبدال السيرة الذاتية — متاح دائماً لحسابات الكوادر والأكاديميين."""
+    """رفع أو استبدال السيرة الذاتية — متاح دائماً لحسابات المهنيين والأكاديميين."""
     profile = getattr(request.user, "worker_profile", None)
     if not profile:
-        messages.error(request, "هذه الصفحة مخصصة لحسابات الكوادر والأكاديميين فقط.")
+        messages.error(request, "هذه الصفحة مخصصة لحسابات المهنيين والأكاديميين فقط.")
         return redirect("accounts:dashboard")
 
     if request.method == "POST":
