@@ -930,10 +930,6 @@ class ShopCompleteProfileForm(forms.Form):
         required=False, label="صورة البطاقة الشخصية *",
         help_text="صورة واضحة للمدير.",
     )
-    shop_image = forms.ImageField(
-        required=False, label="صورة المحل *",
-        help_text="صورة واجهة المحل للمساعدة على التوثيق.",
-    )
     email = forms.EmailField(
         required=False,
         label="البريد الإلكتروني ",
@@ -944,21 +940,15 @@ class ShopCompleteProfileForm(forms.Form):
         required=False, label="ملاحظات إضافية",
     )
 
-    def __init__(self, *args, require_id_image=True, require_shop_image=True, require_email=False, **kwargs):
+    def __init__(self, *args, require_id_image=True, require_email=False, **kwargs):
         super().__init__(*args, **kwargs)
         self._require_id_image = require_id_image
-        self._require_shop_image = require_shop_image
         if not require_id_image:
             self.fields["id_image"].label = "صورة البطاقة الشخصية (تحديث )"
-        if not require_shop_image:
-            self.fields["shop_image"].label = "صورة المحل (تحديث )"
         _configure_complete_profile_email(self, require_email)
 
     def clean_id_image(self):
         return _clean_image_file(self.cleaned_data.get("id_image"), required=self._require_id_image)
-
-    def clean_shop_image(self):
-        return _clean_image_file(self.cleaned_data.get("shop_image"), required=self._require_shop_image)
 
 
 class InstitutionCompleteProfileForm(forms.Form):
@@ -976,10 +966,6 @@ class InstitutionCompleteProfileForm(forms.Form):
         required=False, label="صورة البطاقة الشخصية للمدير *",
         help_text="صورة واضحة للمسؤول للتوثيق.",
     )
-    institution_image = forms.ImageField(
-        required=False, label="صورة للمؤسسة / الشعار *",
-        help_text="صورة لواجهة المنشأة أو الشعار.",
-    )
     email = forms.EmailField(
         required=False,
         label="البريد الإلكتروني ",
@@ -990,21 +976,15 @@ class InstitutionCompleteProfileForm(forms.Form):
         required=False, label="ملاحظات إضافية",
     )
 
-    def __init__(self, *args, require_id_image=True, require_institution_image=True, require_email=False, **kwargs):
+    def __init__(self, *args, require_id_image=True, require_email=False, **kwargs):
         super().__init__(*args, **kwargs)
         self._require_id_image = require_id_image
-        self._require_institution_image = require_institution_image
         if not require_id_image:
             self.fields["id_image"].label = "صورة البطاقة الشخصية للمدير (تحديث )"
-        if not require_institution_image:
-            self.fields["institution_image"].label = "صورة للمؤسسة / الشعار (تحديث )"
         _configure_complete_profile_email(self, require_email)
 
     def clean_id_image(self):
         return _clean_image_file(self.cleaned_data.get("id_image"), required=self._require_id_image)
-
-    def clean_institution_image(self):
-        return _clean_image_file(self.cleaned_data.get("institution_image"), required=self._require_institution_image)
 # =====================================================================
 
 # نماذج تصحيح البيانات وإعادة التوثيق (للمستخدم عند وجود ملاحظات من الدعم)
@@ -1028,12 +1008,6 @@ class WorkerCorrectionForm(forms.Form):
 
     national_id = forms.CharField(label="رقم البطاقة الشخصية", max_length=20, required=False)
 
-    profile_picture = forms.ImageField(
-        label="تحديث الصورة الشخصية",
-        required=False,
-        help_text="ارفع صورة شخصية جديدة واضحة (JPG/PNG/WebP).",
-    )
-
     id_image = forms.ImageField(
         label="تحديث صورة البطاقة الشخصية",
         required=False,
@@ -1048,21 +1022,6 @@ class WorkerCorrectionForm(forms.Form):
         required=False,
         help_text="إن لم تجد مهنتك في القائمة اكتب اسم مهنتك هنا.",
     )
-
-    def clean_profile_picture(self):
-        f = self.cleaned_data.get("profile_picture")
-
-        if f:
-            if f.size and f.size > 5 * 1024 * 1024:
-                raise forms.ValidationError("حجم الصورة كبير — الحد الأقصى 5MB.")
-            ctype = getattr(f, "content_type", "")
-
-            if ctype and not ctype.startswith("image/"):
-                raise forms.ValidationError("الملف يجب أن يكون صورة.")
-
-            return compress_image_to_webp(f)
-
-        return f
 
     def clean_id_image(self):
         f = self.cleaned_data.get("id_image")
@@ -1103,12 +1062,6 @@ class ShopCorrectionForm(forms.Form):
         help_text="ارفع صورة واضحة للبطاقة الشخصية (JPG/PNG/WebP).",
     )
 
-    shop_image = forms.ImageField(
-        label="تحديث صورة المحل  ",
-        required=False,
-        help_text="ارفع صورة واضحة للمحل أو اللافتة.",
-    )
-
     def _clean_img(self, f):
         if f:
             if f.size and f.size > 5 * 1024 * 1024:
@@ -1122,9 +1075,6 @@ class ShopCorrectionForm(forms.Form):
 
     def clean_id_image(self):
         return self._clean_img(self.cleaned_data.get("id_image"))
-
-    def clean_shop_image(self):
-        return self._clean_img(self.cleaned_data.get("shop_image"))
 
 
 class InstitutionCorrectionForm(forms.Form):
@@ -1150,12 +1100,6 @@ class InstitutionCorrectionForm(forms.Form):
         help_text="ارفع صورة  للبطاقة الشخصية (JPG/PNG/WebP).",
     )
 
-    institution_image = forms.ImageField(
-        label="تحديث صورة المؤسسة / الشعار",
-        required=False,
-        help_text="ارفع صورة لواجهة المؤسسة أو الشعار.",
-    )
-
     def _clean_img(self, f):
         if f:
             if f.size and f.size > 5 * 1024 * 1024:
@@ -1168,9 +1112,6 @@ class InstitutionCorrectionForm(forms.Form):
 
     def clean_id_image(self):
         return self._clean_img(self.cleaned_data.get("id_image"))
-
-    def clean_institution_image(self):
-        return self._clean_img(self.cleaned_data.get("institution_image"))
 
 
 class RatingForm(forms.ModelForm):

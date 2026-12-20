@@ -194,13 +194,16 @@ def _process_referral_and_discovery(user, cd, source=None):
         digits = re.sub(r"\D", "", ref_phone)
         user_phone_digits = re.sub(r"\D", "", str(user.phone or user.username or ""))
         if len(digits) >= 6 and digits != user_phone_digits:
-            ReferralRecord.objects.get_or_create(
-                referred_user=user,
-                defaults={
-                    "referrer_phone": digits,
-                    "referrer_name": ref_name,
-                },
-            )
+            referrer_user = find_user_by_phone(ref_phone)
+            if referrer_user is not None and referrer_user.pk != user.pk:
+                ReferralRecord.objects.get_or_create(
+                    referred_user=user,
+                    defaults={
+                        "referrer": referrer_user,
+                        "referrer_phone": str(referrer_user.pk),
+                        "referrer_name": ref_name or referrer_user.display_name,
+                    },
+                )
 
 
 # ---------- التسجيل ----------

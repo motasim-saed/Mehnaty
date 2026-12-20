@@ -1944,7 +1944,7 @@ class SecurityFixesTests(TestCase):
         self.assertEqual(resp_rate.status_code, 429)
         wp.cv_file.delete(save=False)
 
-    def test_sms_lockout_is_24h_and_tracks_ip_and_session(self):
+    def test_sms_lockout_is_24h_and_tracks_session_without_ip_lock(self):
         from unittest.mock import MagicMock
         from .services.sms_gateway import get_phone_lockout_status, record_failed_attempt, reset_phone_lockout
 
@@ -1962,13 +1962,15 @@ class SecurityFixesTests(TestCase):
             self.assertEqual(res["tier"], 3)
             self.assertEqual(res["remaining_seconds"], 86400)
 
-        # تتبع IP و الجلسة: 5 محاولات خاطئة تقفل الجلسة/IP مؤقتاً حتى لرقم آخر
+        # تتبع الجلسة فقط: 5 محاولات خاطئة تقفل الجلسة مؤقتاً، لكن مستخدماً آخر على نفس الـ IP لا يُقفل
         for _ in range(5):
-            ip_res = record_failed_attempt("", client_ip="10.0.0.2", session_key="sess-2")
-        self.assertTrue(ip_res["is_locked"])
-        self.assertFalse(ip_res["is_permanent"])
+            sess_res = record_failed_attempt("", client_ip="10.0.0.2", session_key="sess-2")
+        self.assertTrue(sess_res["is_locked"])
+        self.assertFalse(sess_res["is_permanent"])
         status = get_phone_lockout_status("", client_ip="10.0.0.2", session_key="sess-2")
         self.assertTrue(status["is_locked"])
+        other_session_same_ip = get_phone_lockout_status("", client_ip="10.0.0.2", session_key="sess-other")
+        self.assertFalse(other_session_same_ip["is_locked"])
         reset_phone_lockout("", client_ip="10.0.0.2", session_key="sess-2")
         status_after = get_phone_lockout_status("", client_ip="10.0.0.2", session_key="sess-2")
         self.assertFalse(status_after["is_locked"])
@@ -2030,3 +2032,65 @@ class SecurityFixesTests(TestCase):
         self.assertEqual(resp.status_code, 403)
         device = WebPushDevice.objects.get(endpoint="https://push.example/sub-123")
         self.assertEqual(device.user_id, self.worker.pk)
+
+    def test_worker_list_prefetches_skills_and_roles(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        admin = User.objects.create_superuser(
+            username="770000999",
+            phone="770000999",
+            password="adminPass123",
+            full_name="مدير الاختبار",
+        )
+        self.client.force_login(admin)
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(reverse("accounts:worker_list"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertLess(len(ctx), 40)
+
+    def test_referral_ignores_unknown_phone_and_links_existing_user_id(self):
+        from .models import ReferralRecord
+        from .views.views_auth import _process_referral_and_discovery
+
+        _process_referral_and_discovery(self.worker, {"referrer_phone": "779999999", "referrer_name": "وهمي"})
+        self.assertFalse(ReferralRecord.objects.filter(referred_user=self.worker).exists())
+
+        _process_referral_and_discovery(self.worker, {"referrer_phone": self.shop_user.phone, "referrer_name": "ناشر"})
+        rec = ReferralRecord.objects.get(referred_user=self.worker)
+        self.assertEqual(rec.referrer_id, self.shop_user.pk)
+
+    def test_duplicate_rating_updates_without_500(self):
+        from .models import Rating
+
+        User.objects.filter(pk=self.shop_user.pk).update(verification_status=User.VerificationStatus.VERIFIED)
+        self.client.force_login(self.shop_user)
+        url = reverse("accounts:rate_user", args=[self.worker.username])
+        r1 = self.client.post(url, {"score": 5, "reason": "good", "comment": "ممتاز"})
+        self.assertEqual(r1.status_code, 302)
+        r2 = self.client.post(url, {"score": 4, "reason": "average", "comment": "تحديث"})
+        self.assertEqual(r2.status_code, 302)
+        self.assertEqual(Rating.objects.filter(from_user=self.shop_user, to_user=self.worker).count(), 1)
+        self.assertEqual(Rating.objects.get(from_user=self.shop_user, to_user=self.worker).score, 4)
+
+    def test_dead_image_fields_removed_from_forms_and_clear_verification_keeps_them(self):
+        from .forms import InstitutionCompleteProfileForm, ShopCompleteProfileForm, WorkerCorrectionForm
+        from .models import ShopProfile
+
+        self.assertNotIn("shop_image", ShopCompleteProfileForm().fields)
+        self.assertIn("id_image", ShopCompleteProfileForm().fields)
+        self.assertNotIn("institution_image", InstitutionCompleteProfileForm().fields)
+        self.assertIn("id_image", InstitutionCompleteProfileForm().fields)
+        self.assertNotIn("profile_picture", WorkerCorrectionForm().fields)
+        self.assertIn("id_image", WorkerCorrectionForm().fields)
+
+        sp = ShopProfile.objects.create(
+            user=self.shop_user,
+            shop_name="محل",
+            id_image="shop_ids/id.webp",
+            shop_image="shop_photos/shop.webp",
+        )
+        self.shop_user.clear_verification_images()
+        sp.refresh_from_db()
+        self.assertFalse(bool(sp.id_image))
+        self.assertEqual(sp.shop_image.name, "shop_photos/shop.webp")

@@ -609,11 +609,22 @@ def rate_user(request, username):
     if request.method == "POST":
         form = RatingForm(request.POST)
         if form.is_valid():
-            r = form.save(commit=False)
-            r.from_user = request.user
-            r.to_user = target
-            r.save()
-            messages.success(request, "تم حفظ التقييم")
+            from ..models import Rating
+
+            cd = form.cleaned_data
+            _, created = Rating.objects.update_or_create(
+                from_user=request.user,
+                to_user=target,
+                defaults={
+                    "score": cd["score"],
+                    "reason": cd["reason"],
+                    "comment": cd.get("comment", ""),
+                },
+            )
+            if created:
+                messages.success(request, "تم حفظ التقييم")
+            else:
+                messages.info(request, "تم تحديث تقييمك لهذا الشخص")
             return redirect("accounts:profile_detail", username=username)
     else:
         form = RatingForm()

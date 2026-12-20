@@ -823,64 +823,31 @@ class User(AbstractUser):
         """حذف كافة الصور والوثائق المرسلة من قاعدة البيانات والتخزين عند اعتماد وتوثيق الحساب."""
         try:
             wp = getattr(self, "worker_profile", None)
-            if wp:
-                updated = []
-                if wp.id_image:
-                    try:
-                        wp.id_image.delete(save=False)
-                    except Exception:
-                        pass
-                    wp.id_image = ""
-                    updated.append("id_image")
-                if wp.profile_picture:
-                    try:
-                        wp.profile_picture.delete(save=False)
-                    except Exception:
-                        pass
-                    wp.profile_picture = ""
-                    updated.append("profile_picture")
-                if updated:
-                    wp.save(update_fields=updated)
+            if wp and wp.id_image:
+                try:
+                    wp.id_image.delete(save=False)
+                except Exception:
+                    pass
+                wp.id_image = ""
+                wp.save(update_fields=["id_image"])
 
             sp = getattr(self, "shop_profile", None)
-            if sp:
-                updated = []
-                if sp.id_image:
-                    try:
-                        sp.id_image.delete(save=False)
-                    except Exception:
-                        pass
-                    sp.id_image = ""
-                    updated.append("id_image")
-                if sp.shop_image:
-                    try:
-                        sp.shop_image.delete(save=False)
-                    except Exception:
-                        pass
-                    sp.shop_image = ""
-                    updated.append("shop_image")
-                if updated:
-                    sp.save(update_fields=updated)
+            if sp and sp.id_image:
+                try:
+                    sp.id_image.delete(save=False)
+                except Exception:
+                    pass
+                sp.id_image = ""
+                sp.save(update_fields=["id_image"])
 
             ip = getattr(self, "institution_profile", None)
-            if ip:
-                updated = []
-                if ip.id_image:
-                    try:
-                        ip.id_image.delete(save=False)
-                    except Exception:
-                        pass
-                    ip.id_image = ""
-                    updated.append("id_image")
-                if ip.institution_image:
-                    try:
-                        ip.institution_image.delete(save=False)
-                    except Exception:
-                        pass
-                    ip.institution_image = ""
-                    updated.append("institution_image")
-                if updated:
-                    ip.save(update_fields=updated)
+            if ip and ip.id_image:
+                try:
+                    ip.id_image.delete(save=False)
+                except Exception:
+                    pass
+                ip.id_image = ""
+                ip.save(update_fields=["id_image"])
         except Exception as e:
             import logging
             logging.getLogger(__name__).error(f"[User Verification] خطأ أثناء حذف صور المستخدم {self.pk}: {e}")
@@ -1760,6 +1727,14 @@ class ReferralRecord(models.Model):
     وسيلة نشر تتيح للمستخدمين تسجيل اسم ورقم من رشحهم، والفرز حسب رقم الناشر في الإدارة،
     مع إمكانية تصفير العداد عند اكتمال العدد المطلوب ومنحه باقة اشتراك أو حذف السجلات.
     """
+    referrer = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="referrals_made",
+        verbose_name="الناشر (الحساب)",
+    )
     referrer_phone = models.CharField(max_length=30, db_index=True, verbose_name="رقم هاتف الناشر  ")
     referrer_name = models.CharField(max_length=150, blank=True, verbose_name="اسم الناشر  ")
     referred_user = models.OneToOneField(
@@ -1783,6 +1758,8 @@ class ReferralRecord(models.Model):
 
     def get_referrer_user(self):
         """التحقق مما إذا كان الناشر لديه حساب في منصة مهنتي."""
+        if self.referrer_id:
+            return self.referrer
         digits = re.sub(r"\D", "", str(self.referrer_phone or ""))
         if not digits:
             return None

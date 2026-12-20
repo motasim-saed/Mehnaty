@@ -211,11 +211,9 @@ _SCOPE_LOCK_DURATIONS = {
 
 
 def extract_request_meta(request) -> tuple[str, str]:
-    """استخراج عنوان IP ومعرّف الجلسة من الطلب لتتبع محاولات الـ OTP."""
+    """استخراج معرّف الجلسة من الطلب لتتبع محاولات الـ OTP (بدون حظر IP لتفادي تضرر المستخدمين خلف عناوين مشتركة)."""
     if request is None:
         return "", ""
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip = xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")
     session_key = ""
     if hasattr(request, "session") and request.session is not None:
         session_key = request.session.session_key or ""
@@ -225,7 +223,7 @@ def extract_request_meta(request) -> tuple[str, str]:
                 session_key = request.session.session_key or ""
             except Exception:
                 session_key = ""
-    return str(ip or "").strip(), str(session_key or "").strip()
+    return "", str(session_key or "").strip()
 
 
 def _scope_lock_status(scope: str, identifier: str) -> dict | None:
@@ -301,13 +299,12 @@ def _reset_scope_lockout(scope: str, identifier: str) -> None:
 
 def get_phone_lockout_status(phone_number: str, client_ip: str = "", session_key: str = "") -> dict:
     """
-    فحص حالة قفل التحقق لرقم الهاتف وكذلك للجلسة وعنوان IP:
+    فحص حالة قفل التحقق لرقم الهاتف وكذلك للجلسة (بدون قفل IP لتجنب حظر المستخدمين على الشبكات المشتركة):
     - هل هو محظور مؤقتاً (10 دقائق، ساعة، أو 24 ساعة)؟
     - كم الثواني المتبقية لفك الحظر التلقائي؟
     - كم عدد المحاولات الخاطئة في المستوى الحالي والإجمالي؟
     """
     clean_phone = get_clean_phone(phone_number)
-    ip_lock = _scope_lock_status("ip", client_ip)
     sess_lock = _scope_lock_status("session", session_key)
 
     phone_status = {
@@ -364,7 +361,7 @@ def get_phone_lockout_status(phone_number: str, client_ip: str = "", session_key
         except Exception as e:
             logger.error(f"[SMS Gateway] تعذر فحص حالة القفل: {e}")
 
-    locked_candidates = [s for s in (phone_status, ip_lock, sess_lock) if s and s.get("is_locked")]
+    locked_candidates = [s for s in (phone_status, sess_lock) if s and s.get("is_locked")]
     if locked_candidates:
         return max(locked_candidates, key=lambda s: s.get("remaining_seconds", 0))
     return phone_status
@@ -372,19 +369,17 @@ def get_phone_lockout_status(phone_number: str, client_ip: str = "", session_key
 
 def record_failed_attempt(phone_number: str, client_ip: str = "", session_key: str = "") -> dict:
     """
-    تسجيل محاولة إدخال كود خاطئة للرقم وكذلك لعنوان IP والجلسة:
+    تسجيل محاولة إدخال كود خاطئة للرقم وكذلك للجلسة (بدون قفل IP):
     - 5 محاولات خاطئة أول مرة -> قفل 10 دقائق (المستوى 1)
     - 5 محاولات خاطئة ثاني مرة -> قفل ساعة كاملة (المستوى 2 - 10 محاولات إجمالية)
     - 5 محاولات خاطئة ثالث مرة -> قفل لمدة 24 ساعة (المستوى 3 - 15 محاولة إجمالية)
     """
-    ip_res = _record_scope_failed_attempt("ip", client_ip)
     sess_res = _record_scope_failed_attempt("session", session_key)
 
     clean_phone = get_clean_phone(phone_number)
     if not clean_phone:
-        locked_candidates = [s for s in (ip_res, sess_res) if s and s.get("is_locked")]
-        if locked_candidates:
-            return max(locked_candidates, key=lambda s: s.get("remaining_seconds", 0))
+        if sess_res and sess_res.get("is_locked"):
+            return sess_res
         return {"is_locked": False, "attempts_left": 5, "failed_attempts": 0, "total_failed": 0, "tier": 0}
 
     phone_res = None
@@ -515,7 +510,7 @@ def record_failed_attempt(phone_number: str, client_ip: str = "", session_key: s
             "is_locked": False, "attempts_left": 4, "failed_attempts": 1, "total_failed": 1, "tier": 0
         }
 
-    locked_candidates = [s for s in (phone_res, ip_res, sess_res) if s and s.get("is_locked")]
+    locked_candidates = [s for s in (phone_res, sess_res) if s and s.get("is_locked")]
     if locked_candidates:
         return max(locked_candidates, key=lambda s: s.get("remaining_seconds", 0))
     return phone_res
@@ -525,7 +520,6 @@ def reset_phone_lockout(phone_number: str, client_ip: str = "", session_key: str
     """
     إعادة تصفير المحاولات الخاطئة عند نجاح التحقق بالرمز الصحيح.
     """
-    _reset_scope_lockout("ip", client_ip)
     _reset_scope_lockout("session", session_key)
     clean_phone = get_clean_phone(phone_number)
     if not clean_phone:

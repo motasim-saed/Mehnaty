@@ -892,17 +892,7 @@
           <!-- Card Top Info -->
           <div class="card-top">
             <div class="card-user-info">
-              {% if wp and wp.profile_picture %}
-                <img src="{{ wp.profile_picture.url }}" alt="{{ u.display_name }}" class="applicant-avatar">
-              {% elif sp and sp.shop_image %}
-                <img src="{{ sp.shop_image.url }}" alt="{{ sp.shop_name }}" class="applicant-avatar">
-              {% elif ip and ip.institution_image %}
-                <img src="{{ ip.institution_image.url }}" alt="{{ ip.institution_name }}" class="applicant-avatar">
-              {% else %}
-                <div class="applicant-avatar-ph {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}cat-acad{% else %}cat-prof{% endif %}{% elif u.role == 'shop_owner' %}cat-shop{% else %}cat-inst{% endif %}">
-                  {% if u.role == 'worker' %}{% if wp.worker_type == 'academic' %}🎓{% else %}🛠️{% endif %}{% elif u.role == 'shop_owner' %}🏪{% else %}🏫{% endif %}
-                </div>
-              {% endif %}
+              <span class="user-avatar" style="width:46px; height:46px; font-size:1.15rem; flex-shrink:0;">{{ u.display_name|first|upper }}</span>
 
               <div class="card-user-names">
                 <h3>
@@ -1249,20 +1239,6 @@
               </a>
             {% endif %}
 
-            {% if sp and sp.shop_image %}
-              <a href="{{ sp.shop_image.url }}" target="_blank" class="doc-preview-thumb">
-                <img src="{{ sp.shop_image.url }}" alt="صورة المحل">
-                <span><i class="fa-solid fa-store"></i> صورة واجهة المحل</span>
-              </a>
-            {% endif %}
-
-            {% if ip and ip.institution_image %}
-              <a href="{{ ip.institution_image.url }}" target="_blank" class="doc-preview-thumb">
-                <img src="{{ ip.institution_image.url }}" alt="صورة المؤسسة">
-                <span><i class="fa-solid fa-school"></i> صورة مبنى المؤسسة</span>
-              </a>
-            {% endif %}
-
             {% if wp and wp.cv_file %}
               <a href="{% url 'accounts:worker_cv_download' u.pk %}" target="_blank" class="doc-preview-thumb" style="background:#eff6ff; border-color:#bfdbfe; color:#1e40af;">
                 <i class="fa-solid fa-file-pdf" style="color:#ef4444; font-size:1.1rem;"></i>
@@ -1270,7 +1246,7 @@
               </a>
             {% endif %}
 
-            {% if not wp.id_image and not sp.id_image and not ip.id_image and not wp.cv_file and not sp.shop_image and not ip.institution_image %}
+            {% if not wp.id_image and not sp.id_image and not ip.id_image and not wp.cv_file %}
               <span style="font-size:0.8rem; color:var(--slate-400);">لا توجد وثائق مصورة مرفقة.</span>
             {% endif %}
           </div>

@@ -342,6 +342,11 @@ def worker_list(request):
     ).values_list("user_id", flat=True)
     workers_qs = WorkerProfile.objects.select_related(
         "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
+    ).prefetch_related(
+        "skills",
+        "profession__activity_roles",
+        "spec_main__activity_roles",
+        "skills__activity_roles",
     ).filter(user__role=User.Roles.WORKER, user_id__in=seeking_user_ids)
 
     if q_text:
@@ -623,11 +628,10 @@ def complete_profile(request):
     elif role == User.Roles.SHOP_OWNER:
         profile = getattr(user, "shop_profile", None)
         require_id = not bool(profile and profile.id_image)
-        require_shop = not bool(profile and profile.shop_image)
         if request.method == "POST":
             form = ShopCompleteProfileForm(
                 request.POST, request.FILES,
-                require_id_image=require_id, require_shop_image=require_shop, require_email=require_email,
+                require_id_image=require_id, require_email=require_email,
             )
             if form.is_valid():
                 cd = form.cleaned_data
@@ -648,8 +652,6 @@ def complete_profile(request):
                     profile.notes = cd.get("notes", "")
                     if cd.get("id_image"):
                         profile.id_image = cd["id_image"]
-                    if cd.get("shop_image"):
-                        profile.shop_image = cd["shop_image"]
                     profile.save()
                 messages.success(request, "تم إكمال  بيانات محلك بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
                 return redirect("accounts:profile_detail", username=user.username)
@@ -661,17 +663,16 @@ def complete_profile(request):
                 "commercial_reg_no": profile.commercial_reg_no if profile else "",
             }
             form = ShopCompleteProfileForm(
-                initial=initial, require_id_image=require_id, require_shop_image=require_shop, require_email=require_email
+                initial=initial, require_id_image=require_id, require_email=require_email
             )
 
     elif role == User.Roles.INSTITUTION:
         profile = getattr(user, "institution_profile", None)
         require_id = not bool(profile and profile.id_image)
-        require_inst = not bool(profile and profile.institution_image)
         if request.method == "POST":
             form = InstitutionCompleteProfileForm(
                 request.POST, request.FILES,
-                require_id_image=require_id, require_institution_image=require_inst, require_email=require_email,
+                require_id_image=require_id, require_email=require_email,
             )
             if form.is_valid():
                 cd = form.cleaned_data
@@ -692,8 +693,6 @@ def complete_profile(request):
                     profile.notes = cd.get("notes", "")
                     if cd.get("id_image"):
                         profile.id_image = cd["id_image"]
-                    if cd.get("institution_image"):
-                        profile.institution_image = cd["institution_image"]
                     profile.save()
                 messages.success(request, "تم إكمال  بيانات المؤسسة بنجاح! حسابك الآن قيد المراجعة والتوثيق لدى فريق الدعم.")
                 return redirect("accounts:profile_detail", username=user.username)
@@ -705,7 +704,7 @@ def complete_profile(request):
                 "commercial_reg_no": profile.commercial_reg_no if profile else "",
             }
             form = InstitutionCompleteProfileForm(
-                initial=initial, require_id_image=require_id, require_institution_image=require_inst, require_email=require_email
+                initial=initial, require_id_image=require_id, require_email=require_email
             )
     else:
         return redirect("accounts:dashboard")
@@ -790,8 +789,6 @@ def fix_verification(request):
                     profile.commercial_reg_no = cd.get("commercial_reg_no", "")
                     if cd.get("id_image"):
                         profile.id_image = cd["id_image"]
-                    if cd.get("shop_image"):
-                        profile.shop_image = cd["shop_image"]
                     profile.save()
                 messages.success(request, "تم حفظ التعديلات بنجاح وإرسال حسابك للمراجعة والاعتماد لدى فريق الدعم.")
                 return redirect("accounts:dashboard")
@@ -830,8 +827,6 @@ def fix_verification(request):
                     profile.commercial_reg_no = cd.get("commercial_reg_no", "")
                     if cd.get("id_image"):
                         profile.id_image = cd["id_image"]
-                    if cd.get("institution_image"):
-                        profile.institution_image = cd["institution_image"]
                     profile.save()
                 messages.success(request, "تم حفظ التعديلات بنجاح وإرسال حسابك للمراجعة والاعتماد لدى فريق الدعم.")
                 return redirect("accounts:dashboard")

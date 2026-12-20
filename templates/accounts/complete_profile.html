@@ -139,24 +139,6 @@
             {% if form.id_image.help_text %}<small class="helptext">{{ form.id_image.help_text }}</small>{% endif %}
             {% if form.id_image.errors %}<div class="field-error">{{ form.id_image.errors }}</div>{% endif %}
           </div>
-          {% if form.shop_image %}
-          <div class="form-group">
-            <label for="{{ form.shop_image.id_for_label }}">{{ form.shop_image.label }}</label>
-            <div class="upload-preview" id="shopPreview"></div>
-            {{ form.shop_image }}
-            {% if form.shop_image.help_text %}<small class="helptext">{{ form.shop_image.help_text }}</small>{% endif %}
-            {% if form.shop_image.errors %}<div class="field-error">{{ form.shop_image.errors }}</div>{% endif %}
-          </div>
-          {% endif %}
-          {% if form.institution_image %}
-          <div class="form-group">
-            <label for="{{ form.institution_image.id_for_label }}">{{ form.institution_image.label }}</label>
-            <div class="upload-preview" id="instPreview"></div>
-            {{ form.institution_image }}
-            {% if form.institution_image.help_text %}<small class="helptext">{{ form.institution_image.help_text }}</small>{% endif %}
-            {% if form.institution_image.errors %}<div class="field-error">{{ form.institution_image.errors }}</div>{% endif %}
-          </div>
-          {% endif %}
         </div>
       </section>
     {% endif %}
