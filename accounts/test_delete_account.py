@@ -199,3 +199,19 @@ class SelfDeleteAccountTests(TestCase):
         resp = self.client.get(reverse("accounts:delete_account_execute"))
         self.assertEqual(resp.status_code, 405)
 
+    def test_settings_requires_login_and_renders_sections(self):
+        resp_anon = self.client.get(reverse("accounts:settings"))
+        self.assertEqual(resp_anon.status_code, 302)
+
+        user = self._create_worker(phone="777888999")
+        self.client.force_login(user)
+        resp = self.client.get(reverse("accounts:settings"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "الحساب")
+        self.assertContains(resp, "التطبيق")
+        self.assertContains(resp, "الأمان")
+        self.assertContains(resp, "البصمة")
+        self.assertContains(resp, "قريباً")
+        self.assertContains(resp, 'id="accountBottomSheet"')
+        self.assertNotContains(resp, "data-pwa-install-quick")
+

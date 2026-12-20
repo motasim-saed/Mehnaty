@@ -48,6 +48,7 @@ from .views_account import (
     privacy_page,
     upload_cv,
     worker_cv_download,
+    settings_view,
 )
 
 from .views_dashboard import (
@@ -140,6 +141,7 @@ __all__ = [
     "terms_page",
     "privacy_page",
     "upload_cv",
+    "settings_view",
     "_seek_role_summary",
     "dashboard",
     "shop_list",

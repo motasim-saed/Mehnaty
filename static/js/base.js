@@ -466,5 +466,45 @@
   });
 
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light', false);
+
+  // قائمة الحساب العلوية (Bottom Sheet)
+  function setAccountSheetOpen(open) {
+    var sheet = document.getElementById('accountBottomSheet');
+    if (!sheet) return;
+    if (open) {
+      sheet.hidden = false;
+      requestAnimationFrame(function () {
+        sheet.classList.add('is-open');
+      });
+      sheet.setAttribute('aria-hidden', 'false');
+    } else {
+      sheet.classList.remove('is-open');
+      sheet.setAttribute('aria-hidden', 'true');
+      sheet.hidden = true;
+    }
+    document.querySelectorAll('[data-account-sheet-open]').forEach(function (btn) {
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    if (e.target.closest('[data-account-sheet-open]')) {
+      e.preventDefault();
+      var sheet = document.getElementById('accountBottomSheet');
+      var isOpen = sheet && sheet.classList.contains('is-open');
+      setAccountSheetOpen(!isOpen);
+      return;
+    }
+    if (e.target.closest('[data-account-sheet-close]')) {
+      setAccountSheetOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      setAccountSheetOpen(false);
+    }
+  });
 })();
 

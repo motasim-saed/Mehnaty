@@ -30,6 +30,7 @@ urlpatterns = [
     path("forgot-password/", views.forgot_password_view, name="forgot_password"),
     path("set-password/", views.set_password_view, name="set_password"),
     path("change-password/", views.change_password_view, name="change_password"),
+    path("settings/", views.settings_view, name="settings"),
     path("delete-account/", views.delete_account_request, name="delete_account_request"),
     path("delete-account/confirm/", views.delete_account_confirm, name="delete_account_confirm"),
     path("delete-account/execute/", views.delete_account_execute, name="delete_account_execute"),

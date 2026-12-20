@@ -983,3 +983,16 @@ def worker_cv_download(request, user_id):
 
     content_type = mimetypes.guess_type(wp.cv_file.name)[0] or "application/pdf"
     return FileResponse(wp.cv_file.open("rb"), content_type=content_type)
+
+
+@login_required
+def settings_view(request):
+    """شاشة الإعدادات الموحدة (الحساب، التطبيق، الأمان)."""
+    devices_count = WebPushDevice.objects.filter(user=request.user).count()
+    return render(
+        request,
+        "accounts/settings.html",
+        {
+            "push_devices_count": devices_count,
+        },
+    )

@@ -4,6 +4,13 @@
 
 {% block content %}
 
+{% if user.is_authenticated and not user.is_staff and not user.is_superuser %}
+<div id="homePushHint" class="home-push-hint" hidden>
+  <span><i class="fa-solid fa-bell" aria-hidden="true"></i> <a href="{% url 'accounts:settings' %}">فعّل الإشعارات من الإعدادات</a> لتصلك التنبيهات فورياً.</span>
+  <button type="button" id="homePushHintDismiss" class="home-push-hint-close" aria-label="إخفاء">&times;</button>
+</div>
+{% endif %}
+
 {# ====== 1. HERO SECTION (العنوان والشعار على صورة الخلفية) ====== #}
 <section class="lp-hero" id="lp-hero">
   <div class="lp-hero-inner">

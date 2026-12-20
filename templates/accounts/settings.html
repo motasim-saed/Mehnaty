@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}الإعدادات — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="settings-page" style="max-width: 680px; margin: 1.75rem auto 3rem; padding: 0 1rem; direction: rtl;">
+  <div class="settings-header" style="margin-bottom: 1.5rem;">
+    <h1 style="margin: 0 0 0.35rem; font-size: 1.5rem; font-weight: 900; color: var(--slate-900);">
+      <i class="fa-solid fa-gear" style="color: var(--primary);"></i> الإعدادات
+    </h1>
+    <p style="margin: 0; color: var(--slate-500); font-size: 0.92rem;">
+      إدارة حسابك، التطبيق، الإشعارات، وخيارات الأمان
+    </p>
+  </div>
+
+  {# 1. قسم الحساب #}
+  <section class="settings-section" aria-labelledby="settings-account-heading">
+    <h2 id="settings-account-heading" class="settings-section-title">الحساب</h2>
+    <div class="settings-card">
+      <a href="{% url 'accounts:profile_detail' user.username %}" class="settings-row settings-row-link">
+        <span class="settings-row-icon"><i class="fa-solid fa-user"></i></span>
+        <span class="settings-row-body">
+          <strong>الملف الشخصي</strong>
+          <small>عرض وتحديث بياناتك الشخصية</small>
+        </span>
+        <i class="fa-solid fa-chevron-left settings-row-arrow" aria-hidden="true"></i>
+      </a>
+
+      <a href="{% url 'accounts:change_password' %}" class="settings-row settings-row-link">
+        <span class="settings-row-icon"><i class="fa-solid fa-key"></i></span>
+        <span class="settings-row-body">
+          <strong>تغيير كلمة المرور</strong>
+          <small>تحديث كلمة المرور الخاصة بحسابك</small>
+        </span>
+        <i class="fa-solid fa-chevron-left settings-row-arrow" aria-hidden="true"></i>
+      </a>
+
+      <a href="{% url 'accounts:delete_account_request' %}" class="settings-row settings-row-link settings-row-danger">
+        <span class="settings-row-icon"><i class="fa-solid fa-user-xmark"></i></span>
+        <span class="settings-row-body">
+          <strong>حذف الحساب</strong>
+          <small>حذف الحساب وجميع البيانات نهائياً</small>
+        </span>
+        <i class="fa-solid fa-chevron-left settings-row-arrow" aria-hidden="true"></i>
+      </a>
+    </div>
+  </section>
+
+  {# 2. قسم التطبيق #}
+  <section class="settings-section" aria-labelledby="settings-app-heading">
+    <h2 id="settings-app-heading" class="settings-section-title">التطبيق</h2>
+    <div class="settings-card">
+      {# بند تثبيت التطبيق (واحد فقط — مخفي إذا كان في standalone أو الحدث غير متاح) #}
+      <div id="settingsPwaInstallItem" class="settings-row" hidden>
+        <span class="settings-row-icon"><i class="fa-solid fa-download"></i></span>
+        <div class="settings-row-body">
+          <strong>تثبيت التطبيق</strong>
+          <small id="settingsPwaInstallSub">ثبّت مِهنَتي على جهازك للوصول السريع</small>
+          <div id="settingsPwaIosSteps" class="settings-ios-steps" hidden>
+            افتح الموقع في <strong>Safari</strong> ← اضغط زر <strong>المشاركة</strong>
+            <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>
+            ← اختر <strong>«إضافة إلى الشاشة الرئيسية»</strong>.
+          </div>
+        </div>
+        <button type="button" id="settingsPwaInstallBtn" class="btn btn-primary btn-sm" hidden>
+          تثبيت
+        </button>
+      </div>
+
+      {# بند الإشعارات #}
+      <div
+        id="pushSettingsCard"
+        class="settings-row settings-row-push"
+        data-status-url="{% url 'accounts:api_push_status' %}"
+        data-unsubscribe-url="{% url 'accounts:api_push_unsubscribe' %}"
+      >
+        <span class="settings-row-icon"><i class="fa-solid fa-bell"></i></span>
+        <div class="settings-row-body">
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <strong>الإشعارات</strong>
+            <span id="pushStatusBadge" class="settings-status-pill is-off">
+              <i id="pushStatusIcon" class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+              <span id="pushStatusText">غير مفعّلة</span>
+            </span>
+          </div>
+          <small id="pushDevicesNote">
+            {% if push_devices_count > 0 %}{{ push_devices_count }} جهاز مسجّل باسمك{% else %}استقبل تنبيهات الوظائف والطلبات فوراً{% endif %}
+          </small>
+          <p id="pushDeniedHelp" class="settings-denied-note" hidden>
+            الإشعارات مقفلة من إعدادات المتصفح. لتفعيلها: اضغط على أيقونة القفل أو الإعدادات بجانب عنوان الموقع في المتصفح، ثم غيّر إذن <strong>الإشعارات</strong> إلى <strong>السماح</strong> وأعد تحميل الصفحة.
+          </p>
+          <p id="pushCancelReason" class="settings-cancel-note" hidden></p>
+        </div>
+        <button type="button" id="btnPushToggle" class="btn btn-sm btn-primary" aria-pressed="false">
+          <i id="btnPushToggleIcon" class="fa-solid fa-bell" aria-hidden="true"></i>
+          <span id="btnPushToggleText">تفعيل</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  {# 3. قسم الأمان #}
+  <section class="settings-section" aria-labelledby="settings-security-heading">
+    <h2 id="settings-security-heading" class="settings-section-title">الأمان</h2>
+    <div class="settings-card">
+      <div class="settings-row settings-row-disabled" aria-disabled="true">
+        <span class="settings-row-icon"><i class="fa-solid fa-fingerprint"></i></span>
+        <div class="settings-row-body">
+          <strong>البصمة</strong>
+          <small>تسجيل الدخول السريع بالبصمة</small>
+        </div>
+        <span class="settings-soon-badge">قريباً</span>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+

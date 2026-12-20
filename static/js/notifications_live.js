@@ -13,20 +13,21 @@
   var fetching = false;
   var lastSubSyncAt = 0;
 
-  var promptModal = document.getElementById('pushNotificationPromptModal');
-  var btnAllow = document.getElementById('btnEnablePushNotifications');
-  var btnLater = document.getElementById('btnDismissPushNotifications');
-  var toastContainer = document.getElementById('mehnatyInAppToastContainer');
-
-  var pushCard = document.getElementById('pushSettingsCard');
-  var btnPushToggle = document.getElementById('btnPushToggle');
-  var pushStatusBadge = document.getElementById('pushStatusBadge');
-  var pushStatusIcon = document.getElementById('pushStatusIcon');
-  var pushStatusText = document.getElementById('pushStatusText');
-  var pushDevicesNote = document.getElementById('pushDevicesNote');
-  var pushCancelReason = document.getElementById('pushCancelReason');
-  var btnPushToggleIcon = document.getElementById('btnPushToggleIcon');
-  var btnPushToggleText = document.getElementById('btnPushToggleText');
+  function getPushEls() {
+    return {
+      toastContainer: document.getElementById('mehnatyInAppToastContainer'),
+      pushCard: document.getElementById('pushSettingsCard'),
+      btnPushToggle: document.getElementById('btnPushToggle'),
+      pushStatusBadge: document.getElementById('pushStatusBadge'),
+      pushStatusIcon: document.getElementById('pushStatusIcon'),
+      pushStatusText: document.getElementById('pushStatusText'),
+      pushDevicesNote: document.getElementById('pushDevicesNote'),
+      pushCancelReason: document.getElementById('pushCancelReason'),
+      pushDeniedHelp: document.getElementById('pushDeniedHelp'),
+      btnPushToggleIcon: document.getElementById('btnPushToggleIcon'),
+      btnPushToggleText: document.getElementById('btnPushToggleText')
+    };
+  }
 
   // ── VAPID: تحويل المفتاح العام من Base64Url إلى Uint8Array ──────────────
   function urlBase64ToUint8Array(base64String) {
@@ -95,16 +96,7 @@
 
   function checkPushPermissionPrompt() {
     if (!('Notification' in window)) return;
-
-    var declined = sessionStorage.getItem('mehnaty_push_declined') === 'true';
-    if (Notification.permission === 'default' && !declined) {
-      setTimeout(function () {
-        if (promptModal) {
-          promptModal.style.display = 'block';
-          promptModal.setAttribute('aria-hidden', 'false');
-        }
-      }, 1200);
-    } else if (Notification.permission === 'granted') {
+    if (Notification.permission === 'granted') {
       registerServiceWorkerAndSubscribe();
     }
   }
@@ -188,101 +180,92 @@
     }
   }
 
-  // ── 4. أزرار نافذة الإذن ────────────────────────────────────────────────
-  if (btnAllow) {
-    btnAllow.addEventListener('click', function () {
-      if (!('Notification' in window)) {
-        if (promptModal) promptModal.style.display = 'none';
-        return;
-      }
-      Notification.requestPermission().then(function (permission) {
-        if (promptModal) promptModal.style.display = 'none';
-        if (permission === 'granted') {
-          registerServiceWorkerAndSubscribe().then(function () {
-            clearCancelReason();
-            refreshPushStatus();
-          });
-          showInAppToast({
-            title: '✅ تم تفعيل الإشعارات الفورية',
-            message: 'ستصلك التنبيهات فوراً حتى عند إغلاق المتصفح، طالما الجهاز متصل بالإنترنت.',
-            type: 'success',
-            source: 'admin',
-            link: ''
-          });
-        } else {
-          sessionStorage.setItem('mehnaty_push_declined', 'true');
-        }
-      });
-    });
-  }
-
-  if (btnLater) {
-    btnLater.addEventListener('click', function () {
-      if (promptModal) promptModal.style.display = 'none';
-      sessionStorage.setItem('mehnaty_push_declined', 'true');
-    });
-  }
-
-  // ── 4ب. بطاقة حالة الاشتراك: تفعيل / إلغاء وحذف بيانات الجهاز ────────────
+  // ── 4. بطاقة حالة الاشتراك في الإعدادات: تفعيل / إيقاف وحذف بيانات الجهاز ─
   var CANCEL_REASONS = {
-    manual: 'نوع الإلغاء: إلغاء يدوي منك — تم حذف بيانات جهازك وإيقاف الإشعارات خارج المتصفح.',
-    permission_denied: 'نوع الإلغاء: رفض إذن الإشعارات في المتصفح — الإشعارات خارج المتصفح غير مفعّلة.',
-    expired: 'نوع الإلغاء: انتهاء صلاحية الاشتراك — تم حذف بيانات الجهاز تلقائياً.',
-    failed: 'نوع الإلغاء: تعذّر تفعيل الاشتراك — يرجى المحاولة مرة أخرى.',
-    unsupported: 'نوع الإلغاء: هذا المتصفح لا يدعم الإشعارات خارج المتصفح.'
+    manual: 'تم إيقاف الإشعارات وحذف بيانات جهازك من الخادم.',
+    permission_denied: 'تم رفض إذن الإشعارات في المتصفح — الإشعارات غير مفعّلة.',
+    expired: 'انتهت صلاحية الاشتراك — تم حذف بيانات الجهاز تلقائياً.',
+    failed: 'تعذّر تفعيل الاشتراك — يرجى المحاولة مرة أخرى.',
+    unsupported: 'هذا المتصفح لا يدعم الإشعارات خارج المتصفح.'
   };
 
   function showCancelReason(reason, skipStore) {
-    if (!pushCancelReason || !CANCEL_REASONS[reason]) return;
-    pushCancelReason.textContent = CANCEL_REASONS[reason];
-    pushCancelReason.hidden = false;
+    var els = getPushEls();
+    if (!els.pushCancelReason || !CANCEL_REASONS[reason]) return;
+    els.pushCancelReason.textContent = CANCEL_REASONS[reason];
+    els.pushCancelReason.hidden = false;
     if (!skipStore) localStorage.setItem('mehnaty_push_cancel_reason', reason);
   }
 
   function clearCancelReason() {
-    if (pushCancelReason) {
-      pushCancelReason.textContent = '';
-      pushCancelReason.hidden = true;
+    var els = getPushEls();
+    if (els.pushCancelReason) {
+      els.pushCancelReason.textContent = '';
+      els.pushCancelReason.hidden = true;
     }
     localStorage.removeItem('mehnaty_push_cancel_reason');
   }
 
   function renderPushCard(subscribed, devicesCount) {
-    if (!pushCard) return;
-    pushCard.dataset.subscribed = subscribed ? '1' : '0';
-    pushCard.classList.toggle('is-off', !subscribed);
+    var els = getPushEls();
+    if (!els.pushCard) return;
 
-    if (pushStatusBadge) {
-      pushStatusBadge.classList.toggle('is-on', subscribed);
-      pushStatusBadge.classList.toggle('is-off', !subscribed);
+    var permission = ('Notification' in window) ? Notification.permission : 'default';
+    var isDenied = permission === 'denied';
+    var isActive = !isDenied && permission === 'granted' && !!subscribed;
+
+    els.pushCard.dataset.subscribed = isActive ? '1' : '0';
+    els.pushCard.classList.toggle('is-off', !isActive);
+
+    if (els.pushStatusBadge) {
+      els.pushStatusBadge.classList.toggle('is-on', isActive);
+      els.pushStatusBadge.classList.toggle('is-off', !isActive);
+      els.pushStatusBadge.classList.toggle('is-denied', isDenied);
     }
-    if (pushStatusIcon) {
-      pushStatusIcon.className = 'fa-solid ' + (subscribed ? 'fa-circle-check' : 'fa-circle-xmark');
+    if (els.pushStatusIcon) {
+      els.pushStatusIcon.className = 'fa-solid ' + (isActive ? 'fa-circle-check' : (isDenied ? 'fa-ban' : 'fa-circle-xmark'));
     }
-    if (pushStatusText) {
-      pushStatusText.textContent = subscribed ? 'مشترك حالياً' : 'غير مشترك حالياً';
+    if (els.pushStatusText) {
+      if (isDenied) {
+        els.pushStatusText.textContent = 'مقفلة من إعدادات المتصفح';
+      } else if (isActive) {
+        els.pushStatusText.textContent = 'مفعّلة';
+      } else {
+        els.pushStatusText.textContent = 'غير مفعّلة';
+      }
     }
-    if (pushDevicesNote) {
-      pushDevicesNote.textContent = subscribed
-        ? devicesCount + ' جهاز مسجّل باسمك'
-        : 'لا توجد أجهزة مسجّلة';
+    if (els.pushDevicesNote) {
+      if (isDenied) {
+        els.pushDevicesNote.textContent = 'الإذن مرفوض في هذا المتصفح';
+      } else {
+        els.pushDevicesNote.textContent = isActive
+          ? (devicesCount || 1) + ' جهاز مسجّل باسمك'
+          : 'استقبل تنبيهات الوظائف والطلبات فوراً';
+      }
     }
-    if (btnPushToggle) {
-      btnPushToggle.classList.toggle('is-disable', subscribed);
-      btnPushToggle.classList.toggle('is-enable', !subscribed);
-      btnPushToggle.setAttribute('aria-pressed', subscribed ? 'true' : 'false');
+    if (els.pushDeniedHelp) {
+      els.pushDeniedHelp.hidden = !isDenied;
     }
-    if (btnPushToggleIcon) {
-      btnPushToggleIcon.className = 'fa-solid ' + (subscribed ? 'fa-bell-slash' : 'fa-bell');
+    if (els.btnPushToggle) {
+      els.btnPushToggle.hidden = isDenied;
+      els.btnPushToggle.classList.toggle('is-disable', isActive);
+      els.btnPushToggle.classList.toggle('is-enable', !isActive);
+      els.btnPushToggle.classList.toggle('btn-outline', isActive);
+      els.btnPushToggle.classList.toggle('btn-primary', !isActive);
+      els.btnPushToggle.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
-    if (btnPushToggleText) {
-      btnPushToggleText.textContent = subscribed ? 'إلغاء الاشتراك' : 'تفعيل الإشعارات';
+    if (els.btnPushToggleIcon) {
+      els.btnPushToggleIcon.className = 'fa-solid ' + (isActive ? 'fa-bell-slash' : 'fa-bell');
+    }
+    if (els.btnPushToggleText) {
+      els.btnPushToggleText.textContent = isActive ? 'إيقاف' : 'تفعيل';
     }
   }
 
   function postUnsubscribe(endpoints, silent) {
-    var url = pushCard && pushCard.dataset.unsubscribeUrl
-      ? pushCard.dataset.unsubscribeUrl
+    var els = getPushEls();
+    var url = els.pushCard && els.pushCard.dataset.unsubscribeUrl
+      ? els.pushCard.dataset.unsubscribeUrl
       : '/accounts/api/push/unsubscribe/';
     var options = {
       method: 'POST',
@@ -305,8 +288,9 @@
   }
 
   function refreshPushStatus(keepReason) {
-    if (!pushCard) return Promise.resolve();
-    var statusUrl = pushCard.dataset.statusUrl || '/accounts/api/push/status/';
+    var els = getPushEls();
+    if (!els.pushCard) return Promise.resolve();
+    var statusUrl = els.pushCard.dataset.statusUrl || '/accounts/api/push/status/';
 
     var statusOptions = {
       credentials: 'same-origin',
@@ -441,22 +425,27 @@
   }
 
   function initPushSettings() {
-    if (!pushCard) return;
+    var els = getPushEls();
+    if (!els.pushCard) return;
 
     var savedReason = localStorage.getItem('mehnaty_push_cancel_reason');
     if (savedReason) showCancelReason(savedReason, true);
 
-    if (btnPushToggle) {
-      btnPushToggle.addEventListener('click', function () {
-        if (btnPushToggle.disabled) return;
-        btnPushToggle.disabled = true;
-        var action = pushCard.dataset.subscribed === '1'
+    if (els.btnPushToggle && !els.btnPushToggle.dataset.boundPush) {
+      els.btnPushToggle.dataset.boundPush = '1';
+      els.btnPushToggle.addEventListener('click', function () {
+        var current = getPushEls();
+        if (!current.btnPushToggle || current.btnPushToggle.disabled) return;
+        current.btnPushToggle.disabled = true;
+        var action = current.pushCard && current.pushCard.dataset.subscribed === '1'
           ? disablePushFromCard()
           : enablePushFromCard();
         Promise.resolve(action).then(function () {
-          btnPushToggle.disabled = false;
+          var latest = getPushEls();
+          if (latest.btnPushToggle) latest.btnPushToggle.disabled = false;
         }).catch(function () {
-          btnPushToggle.disabled = false;
+          var latest = getPushEls();
+          if (latest.btnPushToggle) latest.btnPushToggle.disabled = false;
         });
       });
     }
@@ -464,8 +453,48 @@
     refreshPushStatus();
   }
 
+  function initHomePushHint() {
+    var hint = document.getElementById('homePushHint');
+    if (!hint) return;
+
+    if (localStorage.getItem('mehnaty_home_push_hint_dismissed') === '1') {
+      hint.hidden = true;
+      return;
+    }
+
+    var dismissBtn = document.getElementById('homePushHintDismiss');
+    if (dismissBtn && !dismissBtn.dataset.boundDismiss) {
+      dismissBtn.dataset.boundDismiss = '1';
+      dismissBtn.addEventListener('click', function () {
+        hint.hidden = true;
+        localStorage.setItem('mehnaty_home_push_hint_dismissed', '1');
+      });
+    }
+
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      hint.hidden = true;
+      return;
+    }
+
+    if (Notification.permission === 'granted') {
+      navigator.serviceWorker.getRegistration()
+        .then(function (reg) {
+          return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
+        })
+        .then(function (sub) {
+          hint.hidden = !!sub;
+        })
+        .catch(function () {
+          hint.hidden = false;
+        });
+    } else {
+      hint.hidden = false;
+    }
+  }
+
   // ── 5. إشعار داخلي منبثق فور وصول الإشعار ───────────────────────────────
   function showInAppToast(notif) {
+    var toastContainer = document.getElementById('mehnatyInAppToastContainer');
     if (!toastContainer) return;
 
     var iconHtml = '<i class="fa-solid fa-circle-info"></i>';
@@ -603,6 +632,7 @@
       : pollLiveNotifications;
 
     initPushSettings();
+    initHomePushHint();
     registerServiceWorker();
     checkPushPermissionPrompt();
     pollLiveNotifications();
@@ -613,6 +643,10 @@
     });
     window.addEventListener('focus', refreshSoon);
     document.body && document.body.addEventListener('htmx:afterSwap', refreshSoon);
+    document.body && document.body.addEventListener('htmx:afterSettle', function () {
+      initPushSettings();
+      initHomePushHint();
+    });
   }
 
   if (document.readyState === 'loading') {
