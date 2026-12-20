@@ -1123,3 +1123,29 @@ class RatingForm(forms.ModelForm):
             "score": forms.NumberInput(attrs={"min": 1, "max": 5}),
             "comment": forms.TextInput(attrs={"placeholder": "تعليق (اختياري)"}),
         }
+
+
+class DeleteAccountRequestForm(forms.Form):
+    """طلب حذف الحساب الذاتي مع اختيار قناة استلام رمز التأكيد."""
+
+    delivery_method = forms.ChoiceField(
+        choices=[("phone", " رسالة على الرقم "), ("email", "رسالة على البريد")],
+        required=True,
+        initial="phone",
+        label="طريقة استلام رمز التأكيد",
+        widget=forms.RadioSelect,
+    )
+    reason = forms.CharField(
+        required=False,
+        max_length=255,
+        label="سبب حذف الحساب (اختياري)",
+        widget=forms.TextInput(attrs={
+            "placeholder": "اذكر السبب باختصار إن رغبت (اختياري)",
+            "class": "form-control",
+        }),
+    )
+
+    def __init__(self, *args, has_email=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not has_email:
+            self.fields["delivery_method"].choices = [("phone", "رسالة على جوالي")]

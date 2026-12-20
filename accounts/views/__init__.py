@@ -76,6 +76,13 @@ from .views_admin import (
     admin_shops,
 )
 
+from .views_delete_account import (
+    delete_account_request,
+    delete_account_confirm,
+    delete_account_execute,
+    account_deleted,
+)
+
 from ..services.sms_gateway import (
     get_gateway_sim_info,
     get_phone_lockout_status,
@@ -153,6 +160,10 @@ __all__ = [
     "admin_specializations",
     "admin_institutions",
     "admin_shops",
+    "delete_account_request",
+    "delete_account_confirm",
+    "delete_account_execute",
+    "account_deleted",
     "get_gateway_sim_info",
     "get_phone_lockout_status",
     "mark_sms_verified",

@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}تأكيد حذف الحساب النهائي — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="auth-wrap auth-wrap-narrow" style="max-width: 520px; margin: 2rem auto; padding: 0 1rem;">
+  <div class="auth-card auth-card-centered" style="background: var(--white); border-radius: 20px; border: 1.5px solid #fecaca; padding: 2rem 1.75rem; box-shadow: 0 10px 30px rgba(15,23,42,0.06); direction: rtl;">
+
+    <div style="width: 64px; height: 64px; background: linear-gradient(135deg, #fef2f2, #fee2e2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; font-size: 1.75rem; color: #dc2626;">
+      <i class="fa-solid fa-user-xmark"></i>
+    </div>
+
+    <h2 class="auth-title" style="font-size: 1.45rem; font-weight: 800; color: var(--slate-900); text-align: center; margin-bottom: 0.5rem;">
+    تأكيد حذف الحساب
+    </h2>
+
+    <p style="text-align: center; color: var(--slate-600); font-size: 0.94rem; line-height: 1.7; margin-bottom: 1.5rem;">
+      تم التحقق من هويتك بنجاح. بالضغط على الزر أدناه سيتم حذف حسابك وجميع بياناتك وملفاتك نهائياً دون إمكانية الاسترجاع.
+    </p>
+
+    <form method="post" action="{% url 'accounts:delete_account_execute' %}">
+      {% csrf_token %}
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <button type="submit" class="btn" style="width: 100%; background: #dc2626; color: #fff; font-weight: 800; padding: 0.9rem 1rem; border-radius: 12px; border: 0; cursor: pointer;">
+          <i class="fa-solid fa-trash-can"></i> تأكيد الحذف  
+        </button>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline" style="width: 100%; text-align: center;">
+            الغاء  
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

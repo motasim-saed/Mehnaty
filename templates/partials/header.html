@@ -54,8 +54,11 @@
               <i class="fa-solid fa-key"></i> تغيير كلمة المرور
             </a>
             <button type="button" class="user-menu-item user-menu-install-btn" data-pwa-install-menu>
-              <i class="fa-solid fa-download"></i> تثبيت المشروع كتطبيق
+              <i class="fa-solid fa-download"></i> تثبيت المنصة كتطبيق
             </button>
+            <a href="{% url 'accounts:delete_account_request' %}" class="user-menu-item" style="color: #dc2626;">
+              <i class="fa-solid fa-user-xmark"></i> حذف الحساب
+            </a>
             <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
               {% csrf_token %}
               <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>
@@ -152,8 +155,11 @@
                 <i class="fa-solid fa-key"></i> تغيير كلمة المرور
               </a>
               <button type="button" class="user-menu-item user-menu-install-btn" data-pwa-install-menu>
-                <i class="fa-solid fa-download"></i> تثبيت المشروع كتطبيق
+                <i class="fa-solid fa-download"></i> تثبيت المنصة كتطبيق
               </button>
+              <a href="{% url 'accounts:delete_account_request' %}" class="user-menu-item" style="color: #dc2626;">
+                <i class="fa-solid fa-user-xmark"></i> حذف الحساب
+              </a>
               <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
                 {% csrf_token %}
                 <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>

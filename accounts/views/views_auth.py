@@ -701,6 +701,20 @@ def _complete_otp_verification(request, user, phone, code):
     if digits:
         cache.delete(f"otp_state_{digits}")
 
+    if purpose == User.OtpPurpose.DELETE_ACCOUNT:
+        user.save(
+            update_fields=[
+                "is_active",
+                "pending_otp_code",
+                "pending_otp_purpose",
+                "pending_otp_issued_at",
+                "pending_otp_expires_at",
+            ]
+        )
+        request.session["delete_account_verified"] = user.pk
+        request.session["delete_account_channel"] = delivery_method
+        return redirect("accounts:delete_account_confirm")
+
     needs_password_screen = (
         purpose in ("register", "reset_password", "set_password")
         or not user.has_usable_password()

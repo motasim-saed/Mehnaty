@@ -684,8 +684,16 @@ class User(AbstractUser):
         default="",
         verbose_name="رمز التحقق المعلق",
     )
+    class OtpPurpose(models.TextChoices):
+        REGISTER = "register", "تأكيد التسجيل"
+        LOGIN = "login", "تسجيل الدخول"
+        RESET_PASSWORD = "reset_password", "استعادة كلمة السر"
+        SET_PASSWORD = "set_password", "تعيين كلمة السر"
+        DELETE_ACCOUNT = "delete_account", "حذف الحساب"
+
     pending_otp_purpose = models.CharField(
         max_length=30,
+        choices=OtpPurpose.choices,
         blank=True,
         default="",
         verbose_name="غرض رمز التحقق",
@@ -3603,5 +3611,22 @@ class DailyOtpCounter(models.Model):
 
     def __str__(self):
         return f"{self.phone} ({self.date}): {self.count}"
+
+
+class AccountDeletionAudit(models.Model):
+    """سجل تدقيق مجهول لحذف الحسابات (بدون أي بيانات شخصية أو رموز تحقق)."""
+
+    user_id_hash = models.CharField(max_length=64, db_index=True, verbose_name="بصمة معرّف المستخدم")
+    deleted_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="تاريخ الحذف")
+    channel = models.CharField(max_length=20, blank=True, default="", verbose_name="قناة التحقق")
+    reason = models.CharField(max_length=255, blank=True, default="", verbose_name="سبب الحذف")
+
+    class Meta:
+        ordering = ["-deleted_at"]
+        verbose_name = "سجل حذف حساب"
+        verbose_name_plural = "سجلات حذف الحسابات"
+
+    def __str__(self):
+        return f"{self.user_id_hash[:12]} ({self.channel}) @ {self.deleted_at:%Y-%m-%d}"
 
 

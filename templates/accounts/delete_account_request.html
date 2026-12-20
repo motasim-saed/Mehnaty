@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}حذف الحساب نهائياً — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="auth-wrap auth-wrap-narrow" style="max-width: 540px; margin: 2rem auto; padding: 0 1rem;">
+  <div class="auth-card auth-card-centered" style="background: var(--white); border-radius: 20px; border: 1.5px solid #fecaca; padding: 2rem 1.75rem; box-shadow: 0 10px 30px rgba(15,23,42,0.06); direction: rtl;">
+
+    <div style="width: 64px; height: 64px; background: linear-gradient(135deg, #fef2f2, #fee2e2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; font-size: 1.75rem; color: #dc2626; box-shadow: 0 4px 14px rgba(220,38,38,0.16);">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+    </div>
+
+    <h2 class="auth-title" style="font-size: 1.45rem; font-weight: 800; color: var(--slate-900); text-align: center; margin-bottom: 0.5rem;">
+      حذف الحساب 
+    </h2>
+
+    <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 1rem 1.15rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.92rem; line-height: 1.7;">
+      <strong>تحذير مهم:</strong> حذف الحساب إجراء <strong>نهائي ولا رجعة فيه</strong>، ولا توجد فترة سماح للاسترجاع.
+      سيتم مسح ملفك الشخصي، وصورة الهوية والسيرة الذاتية، واشتراكات الإشعارات، والوظائف المنشورة، والتقديمات، وكل بياناتك فوراً.
+    </div>
+
+    <form method="post" novalidate class="auth-form-rtl">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-error" style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1.25rem; font-size: 0.9rem; font-weight: 700;">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label style="display: block; font-weight: 800; color: var(--slate-800); margin-bottom: 0.65rem; font-size: 0.95rem;">
+          {{ form.delivery_method.label }}
+        </label>
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+          <label style="display: flex; align-items: center; gap: 0.6rem; padding: 0.85rem 1rem; border: 1.5px solid var(--slate-200); border-radius: 12px; cursor: pointer; font-weight: 700;">
+            <input type="radio" name="delivery_method" value="phone" {% if form.delivery_method.value != 'email' %}checked{% endif %}>
+            <span>التاكيد على الرقم</span>
+          </label>
+          {% if has_email %}
+          <label style="display: flex; align-items: center; gap: 0.6rem; padding: 0.85rem 1rem; border: 1.5px solid var(--slate-200); border-radius: 12px; cursor: pointer; font-weight: 700;">
+            <input type="radio" name="delivery_method" value="email" {% if form.delivery_method.value == 'email' %}checked{% endif %}>
+            <span>التاكيد على البريد{% if masked_email %}<small style="color: var(--slate-500); font-weight: 600;" dir="ltr">({{ masked_email }})</small>{% endif %}</span>
+          </label>
+          {% endif %}
+        </div>
+        {% if form.delivery_method.errors %}
+          <div class="field-error" style="color: #dc2626; font-size: 0.85rem; font-weight: 700; margin-top: 0.35rem;">{{ form.delivery_method.errors }}</div>
+        {% endif %}
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.5rem;">
+        <label for="id_reason" style="display: block; font-weight: 700; color: var(--slate-800); margin-bottom: 0.45rem; font-size: 0.92rem;">
+          {{ form.reason.label }}
+        </label>
+        {{ form.reason }}
+        {% if form.reason.errors %}
+          <div class="field-error" style="color: #dc2626; font-size: 0.85rem; font-weight: 700; margin-top: 0.35rem;">{{ form.reason.errors }}</div>
+        {% endif %}
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <button type="submit" class="btn" style="width: 100%; background: #dc2626; color: #fff; font-weight: 800; padding: 0.85rem 1rem; border-radius: 12px; border: 0; cursor: pointer;">
+          <i class="fa-solid fa-paper-plane"></i> إرسال رمز تأكيد الحذف
+        </button>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline" style="width: 100%; text-align: center;">
+          إلغاء 
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

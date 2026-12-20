@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}تم حذف حسابك — مِهنَتي{% endblock %}
+
+{% block content %}
+<div class="auth-wrap auth-wrap-narrow" style="max-width: 500px; margin: 2.5rem auto; padding: 0 1rem;">
+  <div class="auth-card auth-card-centered" style="background: var(--white); border-radius: 20px; border: 1.5px solid var(--slate-200); padding: 2.25rem 1.75rem; box-shadow: 0 10px 30px rgba(15,23,42,0.06); direction: rtl; text-align: center;">
+
+    <div style="width: 64px; height: 64px; background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; font-size: 1.75rem; color: #16a34a;">
+      <i class="fa-solid fa-check"></i>
+    </div>
+
+    <h2 class="auth-title" style="font-size: 1.45rem; font-weight: 800; color: var(--slate-900); margin-bottom: 0.6rem;">
+      تم حذف حسابك بنجاح
+    </h2>
+
+    <p style="color: var(--slate-600); font-size: 0.94rem; line-height: 1.7; margin-bottom: 1.75rem;">
+      تم مسح جميع بياناتك وملفاتك من منصة مِهنَتي بشكل نهائي. يمكنك التسجيل مجدداً في أي وقت إذا رغبت في العودة.
+    </p>
+
+    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+      <a href="{% url 'home' %}?home=1" class="btn btn-primary" style="width: 100%; text-align: center;">
+        العودة إلى  الرئيسية
+      </a>
+      <a href="{% url 'accounts:register_choice' %}" class="btn btn-outline" style="width: 100%; text-align: center;">
+        إنشاء حساب 
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
