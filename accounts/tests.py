@@ -2059,6 +2059,7 @@ class SecurityFixesTests(TestCase):
         _process_referral_and_discovery(self.worker, {"referrer_phone": self.shop_user.phone, "referrer_name": "ناشر"})
         rec = ReferralRecord.objects.get(referred_user=self.worker)
         self.assertEqual(rec.referrer_id, self.shop_user.pk)
+        self.assertEqual(rec.referrer_phone, self.shop_user.phone)
 
     def test_duplicate_rating_updates_without_500(self):
         from .models import Rating

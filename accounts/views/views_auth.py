@@ -200,7 +200,7 @@ def _process_referral_and_discovery(user, cd, source=None):
                     referred_user=user,
                     defaults={
                         "referrer": referrer_user,
-                        "referrer_phone": str(referrer_user.pk),
+                        "referrer_phone": digits,
                         "referrer_name": ref_name or referrer_user.display_name,
                     },
                 )
