@@ -11,6 +11,9 @@
 
     {# إجراءات سريعة للجوال فقط (بدون قائمة جانبية — الاعتماد على الشريط السفلي) #}
     <div class="nav-quick">
+      <button type="button" class="pwa-install-quick-btn" data-pwa-install-quick hidden aria-label="تثبيت التطبيق" title="تثبيت التطبيق">
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+      </button>
       <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="تبديل المظهر" title="تبديل المظهر">
         <i class="fa-solid fa-moon theme-ico-dark" aria-hidden="true"></i>
         <i class="fa-solid fa-sun theme-ico-light" aria-hidden="true"></i>
@@ -50,6 +53,9 @@
             <a href="{% url 'accounts:change_password' %}" class="user-menu-item">
               <i class="fa-solid fa-key"></i> تغيير كلمة المرور
             </a>
+            <button type="button" class="user-menu-item user-menu-install-btn" data-pwa-install-menu>
+              <i class="fa-solid fa-download"></i> تثبيت المشروع كتطبيق
+            </button>
             <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
               {% csrf_token %}
               <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>
@@ -105,6 +111,9 @@
       </ul>
 
       <div class="nav-actions">
+        <button type="button" class="pwa-install-quick-btn" data-pwa-install-quick hidden aria-label="تثبيت التطبيق" title="تثبيت التطبيق">
+          <i class="fa-solid fa-download" aria-hidden="true"></i>
+        </button>
         <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="تبديل المظهر" title="تبديل المظهر">
           <i class="fa-solid fa-moon theme-ico-dark" aria-hidden="true"></i>
           <i class="fa-solid fa-sun theme-ico-light" aria-hidden="true"></i>
@@ -142,6 +151,9 @@
               <a href="{% url 'accounts:change_password' %}" class="user-menu-item">
                 <i class="fa-solid fa-key"></i> تغيير كلمة المرور
               </a>
+              <button type="button" class="user-menu-item user-menu-install-btn" data-pwa-install-menu>
+                <i class="fa-solid fa-download"></i> تثبيت المشروع كتطبيق
+              </button>
               <form method="post" action="{% url 'accounts:logout' %}" class="user-menu-item user-menu-logout">
                 {% csrf_token %}
                 <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>

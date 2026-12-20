@@ -83,6 +83,16 @@
   }
 
   // ── 2. نافذة طلب إذن الإشعارات الفورية ──────────────────────────────────
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) {
+      return Promise.resolve(null);
+    }
+    return navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function (err) {
+      console.debug('[Push] تعذر تسجيل Service Worker:', err);
+      return null;
+    });
+  }
+
   function checkPushPermissionPrompt() {
     if (!('Notification' in window)) return;
 
@@ -593,6 +603,7 @@
       : pollLiveNotifications;
 
     initPushSettings();
+    registerServiceWorker();
     checkPushPermissionPrompt();
     pollLiveNotifications();
     setInterval(pollLiveNotifications, POLL_INTERVAL_MS);
