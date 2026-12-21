@@ -72,10 +72,19 @@
           <div class="list-card-actions">
             <a class="btn btn-outline btn-sm" href="{% url 'accounts:profile_detail' r.user.username %}"> عرض الملف</a>
             {% if r.status == 'pending' %}
-              <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_decision' r.pk 'contact' %}"> تواصل</a>
+              <form method="post" action="{% url 'jobs:seek_decision' r.pk 'contact' %}" style="display:inline;margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-sm"> تواصل</button>
+              </form>
             {% endif %}
-            <a class="btn btn-green btn-sm" href="{% url 'jobs:seek_decision' r.pk 'hire' %}"> قبول</a>
-            <a class="btn btn-outline btn-sm" href="{% url 'jobs:seek_decision' r.pk 'close' %}">إغلاق</a>
+            <form method="post" action="{% url 'jobs:seek_decision' r.pk 'hire' %}" style="display:inline;margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-green btn-sm"> قبول</button>
+            </form>
+            <form method="post" action="{% url 'jobs:seek_decision' r.pk 'close' %}" style="display:inline;margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline btn-sm">إغلاق</button>
+            </form>
           </div>
         {% else %}
           <div class="list-card-top">

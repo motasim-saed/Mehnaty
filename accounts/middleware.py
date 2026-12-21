@@ -25,16 +25,9 @@ class SubscriptionStatusMiddleware:
             except Exception:
                 pass
 
-        # حذف طلبات التوظيف وإعلانات الوظائف المنتهية بشكل دوري خفيف
+        # حذف طلبات التوظيف المنتهية بشكل دوري خفيف (أرشفة الوظائف المنتهية تتم عبر أمر الإدارة اليومي)
         try:
             now = timezone.now()
-            last_jobs = cache.get("jobs_purged_at")
-            if last_jobs is None or (now - last_jobs).total_seconds() > 60:
-                from jobs.services import purge_expired_jobs
-
-                purge_expired_jobs()
-                cache.set("jobs_purged_at", now, 300)
-
             last = cache.get("seek_requests_purged_at")
             if last is None or (now - last).total_seconds() > 600:
                 from jobs.services import purge_expired_seek_requests

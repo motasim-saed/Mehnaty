@@ -4,12 +4,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 
 from .forms import ApplicationForm, JobForm
 from .models import Application, Job
-from .services import get_jobs_for_worker, job_match_for_worker, purge_expired_jobs
+from .services import get_jobs_for_worker, job_match_for_worker
 
 
 @login_required
@@ -19,7 +20,6 @@ def job_list(request):
     - العامل: وظائف تخصصه ومهنته فقط.
     - صاحب العمل: وظائفه فقط.
     """
-    purge_expired_jobs()
     if request.user.is_staff or request.user.is_superuser:
         from django.db.models import Count, Q
 
@@ -53,7 +53,7 @@ def job_list(request):
             all=Count("id"),
             new=Count("id", filter=Q(status=Job.Status.OPEN, apps_count=0)),
             applied=Count("id", filter=Q(apps_count__gt=0) | Q(status=Job.Status.IN_PROGRESS)),
-            closed=Count("id", filter=Q(status__in=[Job.Status.DONE, Job.Status.CLOSED])),
+            closed=Count("id", filter=Q(status__in=[Job.Status.DONE, Job.Status.CLOSED, Job.Status.EXPIRED])),
         )
 
         if status_tab == "new":
@@ -61,7 +61,7 @@ def job_list(request):
         elif status_tab == "applied":
             filtered_jobs = base_jobs.filter(Q(apps_count__gt=0) | Q(status=Job.Status.IN_PROGRESS))
         elif status_tab == "closed":
-            filtered_jobs = base_jobs.filter(status__in=[Job.Status.DONE, Job.Status.CLOSED])
+            filtered_jobs = base_jobs.filter(status__in=[Job.Status.DONE, Job.Status.CLOSED, Job.Status.EXPIRED])
         else:
             filtered_jobs = base_jobs
 
@@ -245,22 +245,23 @@ def job_edit(request, pk):
 @login_required
 @role_required(["shop_owner", "institution"])
 def job_delete(request, pk):
-    """حذف الوظيفة — مسموح فقط لصاحب المحل أو المؤسسة الذي أنشأها."""
+    """أرشفة الوظيفة — مسموح فقط لصاحب المحل أو المؤسسة الذي أنشأها."""
     job = get_object_or_404(Job, pk=pk)
     if not request.user.is_employer() or job.shop_owner_id != request.user.pk:
-        messages.error(request, "غير مسموح لك بحذف وظيفة لم تقم بإنشائها.")
+        messages.error(request, "غير مسموح لك بأرشفة وظيفة لم تقم بإنشائها.")
         return redirect("jobs:job_detail", pk=job.pk)
 
     if request.method == "POST":
-        job.delete()
-        messages.success(request, "تم حذف الوظيفة بنجاح.")
+        job.status = Job.Status.EXPIRED
+        job.expired_at = timezone.now()
+        job.save(update_fields=["status", "expired_at"])
+        messages.success(request, "تمت أرشفة الوظيفة بنجاح.")
         return redirect("jobs:job_list")
     return redirect("jobs:job_detail", pk=job.pk)
 
 
 @login_required
 def job_detail(request, pk):
-    purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
     if request.user != job.shop_owner:
         if request.user.requires_complete_profile_for_action("job_open", job):
@@ -328,7 +329,6 @@ def job_apply(request, pk):
         messages.warning(request, "حسابك قيد التوثيق والمراجعة — لا يمكنك التقديم على الوظائف حتى يتم اعتماد توثيق حسابك من فريق الدعم.")
         return redirect("accounts:dashboard")
 
-    purge_expired_jobs()
     job = get_object_or_404(Job.objects.select_related("shop_owner", "shop_owner__shop_profile", "shop_owner__institution_profile", "activity", "activity_role", "profession_required"), pk=pk)
     if request.user != job.shop_owner:
         if request.user.requires_complete_profile_for_action("job_open", job):
@@ -452,6 +452,7 @@ def employer_applicants(request):
 
 @login_required
 @role_required(["shop_owner", "institution"])
+@require_POST
 def application_decision(request, pk, decision):
     app = get_object_or_404(Application.objects.select_related("job", "job__shop_owner", "worker", "worker__worker_profile"), pk=pk, job__shop_owner=request.user)
     if decision == "accept":
@@ -493,9 +494,22 @@ def live_job_status(request):
             break
 
     now = timezone.now()
-    jobs = Job.objects.filter(pk__in=id_list).annotate(_apps=Count("applications"))
+    jobs_qs = Job.objects.filter(pk__in=id_list, status=Job.Status.OPEN).annotate(_apps=Count("applications"))
+    user = request.user
+    if not (user.is_superuser or user.is_staff):
+        if user.is_employer():
+            jobs_qs = jobs_qs.filter(shop_owner=user)
+        elif user.is_worker():
+            if not user.has_job_application_quota():
+                return JsonResponse({"ok": True, "jobs": {}})
+        else:
+            return JsonResponse({"ok": True, "jobs": {}})
+
     data = {}
-    for job in jobs:
+    for job in jobs_qs:
+        if user.is_worker() and not (user.is_superuser or user.is_staff):
+            if user.is_blocked_by_verification_limit("job_open", job):
+                continue
         count = getattr(job, "_apps", 0) or 0
         max_a = job.max_applicants or 0
         if max_a > 0:

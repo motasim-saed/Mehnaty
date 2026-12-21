@@ -119,12 +119,18 @@
             {% if full_access %}
               {% if s.app.status == 'pending' %}
                 <div style="display:flex; gap:.5rem;">
-                  <a class="btn btn-green btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'accept' %}">
-                    ✓ قبول 
-                  </a>
-                  <a class="btn btn-outline btn-sm" href="{% url 'jobs:application_decision' s.app.pk 'reject' %}">
-                    رفض
-                  </a>
+                  <form method="post" action="{% url 'jobs:application_decision' s.app.pk 'accept' %}" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-green btn-sm">
+                      ✓ قبول 
+                    </button>
+                  </form>
+                  <form method="post" action="{% url 'jobs:application_decision' s.app.pk 'reject' %}" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline btn-sm">
+                      رفض
+                    </button>
+                  </form>
                 </div>
               {% elif s.app.status == 'accepted' %}
                 <span class="status-pill-soft success">✅ تم القبول</span>

@@ -710,14 +710,20 @@
               {# أزرار التفاعل والحذف #}
               <div style="display: flex; align-items: center; gap: 0.6rem;">
                 {% if n.link %}
-                <a href="{% url 'accounts:notification_mark_read' item.pk %}" class="notif-btn-open">
-                  <span>فتح الرابط</span>
-                  <i class="fa-solid fa-arrow-left"></i>
-                </a>
+                <form method="post" action="{% url 'accounts:notification_mark_read' item.pk %}" style="display: inline; margin: 0;">
+                  {% csrf_token %}
+                  <button type="submit" class="notif-btn-open" style="border: none; cursor: pointer; font-family: inherit;">
+                    <span>فتح الرابط</span>
+                    <i class="fa-solid fa-arrow-left"></i>
+                  </button>
+                </form>
                 {% elif not item.is_read %}
-                <a href="{% url 'accounts:notification_mark_read' item.pk %}" class="notif-btn-mark-read">
-                  تحديد كمقروء
-                </a>
+                <form method="post" action="{% url 'accounts:notification_mark_read' item.pk %}" style="display: inline; margin: 0;">
+                  {% csrf_token %}
+                  <button type="submit" class="notif-btn-mark-read" style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">
+                    تحديد كمقروء
+                  </button>
+                </form>
                 {% endif %}
 
                 {# زر الحذف المستقل للإشعار #}

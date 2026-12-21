@@ -132,7 +132,7 @@
       </div>
     </header>
 
-    {# تنبيه المعاينة المقفولة لصاحب العمل غير المشترك #}
+    {# تنبيه المعاينة المقفولة لصاحب العمل غير المشترك أو قبل الضغط على زر عرض بيانات التواصل #}
     {% if not full_access and request.user != profile_user %}
     <div class="cv-locked-banner no-print">
       <div class="locked-icon-col">🔐</div>
@@ -140,11 +140,24 @@
         <h3>بيانات التواصل  والسيرة الذاتية  متاحة لأصحاب العمل المشتركين</h3>
         <p>
          الشخص  متواجد في محافظة <strong>{{ profile_user.city }}</strong> وتخصصه <strong>{{ wp.spec_main.name|default:" مهنتي" }}</strong>.
-          للاتصال والمراسلة يرجى تفعيل اشتراكك في باقات أصحاب العمل.
+          {% if has_directory_access %}
+            اضغط على الزر أدناه لعرض بيانات التواصل وخصم فتح الملف من رصيدك.
+          {% else %}
+            للاتصال والمراسلة يرجى تفعيل اشتراكك في باقات أصحاب العمل.
+          {% endif %}
         </p>
-        <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-unlock-sub">
-          ⭐ تفعيل الاشتراك 
-        </a>
+        {% if has_directory_access %}
+          <form method="post" action="{% url 'accounts:profile_detail' profile_user.username %}" style="display:inline;margin:0;">
+            {% csrf_token %}
+            <button type="submit" name="action" value="unlock_contact" class="btn btn-unlock-sub" style="border:none;cursor:pointer;">
+              🔓 اعرض بيانات التواصل
+            </button>
+          </form>
+        {% else %}
+          <a href="{% url 'jobs:subscription_plans' %}?tab=employer" class="btn btn-unlock-sub">
+            ⭐ تفعيل الاشتراك 
+          </a>
+        {% endif %}
       </div>
     </div>
     {% endif %}

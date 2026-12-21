@@ -14,6 +14,7 @@ class Job(models.Model):
         IN_PROGRESS = "in_progress", "قيد التنفيذ"
         DONE = "done", "مكتمل / تم منح الوظيفة"
         CLOSED = "closed", "مغلق"
+        EXPIRED = "expired", "منتهية"
 
     class TargetWorker(models.TextChoices):
         ALL = "all", "الجميع (مهنيين وأكاديميين)"
@@ -96,6 +97,10 @@ class Job(models.Model):
         verbose_name="تاريخ انتهاء صلاحية الإعلان",
         help_text="بعد هذا التاريخ يتوقف استقبال الطلبات تلقائياً. تركه فارغاً يعني إعلاناً دائماً.",
     )
+    expired_at = models.DateTimeField(
+        null=True, blank=True, db_index=True,
+        verbose_name="تاريخ الانتهاء / الأرشفة",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -171,8 +176,8 @@ class Job(models.Model):
 
     @property
     def is_expired(self):
-        """هل انتهت مدة الإعلان الزمنية؟"""
-        return bool(self.expires_at and self.expires_at < timezone.now())
+        """هل انتهت مدة الإعلان الزمنية أو تمت أرشفته كمنتهٍ؟"""
+        return self.status == self.Status.EXPIRED or bool(self.expires_at and self.expires_at < timezone.now())
 
     @property
     def days_remaining(self):

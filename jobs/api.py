@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
@@ -8,7 +9,6 @@ from rest_framework.response import Response
 
 from .models import Application, Job
 from .serializers import ApplicationSerializer, JobLockedSerializer, JobSerializer
-from .services import purge_expired_jobs
 from .views import _assign_job_derived_fields
 
 
@@ -42,13 +42,19 @@ class JobViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
     def get_queryset(self):
-        purge_expired_jobs()
         user = self.request.user
+        now = timezone.now()
         if self.action in ("update", "partial_update", "destroy"):
             return Job.objects.filter(shop_owner=user)
         if user.is_worker():
-            return Job.objects.filter(status=Job.Status.OPEN)
-        return Job.objects.filter(shop_owner=user)
+            return Job.objects.filter(status=Job.Status.OPEN).filter(
+                Q(expires_at__isnull=True) | Q(expires_at__gte=now)
+            )
+        return (
+            Job.objects.filter(shop_owner=user)
+            .exclude(status=Job.Status.EXPIRED)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+        )
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -88,4 +94,6 @@ class JobViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user.is_employer() or instance.shop_owner_id != user.pk:
             raise PermissionDenied("غير مسموح بحذف وظيفة لم تقم بإنشائها.")
-        instance.delete()
+        instance.status = Job.Status.EXPIRED
+        instance.expired_at = timezone.now()
+        instance.save(update_fields=["status", "expired_at"])

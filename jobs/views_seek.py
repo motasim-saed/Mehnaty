@@ -16,6 +16,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from accounts.models import (
@@ -947,6 +948,7 @@ def seek_inbox(request):
 
 @login_required
 @role_required(["shop_owner", "institution"])
+@require_POST
 def seek_decision(request, pk, decision):
     """قرار صاحب العمل على طلب باحث: تواصل / توظيف / إغلاق (رفض)."""
     from django.shortcuts import get_object_or_404
@@ -1216,17 +1218,20 @@ def api_get_shops_for_activity(request, activity_id):
         .exclude(user__verification_status="rejected")
         .select_related("user")
     )
+    has_dir_access = request.user.has_full_directory_access()
     data = []
     for s in shops:
         if not is_employer_visible_for_seek(s, limit=unverified_limit):
             continue
-        data.append({
+        item = {
             "id": s.id,
             "name": s.shop_name,
             "city": s.user.city or "",
-            "address": s.address or "",
             "type": "shop",
-        })
+        }
+        if has_dir_access:
+            item["address"] = s.address or ""
+        data.append(item)
     return JsonResponse(data, safe=False)
 
 

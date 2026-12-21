@@ -373,9 +373,20 @@ class ExpiredJobAutoDeleteTests(TestCase):
             expires_at=None,
         )
 
+        from django.core.management import call_command
+
         res = self.client.get(reverse("jobs:job_list"))
         self.assertEqual(res.status_code, 200)
-        self.assertFalse(Job.objects.filter(pk=expired_job.pk).exists())
+        # لا يتم حذف أو أرشفة الوظيفة أثناء الطلب العادي
+        self.assertTrue(Job.objects.filter(pk=expired_job.pk).exists())
+        expired_job.refresh_from_db()
+        self.assertEqual(expired_job.status, Job.Status.OPEN)
+
+        # بعد تشغيل أمر التطهير اليومي تُؤرشف الوظيفة المنتهية دون حذفها
+        call_command("purge_expired")
+        expired_job.refresh_from_db()
+        self.assertEqual(expired_job.status, Job.Status.EXPIRED)
+        self.assertIsNotNone(expired_job.expired_at)
         self.assertTrue(Job.objects.filter(pk=active_job.pk).exists())
         self.assertTrue(Job.objects.filter(pk=permanent_job.pk).exists())
 
@@ -530,6 +541,8 @@ class UnverifiedEmployerSeekVisibilityTests(TestCase):
 
 class JobPermissionsAndPreProfileTests(TestCase):
     def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
         from accounts.models import (
             ActivityRole,
             InstitutionProfile,
@@ -648,7 +661,10 @@ class JobPermissionsAndPreProfileTests(TestCase):
 
         resp_own_del = self.client.post(reverse("jobs:job_delete", args=[job.pk]))
         self.assertRedirects(resp_own_del, reverse("jobs:job_list"), fetch_redirect_response=False)
-        self.assertFalse(Job.objects.filter(pk=job.pk).exists())
+        self.assertTrue(Job.objects.filter(pk=job.pk).exists())
+        job.refresh_from_db()
+        self.assertEqual(job.status, Job.Status.EXPIRED)
+        self.assertIsNotNone(job.expired_at)
 
     def test_pre_profile_limits_for_employer_profile_open_and_worker_job_open_apply(self):
         # صاحب المحل يفتح ملف عامل 1 (مسموح 1) ثم يُطلب إكمال البيانات عند ملف عامل 2
@@ -672,6 +688,8 @@ class JobPermissionsAndPreProfileTests(TestCase):
 
 class NotificationAndAccessLockTests(TestCase):
     def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
         from accounts.models import (
             ActivityRole,
             InstitutionProfile,
@@ -988,9 +1006,10 @@ class NotificationAndAccessLockTests(TestCase):
         self.ps.save()
         req = DirectJobSeekRequest.objects.filter(user=multi_worker, activity_role=self.role_carpenter).first()
         self.client.force_login(self.shop_owner)
-        resp_contact = self.client.get(reverse("jobs:seek_decision", args=[req.pk, "contact"]))
+        self.assertEqual(self.client.get(reverse("jobs:seek_decision", args=[req.pk, "contact"])).status_code, 405)
+        resp_contact = self.client.post(reverse("jobs:seek_decision", args=[req.pk, "contact"]))
         self.assertRedirects(resp_contact, reverse("jobs:subscription_plans"), fetch_redirect_response=False)
-        resp_close = self.client.get(reverse("jobs:seek_decision", args=[req.pk, "close"]))
+        resp_close = self.client.post(reverse("jobs:seek_decision", args=[req.pk, "close"]))
         self.assertRedirects(resp_close, reverse("jobs:seek_inbox"), fetch_redirect_response=False)
         req.refresh_from_db()
         self.assertEqual(req.status, DirectJobSeekRequest.Status.CLOSED)
@@ -1024,3 +1043,277 @@ class NotificationAndAccessLockTests(TestCase):
 
         apply_resp = self.client.post(reverse("jobs:job_apply", args=[job.pk]), {"message": "تقديم"})
         self.assertRedirects(apply_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
+
+
+class BatchABSecurityAndArchivalTests(TestCase):
+    """اختبارات شاملة للدفعة أ (منع التغيير عبر GET + صلاحيات) والدفعة ب (الأرشفة بدل الحذف)."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from accounts.models import (
+            ActivityRole,
+            PlatformSettings,
+            Profession,
+            ShopActivity,
+            ShopProfile,
+            SubscriptionPlan,
+            UserSubscription,
+            WorkerProfile,
+        )
+
+        self.ps = PlatformSettings.get_settings()
+        self.ps.free_mode_enabled = False
+        self.ps.save()
+
+        self.activity, _ = ShopActivity.objects.get_or_create(name="مطاعم اختبار")
+        self.role, _ = ActivityRole.objects.get_or_create(name="طباخ اختبار", activity=self.activity)
+        self.prof, _ = Profession.objects.get_or_create(name="طباخ اختبار")
+
+        self.employer = User.objects.create_user(
+            username="779100001",
+            phone="779100001",
+            password="pass",
+            full_name="صاحب عمل اختبار",
+            role=User.Roles.SHOP_OWNER,
+            city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED,
+            profile_completed=True,
+        )
+        self.shop = ShopProfile.objects.create(
+            user=self.employer,
+            shop_name="مطعم الاختبار",
+            activity=self.activity,
+            address="شارع الزبيري - مبنى 5",
+        )
+        self.shop.roles.add(self.role)
+
+        self.employer_plan = SubscriptionPlan.objects.create(
+            name="باقة أصحاب العمل",
+            target_role="employer",
+            price=100,
+            duration_days=30,
+            job_posts_limit=5,
+            applicant_unlocks_limit=3,
+            is_active=True,
+        )
+        UserSubscription.objects.create(
+            user=self.employer,
+            plan=self.employer_plan,
+            status=UserSubscription.Status.ACTIVE,
+            end_date=timezone.now() + timedelta(days=30),
+            is_paid=True,
+        )
+
+        self.worker = User.objects.create_user(
+            username="779100002",
+            phone="779100002",
+            password="pass",
+            full_name="عامل اختبار",
+            role=User.Roles.WORKER,
+            city="صنعاء",
+            verification_status=User.VerificationStatus.VERIFIED,
+            profile_completed=True,
+        )
+        self.worker_plan = SubscriptionPlan.objects.create(
+            name="باقة العمال",
+            target_role="worker",
+            price=50,
+            duration_days=30,
+            job_requests_limit=2,
+            is_active=True,
+        )
+        self.worker_sub = UserSubscription.objects.create(
+            user=self.worker,
+            plan=self.worker_plan,
+            status=UserSubscription.Status.ACTIVE,
+            end_date=timezone.now() + timedelta(days=30),
+            is_paid=True,
+        )
+        self.wp = WorkerProfile.objects.create(
+            user=self.worker,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            profession=self.prof,
+        )
+
+    def test_post_only_endpoints_reject_get_with_405(self):
+        from accounts.models import Notification, NotificationRecipient
+        from jobs.models import Application, Job
+
+        job = Job.objects.create(
+            shop_owner=self.employer,
+            title="وظيفة طباخ",
+            activity=self.activity,
+            activity_role=self.role,
+            profession_required=self.prof,
+        )
+        app = Application.objects.create(job=job, worker=self.worker, message="جاهز")
+
+        notif = Notification.objects.create(title="إشعار", message="رسالة")
+        nr = NotificationRecipient.objects.create(user=self.employer, notification=notif)
+
+        self.client.force_login(self.employer)
+        self.assertEqual(self.client.get(reverse("jobs:application_decision", args=[app.pk, "accept"])).status_code, 405)
+        self.assertEqual(self.client.get(reverse("accounts:notification_mark_read", args=[nr.pk])).status_code, 405)
+        self.assertEqual(self.client.get(reverse("accounts:notification_delete", args=[nr.pk])).status_code, 405)
+
+        # POST يعمل بشكل طبيعي
+        resp_acc = self.client.post(reverse("jobs:application_decision", args=[app.pk, "accept"]))
+        self.assertEqual(resp_acc.status_code, 302)
+        app.refresh_from_db()
+        self.assertEqual(app.status, Application.Status.ACCEPTED)
+
+        resp_read = self.client.post(reverse("accounts:notification_mark_read", args=[nr.pk]))
+        self.assertEqual(resp_read.status_code, 302)
+        nr.refresh_from_db()
+        self.assertTrue(nr.is_read)
+
+        resp_del = self.client.post(reverse("accounts:notification_delete", args=[nr.pk]))
+        self.assertEqual(resp_del.status_code, 302)
+        nr.refresh_from_db()
+        self.assertTrue(nr.is_deleted)
+
+    def test_profile_unlock_only_on_post_and_session_idempotent(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.wp.cv_file = SimpleUploadedFile("cv.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+        self.wp.save()
+
+        self.client.force_login(self.employer)
+        profile_url = reverse("accounts:profile_detail", args=[self.worker.username])
+        cv_url = reverse("accounts:worker_cv_download", args=[self.worker.pk])
+        api_detail_url = reverse("accounts:api-workers-detail", args=[self.wp.pk])
+        api_unlock_url = f"{api_detail_url}unlock/"
+
+        # 1) GET على البروفايل و API و CV لا يخصم الرصيد
+        r_get = self.client.get(profile_url)
+        self.assertEqual(r_get.status_code, 200)
+        self.assertContains(r_get, "اعرض بيانات التواصل")
+        self.assertFalse(r_get.context["full_access"])
+
+        r_api_get = self.client.get(api_detail_url)
+        self.assertEqual(r_api_get.status_code, 200)
+        self.assertNotIn("phone", r_api_get.json())
+
+        r_cv_get = self.client.get(cv_url)
+        self.assertEqual(r_cv_get.status_code, 403)
+
+        sub = self.employer.get_active_subscription()
+        self.assertEqual(sub.applicant_unlocks_used, 0)
+
+        # 2) POST على البروفايل يخصم مرة واحدة فقط
+        r_post1 = self.client.post(profile_url, {"action": "unlock_contact"})
+        self.assertEqual(r_post1.status_code, 302)
+        sub.refresh_from_db()
+        self.assertEqual(sub.applicant_unlocks_used, 1)
+
+        # 3) POST ثانٍ في نفس الجلسة (أو عبر API unlock) لا يخصم ثانياً
+        r_post2 = self.client.post(profile_url, {"action": "unlock_contact"})
+        self.assertEqual(r_post2.status_code, 302)
+        r_api_unlock = self.client.post(api_unlock_url)
+        self.assertEqual(r_api_unlock.status_code, 200)
+        sub.refresh_from_db()
+        self.assertEqual(sub.applicant_unlocks_used, 1)
+
+        # بعد الفتح: GET البروفايل و CV و API تعرض البيانات
+        r_after = self.client.get(profile_url)
+        self.assertTrue(r_after.context["full_access"])
+        r_cv_after = self.client.get(cv_url)
+        self.assertIn(r_cv_after.status_code, (200, 302))
+        self.wp.cv_file.delete(save=False)
+
+    def test_api_get_shops_address_requires_directory_access_and_live_status_open_only(self):
+        from accounts.models import UserSubscription
+        from jobs.models import Job
+
+        # عامل بدون اشتراك/رصيد (لا يملك صلاحية الدليل)
+        self.worker_sub.status = UserSubscription.Status.CANCELLED
+        self.worker_sub.save()
+
+        self.client.force_login(self.worker)
+        shops_url = reverse("jobs:api_get_shops", args=[self.activity.pk])
+        resp_no_access = self.client.get(shops_url)
+        self.assertEqual(resp_no_access.status_code, 200)
+        items = resp_no_access.json()
+        self.assertEqual(len(items), 1)
+        self.assertNotIn("address", items[0])
+
+        # عند توفر رصيد/صلاحية الدليل يرجّع address
+        self.worker_sub.status = UserSubscription.Status.ACTIVE
+        self.worker_sub.save()
+        resp_with_access = self.client.get(shops_url)
+        self.assertEqual(resp_with_access.json()[0]["address"], "شارع الزبيري - مبنى 5")
+
+        # live_job_status يرجّع المفتوحة فقط ولا يرجّع المقفولة
+        open_job = Job.objects.create(shop_owner=self.employer, title="مفتوحة", status=Job.Status.OPEN)
+        closed_job = Job.objects.create(shop_owner=self.employer, title="مقفولة", status=Job.Status.CLOSED)
+        expired_job = Job.objects.create(shop_owner=self.employer, title="منتهية", status=Job.Status.EXPIRED)
+
+        live_url = reverse("jobs:live_job_status") + f"?ids={open_job.pk},{closed_job.pk},{expired_job.pk}"
+        live_resp = self.client.get(live_url)
+        self.assertEqual(live_resp.status_code, 200)
+        jobs_map = live_resp.json()["jobs"]
+        self.assertIn(str(open_job.pk), jobs_map)
+        self.assertNotIn(str(closed_job.pk), jobs_map)
+        self.assertNotIn(str(expired_job.pk), jobs_map)
+
+    def test_expired_job_with_application_archived_and_visible_in_my_jobs_and_my_applications(self):
+        from datetime import timedelta
+        from django.core.management import call_command
+        from django.utils import timezone
+        from jobs.models import Application, Job
+
+        # إنشاء وظيفة وتقديم عامل عليها وخصم حصته
+        job = Job.objects.create(
+            shop_owner=self.employer,
+            title="طباخ محترف منتهية",
+            activity=self.activity,
+            activity_role=self.role,
+            profession_required=self.prof,
+            city="صنعاء",
+            expires_at=timezone.now() + timedelta(days=5),
+        )
+        self.employer.use_job_post_quota()
+        sub_emp = self.employer.get_active_subscription()
+        self.assertEqual(sub_emp.job_posts_used, 1)
+
+        self.client.force_login(self.worker)
+        apply_resp = self.client.post(reverse("jobs:job_apply", args=[job.pk]), {"message": "أرغب بالعمل"})
+        self.assertEqual(apply_resp.status_code, 302)
+        self.worker_sub.refresh_from_db()
+        self.assertEqual(self.worker_sub.job_requests_used, 1)
+
+        # انتهاء الصلاحية ثم تشغيل التطهير
+        Job.objects.filter(pk=job.pk).update(expires_at=timezone.now() - timedelta(hours=1))
+        call_command("purge_expired")
+
+        # تبقى الوظيفة والتقديم موجودين بحالة منتهية
+        job.refresh_from_db()
+        self.assertEqual(job.status, Job.Status.EXPIRED)
+        self.assertIsNotNone(job.expired_at)
+        self.assertTrue(Application.objects.filter(job=job, worker=self.worker).exists())
+
+        # الحصص لا ترجع ولا تتأثر بعد الأرشفة
+        self.worker_sub.refresh_from_db()
+        self.assertEqual(self.worker_sub.job_requests_used, 1)
+        sub_emp.refresh_from_db()
+        self.assertEqual(sub_emp.job_posts_used, 1)
+
+        # القائمة العامة للعمال والـ API تستثني المنتهية
+        worker_list_resp = self.client.get(reverse("jobs:job_list"))
+        self.assertNotContains(worker_list_resp, "طباخ محترف منتهية")
+        api_list_resp = self.client.get(reverse("jobs:api-jobs-list"))
+        self.assertEqual(len(api_list_resp.json()), 0)
+
+        # "تقديماتي" للعامل تعرض الوظيفة المنتهية مع اسمها وتاريخها وحالتها
+        my_apps_resp = self.client.get(reverse("jobs:my_seek_requests") + "?tab=apps")
+        self.assertEqual(my_apps_resp.status_code, 200)
+        self.assertContains(my_apps_resp, "طباخ محترف منتهية")
+        self.assertContains(my_apps_resp, "منتهية")
+
+        # "وظائفي" لصاحب العمل تعرض الوظيفة المنتهية مع شارة "منتهية"
+        self.client.force_login(self.employer)
+        emp_list_resp = self.client.get(reverse("jobs:job_list"))
+        self.assertEqual(emp_list_resp.status_code, 200)
+        self.assertContains(emp_list_resp, "طباخ محترف منتهية")
+        self.assertContains(emp_list_resp, "منتهية")

@@ -24,6 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_POST
 
 from jobs.models import Application, Job
 
@@ -139,6 +140,7 @@ def mark_all_notifications_read(request):
 
 
 @login_required
+@require_POST
 def mark_notification_read(request, pk):
     """تحديد إشعار فردي كمقروء وتوجيهه للرابط إن وجد."""
     recipient = get_object_or_404(NotificationRecipient, pk=pk, user=request.user, is_deleted=False)
@@ -150,6 +152,7 @@ def mark_notification_read(request, pk):
 
 
 @login_required
+@require_POST
 def delete_notification(request, pk):
     """حذف إشعار فردي من حساب المستخدم (سواء محلي بين المستخدمين أو من الإدارة)."""
     recipient = get_object_or_404(NotificationRecipient, pk=pk, user=request.user)
@@ -202,7 +205,7 @@ def api_live_notifications(request):
             "type": n.notification_type,
             "source": n.source,
             "is_system": n.is_system,
-            "link": n.link or reverse("accounts:notification_mark_read", kwargs={"pk": item.pk}),
+            "link": n.link or reverse("accounts:notifications"),
             "time": item.created_at.strftime("%I:%M %p"),
         })
 
@@ -961,11 +964,25 @@ def worker_cv_download(request, user_id):
         raise Http404("لا توجد سيرة ذاتية مرفوعة.")
 
     if not is_admin and not is_owner:
-        if not user.unlock_worker(target_user):
+        unlocked_ids = list(request.session.get("unlocked_worker_ids", []))
+        already_unlocked = (
+            PlatformSettings.get_settings().is_free_mode_active
+            or user.has_unlocked_worker(target_user)
+            or target_user.pk in unlocked_ids
+        )
+        if request.method == "POST":
+            if not already_unlocked:
+                if not user.unlock_worker(target_user):
+                    return HttpResponseForbidden(
+                        "لقد استنفدت رصيد فتح الملفات — يرجى ترقية باقتك لفتح المزيد من الملفات."
+                    )
+                unlocked_ids.append(target_user.pk)
+                request.session["unlocked_worker_ids"] = unlocked_ids
+            user.record_opened_profile(target_user)
+        elif not already_unlocked:
             return HttpResponseForbidden(
-                "لقد استنفدت رصيد فتح الملفات — يرجى ترقية باقتك لفتح المزيد من الملفات."
+                "يجب الضغط على «اعرض بيانات التواصل» أولاً لفتح السيرة الذاتية."
             )
-        user.record_opened_profile(target_user)
         if not cache.add(rate_key, 1, timeout=3600):
             try:
                 cache.incr(rate_key)

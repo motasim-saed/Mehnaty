@@ -491,28 +491,44 @@ def profile_detail(request, username):
         )
         return redirect("accounts:complete_profile")
 
-    # فحص الوصول الكامل: المشترك يرى كل شيء، غير المشترك لا تُفتح له تفاصيل الكادر
+    # فحص الوصول الكامل: الخصم يتم فقط عند الضغط على "اعرض بيانات التواصل" بـ POST مع حماية التكرار في الجلسة
     full_access = True
+    has_directory_access = True
     if profile_user.role == User.Roles.WORKER and request.user != profile_user and request.user.is_employer():
-        full_access = request.user.has_full_directory_access()
-        if not full_access:
-            messages.warning(
-                request,
-                "البيانات   والتفاصيل  متاح للمشتركين فقط — يرجى الاشتراك إحدى الباقات .",
-            )
-            return redirect("jobs:subscription_plans")
-        # فتح الملف يُحسب مرة واحدة فقط من رصيد الباقة/التجربة
-        if not request.user.unlock_worker(profile_user):
-            stats = request.user.get_directory_unlock_stats()
-            extra = ""
-            if not stats.get("unlimited"):
-                extra = f" (المتاح حالياً: {stats.get('remaining', 0)} ملف)"
-            messages.warning(
-                request,
-                "لقد استنفدت رصيد فتح الملفات " + extra
-                + "   يرجى ترقية باقتك لفتح ملفات .",
-            )
-            return redirect("jobs:subscription_plans")
+        has_directory_access = request.user.has_full_directory_access()
+        unlocked_ids = list(request.session.get("unlocked_worker_ids", []))
+        session_unlocked = profile_user.pk in unlocked_ids
+        already_unlocked = (
+            request.user.is_superuser
+            or request.user.is_staff
+            or PlatformSettings.get_settings().is_free_mode_active
+            or request.user.has_unlocked_worker(profile_user)
+            or session_unlocked
+        )
+        if request.method == "POST":
+            if not has_directory_access:
+                messages.warning(
+                    request,
+                    "البيانات   والتفاصيل  متاح للمشتركين فقط — يرجى الاشتراك إحدى الباقات .",
+                )
+                return redirect("jobs:subscription_plans")
+            if not already_unlocked:
+                if not request.user.unlock_worker(profile_user):
+                    stats = request.user.get_directory_unlock_stats()
+                    extra = ""
+                    if not stats.get("unlimited"):
+                        extra = f" (المتاح حالياً: {stats.get('remaining', 0)} ملف)"
+                    messages.warning(
+                        request,
+                        "لقد استنفدت رصيد فتح الملفات " + extra
+                        + "   يرجى ترقية باقتك لفتح ملفات .",
+                    )
+                    return redirect("jobs:subscription_plans")
+                unlocked_ids.append(profile_user.pk)
+                request.session["unlocked_worker_ids"] = unlocked_ids
+            request.user.record_opened_profile(profile_user)
+            return redirect("accounts:profile_detail", username=profile_user.username)
+        full_access = already_unlocked
 
     # جلب الوظائف الفرعية التابعة لنشاط المحل أو نوع المؤسسة مع طلبات الوظائف
     sp_roles = []
@@ -541,6 +557,7 @@ def profile_detail(request, username):
             "profile_user": profile_user,
             "ratings": _Rating.objects.filter(to_user=profile_user).select_related("from_user"),
             "full_access": full_access,
+            "has_directory_access": has_directory_access,
             "sp_roles": sp_roles,
             "ip_roles": ip_roles,
             "my_role_requests": my_role_requests,

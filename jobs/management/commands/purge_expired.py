@@ -1,22 +1,19 @@
-"""حذف طلبات التوظيف المباشرة المنتهية وإغلاق إعلانات الوظائف المنتهية."""
+"""أرشفة إعلانات الوظائف المنتهية الصلاحية وحذف طلبات التوظيف المباشرة المنتهية."""
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from accounts.models import PlatformSettings
-from jobs.models import DirectJobSeekRequest, Job
+from jobs.models import DirectJobSeekRequest
+from jobs.services import purge_expired_jobs
 
 
 class Command(BaseCommand):
-    help = "حذف الطلبات المنتهية وإغلاق إعلانات الوظائف التي انتهت مدة صلاحيتها"
+    help = "أرشفة إعلانات الوظائف المنتهية الصلاحية (EXPIRED) وحذف طلبات التوظيف المباشرة المنتهية"
 
     def handle(self, *args, **options):
         now = timezone.now()
-        closed = Job.objects.filter(
-            expires_at__isnull=False,
-            expires_at__lt=now,
-            status__in=[Job.Status.OPEN, Job.Status.SUSPENDED],
-        ).update(status=Job.Status.CLOSED)
+        archived = purge_expired_jobs()
 
         deleted = 0
         if PlatformSettings.get_settings().direct_seek_auto_delete:
@@ -27,6 +24,6 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"تم إغلاق {closed} إعلان منتهٍ وحذف {deleted} طلب توظيف منتهٍ."
+                f"تمت أرشفة {archived} إعلان منتهٍ وحذف {deleted} طلب توظيف منتهٍ."
             )
         )

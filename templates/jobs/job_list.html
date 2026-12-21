@@ -339,10 +339,12 @@
             {% if j.city %}<span class="emp-tag">📍 {{ j.city }}</span>{% endif %}
             {% if j.activity_role %}<span class="emp-tag">👷 {{ j.activity_role.name }}</span>{% endif %}
             <span class="emp-tag">📅 {{ j.created_at|date:"Y/m/d" }}</span>
-            {% if j.expires_at %}
+            {% if j.expires_at and j.status != 'expired' and not j.is_expired %}
               <span class="emp-tag tag-expiry" data-expires-at="{{ j.expires_at|date:'c' }}" data-countdown-prefix="⏳ ينتهي بعد " data-expired-text="⏳ انتهت الصلاحية">
                 ⏳ ينتهي بعد {{ j.days_remaining }} يوم
               </span>
+            {% elif j.status == 'expired' or j.is_expired %}
+              <span class="emp-tag tag-expiry">⏳ منتهية</span>
             {% endif %}
           </div>
           <div class="emp-card-actions">

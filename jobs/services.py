@@ -508,7 +508,6 @@ def role_ids_with_demand():
 
     from .models import Job
 
-    purge_expired_jobs()
     now = timezone.now()
     limit = int(getattr(PlatformSettings.get_settings(), "unverified_employer_max_requests", 0) or 0)
     if limit <= 0:
@@ -706,7 +705,6 @@ def get_available_workers_by_roles(employer_user, roles):
         institution_type=getattr(employer_inst, "institution_type", None) if employer_inst else None,
     )
 
-    purge_expired_jobs()
     now = timezone.now()
 
     # جلب جميع طلبات التوظيف المباشرة السارية وغير المنتهية للكوادر الموثقة
@@ -991,7 +989,6 @@ def get_jobs_for_worker(user, limit=None):
     from django.db.models import Q
     from django.utils import timezone
 
-    purge_expired_jobs()
     now = timezone.now()
     jobs = (
         Job.objects.filter(status__in=[Job.Status.OPEN, Job.Status.SUSPENDED])
@@ -1158,14 +1155,19 @@ def seek_match_for_employer(seek_request, employer_user):
 
 
 def purge_expired_jobs():
-    """حذف إعلانات الوظائف المنتهية الصلاحية من قاعدة البيانات مباشرة."""
+    """أرشفة إعلانات الوظائف المنتهية الصلاحية بتحديث حالتها إلى EXPIRED دون حذفها."""
     from django.utils import timezone
     from .models import Job
 
-    deleted, _ = Job.objects.filter(
-        expires_at__isnull=False, expires_at__lt=timezone.now()
-    ).delete()
-    return deleted
+    now = timezone.now()
+    archived = Job.objects.filter(
+        expires_at__isnull=False,
+        expires_at__lt=now,
+    ).exclude(status=Job.Status.EXPIRED).update(
+        status=Job.Status.EXPIRED,
+        expired_at=now,
+    )
+    return archived
 
 
 def purge_expired_seek_requests():
@@ -1191,7 +1193,6 @@ def get_seek_inbox_for_employer(user):
     from django.utils import timezone
     from .models import DirectJobSeekRequest
 
-    purge_expired_jobs()
     now = timezone.now()
     reqs = (
         DirectJobSeekRequest.objects.filter(status__in=["pending", "contacted"])
