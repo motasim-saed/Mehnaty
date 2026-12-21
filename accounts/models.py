@@ -813,6 +813,7 @@ class User(AbstractUser):
             self.free_seek_quota = 0
 
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
         # فصل وتصفير الأرصدة غير الخاصة بالفئة قبل الحفظ
         if self.role == self.Roles.WORKER:
             if self.free_posts_quota != 0:
