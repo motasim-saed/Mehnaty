@@ -2095,3 +2095,40 @@ class SecurityFixesTests(TestCase):
         sp.refresh_from_db()
         self.assertFalse(bool(sp.id_image))
         self.assertEqual(sp.shop_image.name, "shop_photos/shop.webp")
+
+
+class LegacyCityCorrectionFormTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="legacy_city_user",
+            phone="770009991",
+            password="test-pass-123",
+            full_name="مستخدم قديم",
+            role=User.Roles.WORKER,
+            city="جبلة",
+            verification_status=User.VerificationStatus.REJECTED,
+        )
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def test_legacy_city_maps_to_governorate_and_saves(self):
+        url = reverse("accounts:fix_verification")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["form"].initial["city"], "إب")
+        self.assertContains(response, 'value="إب" selected')
+
+        save_response = self.client.post(
+            url,
+            {
+                "full_name": "مستخدم قديم",
+                "city": "إب",
+                "district": "جبلة",
+                "bio": "نبذة",
+                "notes": "",
+            },
+        )
+        self.assertEqual(save_response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.city, "إب")
+        self.assertEqual(self.user.verification_status, User.VerificationStatus.PENDING)

@@ -48,8 +48,17 @@ def _city_choices():
 
 def _apply_city_choices(form):
     field = form.fields.get("city")
-    if field is not None:
-        field.choices = _city_choices()
+    if field is None:
+        return
+    field.choices = _city_choices()
+    valid_names = {name for name, _ in field.choices if name}
+    initial_city = form.initial.get("city")
+    if initial_city and initial_city not in valid_names:
+        from .cities import map_city_to_governorate
+
+        mapped = map_city_to_governorate(initial_city)
+        if mapped in valid_names:
+            form.initial["city"] = mapped
 
 
 class UserLoginForm(forms.Form):
@@ -835,9 +844,10 @@ def _configure_complete_profile_email(form, require_email: bool) -> None:
 class BaseWorkerCompleteProfileForm(forms.Form):
     """الحقول المؤجلة لإكمال ملف العامل بعد تسجيل الدخول."""
 
-    city = forms.CharField(
-        max_length=100, label="المحافظة *",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
+    city = forms.ChoiceField(
+        choices=[],
+        label="المحافظة *",
+        widget=forms.Select,
     )
     district = forms.CharField(
         max_length=100, required=False, label="المديرية",

@@ -113,10 +113,6 @@ class Job(models.Model):
         return self.title
 
     def save(self, *args, **kwargs):
-        if self.city:
-            from accounts.utils import clean_and_register_city
-
-            self.city = clean_and_register_city(self.city)
         super().save(*args, **kwargs)
 
     @property
@@ -338,10 +334,6 @@ class DirectJobSeekRequest(models.Model):
         return f"طلب {role_name} — {self.user.display_name}"
 
     def save(self, *args, **kwargs):
-        if self.city:
-            from accounts.utils import clean_and_register_city
-
-            self.city = clean_and_register_city(self.city)
         super().save(*args, **kwargs)
 
     @property

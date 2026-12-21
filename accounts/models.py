@@ -813,13 +813,6 @@ class User(AbstractUser):
             self.free_seek_quota = 0
 
     def save(self, *args, **kwargs):
-        # تنظيف اسم المدينة من التشكيلات وحفظها في جدول المدن
-        update_fields = kwargs.get("update_fields")
-        if self.city and (update_fields is None or "city" in update_fields):
-            from .utils import clean_and_register_city
-
-            self.city = clean_and_register_city(self.city)
-
         # فصل وتصفير الأرصدة غير الخاصة بالفئة قبل الحفظ
         if self.role == self.Roles.WORKER:
             if self.free_posts_quota != 0:

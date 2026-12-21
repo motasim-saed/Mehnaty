@@ -22,20 +22,6 @@ def strip_arabic_diacritics(text):
     return _CITY_WS_RE.sub(" ", cleaned).strip()
 
 
-def clean_and_register_city(city_name):
-    """إزالة التشكيلات عن اسم المدينة وحفظها في جدول المدن عند عدم وجودها."""
-    cleaned = strip_arabic_diacritics(city_name)
-    if not cleaned:
-        return ""
-    try:
-        from .models import City
-
-        City.objects.get_or_create(name=cleaned)
-    except Exception:
-        pass
-    return cleaned
-
-
 def compress_image_to_webp(uploaded_file, max_dimension=1280, quality=80):
     """
     تحويل أي صورة مرفوعة (JPG/PNG/...) إلى WebP مضغوطة بحجم أقل.
