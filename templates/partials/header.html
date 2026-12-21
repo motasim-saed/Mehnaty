@@ -28,7 +28,7 @@
           </a>
         {% endif %}
         <button type="button" class="user-badge user-sheet-trigger" data-account-sheet-open aria-label="حسابي" aria-haspopup="dialog" aria-expanded="false">
-          <span class="user-avatar">{{ user.display_name|first|upper }}</span>
+          <span class="user-avatar"><i class="fa-solid fa-bars" aria-hidden="true"></i></span>
         </button>
       {% else %}
         <a href="{% url 'accounts:login' %}" class="btn btn-outline btn-sm auth-btn-anim auth-btn-login">دخول</a>
@@ -91,7 +91,7 @@
             </a>
           {% endif %}
           <button type="button" class="user-badge user-sheet-trigger" data-account-sheet-open aria-label="حسابي" aria-haspopup="dialog" aria-expanded="false">
-            <span class="user-avatar">{{ user.display_name|first|upper }}</span>
+            <span class="user-avatar"><i class="fa-solid fa-bars" aria-hidden="true"></i></span>
             <span class="user-id-block">
               <span class="user-name">{{ user.display_name }}</span>
               <span class="user-sub">

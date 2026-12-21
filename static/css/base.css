@@ -1693,7 +1693,7 @@ body.htmx-request .htmx-indicator-bar,
   inset: 0;
   z-index: 10040;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
 }
 .account-sheet[hidden] {
@@ -1711,13 +1711,13 @@ body.htmx-request .htmx-indicator-bar,
   max-width: 520px;
   background: #ffffff;
   color: var(--slate-800, #1e293b);
-  border-radius: 22px 22px 0 0;
-  padding: 0.7rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -14px 40px rgba(15, 23, 42, 0.2);
+  border-radius: 0 0 22px 22px;
+  padding: calc(0.85rem + env(safe-area-inset-top, 0px)) 1.25rem 1.1rem;
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.2);
   border: 1px solid var(--slate-200, #e2e8f0);
-  border-bottom: 0;
+  border-top: 0;
   direction: rtl;
-  transform: translateY(20px);
+  transform: translateY(-20px);
   opacity: 0;
   transition: transform 0.22s ease, opacity 0.22s ease;
 }
