@@ -233,14 +233,10 @@ def api_push_subscribe(request):
         auth = keys.get("auth", "")
         ua = request.META.get("HTTP_USER_AGENT", "")[:250]
 
-        existing = WebPushDevice.objects.filter(endpoint=endpoint).exclude(user=request.user).first()
-        if existing is not None:
-            return JsonResponse({"ok": False, "error": "Endpoint already registered"}, status=403)
-
         device, created = WebPushDevice.objects.update_or_create(
-            user=request.user,
             endpoint=endpoint,
             defaults={
+                "user": request.user,
                 "p256dh": p256dh,
                 "auth": auth,
                 "user_agent": ua,

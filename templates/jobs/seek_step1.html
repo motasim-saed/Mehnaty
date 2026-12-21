@@ -27,7 +27,7 @@
   {% if available_tracks|length > 1 %}
     <div class="filter-tabs-nav" style="margin-bottom:.5rem;">
       {% for tab in available_tracks %}
-        <a href="?track={{ tab.key }}"
+        <a href="?track={{ tab.key }}{% if selected_city %}&city={{ selected_city|urlencode }}{% endif %}"
            class="tab-pill-btn {% if tab.key == selected_track %}active{% endif %}">
           {{ tab.icon }} {{ tab.label }}
           <span class="tab-pill-count">{{ tab.count }}</span>
@@ -38,6 +38,21 @@
       لكل مسار طلب مستقل بملاحظاته  .
     </p>
   {% endif %}
+
+  {# فلترة المحلات والمؤسسات المتاحة حسب المدينة (الافتراضي الكل) #}
+  <form method="get" style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem;padding:.75rem 1rem;background:var(--surface,#fff);border:1px solid var(--slate-200);border-radius:12px;">
+    <input type="hidden" name="track" value="{{ selected_track }}">
+    <label for="id_seek_city_filter" style="font-weight:700;font-size:.88rem;color:var(--slate-700);">📍 تصفية الجهات حسب المدينة:</label>
+    <select id="id_seek_city_filter" name="city" onchange="this.form.submit()" style="min-width:190px;padding:.45rem .75rem;border:1px solid var(--slate-300);border-radius:8px;font-size:.9rem;background:#fff;">
+      <option value="">الكل (جميع المدن)</option>
+      {% for c in cities %}
+        <option value="{{ c.name }}" {% if selected_city == c.name %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    {% if selected_city %}
+      <a href="?track={{ selected_track }}" class="btn btn-outline btn-sm">عرض الكل</a>
+    {% endif %}
+  </form>
 
   <form method="post" action="{% url 'jobs:seek_submit' %}" id="seekMainForm">
     {% csrf_token %}

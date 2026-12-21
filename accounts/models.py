@@ -523,6 +523,27 @@ class PlatformDiscoverySource(models.Model):
         return f"{self.icon} {self.name}".strip()
 
 
+class City(models.Model):
+    """المدن المعتمدة في المنصة — تُحفظ بدون تشكيلات وتُستخدم في الفلترة الثابتة."""
+
+    name = models.CharField(max_length=100, unique=True, verbose_name="اسم المدينة")
+    is_active = models.BooleanField(default=True, verbose_name="نشطة")
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "مدينة"
+        verbose_name_plural = "المدن"
+
+    def save(self, *args, **kwargs):
+        from .utils import strip_arabic_diacritics
+
+        self.name = strip_arabic_diacritics(self.name)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
 class User(AbstractUser):
     """مستخدم مخصص: عامل / صاحب محل / مؤسسة تعليمية"""
 
@@ -554,6 +575,12 @@ class User(AbstractUser):
     class Gender(models.TextChoices):
         MALE = "male", "ذكر"
         FEMALE = "female", "أنثى"
+
+    class MaritalStatus(models.TextChoices):
+        SINGLE = "single", "أعزب / عزباء"
+        MARRIED = "married", "متزوج / متزوجة"
+        DIVORCED = "divorced", "مطلق / مطلقة"
+        WIDOWED = "widowed", "أرمل / أرملة"
 
     class OtpDeliveryMethod(models.TextChoices):
         PHONE = "phone", "رسالة نصية (SMS)"
@@ -786,8 +813,14 @@ class User(AbstractUser):
             self.free_seek_quota = 0
 
     def save(self, *args, **kwargs):
-        # فصل وتصفير الأرصدة غير الخاصة بالفئة قبل الحفظ
+        # تنظيف اسم المدينة من التشكيلات وحفظها في جدول المدن
         update_fields = kwargs.get("update_fields")
+        if self.city and (update_fields is None or "city" in update_fields):
+            from .utils import clean_and_register_city
+
+            self.city = clean_and_register_city(self.city)
+
+        # فصل وتصفير الأرصدة غير الخاصة بالفئة قبل الحفظ
         if self.role == self.Roles.WORKER:
             if self.free_posts_quota != 0:
                 self.free_posts_quota = 0
@@ -2610,6 +2643,12 @@ class WorkerProfile(models.Model):
         MALE = "male", "ذكر"
         FEMALE = "female", "أنثى"
 
+    class MaritalStatus(models.TextChoices):
+        SINGLE = "single", "أعزب / عزباء"
+        MARRIED = "married", "متزوج / متزوجة"
+        DIVORCED = "divorced", "مطلق / مطلقة"
+        WIDOWED = "widowed", "أرمل / أرملة"
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="worker_profile")
     # نوع المتقدم — يحدد أي بيانات تظهر له
     worker_type = models.CharField(
@@ -2685,6 +2724,19 @@ class WorkerProfile(models.Model):
     # بيانات إضافية مهمة
     district = models.CharField(max_length=100, blank=True, verbose_name="المديرية")
     age = models.PositiveIntegerField(null=True, blank=True, verbose_name="العمر")
+    marital_status = models.CharField(
+        max_length=20,
+        choices=MaritalStatus.choices,
+        blank=True,
+        default="",
+        verbose_name="الحالة الاجتماعية",
+    )
+    current_residence = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name="السكن الحالي",
+    )
 
     class Meta:
         constraints = [

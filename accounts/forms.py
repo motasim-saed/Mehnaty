@@ -827,6 +827,15 @@ class BaseWorkerCompleteProfileForm(forms.Form):
         max_length=100, required=False, label="المديرية",
         widget=forms.TextInput(attrs={"placeholder": "مثال: جبلة"}),
     )
+    marital_status = forms.ChoiceField(
+        choices=[("", "— اختر الحالة الاجتماعية —")] + list(WorkerProfile.MaritalStatus.choices),
+        required=False,
+        label="الحالة الاجتماعية",
+    )
+    current_residence = forms.CharField(
+        max_length=150, required=False, label="السكن الحالي",
+        widget=forms.TextInput(attrs={"placeholder": "مثال: حي الجحملية / شارع تعز"}),
+    )
     experience_years = forms.IntegerField(
         min_value=0, max_value=60, initial=0, label="سنوات الخبرة *",
         widget=forms.NumberInput(attrs={"min": 0, "max": 60, "inputmode": "numeric", "placeholder": "مثال: 5"}),

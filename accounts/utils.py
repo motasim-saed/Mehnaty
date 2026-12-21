@@ -1,11 +1,53 @@
 """أدوات مساعدة لضغط الصور وتحويلها إلى WebP لتقليل الحجم."""
 
 import os
+import re
 from io import BytesIO
 
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from PIL import Image
+
+_ARABIC_DIACRITICS_RE = re.compile(
+    r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u0640]"
+)
+_CITY_WS_RE = re.compile(r"\s+")
+
+
+def strip_arabic_diacritics(text):
+    """إزالة التشكيلات العربية وتنظيف المسافات من النص."""
+    if not text:
+        return ""
+    cleaned = _ARABIC_DIACRITICS_RE.sub("", str(text))
+    return _CITY_WS_RE.sub(" ", cleaned).strip()
+
+
+def normalize_city_for_compare(text):
+    """تطبيع اسم المدينة للمقارنة (إزالة التشكيل وتوحيد الألف والتاء المربوطة)."""
+    cleaned = strip_arabic_diacritics(text)
+    if not cleaned:
+        return ""
+    cleaned = re.sub(r"[أإآٱ]", "ا", cleaned)
+    cleaned = cleaned.replace("ة", "ه").replace("ى", "ي")
+    return cleaned.lower()
+
+
+def clean_and_register_city(city_name):
+    """إزالة التشكيلات عن اسم المدينة وحفظها في جدول المدن عند عدم وجودها."""
+    cleaned = strip_arabic_diacritics(city_name)
+    if not cleaned:
+        return ""
+    try:
+        from .models import City
+
+        target_norm = normalize_city_for_compare(cleaned)
+        for existing in City.objects.only("id", "name"):
+            if normalize_city_for_compare(existing.name) == target_norm:
+                return existing.name
+        City.objects.get_or_create(name=cleaned)
+    except Exception:
+        pass
+    return cleaned
 
 
 def compress_image_to_webp(uploaded_file, max_dimension=1280, quality=80):

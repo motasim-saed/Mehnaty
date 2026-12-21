@@ -20,6 +20,12 @@ def job_list(request):
     - العامل: وظائف تخصصه ومهنته فقط.
     - صاحب العمل: وظائفه فقط.
     """
+    from accounts.models import City
+    from accounts.utils import normalize_city_for_compare
+
+    selected_city = request.GET.get("city", "").strip()
+    cities = City.objects.filter(is_active=True)
+
     if request.user.is_staff or request.user.is_superuser:
         from django.db.models import Count, Q
 
@@ -36,6 +42,14 @@ def job_list(request):
         ).annotate(
             apps_count=Count("applications")
         ).order_by("-created_at")
+
+        if selected_city:
+            city_norm = normalize_city_for_compare(selected_city)
+            matched_job_ids = [
+                jid for jid, jcity, ocity in base_jobs.values_list("id", "city", "shop_owner__city")
+                if normalize_city_for_compare(jcity or ocity or "") == city_norm
+            ]
+            base_jobs = base_jobs.filter(pk__in=matched_job_ids)
 
         if q_search:
             base_jobs = base_jobs.filter(
@@ -74,11 +88,19 @@ def job_list(request):
                 "tab": status_tab,
                 "counts": counts,
                 "q": q_search,
+                "cities": cities,
+                "selected_city": selected_city,
             },
         )
 
     if request.user.is_worker():
         annotated = [r for r in get_jobs_for_worker(request.user) if r["is_match"]]
+        if selected_city:
+            city_norm = normalize_city_for_compare(selected_city)
+            annotated = [
+                r for r in annotated
+                if normalize_city_for_compare(r["job"].city or getattr(r["job"].shop_owner, "city", "")) == city_norm
+            ]
         matched_count = len(annotated)
         subscription_info = request.user.get_subscription_details()
         return render(
@@ -91,6 +113,8 @@ def job_list(request):
                 "total_count": matched_count,
                 "full_access": request.user.has_job_application_quota(),
                 "subscription_info": subscription_info,
+                "cities": cities,
+                "selected_city": selected_city,
             },
         )
     jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()

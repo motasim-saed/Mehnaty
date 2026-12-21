@@ -107,16 +107,14 @@
             autocomplete="off">
         </div>
 
-        {# حقل المدينة #}
+        {# حقل المدينة (من قاعدة البيانات — الافتراضي الكل) #}
         <div class="input-icon-group">
-          <!-- <span class="field-ico">📍</span> -->
-          <input 
-            type="text" 
-            name="city" 
-            class="custom-search-input" 
-            placeholder="  المحافظة"
-            value="{{ city }}" 
-            autocomplete="off">
+          <select name="city" class="custom-search-input" onchange="this.form.submit()">
+            <option value="">📍 الكل (جميع المدن)</option>
+            {% for c in cities %}
+              <option value="{{ c.name }}" {% if city == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
         </div>
 
         {# زر البحث #}

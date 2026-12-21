@@ -112,6 +112,13 @@ class Job(models.Model):
     def __str__(self):
         return self.title
 
+    def save(self, *args, **kwargs):
+        if self.city:
+            from accounts.utils import clean_and_register_city
+
+            self.city = clean_and_register_city(self.city)
+        super().save(*args, **kwargs)
+
     @property
     def is_teaching_job(self):
         """هل هذه وظيفة تدريسية؟ (حسب علامة الدور الفرعي)."""
@@ -329,6 +336,13 @@ class DirectJobSeekRequest(models.Model):
         else:
             role_name = "طلب عام"
         return f"طلب {role_name} — {self.user.display_name}"
+
+    def save(self, *args, **kwargs):
+        if self.city:
+            from accounts.utils import clean_and_register_city
+
+            self.city = clean_and_register_city(self.city)
+        super().save(*args, **kwargs)
 
     @property
     def is_expired(self):

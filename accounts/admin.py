@@ -22,6 +22,7 @@ from .models import (
     ActivityRoleRequest,
     ActivityRoleShopLink,
     CraftWorkerUser,
+    City,
     College,
     DirectoryUnlock,
     InstitutionProfile,
@@ -1901,5 +1902,13 @@ class WebPushDeviceAdmin(admin.ModelAdmin):
     def endpoint_preview(self, obj):
         ep = obj.endpoint or ""
         return ep[:50] + ("..." if len(ep) > 50 else "")
+
+
+@admin.register(City)
+class CityAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
+    list_editable = ("is_active",)
 
 

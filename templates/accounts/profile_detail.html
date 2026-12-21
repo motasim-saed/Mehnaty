@@ -281,6 +281,20 @@
             </div>
             {% endif %}
 
+            {% if wp.current_residence %}
+            <div class="detail-cell">
+              <span class="detail-label">السكن الحالي</span>
+              <span class="detail-value">{{ wp.current_residence }}</span>
+            </div>
+            {% endif %}
+
+            {% if wp.marital_status %}
+            <div class="detail-cell">
+              <span class="detail-label">الحالة الاجتماعية</span>
+              <span class="detail-value">{{ wp.get_marital_status_display }}</span>
+            </div>
+            {% endif %}
+
             <div class="detail-cell">
               <span class="detail-label">سنوات الخبرة العملية</span>
               <span class="detail-value">{{ wp.experience_years }} سنوات</span>

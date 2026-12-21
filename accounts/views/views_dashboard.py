@@ -365,7 +365,13 @@ def worker_list(request):
         workers_qs = workers_qs.filter(query)
 
     if city:
-        workers_qs = workers_qs.filter(user__city__icontains=city)
+        from accounts.utils import normalize_city_for_compare
+        city_norm = normalize_city_for_compare(city)
+        matched_ids = [
+            wid for wid, wcity in workers_qs.values_list("id", "user__city")
+            if normalize_city_for_compare(wcity) == city_norm or city_norm in normalize_city_for_compare(wcity)
+        ]
+        workers_qs = workers_qs.filter(pk__in=matched_ids)
 
     # النطاق الصارم مع فصل المسارين:
     # - تبويب المهنيين = مطابقة المهنة فقط
@@ -455,6 +461,9 @@ def worker_list(request):
             DirectoryUnlock.objects.filter(employer=request.user).values_list("worker_id", flat=True)
         )
 
+    from ..models import City
+    cities = City.objects.filter(is_active=True)
+
     return render(
         request, "accounts/worker_list.html",
         {
@@ -470,6 +479,7 @@ def worker_list(request):
             "is_institution_viewer": is_institution_viewer,
             "q": q_text,
             "city": city,
+            "cities": cities,
             "role_filter": role_filter,
             "page_title": page_title,
         },
@@ -607,6 +617,8 @@ def complete_profile(request):
                 ])
                 if profile:
                     profile.district = cd.get("district", "")
+                    profile.marital_status = cd.get("marital_status", "")
+                    profile.current_residence = cd.get("current_residence", "")
                     profile.experience_years = cd.get("experience_years", 0) or 0
                     profile.bio = cd.get("bio", "")
                     profile.notes = cd.get("notes", "")
@@ -629,6 +641,8 @@ def complete_profile(request):
                 "email": user.email,
                 "notes": user.notes or (profile.notes if profile else ""),
                 "district": profile.district if profile else "",
+                "marital_status": profile.marital_status if profile else "",
+                "current_residence": profile.current_residence if profile else "",
                 "experience_years": profile.experience_years if profile else 0,
                 "bio": profile.bio if profile else "",
             }
