@@ -56,10 +56,16 @@ def find_user_by_phone(phone_raw):
     return None
 
 
-def mark_pending_flow_cookie(request, user_id, step):
+def mark_pending_flow_cookie(
+    request, user_id, step, otp_verified_for=None, otp_verified_at=None
+):
     """تعيين علامة على الطلب لحفظ كوكي موقع للتقدم المعلّق في الاستجابة."""
     if request is not None and user_id:
-        request._pending_flow_action = {"uid": int(user_id), "step": str(step or "")}
+        action = {"uid": int(user_id), "step": str(step or "")}
+        if otp_verified_for is not None and otp_verified_at is not None:
+            action["otp_verified_for"] = int(otp_verified_for)
+            action["otp_verified_at"] = float(otp_verified_at)
+        request._pending_flow_action = action
 
 
 def clear_pending_flow_cookie(request):
@@ -68,10 +74,16 @@ def clear_pending_flow_cookie(request):
         request._pending_flow_action = "CLEAR"
 
 
-def encode_pending_flow_cookie(user_id, step):
+def encode_pending_flow_cookie(
+    user_id, step, otp_verified_for=None, otp_verified_at=None
+):
     """توقيع بيانات التقدم المعلّق رقمياً لمنع التلاعب."""
+    payload = {"uid": int(user_id), "step": str(step or "")}
+    if otp_verified_for is not None and otp_verified_at is not None:
+        payload["otp_verified_for"] = int(otp_verified_for)
+        payload["otp_verified_at"] = float(otp_verified_at)
     return signing.dumps(
-        {"uid": int(user_id), "step": str(step or "")},
+        payload,
         salt=PENDING_FLOW_SALT,
     )
 
@@ -86,7 +98,11 @@ def read_pending_flow_cookie(request):
     try:
         data = signing.loads(raw, salt=PENDING_FLOW_SALT, max_age=PENDING_FLOW_MAX_AGE)
         if isinstance(data, dict) and data.get("uid"):
-            return {"uid": int(data["uid"]), "step": str(data.get("step") or "")}
+            res = {"uid": int(data["uid"]), "step": str(data.get("step") or "")}
+            if data.get("otp_verified_for") is not None and data.get("otp_verified_at") is not None:
+                res["otp_verified_for"] = int(data["otp_verified_for"])
+                res["otp_verified_at"] = float(data["otp_verified_at"])
+            return res
     except (signing.BadSignature, signing.SignatureExpired, ValueError, TypeError):
         return None
     return None

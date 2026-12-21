@@ -17,7 +17,7 @@ def drop_sms_requests_rls_policies(apps, schema_editor):
                     FROM pg_policies
                     WHERE schemaname = 'public' AND tablename = 'sms_requests'
                 LOOP
-                    EXECUTE format('DROP POLICY IF EXISTS %I ON public.sms_requests', pol.policyname);
+                    EXECUTE format('DROP POLICY IF EXISTS %%I ON public.sms_requests', pol.policyname);
                 END LOOP;
             END IF;
         END $$;

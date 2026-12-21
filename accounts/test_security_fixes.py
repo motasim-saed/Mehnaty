@@ -284,3 +284,49 @@ class SecurityFixesAndAuthFlowsTests(TestCase):
         self.assertEqual(j_prog.status, Job.Status.IN_PROGRESS)
         self.assertEqual(j_closed.status, Job.Status.CLOSED)
 
+    def test_gateway_api_requires_valid_secret_token(self):
+        from django.test import override_settings
+
+        with override_settings(GATEWAY_SECRET_TOKEN="test-gw-secret-123"):
+            with patch("accounts.views.views_gateway.fetch_gateway_requests", return_value={"pending": [], "recent": []}):
+                unauth_resp = self.client.get(reverse("accounts:api_gateway_pending"))
+                self.assertEqual(unauth_resp.status_code, 403)
+
+                bad_resp = self.client.get(
+                    reverse("accounts:api_gateway_pending"),
+                    HTTP_X_GATEWAY_TOKEN="wrong-token",
+                )
+                self.assertEqual(bad_resp.status_code, 403)
+
+                ok_resp = self.client.get(
+                    reverse("accounts:api_gateway_pending"),
+                    HTTP_X_GATEWAY_TOKEN="test-gw-secret-123",
+                )
+                self.assertEqual(ok_resp.status_code, 200)
+                self.assertEqual(ok_resp.json(), {"pending": [], "recent": []})
+
+            with patch("accounts.views.views_gateway.update_sms_request_status", return_value=True):
+                st_unauth = self.client.post(
+                    reverse("accounts:api_gateway_update_status"),
+                    data='{"id":"1","status":"sent"}',
+                    content_type="application/json",
+                )
+                self.assertEqual(st_unauth.status_code, 403)
+
+                st_ok = self.client.post(
+                    reverse("accounts:api_gateway_update_status"),
+                    data='{"id":"1","status":"sent"}',
+                    content_type="application/json",
+                    HTTP_X_GATEWAY_TOKEN="test-gw-secret-123",
+                )
+                self.assertEqual(st_ok.status_code, 200)
+
+            with patch("accounts.views.views_gateway.update_gateway_heartbeat", return_value=True):
+                hb_ok = self.client.post(
+                    reverse("accounts:api_gateway_heartbeat"),
+                    data='{"online":true,"sim_number":"770000000"}',
+                    content_type="application/json",
+                    HTTP_X_GATEWAY_TOKEN="test-gw-secret-123",
+                )
+                self.assertEqual(hb_ok.status_code, 200)
+

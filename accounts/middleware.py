@@ -55,7 +55,10 @@ class SubscriptionStatusMiddleware:
         elif isinstance(pending_action, dict) and pending_action.get("uid"):
             try:
                 cookie_val = encode_pending_flow_cookie(
-                    pending_action["uid"], pending_action.get("step", "")
+                    pending_action["uid"],
+                    pending_action.get("step", ""),
+                    otp_verified_for=pending_action.get("otp_verified_for"),
+                    otp_verified_at=pending_action.get("otp_verified_at"),
                 )
                 response.set_cookie(
                     PENDING_FLOW_COOKIE,

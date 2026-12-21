@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 
 from . import views
 from .api import ShopListAPI, WorkerListAPI
+from .views import views_gateway
 
 app_name = "accounts"
 
@@ -60,5 +61,8 @@ urlpatterns = [
     path("supermehnaty/referrals/", views.referrals_dashboard_view, name="admin_referrals"),
     path("request-role/", views.request_activity_role, name="request_activity_role"),
     path("api/counters/", views.subscription_counters, name="subscription_counters"),
+    path("api/gateway/pending/", views_gateway.api_gateway_pending, name="api_gateway_pending"),
+    path("api/gateway/status/", views_gateway.api_gateway_update_status, name="api_gateway_update_status"),
+    path("api/gateway/heartbeat/", views_gateway.api_gateway_heartbeat, name="api_gateway_heartbeat"),
     path("api/", include(router.urls)),
 ]

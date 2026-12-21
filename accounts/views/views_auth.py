@@ -128,8 +128,22 @@ def home(request):
                 and (not pending_user.has_usable_password() or pending_user.password_reset_pending)
             ):
                 request.session["set_password_user_id"] = pending_user.pk
+                cookie_data = read_pending_flow_cookie(request)
+                otp_v_for = None
+                otp_v_at = None
+                if (
+                    cookie_data
+                    and cookie_data.get("otp_verified_for") == pending_user.pk
+                    and cookie_data.get("otp_verified_at") is not None
+                ):
+                    otp_v_for = cookie_data["otp_verified_for"]
+                    otp_v_at = cookie_data["otp_verified_at"]
                 mark_pending_flow_cookie(
-                    request, pending_user.pk, User.AuthProgressStep.SET_PASSWORD
+                    request,
+                    pending_user.pk,
+                    User.AuthProgressStep.SET_PASSWORD,
+                    otp_verified_for=otp_v_for,
+                    otp_verified_at=otp_v_at,
                 )
                 return redirect("accounts:set_password")
             if pending_user.auth_progress_step == User.AuthProgressStep.VERIFY_OTP and (
@@ -744,10 +758,17 @@ def _complete_otp_verification(request, user, phone, code):
                 "last_visited_url",
             ]
         )
+        verified_at = timezone.now().timestamp()
         request.session["otp_verified_for"] = user.pk
-        request.session["otp_verified_at"] = timezone.now().timestamp()
+        request.session["otp_verified_at"] = verified_at
         request.session["set_password_user_id"] = user.pk
-        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.SET_PASSWORD)
+        mark_pending_flow_cookie(
+            request,
+            user.pk,
+            User.AuthProgressStep.SET_PASSWORD,
+            otp_verified_for=user.pk,
+            otp_verified_at=verified_at,
+        )
         if purpose == "register":
             verified_target = "بريدك الإلكتروني" if delivery_method == "email" else "رقم جوالك"
             messages.success(
@@ -1738,6 +1759,7 @@ def forgot_password_view(request):
 def set_password_view(request):
     """شاشة تعيين كلمة السر وتأكيدها بعد التحقق من رقم الجوال."""
     user = None
+    cookie_data = read_pending_flow_cookie(request)
     user_id = request.session.get("set_password_user_id")
     if user_id:
         user = User.objects.select_related(
@@ -1746,7 +1768,6 @@ def set_password_view(request):
     elif request.user.is_authenticated:
         user = request.user
     else:
-        cookie_data = read_pending_flow_cookie(request)
         if cookie_data and cookie_data.get("step") == User.AuthProgressStep.SET_PASSWORD:
             candidate = User.objects.select_related(
                 "worker_profile", "shop_profile", "institution_profile"
@@ -1772,19 +1793,29 @@ def set_password_view(request):
         messages.error(request, "تعذر إتمام العملية حالياً. يرجى التواصل مع الدعم الفني.")
         return redirect("accounts:login")
 
-    if request.session.get("otp_verified_for") != user.pk:
+    verified_for = request.session.get("otp_verified_for")
+    verified_at = request.session.get("otp_verified_at")
+    if verified_for is None or verified_at is None:
+        if (
+            cookie_data
+            and cookie_data.get("otp_verified_for") == user.pk
+            and cookie_data.get("otp_verified_at") is not None
+        ):
+            verified_for = cookie_data.get("otp_verified_for")
+            verified_at = cookie_data.get("otp_verified_at")
+
+    if verified_for != user.pk:
         request.session.pop("set_password_user_id", None)
         request.session.pop("otp_verified_at", None)
         clear_pending_flow_cookie(request)
         messages.error(request, "يرجى التحقق من رمز الجوال أولاً قبل تعيين كلمة السر.")
         return redirect("accounts:login")
 
-    verified_at = request.session.get("otp_verified_at")
     try:
         verified_age = timezone.now().timestamp() - float(verified_at)
     except (TypeError, ValueError):
         verified_age = None
-    if verified_age is None or verified_age < 0 or verified_age > 600:
+    if verified_age is None or verified_age < 0 or verified_age >= 600:
         request.session.pop("set_password_user_id", None)
         request.session.pop("otp_verified_for", None)
         request.session.pop("otp_verified_at", None)
@@ -1801,7 +1832,13 @@ def set_password_view(request):
         return redirect("accounts:login")
 
     if not request.user.is_authenticated:
-        mark_pending_flow_cookie(request, user.pk, User.AuthProgressStep.SET_PASSWORD)
+        mark_pending_flow_cookie(
+            request,
+            user.pk,
+            User.AuthProgressStep.SET_PASSWORD,
+            otp_verified_for=verified_for,
+            otp_verified_at=verified_at,
+        )
 
     if request.method == "POST":
         form = SetNewPasswordForm(request.POST)
