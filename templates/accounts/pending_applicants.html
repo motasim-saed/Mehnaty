@@ -1240,10 +1240,13 @@
             {% endif %}
 
             {% if wp and wp.cv_file %}
-              <a href="{% url 'accounts:worker_cv_download' u.pk %}" target="_blank" class="doc-preview-thumb" style="background:#eff6ff; border-color:#bfdbfe; color:#1e40af;">
-                <i class="fa-solid fa-file-pdf" style="color:#ef4444; font-size:1.1rem;"></i>
-                <span>السيرة الذاتية (CV PDF) ← فتح</span>
-              </a>
+              <form method="post" action="{% url 'accounts:worker_cv_download' u.pk %}" target="_blank" style="display:inline;margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="doc-preview-thumb" style="background:#eff6ff; border-color:#bfdbfe; color:#1e40af; cursor:pointer;">
+                  <i class="fa-solid fa-file-pdf" style="color:#ef4444; font-size:1.1rem;"></i>
+                  <span >فتح السيرة الذاتية </span>
+                </button>
+              </form>
             {% endif %}
 
             {% if not wp.id_image and not sp.id_image and not ip.id_image and not wp.cv_file %}

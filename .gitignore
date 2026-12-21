@@ -8,3 +8,4 @@ staticfiles/
 .vscode/
 *.log
 .db_host_cache.json
+worker_ids/

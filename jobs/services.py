@@ -1163,7 +1163,14 @@ def purge_expired_jobs():
     archived = Job.objects.filter(
         expires_at__isnull=False,
         expires_at__lt=now,
-    ).exclude(status=Job.Status.EXPIRED).update(
+    ).exclude(
+        status__in=[
+            Job.Status.EXPIRED,
+            Job.Status.DONE,
+            Job.Status.IN_PROGRESS,
+            Job.Status.CLOSED,
+        ]
+    ).update(
         status=Job.Status.EXPIRED,
         expired_at=now,
     )

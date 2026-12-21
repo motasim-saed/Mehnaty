@@ -381,6 +381,12 @@ def mark_users_as_rejected(modeladmin, request, queryset):
     )
 
 
+@admin.action(description="حظر الحساب")
+def block_users_action(modeladmin, request, queryset):
+    updated = queryset.update(is_blocked=True)
+    modeladmin.message_user(request, f"تم حظر {updated} حساب.")
+
+
 # ---------- Inlines للبروفايلات (مع إظهار الصور والوثائق للمعاينة المباشرة) ----------
 class WorkerProfileInline(admin.StackedInline):
     model = WorkerProfile
@@ -543,9 +549,9 @@ class UserSubscriptionInline(admin.TabularInline):
 class UserAdmin(BaseUserAdmin):
     list_display = (
         "avatar_thumb", "username", "full_name", "role_display", "phone", "city",
-        "account_entry_badge", "verification_badge", "is_subscribed", "is_active", "is_staff",
+        "account_entry_badge", "verification_badge", "is_subscribed", "is_active", "is_blocked", "is_staff",
     )
-    list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active")
+    list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active", "is_blocked")
 
     @admin.display(description="الصورة")
     def avatar_thumb(self, obj):
@@ -558,13 +564,13 @@ class UserAdmin(BaseUserAdmin):
     def role_display(self, obj):
         return obj.get_role_display()
     search_fields = ("username", "full_name", "phone", "email")
-    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks]
+    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks, block_users_action]
     date_hierarchy = "date_joined"
     list_per_page = 30
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
 
     fieldsets = BaseUserAdmin.fieldsets + (
-        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city", "otp_delivery_method")}),
+        ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city", "otp_delivery_method", "is_blocked")}),
         ("الرصيد والاشتراكات", {
             "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
         }),

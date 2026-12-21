@@ -166,3 +166,121 @@ class SecurityFixesAndAuthFlowsTests(TestCase):
         l_resp = c3.post(reverse("accounts:login"), {"phone": "770003333", "password": "ResetSecret123"})
         self.assertRedirects(l_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
 
+    @patch("accounts.views.views_auth.send_sms_otp", return_value=(True, "ok", None))
+    def test_otp_verified_at_expiry_and_forgot_password_lockout_isolation(self, _mock_sms):
+        from datetime import timedelta
+        from django.utils import timezone
+        from accounts.auth_flow import PENDING_FLOW_COOKIE
+
+        user = User.objects.create_user(
+            username="770004444",
+            phone="770004444",
+            password="OldPassword123",
+            role=User.Roles.WORKER,
+            is_active=True,
+        )
+        WorkerProfile.objects.create(user=user, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
+
+        # 1) Expired otp_verified_at (> 10 minutes) must be rejected in set_password_view
+        user.password_reset_pending = True
+        user.save(update_fields=["password_reset_pending"])
+
+        c = Client()
+        session = c.session
+        session["set_password_user_id"] = user.pk
+        session["otp_verified_for"] = user.pk
+        session["otp_verified_at"] = (timezone.now() - timedelta(minutes=11)).timestamp()
+        session.save()
+
+        resp = c.post(
+            reverse("accounts:set_password"),
+            {"password1": "NewPass1234", "password2": "NewPass1234"},
+        )
+        self.assertRedirects(resp, reverse("accounts:login"), fetch_redirect_response=False)
+        self.assertIsNone(c.session.get("otp_verified_for"))
+        self.assertIsNone(c.session.get("otp_verified_at"))
+
+        # 2) forgot_password_view lockout must NOT bind session or cookie to user
+        c_lock = Client()
+        with patch(
+            "accounts.views.views_auth.get_phone_lockout_status",
+            return_value={"is_locked": True, "remaining_seconds": 300},
+        ):
+            lock_resp = c_lock.post(reverse("accounts:forgot_password"), {"phone": "770004444"})
+        self.assertRedirects(lock_resp, reverse("accounts:verify_otp"), fetch_redirect_response=False)
+        self.assertIsNone(c_lock.session.get("otp_user_id"))
+        self.assertIsNone(c_lock.session.get("otp_verified_for"))
+        self.assertNotIn(PENDING_FLOW_COOKIE, lock_resp.cookies)
+
+    def test_middleware_logs_out_blocked_user_and_cv_post_from_review(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # 1) Middleware forces logout for blocked authenticated user
+        blocked = User.objects.create_user(
+            username="770005555",
+            phone="770005555",
+            password="UserPass123",
+            role=User.Roles.WORKER,
+            is_active=True,
+            is_blocked=False,
+        )
+        WorkerProfile.objects.create(
+            user=blocked,
+            worker_type=WorkerProfile.WorkerType.PROFESSIONAL,
+            cv_file=SimpleUploadedFile("cv.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+        )
+        c = Client()
+        self.assertTrue(c.login(username="770005555", password="UserPass123"))
+        blocked.is_blocked = True
+        blocked.save(update_fields=["is_blocked"])
+
+        resp = c.get(reverse("accounts:dashboard"))
+        self.assertRedirects(resp, reverse("accounts:login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", c.session)
+
+        # 2) Admin/staff can open applicant CV via POST (pending_applicants flow)
+        staff = User.objects.create_user(
+            username="770006666",
+            phone="770006666",
+            password="StaffPass123",
+            role=User.Roles.WORKER,
+            is_active=True,
+            is_staff=True,
+        )
+        c_staff = Client()
+        self.assertTrue(c_staff.login(username="770006666", password="StaffPass123"))
+        cv_resp = c_staff.post(reverse("accounts:worker_cv_download", args=[blocked.pk]))
+        self.assertIn(cv_resp.status_code, (200, 302))
+        if cv_resp.status_code == 302:
+            self.assertNotIn("/accounts/login", cv_resp.url)
+
+    def test_purge_expired_jobs_excludes_done_in_progress_and_closed(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from jobs.models import Job
+        from jobs.services import purge_expired_jobs
+
+        employer = User.objects.create_user(
+            username="770007777",
+            phone="770007777",
+            password="EmpPass123",
+            role=User.Roles.SHOP_OWNER,
+            is_active=True,
+        )
+        past = timezone.now() - timedelta(days=2)
+        j_open = Job.objects.create(shop_owner=employer, title="Open", status=Job.Status.OPEN, expires_at=past)
+        j_done = Job.objects.create(shop_owner=employer, title="Done", status=Job.Status.DONE, expires_at=past)
+        j_prog = Job.objects.create(shop_owner=employer, title="InProg", status=Job.Status.IN_PROGRESS, expires_at=past)
+        j_closed = Job.objects.create(shop_owner=employer, title="Closed", status=Job.Status.CLOSED, expires_at=past)
+
+        archived = purge_expired_jobs()
+        self.assertEqual(archived, 1)
+        j_open.refresh_from_db()
+        j_done.refresh_from_db()
+        j_prog.refresh_from_db()
+        j_closed.refresh_from_db()
+        self.assertEqual(j_open.status, Job.Status.EXPIRED)
+        self.assertEqual(j_done.status, Job.Status.DONE)
+        self.assertEqual(j_prog.status, Job.Status.IN_PROGRESS)
+        self.assertEqual(j_closed.status, Job.Status.CLOSED)
+

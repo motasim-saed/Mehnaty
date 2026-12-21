@@ -132,6 +132,7 @@ def clear_pending_session(request):
         "locked_phone",
         "set_password_user_id",
         "otp_verified_for",
+        "otp_verified_at",
     ):
         request.session.pop(key, None)
 

@@ -1,5 +1,8 @@
 from django.conf import settings
+from django.contrib.auth import logout
 from django.core.cache import cache
+from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 
 from .auth_flow import (
@@ -20,18 +23,24 @@ class SubscriptionStatusMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         if user is not None and getattr(user, "is_authenticated", False):
+            if getattr(user, "is_blocked", False):
+                logout(request)
+                response = redirect("accounts:login")
+                response.delete_cookie(PENDING_FLOW_COOKIE, path="/")
+                return response
             try:
                 user.refresh_subscription_status()
             except Exception:
                 pass
 
-        # حذف طلبات التوظيف المنتهية بشكل دوري خفيف (أرشفة الوظائف المنتهية تتم عبر أمر الإدارة اليومي)
+        # أرشفة الوظائف المنتهية وحذف طلبات التوظيف المنتهية بشكل دوري خفيف عند القراءة (بدون Cron مدفوع)
         try:
             now = timezone.now()
             last = cache.get("seek_requests_purged_at")
             if last is None or (now - last).total_seconds() > 600:
-                from jobs.services import purge_expired_seek_requests
+                from jobs.services import purge_expired_jobs, purge_expired_seek_requests
 
+                purge_expired_jobs()
                 purge_expired_seek_requests()
                 cache.set("seek_requests_purged_at", now, 3600)
         except Exception:

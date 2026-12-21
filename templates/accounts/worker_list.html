@@ -247,9 +247,12 @@
                 <span>←</span>
               </a>
               {% if w.cv_file and unlock_stats.unlimited or w.cv_file and w.user_id in unlocked_worker_ids %}
-                <a href="{% url 'accounts:worker_cv_download' w.user_id %}" target="_blank" class="btn-action-cv" title="تحميل السيرة الذاتية">
-                  <span>📄 السيرة الذاتية</span>
-                </a>
+                <form method="post" action="{% url 'accounts:worker_cv_download' w.user_id %}" target="_blank" style="display:inline;margin:0;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-action-cv" title="تحميل السيرة الذاتية" style="border:none;cursor:pointer;">
+                    <span>📄 السيرة الذاتية</span>
+                  </button>
+                </form>
               {% endif %}
             {% else %}
               {% if subscription_info.verification_blocked %}
