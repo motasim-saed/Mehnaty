@@ -22,13 +22,6 @@ DEBUG = os.getenv("DEBUG", "False") == "True"
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,.onrender.com").split(",") if h.strip()]
 INTERNAL_IPS = ["127.0.0.1", "::1"]
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "mehnaty-cache",
-    }
-}
-
 _csrf_origins = os.getenv(
     "CSRF_TRUSTED_ORIGINS",
     "https://*.onrender.com,https://mehnaty-1.onrender.com,http://localhost:8000,http://127.0.0.1:8000",
@@ -161,7 +154,7 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 WHITENOISE_USE_COMPRESSION = True
-WHITENOISE_AUTOREFRESH = True
+WHITENOISE_AUTOREFRESH = DEBUG
 
 # ---------- Storage: Local / Supabase S3 Storage ----------
 SUPABASE_STORAGE_ACCESS_KEY = os.getenv("SUPABASE_STORAGE_ACCESS_KEY")
@@ -228,6 +221,7 @@ else:
 
 # الحماية الأساسية للإطلاق
 if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True") == "True"
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

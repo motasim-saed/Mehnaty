@@ -678,6 +678,11 @@ class User(AbstractUser):
         default=False,
         verbose_name="بانتظار إعادة تعيين كلمة المرور",
     )
+    is_blocked = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="محظور",
+    )
     pending_otp_code = models.CharField(
         max_length=12,
         blank=True,
@@ -1763,17 +1768,6 @@ class ReferralRecord(models.Model):
 
     def __str__(self):
         return f"إحالة: {self.referrer_phone} ({self.referrer_name or 'بدون اسم'}) ← {self.referred_user.display_name}"
-
-    def get_referrer_user(self):
-        """التحقق مما إذا كان الناشر لديه حساب في منصة مهنتي."""
-        if self.referrer_id:
-            return self.referrer
-        digits = re.sub(r"\D", "", str(self.referrer_phone or ""))
-        if not digits:
-            return None
-        return User.objects.filter(
-            Q(username=digits) | Q(phone__endswith=digits[-9:] if len(digits) >= 9 else digits)
-        ).first()
 
 
 class ShopUserManager(UserManager):

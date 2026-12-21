@@ -8,7 +8,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from .models import (
 
@@ -1005,15 +1005,23 @@ class ShopProfileAdmin(admin.ModelAdmin):
         if not roles:
             return "لا توجد وظائف فرعية مرتبطة حالياً."
         ActivityRole.attach_display_names(roles, shop=obj)
-        items = "".join(
-            f"<span style='display:inline-block;margin:2px 4px;padding:3px 9px;border-radius:12px;"
-            f"background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;'>"
-            f"{r.icon} {r.display_name}"
-            + (f" <small style='color:#64748b'>(الافتراضي: {r.name})</small>" if r.display_name != r.name else "")
-            + "</span>"
-            for r in roles
+        items = format_html_join(
+            "",
+            "<span style='display:inline-block;margin:2px 4px;padding:3px 9px;border-radius:12px;"
+            "background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;'>"
+            "{} {}{}</span>",
+            (
+                (
+                    r.icon,
+                    r.display_name,
+                    format_html(" <small style='color:#64748b'>(الافتراضي: {})</small>", r.name)
+                    if r.display_name != r.name
+                    else "",
+                )
+                for r in roles
+            ),
         )
-        return mark_safe(items)
+        return items
 
     @admin.display(description="صورة المحل")
     def shop_image_preview(self, obj):
@@ -1461,15 +1469,23 @@ class ActivityRoleAdmin(admin.ModelAdmin):
 
         if not sections:
             return "لا توجد ارتباطات محددة بعد — اختر من القوائم بالأسفل ثم احفظ."
-        html_parts = []
-        for title, items, color in sections:
-            pills = "".join(
-                f"<span style='display:inline-block;margin:2px 3px;padding:2px 8px;border-radius:999px;"
-                f"background:{color};color:#fff;font-size:11.5px;font-weight:600;'>{item}</span>"
-                for item in items
-            )
-            html_parts.append(f"<div style='margin-bottom:6px;'><strong>{title}:</strong> {pills}</div>")
-        return mark_safe("".join(html_parts))
+        html_parts = format_html_join(
+            "",
+            "<div style='margin-bottom:6px;'><strong>{}:</strong> {}</div>",
+            (
+                (
+                    title,
+                    format_html_join(
+                        "",
+                        "<span style='display:inline-block;margin:2px 3px;padding:2px 8px;border-radius:999px;"
+                        "background:{};color:#fff;font-size:11.5px;font-weight:600;'>{}</span>",
+                        ((color, item) for item in items),
+                    ),
+                )
+                for title, items, color in sections
+            ),
+        )
+        return html_parts
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         return _grouped_m2m_field(db_field, super().formfield_for_manytomany(db_field, request, **kwargs))
@@ -1593,15 +1609,23 @@ class InstitutionProfileAdmin(admin.ModelAdmin):
         if not roles:
             return "لا توجد وظائف فرعية مرتبطة حالياً."
         ActivityRole.attach_display_names(roles, institution=obj)
-        items = "".join(
-            f"<span style='display:inline-block;margin:2px 4px;padding:3px 9px;border-radius:12px;"
-            f"background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;'>"
-            f"{r.icon} {r.display_name}"
-            + (f" <small style='color:#64748b'>(الافتراضي: {r.name})</small>" if r.display_name != r.name else "")
-            + "</span>"
-            for r in roles
+        items = format_html_join(
+            "",
+            "<span style='display:inline-block;margin:2px 4px;padding:3px 9px;border-radius:12px;"
+            "background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;'>"
+            "{} {}{}</span>",
+            (
+                (
+                    r.icon,
+                    r.display_name,
+                    format_html(" <small style='color:#64748b'>(الافتراضي: {})</small>", r.name)
+                    if r.display_name != r.name
+                    else "",
+                )
+                for r in roles
+            ),
         )
-        return mark_safe(items)
+        return items
 
     @admin.display(description="صورة المؤسسة")
     def institution_image_preview(self, obj):
