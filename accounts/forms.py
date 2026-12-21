@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from .auth_flow import find_user_by_phone
 from .models import (
+    City,
     InstitutionProfile,
     InstitutionType,
     College,
@@ -36,6 +37,19 @@ def _validate_phone(value, label="رقم الهاتف"):
         raise forms.ValidationError(f"{label} غير صحيح — أدخل 7 إلى 15 رقماً (مثال: 770123456).")
 
     return v
+
+
+def _city_choices():
+    """المدن المتاحة للاختيار من جدول المدن في قاعدة البيانات."""
+    return [("", "— اختر المدينة —")] + [
+        (c.name, c.name) for c in City.objects.filter(is_active=True)
+    ]
+
+
+def _apply_city_choices(form):
+    field = form.fields.get("city")
+    if field is not None:
+        field.choices = _city_choices()
 
 
 class UserLoginForm(forms.Form):
@@ -583,10 +597,10 @@ class ShopRegisterForm(forms.Form):
         label="نوع النشاط التجاري *",
         empty_label="— اختر النشاط —",
     )
-    city = forms.CharField(
-        max_length=100,
+    city = forms.ChoiceField(
+        choices=[],
         label="المدينة *",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
+        widget=forms.Select,
     )
     maps_link = forms.CharField(
         max_length=500,
@@ -630,6 +644,7 @@ class ShopRegisterForm(forms.Form):
         self.editing_user = kwargs.pop("editing_user", None)
         super().__init__(*args, **kwargs)
         _populate_how_heard_choices(self.fields["how_heard"])
+        _apply_city_choices(self)
 
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم الهاتف")
@@ -720,10 +735,10 @@ class InstitutionRegisterForm(forms.Form):
         label="نوع الجهة التعليمية *",
         empty_label="— اختر نوع الجهة التعليمية —",
     )
-    city = forms.CharField(
-        max_length=100,
+    city = forms.ChoiceField(
+        choices=[],
         label="المحافظة *",
-        widget=forms.TextInput(attrs={"placeholder": "مثال: إب"}),
+        widget=forms.Select,
     )
     maps_link = forms.CharField(
         max_length=500,
@@ -767,6 +782,7 @@ class InstitutionRegisterForm(forms.Form):
         self.editing_user = kwargs.pop("editing_user", None)
         super().__init__(*args, **kwargs)
         _populate_how_heard_choices(self.fields["how_heard"])
+        _apply_city_choices(self)
 
     def clean_phone(self):
         v = _validate_phone(self.cleaned_data.get("phone"), "رقم جوال المدير")
@@ -870,6 +886,7 @@ class BaseWorkerCompleteProfileForm(forms.Form):
         if not require_id_image:
             self.fields["id_image"].label = "صورة البطاقة الشخصية (تحديث )"
         _configure_complete_profile_email(self, require_email)
+        _apply_city_choices(self)
 
     def clean_cv_file(self):
         return _clean_cv_file(self.cleaned_data.get("cv_file"))
@@ -1006,7 +1023,7 @@ class WorkerCorrectionForm(forms.Form):
 
     full_name = forms.CharField(label="الاسم الكامل", max_length=150, required=True)
 
-    city = forms.CharField(label="المدينة  ", max_length=100, required=True)
+    city = forms.ChoiceField(label="المدينة  ", choices=[], widget=forms.Select)
 
     district = forms.CharField(label="المديرية  ", max_length=100, required=False)
 
@@ -1032,6 +1049,10 @@ class WorkerCorrectionForm(forms.Form):
         help_text="إن لم تجد مهنتك في القائمة اكتب اسم مهنتك هنا.",
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _apply_city_choices(self)
+
     def clean_id_image(self):
         f = self.cleaned_data.get("id_image")
 
@@ -1055,7 +1076,7 @@ class ShopCorrectionForm(forms.Form):
 
     full_name = forms.CharField(label="اسم  المدير", max_length=150, required=True)
 
-    city = forms.CharField(label="المدينة  ", max_length=100, required=True)
+    city = forms.ChoiceField(label="المدينة  ", choices=[], widget=forms.Select)
 
     address = forms.CharField(label="العنوان التفصيلي", max_length=255, required=False)
 
@@ -1070,6 +1091,10 @@ class ShopCorrectionForm(forms.Form):
         required=False,
         help_text="ارفع صورة واضحة للبطاقة الشخصية (JPG/PNG/WebP).",
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _apply_city_choices(self)
 
     def _clean_img(self, f):
         if f:
@@ -1093,7 +1118,7 @@ class InstitutionCorrectionForm(forms.Form):
 
     manager_name = forms.CharField(label="اسم المدير  ", max_length=150, required=True)
 
-    city = forms.CharField(label="المدينة", max_length=100, required=True)
+    city = forms.ChoiceField(label="المدينة", choices=[], widget=forms.Select)
 
     address = forms.CharField(label="العنوان التفصيلي", max_length=255, required=False)
 
@@ -1108,6 +1133,10 @@ class InstitutionCorrectionForm(forms.Form):
         required=False,
         help_text="ارفع صورة  للبطاقة الشخصية (JPG/PNG/WebP).",
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _apply_city_choices(self)
 
     def _clean_img(self, f):
         if f:

@@ -179,8 +179,12 @@
       <div class="seek-form-grid">
         <div class="seek-field-item full-width">
           <label for="id_city">📍 المدينة *</label>
-          <input type="text" name="city" id="id_city" class="seek-input"
-                 value="{{ user.city|default:'' }}" placeholder="صنعاء / عدن / تعز" required>
+          <select name="city" id="id_city" class="seek-input" required>
+            <option value="">— اختر المدينة —</option>
+            {% for c in cities %}
+              <option value="{{ c.name }}" {% if selected_city == c.name %}selected{% elif not selected_city and user.city == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
         </div>
 
         <div id="singleSkillFields" class="seek-single-skill-grid full-width">

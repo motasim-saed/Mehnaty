@@ -22,16 +22,6 @@ def strip_arabic_diacritics(text):
     return _CITY_WS_RE.sub(" ", cleaned).strip()
 
 
-def normalize_city_for_compare(text):
-    """تطبيع اسم المدينة للمقارنة (إزالة التشكيل وتوحيد الألف والتاء المربوطة)."""
-    cleaned = strip_arabic_diacritics(text)
-    if not cleaned:
-        return ""
-    cleaned = re.sub(r"[أإآٱ]", "ا", cleaned)
-    cleaned = cleaned.replace("ة", "ه").replace("ى", "ي")
-    return cleaned.lower()
-
-
 def clean_and_register_city(city_name):
     """إزالة التشكيلات عن اسم المدينة وحفظها في جدول المدن عند عدم وجودها."""
     cleaned = strip_arabic_diacritics(city_name)
@@ -40,10 +30,6 @@ def clean_and_register_city(city_name):
     try:
         from .models import City
 
-        target_norm = normalize_city_for_compare(cleaned)
-        for existing in City.objects.only("id", "name"):
-            if normalize_city_for_compare(existing.name) == target_norm:
-                return existing.name
         City.objects.get_or_create(name=cleaned)
     except Exception:
         pass

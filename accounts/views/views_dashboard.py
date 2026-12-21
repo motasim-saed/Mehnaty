@@ -365,13 +365,7 @@ def worker_list(request):
         workers_qs = workers_qs.filter(query)
 
     if city:
-        from accounts.utils import normalize_city_for_compare
-        city_norm = normalize_city_for_compare(city)
-        matched_ids = [
-            wid for wid, wcity in workers_qs.values_list("id", "user__city")
-            if normalize_city_for_compare(wcity) == city_norm or city_norm in normalize_city_for_compare(wcity)
-        ]
-        workers_qs = workers_qs.filter(pk__in=matched_ids)
+        workers_qs = workers_qs.filter(user__city=city)
 
     # النطاق الصارم مع فصل المسارين:
     # - تبويب المهنيين = مطابقة المهنة فقط

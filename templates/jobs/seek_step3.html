@@ -120,7 +120,12 @@
       <div class="seek-extra-fields">
         <div class="seek-field-group">
           <label for="seek_city"> المدينة </label>
-          <input type="text" name="city" id="seek_city" value="{{ user.city }}" placeholder="مثال: صنعاء" class="form-control">
+          <select name="city" id="seek_city" class="form-control">
+            <option value="">— اختر المدينة —</option>
+            {% for c in cities %}
+              <option value="{{ c.name }}" {% if user.city == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
         </div>
 
         <div class="seek-field-group">

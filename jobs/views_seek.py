@@ -70,10 +70,8 @@ def seek_job_step1(request):
     selected_city = (request.GET.get("city") or "").strip()
 
     from accounts.models import City
-    from accounts.utils import normalize_city_for_compare
 
     cities = City.objects.filter(is_active=True)
-    city_norm = normalize_city_for_compare(selected_city) if selected_city else ""
 
     # فصل تام بين المسارين: المهنة والتخصص
     prof_terms = worker_profession_names(worker_profile, include_related=True)
@@ -132,7 +130,7 @@ def seek_job_step1(request):
             .distinct()
         )
         for shop in shops:
-            if city_norm and normalize_city_for_compare(getattr(shop.user, "city", "")) != city_norm:
+            if selected_city and getattr(shop.user, "city", "") != selected_city:
                 continue
             if not is_employer_visible_for_seek(shop, limit=unverified_limit):
                 continue
@@ -156,7 +154,7 @@ def seek_job_step1(request):
             .distinct()
         )
         for institution in institutions:
-            if city_norm and normalize_city_for_compare(getattr(institution.user, "city", "")) != city_norm:
+            if selected_city and getattr(institution.user, "city", "") != selected_city:
                 continue
             if not is_employer_visible_for_seek(institution, limit=unverified_limit):
                 continue

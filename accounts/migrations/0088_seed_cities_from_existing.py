@@ -4,26 +4,18 @@ from django.db import migrations
 
 
 def seed_cities(apps, schema_editor):
-    from accounts.utils import normalize_city_for_compare, strip_arabic_diacritics
+    from accounts.utils import strip_arabic_diacritics
 
     City = apps.get_model("accounts", "City")
     User = apps.get_model("accounts", "User")
     Job = apps.get_model("jobs", "Job")
     DirectJobSeekRequest = apps.get_model("jobs", "DirectJobSeekRequest")
 
-    seen = {}
-    for existing in City.objects.all():
-        seen[normalize_city_for_compare(existing.name)] = existing.name
-
     def register(raw):
         cleaned = strip_arabic_diacritics(raw)
         if not cleaned:
             return ""
-        norm = normalize_city_for_compare(cleaned)
-        if norm in seen:
-            return seen[norm]
         City.objects.get_or_create(name=cleaned)
-        seen[norm] = cleaned
         return cleaned
 
     for user in User.objects.exclude(city="").only("id", "city"):

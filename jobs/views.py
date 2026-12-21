@@ -21,7 +21,6 @@ def job_list(request):
     - صاحب العمل: وظائفه فقط.
     """
     from accounts.models import City
-    from accounts.utils import normalize_city_for_compare
 
     selected_city = request.GET.get("city", "").strip()
     cities = City.objects.filter(is_active=True)
@@ -44,12 +43,9 @@ def job_list(request):
         ).order_by("-created_at")
 
         if selected_city:
-            city_norm = normalize_city_for_compare(selected_city)
-            matched_job_ids = [
-                jid for jid, jcity, ocity in base_jobs.values_list("id", "city", "shop_owner__city")
-                if normalize_city_for_compare(jcity or ocity or "") == city_norm
-            ]
-            base_jobs = base_jobs.filter(pk__in=matched_job_ids)
+            base_jobs = base_jobs.filter(
+                Q(city=selected_city) | Q(city="", shop_owner__city=selected_city)
+            )
 
         if q_search:
             base_jobs = base_jobs.filter(
@@ -96,10 +92,9 @@ def job_list(request):
     if request.user.is_worker():
         annotated = [r for r in get_jobs_for_worker(request.user) if r["is_match"]]
         if selected_city:
-            city_norm = normalize_city_for_compare(selected_city)
             annotated = [
                 r for r in annotated
-                if normalize_city_for_compare(r["job"].city or getattr(r["job"].shop_owner, "city", "")) == city_norm
+                if (r["job"].city or getattr(r["job"].shop_owner, "city", "")) == selected_city
             ]
         matched_count = len(annotated)
         subscription_info = request.user.get_subscription_details()
@@ -118,7 +113,15 @@ def job_list(request):
             },
         )
     jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()
-    return render(request, "jobs/job_list.html", {"jobs": jobs})
+    if selected_city:
+        from django.db.models import Q
+
+        jobs = jobs.filter(Q(city=selected_city) | Q(city="", shop_owner__city=selected_city))
+    return render(
+        request,
+        "jobs/job_list.html",
+        {"jobs": jobs, "cities": cities, "selected_city": selected_city},
+    )
 
 
 def _assign_job_derived_fields(job, user):
