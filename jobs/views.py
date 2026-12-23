@@ -120,16 +120,12 @@ def job_list(request):
             },
         )
     jobs = request.user.posted_jobs.select_related("activity", "activity_role", "profession_required").all()
-    if selected_city:
-        from django.db.models import Q
-
-        jobs = jobs.filter(Q(city=selected_city) | Q(city="", shop_owner__city=selected_city))
     from django.core.paginator import Paginator
     page_obj = Paginator(jobs, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "jobs/job_list.html",
-        {"jobs": page_obj, "page_obj": page_obj, "cities": cities, "selected_city": selected_city},
+        {"jobs": page_obj, "page_obj": page_obj},
     )
 
 

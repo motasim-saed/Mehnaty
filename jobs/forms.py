@@ -172,11 +172,9 @@ class JobForm(forms.ModelForm):
         )
         name_map = {r.pk: r.display_name for r in roles_list}
         self.teaching_map = {r.pk: bool(r.is_teaching) for r in roles_list}
-        # تحديد صريح عند النشر: كل وظيفة موسومة [تعليم ] أو [توظيف ]
-        # التعليم = يدرّس (تفتح فورم الحصص) — التوظيف = عمل عادي (الفورم السابق)
+
         def _role_label(role):
-            tag = "[تعليم]" if role.is_teaching else " [توظيف]"
-            return f"{tag} {name_map.get(role.pk, role.name)}"
+            return name_map.get(role.pk, role.name)
         self.fields["activity_role"].label_from_instance = _role_label
 
     @property
