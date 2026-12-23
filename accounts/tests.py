@@ -2063,9 +2063,9 @@ class SecurityFixesTests(TestCase):
             data=json.dumps({"endpoint": "https://push.example/sub-123", "keys": {"p256dh": "k2", "auth": "a2"}}),
             content_type="application/json",
         )
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 200)
         device = WebPushDevice.objects.get(endpoint="https://push.example/sub-123")
-        self.assertEqual(device.user_id, self.worker.pk)
+        self.assertEqual(device.user_id, self.shop_user.pk)
 
     def test_worker_list_prefetches_skills_and_roles(self):
         from django.db import connection

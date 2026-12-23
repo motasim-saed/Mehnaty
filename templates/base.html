@@ -180,6 +180,7 @@
   {# المدير هو من يرسل الإشعارات — لا شارة ولا محرك إشعارات لحسابه #}
   {% if user.is_authenticated and not user.is_staff and not user.is_superuser %}
   <div id="mehnatyInAppToastContainer" class="in-app-toast-container" aria-live="polite"></div>
+  {% include "partials/notification_prompts.html" %}
   <script src="{% static 'js/live_counters.js' %}?v=1.2" defer></script>
   <script src="{% static 'js/live_status.js' %}?v=1.1" defer></script>
   <script src="{% static 'js/notifications_live.js' %}?v=1.4" defer></script>

@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import re
+from datetime import datetime
 
 from django.conf import settings
 from django.contrib import messages
@@ -33,6 +34,21 @@ from .views_auth import (
 )
 
 logger = logging.getLogger(__name__)
+
+DELETE_MARKER_MAX_AGE = 600
+
+
+def _delete_marker_valid(request):
+    if request.session.get("delete_account_verified") != request.user.pk:
+        return False
+    stamp = request.session.get("delete_account_verified_at")
+    if not stamp:
+        return False
+    try:
+        verified_at = datetime.fromisoformat(stamp)
+    except ValueError:
+        return False
+    return (timezone.now() - verified_at).total_seconds() <= DELETE_MARKER_MAX_AGE
 
 
 def _delete_user_storage_files(user):
@@ -225,9 +241,9 @@ def delete_account_request(request):
 @ensure_csrf_cookie
 def delete_account_confirm(request):
     """شاشة التأكيد النهائي بعد التحقق من رمز الـ OTP."""
-    verified_user_id = request.session.get("delete_account_verified")
-    if not verified_user_id or verified_user_id != request.user.pk:
-        return HttpResponseForbidden("غير مصرح لك بالوصول إلى هذه الصفحة قبل تأكيد رمز التحقق.")
+    if not _delete_marker_valid(request):
+        messages.error(request, "انتهت صلاحية التحقق، أعد المحاولة.")
+        return redirect("accounts:delete_account_request")
 
     return render(
         request,
@@ -243,10 +259,10 @@ def delete_account_confirm(request):
 @never_cache
 def delete_account_execute(request):
     """تنفيذ الحذف النهائي للحساب (POST فقط + التحقق من علامة الجلسة)."""
-    verified_user_id = request.session.get("delete_account_verified")
     user = request.user
-    if not verified_user_id or verified_user_id != user.pk:
-        return HttpResponseForbidden("غير مصرح لك بتنفيذ حذف الحساب.")
+    if not _delete_marker_valid(request):
+        messages.error(request, "انتهت صلاحية التحقق، أعد المحاولة.")
+        return redirect("accounts:delete_account_request")
 
     user_pk = user.pk
     phone = user.phone or user.username or ""

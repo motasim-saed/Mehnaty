@@ -730,6 +730,7 @@ def _complete_otp_verification(request, user, phone, code):
             ]
         )
         request.session["delete_account_verified"] = user.pk
+        request.session["delete_account_verified_at"] = timezone.now().isoformat()
         request.session["delete_account_channel"] = delivery_method
         return redirect("accounts:delete_account_confirm")
 

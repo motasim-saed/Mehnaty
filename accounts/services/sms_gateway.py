@@ -350,7 +350,7 @@ def update_sms_request_status(
                         """,
                         [status, error or "", str(request_id)],
                     )
-                return True
+                return cursor.rowcount > 0
         except Exception as db_err:
             logger.warning(f"[SMS Gateway] تعذر تحديث حالة الطلب مباشرة ({db_err}) — الانتقال إلى Supabase API.")
 
@@ -364,8 +364,8 @@ def update_sms_request_status(
                 payload["error"] = None
             elif error is not None:
                 payload["error"] = error
-            client.table("sms_requests").update(payload).eq("id", str(request_id)).execute()
-            return True
+            result = client.table("sms_requests").update(payload).eq("id", str(request_id)).execute()
+            return bool(getattr(result, "data", None))
         except Exception as err:
             logger.error(f"[SMS Gateway] فشل تحديث حالة الطلب عبر Supabase API: {err}")
 

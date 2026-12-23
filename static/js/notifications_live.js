@@ -626,6 +626,53 @@
       });
   }
 
+  function initPushPromptModal() {
+    const modal = document.getElementById('pushNotificationPromptModal');
+    const allowBtn = document.getElementById('btnEnablePushNotifications');
+    const laterBtn = document.getElementById('btnDismissPushNotifications');
+    if (!modal || !allowBtn || !laterBtn) return;
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (Notification.permission === 'denied') return;
+
+    const DISMISS_KEY = 'mehnaty_push_prompt_dismissed';
+    if (localStorage.getItem(DISMISS_KEY)) return;
+
+    const hide = () => {
+      modal.style.display = 'none';
+      modal.setAttribute('aria-hidden', 'true');
+    };
+    const show = () => {
+      modal.style.display = 'flex';
+      modal.setAttribute('aria-hidden', 'false');
+      const hint = document.getElementById('homePushHint');
+      if (hint) hint.style.display = 'none';
+    };
+
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => {
+        if (Notification.permission === 'granted' && sub) return;
+        show();
+      })
+      .catch(show);
+
+    allowBtn.addEventListener('click', async () => {
+      hide();
+      const permission = await Notification.requestPermission();
+      if (permission === 'granted') {
+        localStorage.removeItem(DISMISS_KEY);
+        registerServiceWorkerAndSubscribe();
+      } else {
+        localStorage.setItem(DISMISS_KEY, '1');
+      }
+    });
+
+    laterBtn.addEventListener('click', () => {
+      localStorage.setItem(DISMISS_KEY, '1');
+      hide();
+    });
+  }
+
   function start() {
     var refreshSoon = window.mehnatyDebounce
       ? window.mehnatyDebounce(pollLiveNotifications, 600)
@@ -633,6 +680,7 @@
 
     initPushSettings();
     initHomePushHint();
+    initPushPromptModal();
     registerServiceWorker();
     checkPushPermissionPrompt();
     pollLiveNotifications();
