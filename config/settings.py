@@ -269,12 +269,20 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "nore
 GOOGLE_SCRIPT_EMAIL_URL = os.getenv("GOOGLE_SCRIPT_EMAIL_URL", "")
 GOOGLE_SCRIPT_EMAIL_SECRET = os.getenv("GOOGLE_SCRIPT_EMAIL_SECRET", "")
 
-_default_email_backend = (
-    "django.core.mail.backends.smtp.EmailBackend"
-    if (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD) or not DEBUG
-    else "django.core.mail.backends.console.EmailBackend"
-)
+_smtp_ready = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+_script_ready = bool(GOOGLE_SCRIPT_EMAIL_URL)
+
+if _smtp_ready:
+    _default_email_backend = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    _default_email_backend = "django.core.mail.backends.console.EmailBackend"
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", _default_email_backend)
+
+if not DEBUG and not _smtp_ready and not _script_ready:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        "لا يوجد مسار بريد مضبوط: اضبط GOOGLE_SCRIPT_EMAIL_URL أو EMAIL_HOST_USER و EMAIL_HOST_PASSWORD."
+    )
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
