@@ -541,7 +541,7 @@ def profile_detail(request, username):
                     messages.warning(
                         request,
                         "لقد استنفدت رصيد فتح الملفات " + extra
-                        + "   يرجى ترقية باقتك لفتح ملفات .",
+                        + "   يرجى ترقية باقتك.",
                     )
                     return redirect("jobs:subscription_plans")
                 unlocked_ids.append(profile_user.pk)

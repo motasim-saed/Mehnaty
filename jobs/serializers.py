@@ -10,7 +10,7 @@ class JobSerializer(serializers.ModelSerializer):
     class Meta:
         model = Job
         fields = "__all__"
-        read_only_fields = ["shop_owner", "status", "created_at", "updated_at"]
+        read_only_fields = ["shop_owner", "status", "created_at", "updated_at", "expires_at", "max_applicants"]
 
     def get_is_locked(self, obj):
         return False

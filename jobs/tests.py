@@ -1317,3 +1317,35 @@ class BatchABSecurityAndArchivalTests(TestCase):
         self.assertEqual(emp_list_resp.status_code, 200)
         self.assertContains(emp_list_resp, "طباخ محترف منتهية")
         self.assertContains(emp_list_resp, "منتهية")
+
+    def test_api_patch_cannot_modify_expires_at_or_max_applicants(self):
+        from jobs.models import Job
+
+        self.client.force_login(self.employer)
+        create_resp = self.client.post(
+            reverse("jobs:api-jobs-list"),
+            {
+                "title": "عامل صيانة",
+                "description": "وصف الوظيفة",
+                "activity": self.activity.pk,
+                "activity_role": self.role.pk,
+                "profession_required": self.prof.pk,
+                "city": "صنعاء",
+            },
+            format="json",
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        job_id = create_resp.json()["id"]
+        job = Job.objects.get(pk=job_id)
+        orig_expires_at = job.expires_at
+        orig_max_applicants = job.max_applicants
+
+        patch_resp = self.client.patch(
+            reverse("jobs:api-jobs-detail", args=[job_id]),
+            data='{"expires_at": null, "max_applicants": 0}',
+            content_type="application/json",
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        job.refresh_from_db()
+        self.assertEqual(job.expires_at, orig_expires_at)
+        self.assertEqual(job.max_applicants, orig_max_applicants)

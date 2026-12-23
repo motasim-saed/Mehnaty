@@ -336,7 +336,7 @@
     <div class="filter-group">
       <span style="font-weight: 700; color:var(--slate-700); font-size: 0.92rem;"><i class="fa-solid fa-filter" style="color:var(--secondary);"></i> الفرز:</span>
       <a href="?q={{ q }}&status=all" class="filter-chip {% if status_filter == 'all' %}active{% endif %}">الكل ({{ total_unique_referrers }})</a>
-      <a href="?q={{ q }}&status=target_reached" class="filter-chip {% if status_filter == 'target_reached' %}active{% endif %}" style="{% if qualified_count > 0 %}color:#059669; font-weight:800;{% endif %}">
+      <a href="?q={{ q }}&status=target_reached" class="filter-chip {% if status_filter == 'target_reached' %}active{% endif %}" {% if qualified_count > 0 %}style="color:#059669; font-weight:800;"{% endif %}>
         🎯 اكتمل العدد ({{ qualified_count }})
       </a>
       <a href="?q={{ q }}&status=active" class="filter-chip {% if status_filter == 'active' %}active{% endif %}">⏳ قيد الجمع</a>
@@ -462,12 +462,12 @@
           </a>
 
           <!-- زر تهيئة العداد / منح المكافأة -->
-          <button type="button" class="btn btn-sm" style="background:#0f766e; color:#fff; border:none; padding:0.45rem 1rem; border-radius:8px; font-weight:700; cursor:pointer;" onclick="openResetModal('{{ item.phone }}', '{{ item.name }}', {{ item.active_count }}, {% if item.user_match %}true{% else %}false{% endif %})">
+          <button type="button" class="btn btn-sm" style="background:#0f766e; color:#fff; border:none; padding:0.45rem 1rem; border-radius:8px; font-weight:700; cursor:pointer;" data-phone="{{ item.phone }}" data-name="{{ item.name }}" data-count="{{ item.active_count }}" data-is-user="{{ item.user_match|yesno:'true,false' }}" onclick="openResetModal(this)">
             <i class="fa-solid fa-arrows-rotate"></i> تهيئة العداد ومنح المكافأة
           </button>
 
           <!-- زر حذف الناشر بالكامل -->
-          <form method="post" style="display:inline;" onsubmit="return confirm('تحذير: هل أنت متأكد من حذف الناشر ({{ item.phone }}) وجميع سجلاته البالغ عددها {{ item.total_count }} سجل؟');">
+          <form method="post" style="display:inline;" data-phone="{{ item.phone }}" data-count="{{ item.total_count }}" onsubmit="return confirmResetCount(this);">
             {% csrf_token %}
             <input type="hidden" name="action" value="delete_referrer">
             <input type="hidden" name="referrer_phone" value="{{ item.phone }}">
@@ -516,7 +516,7 @@
           <span style="color: #64748b;">{{ item.active_count }} تسجيل نشط</span>
         </div>
         <div class="ref-progress-bar">
-          <div class="ref-progress-fill" style="width: {{ item.progress_pct }}%;"></div>
+          <div class="ref-progress-fill" data-width="{{ item.progress_pct }}"></div>
         </div>
       </div>
 
@@ -721,10 +721,13 @@
     var el = document.getElementById(id);
     if (el) el.classList.remove('active');
   }
-  function openResetModal(phone, name, count, isUser) {
-    document.getElementById('resetModalPhone').value = phone;
-    document.getElementById('resetModalInfo').textContent = 'الناشر: ' + name + ' (' + phone + ') — عدد التسجيلات النشطة الحالية: ' + count;
+  function openResetModal(btn) {
+    document.getElementById('resetModalPhone').value = btn.dataset.phone;
+    document.getElementById('resetModalInfo').textContent = 'الناشر: ' + btn.dataset.name + ' (' + btn.dataset.phone + ') — عدد التسجيلات النشطة الحالية: ' + btn.dataset.count;
     openModal('modalResetCounter');
+  }
+  function confirmResetCount(form) {
+    return confirm('تحذير: هل أنت متأكد من حذف الناشر (' + form.dataset.phone + ') وجميع سجلاته البالغ عددها ' + form.dataset.count + ' سجل؟');
   }
   function toggleDetails(id) {
     var el = document.getElementById(id);
@@ -736,6 +739,9 @@
     if (e.target.classList.contains('modal-overlay')) {
       e.target.classList.remove('active');
     }
+  });
+  document.querySelectorAll('.ref-progress-fill[data-width]').forEach(function(el) {
+    el.style.width = el.dataset.width + '%';
   });
 </script>
 {% endblock %}

@@ -327,6 +327,40 @@ class AuthProgressAndOtpFlowTests(TestCase):
         self.assertEqual(home_resp.status_code, 200)
         self.assertEqual(home_resp.cookies[PENDING_FLOW_COOKIE].value, "")
 
+    def test_new_user_otp_and_login_stays_pending_until_admin_approval(self, *_):
+        user = self._create_pending_worker("779300099")
+        self._issue_pending_otp_via_forgot_or_register(user, purpose="register")
+        self.client.get(reverse("accounts:verify_otp"))
+        user.refresh_from_db()
+
+        verify_resp = self.client.post(reverse("accounts:verify_otp"), {"code": user.pending_otp_code})
+        self.assertRedirects(verify_resp, reverse("accounts:set_password"), fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertEqual(user.verification_status, User.VerificationStatus.PENDING)
+
+        user.set_password("test-pass-123")
+        user.save(update_fields=["password"])
+        self.client.logout()
+        self.assertTrue(self.client.login(username="779300099", password="test-pass-123"))
+        user.refresh_from_db()
+        self.assertEqual(user.verification_status, User.VerificationStatus.PENDING)
+
+        admin_user = User.objects.create_superuser(
+            username="admin_approver_99",
+            phone="779300098",
+            password="adminPass123",
+            full_name="مدير الاعتماد",
+        )
+        self.client.force_login(admin_user)
+        approve_resp = self.client.post(
+            reverse("accounts:review_applicant", args=[user.pk]),
+            {"action": "approve"},
+        )
+        self.assertIn(approve_resp.status_code, (200, 302))
+        user.refresh_from_db()
+        self.assertEqual(user.verification_status, User.VerificationStatus.VERIFIED)
+
 
 class SubscriptionVisibilityAndCounterResetTests(TestCase):
     def setUp(self):
@@ -1382,9 +1416,8 @@ class SubscriptionReferralCounterTests(TestCase):
         self.assertIsNone(self.referrer.get_active_subscription())
         self.assertFalse(self.referrer.subscriptions.exists())
 
-    def test_no_auto_plan_granted_on_verify_or_login(self):
+    def test_no_auto_plan_or_verification_on_login(self):
         from .models import SubscriptionPlan
-        from .signals import ensure_user_verified_on_activation
 
         default_plan = SubscriptionPlan.objects.create(
             name="باقة افتراضية",
@@ -1407,11 +1440,12 @@ class SubscriptionReferralCounterTests(TestCase):
         )
         WorkerProfile.objects.create(user=new_user, worker_type=WorkerProfile.WorkerType.PROFESSIONAL)
 
-        ensure_user_verified_on_activation(new_user)
+        self.client.force_login(new_user)
         new_user.refresh_from_db()
-        self.assertTrue(new_user.is_verified())
-        self.assertIsNone(new_user.get_active_subscription())
-        self.assertFalse(new_user.subscriptions.exists())
+        self.assertEqual(new_user.verification_status, User.VerificationStatus.PENDING)
+        self.assertFalse(new_user.is_verified())
+        self.assertIsNotNone(new_user.get_active_subscription())
+        cache.clear()
 
     def test_admin_pending_verification_only_shows_profile_completed_users(self):
         from django.contrib.admin.sites import AdminSite
