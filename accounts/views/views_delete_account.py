@@ -9,7 +9,6 @@ from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db import connection
-from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -46,9 +45,10 @@ def _delete_marker_valid(request):
         return False
     try:
         verified_at = datetime.fromisoformat(stamp)
-    except ValueError:
+        age = (timezone.now() - verified_at).total_seconds()
+    except (TypeError, ValueError):
         return False
-    return (timezone.now() - verified_at).total_seconds() <= DELETE_MARKER_MAX_AGE
+    return 0 <= age <= DELETE_MARKER_MAX_AGE
 
 
 def _delete_user_storage_files(user):

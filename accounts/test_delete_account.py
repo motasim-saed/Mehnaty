@@ -168,18 +168,18 @@ class SelfDeleteAccountTests(TestCase):
         self.assertEqual(audit.channel, "email")
         self.assertEqual(audit.reason, "الخصوصية")
 
-    def test_delete_execute_without_session_flag_returns_403(self):
+    def test_delete_execute_without_session_flag_redirects_to_request(self):
         user = self._create_worker(phone="773334445")
         self.client.force_login(user)
 
         resp_confirm = self.client.get(reverse("accounts:delete_account_confirm"))
-        self.assertEqual(resp_confirm.status_code, 403)
+        self.assertRedirects(resp_confirm, reverse("accounts:delete_account_request"), fetch_redirect_response=False)
 
         resp_exec = self.client.post(reverse("accounts:delete_account_execute"))
-        self.assertEqual(resp_exec.status_code, 403)
+        self.assertRedirects(resp_exec, reverse("accounts:delete_account_request"), fetch_redirect_response=False)
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
 
-    def test_delete_execute_with_mismatched_session_user_returns_403(self):
+    def test_delete_execute_with_mismatched_session_user_redirects_to_request(self):
         user = self._create_worker(phone="774445556")
         other = self._create_worker(phone="775556667")
         self.client.force_login(user)
@@ -189,7 +189,7 @@ class SelfDeleteAccountTests(TestCase):
         session.save()
 
         resp_exec = self.client.post(reverse("accounts:delete_account_execute"))
-        self.assertEqual(resp_exec.status_code, 403)
+        self.assertRedirects(resp_exec, reverse("accounts:delete_account_request"), fetch_redirect_response=False)
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
 
     def test_delete_execute_rejects_get_with_405(self):
