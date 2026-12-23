@@ -18,6 +18,8 @@ from accounts.views import (
     discovery_stats_view,
     referrals_dashboard_view,
     service_worker,
+    sitemap,
+    robots,
 )
 
 urlpatterns = [
@@ -35,6 +37,8 @@ urlpatterns = [
     path("supermehnaty/referrals/", referrals_dashboard_view, name="admin_referrals"),
     path("supermehnaty/", admin.site.urls),
     path("admin/", lambda r: redirect("admin:index")),
+    path("sitemap.xml", sitemap, name="sitemap"),
+    path("robots.txt", robots, name="robots"),
     path("", home, name="home"),
     path("accounts/", include("accounts.urls")),
     path("accounts/", include("trust.urls")),

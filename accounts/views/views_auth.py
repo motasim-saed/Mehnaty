@@ -19,7 +19,7 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -1917,3 +1917,49 @@ def change_password_view(request):
         "has_usable_password": user.has_usable_password(),
     }
     return render(request, "accounts/change_password.html", context)
+
+
+def sitemap(request):
+    pages = [
+        ("home", "daily", "1.0"),
+        ("jobs:subscription_plans", "weekly", "0.8"),
+        ("accounts:help", "monthly", "0.5"),
+        ("accounts:privacy", "yearly", "0.3"),
+        ("accounts:terms", "yearly", "0.3"),
+    ]
+    today = timezone.now().date().isoformat()
+    items = []
+    for name, freq, priority in pages:
+        loc = request.build_absolute_uri(reverse(name))
+        items.append(
+            "  <url>\n"
+            f"    <loc>{loc}</loc>\n"
+            f"    <lastmod>{today}</lastmod>\n"
+            f"    <changefreq>{freq}</changefreq>\n"
+            f"    <priority>{priority}</priority>\n"
+            "  </url>"
+        )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(items)
+        + "\n</urlset>\n"
+    )
+    return HttpResponse(xml, content_type="application/xml")
+
+
+def robots(request):
+    lines = [
+        "User-agent: *",
+        "Allow: /jobs/plans/",
+        "Allow: /accounts/privacy/",
+        "Allow: /accounts/terms/",
+        "Allow: /accounts/help/",
+        "Disallow: /jobs/",
+        "Disallow: /accounts/",
+        "Disallow: /admin/",
+        "Disallow: /supermehnaty/",
+        "",
+        f"Sitemap: {request.build_absolute_uri(reverse('sitemap'))}",
+    ]
+    return HttpResponse("\n".join(lines), content_type="text/plain")

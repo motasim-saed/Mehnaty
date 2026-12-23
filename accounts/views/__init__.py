@@ -26,6 +26,8 @@ from .views_auth import (
     forgot_password_view,
     set_password_view,
     change_password_view,
+    sitemap,
+    robots,
 )
 
 from .views_account import (
@@ -122,6 +124,8 @@ __all__ = [
     "forgot_password_view",
     "set_password_view",
     "change_password_view",
+    "sitemap",
+    "robots",
     "notifications_list_view",
     "mark_all_notifications_read",
     "mark_notification_read",
