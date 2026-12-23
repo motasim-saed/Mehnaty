@@ -6,7 +6,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import path
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
@@ -549,23 +549,37 @@ class UserSubscriptionInline(admin.TabularInline):
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     list_display = (
-        "avatar_thumb", "username", "full_name", "role_display", "phone", "city",
-        "account_entry_badge", "verification_badge", "is_subscribed", "is_active", "is_blocked", "is_staff",
+        "user_number", "username", "full_name", "role_display", "phone", "city",
+        "account_entry_badge", "verification_badge", "active_plan", "plan_name", "is_active", "is_blocked", "is_staff",
     )
+    list_display_links = None
     list_filter = ("verification_status", "role", "is_subscribed", "city", "is_active", "is_blocked")
+    readonly_fields = ("is_subscribed", "subscription_expires_at")
 
-    @admin.display(description="الصورة")
-    def avatar_thumb(self, obj):
-        url = obj.avatar_url
-        if url:
-            return thumb(url, width=38, height=38, radius=19)
-        return mark_safe('<span style="color:#94a3b8;font-size:11px;">—</span>')
+    @admin.display(description="باقة نشطة", boolean=True)
+    def active_plan(self, obj):
+        return obj.get_active_subscription() is not None
+
+    @admin.display(description="الباقة")
+    def plan_name(self, obj):
+        sub = obj.get_active_subscription()
+        return sub.plan.name if sub and sub.plan else "—"
+
+    @admin.action(description="مزامنة حالة الاشتراك")
+    def resync_subscriptions(self, request, queryset):
+        for user in queryset:
+            user.refresh_subscription_status()
+
+    @admin.display(description="الرقم")
+    def user_number(self, obj):
+        url = reverse(f"admin:{obj._meta.app_label}_{obj._meta.model_name}_change", args=[obj.pk])
+        return format_html('<a href="{}" style="font-weight:700;color:#1d4ed8;">{}</a>', url, obj.pk)
 
     @admin.display(description="الدور")
     def role_display(self, obj):
         return obj.get_role_display()
     search_fields = ("username", "full_name", "phone", "email")
-    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks, block_users_action]
+    actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks, block_users_action, resync_subscriptions]
     date_hierarchy = "date_joined"
     list_per_page = 30
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
@@ -587,7 +601,7 @@ class UserAdmin(BaseUserAdmin):
         }),
     )
 
-    @admin.display(description="حالة الحساب والدخول")
+    @admin.display(description="حالة الحساب")
     def account_entry_badge(self, obj):
         return _account_entry_badge_for(obj)
 
@@ -602,7 +616,7 @@ class UserAdmin(BaseUserAdmin):
 
 def _account_entry_badge_for(obj):
     if obj.is_active and obj.last_login is not None:
-        return badge("✓ تم التحقق والدخول", bg="#059669")
+        return badge("تم التحقق", bg="#059669")
     if obj.is_active:
         return badge("⏳ تحقق ولم يدخل المنصة", bg="#d97706")
     return badge("✗ لم يتم التحقق", bg="#dc2626")
@@ -629,6 +643,8 @@ def _worker_kind_display(obj):
 # قاعدة مشتركة لإدارات الفرز (نفس فورم المستخدم الأصلية)
 class _FilteredUserAdminBase(BaseUserAdmin):
     actions = [mark_users_as_verified, mark_users_as_pending, mark_users_as_rejected, reset_directory_unlocks]
+    list_display_links = None
+    readonly_fields = ("is_subscribed", "subscription_expires_at")
     date_hierarchy = "date_joined"
     list_per_page = 30
     inlines = [WorkerProfileInline, ShopProfileInline, InstitutionProfileInline, UserSubscriptionInline]
@@ -649,14 +665,12 @@ class _FilteredUserAdminBase(BaseUserAdmin):
         }),
     )
 
-    @admin.display(description="الصورة")
-    def avatar_thumb(self, obj):
-        url = obj.avatar_url
-        if url:
-            return thumb(url, width=38, height=38, radius=19)
-        return mark_safe('<span style="color:#94a3b8;font-size:11px;">—</span>')
+    @admin.display(description="الرقم")
+    def user_number(self, obj):
+        url = reverse(f"admin:{obj._meta.app_label}_{obj._meta.model_name}_change", args=[obj.pk])
+        return format_html('<a href="{}" style="font-weight:700;color:#1d4ed8;">{}</a>', url, obj.pk)
 
-    @admin.display(description="حالة الحساب والدخول")
+    @admin.display(description="حالة الحساب")
     def account_entry_badge(self, obj):
         return _account_entry_badge_for(obj)
 
@@ -669,7 +683,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
 class ShopUserAdmin(_FilteredUserAdminBase):
     """ فرز أصحاب المحلات والأنشطة التجارية."""
 
-    list_display = ("avatar_thumb", "username", "shop_name_display", "phone", "city", "account_entry_badge", "verification_badge", "date_joined")
+    list_display = ("user_number", "username", "shop_name_display", "phone", "city", "account_entry_badge", "verification_badge", "date_joined")
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "shop_profile__shop_name", "city")
 
@@ -688,7 +702,7 @@ class ShopUserAdmin(_FilteredUserAdminBase):
 class InstitutionUserAdmin(_FilteredUserAdminBase):
     """ فرز المؤسسات والجهات التعليمية."""
 
-    list_display = ("avatar_thumb", "username", "institution_name_display", "phone", "city", "account_entry_badge", "verification_badge", "date_joined")
+    list_display = ("user_number", "username", "institution_name_display", "phone", "city", "account_entry_badge", "verification_badge", "date_joined")
     list_filter = ("verification_status", "city", "is_active")
     search_fields = ("username", "full_name", "phone", "institution_profile__institution_name", "city")
 
@@ -708,7 +722,7 @@ class CraftWorkerUserAdmin(_FilteredUserAdminBase):
     """ فرز العمال الحرفيين والمهنيين — شاشة مستقلة."""
 
     list_display = (
-        "avatar_thumb", "username", "full_name", "profession_display", "phone", "city",
+        "user_number", "username", "full_name", "profession_display", "phone", "city",
         "account_entry_badge", "verification_badge", "date_joined",
     )
     list_filter = ("verification_status", "city", "is_active")
@@ -727,7 +741,7 @@ class AcademicWorkerUserAdmin(_FilteredUserAdminBase):
     """ فرز المتعلمين والمعلمين — شاشة مستقلة."""
 
     list_display = (
-        "avatar_thumb", "username", "full_name", "specialization_display", "university_display",
+        "user_number", "username", "full_name", "specialization_display", "university_display",
         "phone", "city", "account_entry_badge", "verification_badge", "date_joined",
     )
     list_filter = ("verification_status", "city", "is_active")

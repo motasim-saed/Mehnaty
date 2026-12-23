@@ -1011,7 +1011,7 @@ class User(AbstractUser):
             start_date=now,
             end_date=end_date,
             status=UserSubscription.Status.ACTIVE,
-            is_paid=plan.is_free or plan.price == 0,
+            is_paid=not (plan.is_free or plan.price == 0),
             notes="باقة مجانية تُمنح تلقائياً لمرة واحدة عند إنشاء الحساب",
         )
         # الاعتماد كلياً على حدود الباقة الممنوحة وعدم ترك رصيد تجربة احتياطي بعد انتهائها

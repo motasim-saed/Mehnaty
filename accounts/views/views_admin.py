@@ -772,7 +772,7 @@ def referrals_dashboard_view(request):
                             start_date=now,
                             end_date=end_date,
                             status=UserSubscription.Status.ACTIVE,
-                            is_paid=True,
+                    is_paid=not (plan.is_free or plan.price == 0),
                             notes=f"مكافأة نظام النشر (دعوة {count} مستخدمين)",
                         )
                         referrer_user.is_subscribed = True
