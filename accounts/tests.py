@@ -2061,18 +2061,46 @@ class SecurityFixesTests(TestCase):
         self.assertEqual(rec.referrer_id, self.shop_user.pk)
         self.assertEqual(rec.referrer_phone, self.shop_user.phone)
 
-    def test_duplicate_rating_updates_without_500(self):
-        from .models import Rating
+    def test_rate_without_relationship_rejected(self):
+        from trust.models import Review
 
         User.objects.filter(pk=self.shop_user.pk).update(verification_status=User.VerificationStatus.VERIFIED)
         self.client.force_login(self.shop_user)
-        url = reverse("accounts:rate_user", args=[self.worker.username])
-        r1 = self.client.post(url, {"score": 5, "reason": "good", "comment": "ممتاز"})
+        url = reverse("rate_user", args=[self.worker.username])
+        r = self.client.post(url, {"rating": 5, "comment": "ممتاز"})
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(Review.objects.filter(from_user=self.shop_user, to_user=self.worker).exists())
+
+    def test_rate_after_accepted_application_succeeds(self):
+        from jobs.models import Application, Job
+        from trust.models import Review
+
+        User.objects.filter(pk=self.shop_user.pk).update(verification_status=User.VerificationStatus.VERIFIED)
+        job = Job.objects.create(shop_owner=self.shop_user, title="وظيفة اختبار", description="وصف")
+        Application.objects.create(job=job, worker=self.worker, status=Application.Status.ACCEPTED)
+        self.client.force_login(self.shop_user)
+        url = reverse("rate_user", args=[self.worker.username])
+        r = self.client.post(url, {"rating": 5, "comment": "ممتاز"})
+        self.assertEqual(r.status_code, 302)
+        rev = Review.objects.get(from_user=self.shop_user, to_user=self.worker)
+        self.assertEqual(rev.rating, 5)
+        self.assertEqual(rev.job, job)
+
+    def test_duplicate_rating_updates_without_500(self):
+        from jobs.models import Application, Job
+        from trust.models import Review
+
+        User.objects.filter(pk=self.shop_user.pk).update(verification_status=User.VerificationStatus.VERIFIED)
+        job = Job.objects.create(shop_owner=self.shop_user, title="وظيفة اختبار", description="وصف")
+        Application.objects.create(job=job, worker=self.worker, status=Application.Status.ACCEPTED)
+        self.client.force_login(self.shop_user)
+        url = reverse("rate_user", args=[self.worker.username])
+        r1 = self.client.post(url, {"rating": 5, "comment": "ممتاز"})
         self.assertEqual(r1.status_code, 302)
-        r2 = self.client.post(url, {"score": 4, "reason": "average", "comment": "تحديث"})
+        r2 = self.client.post(url, {"rating": 4, "comment": "تحديث"})
         self.assertEqual(r2.status_code, 302)
-        self.assertEqual(Rating.objects.filter(from_user=self.shop_user, to_user=self.worker).count(), 1)
-        self.assertEqual(Rating.objects.get(from_user=self.shop_user, to_user=self.worker).score, 4)
+        self.assertEqual(Review.objects.filter(from_user=self.shop_user, to_user=self.worker).count(), 1)
+        self.assertEqual(Review.objects.get(from_user=self.shop_user, to_user=self.worker).rating, 4)
 
     def test_dead_image_fields_removed_from_forms_and_clear_verification_keeps_them(self):
         from .forms import InstitutionCompleteProfileForm, ShopCompleteProfileForm, WorkerCorrectionForm

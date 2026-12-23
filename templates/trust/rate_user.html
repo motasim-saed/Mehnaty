@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block content %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <h2>تقييم {{ target.display_name }}</h2>
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+  {% endif %}
+  <div class="form-group">
+    <label>التقييم:</label>
+    <div class="star-input">
+      {% for radio in form.rating reversed %}
+        {{ radio.tag }}
+        <label for="{{ radio.id_for_label }}" title="{{ radio.choice_label }}">★</label>
+      {% endfor %}
+    </div>
+    {{ form.rating.errors }}
+  </div>
+  <div class="form-group">
+    <label for="{{ form.comment.id_for_label }}">التعليق (اختياري):</label>
+    {{ form.comment }}
+    {{ form.comment.errors }}
+  </div>
+  <button type="submit" class="btn btn-primary">حفظ</button>
+</form>
+{% endblock %}
+

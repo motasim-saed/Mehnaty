@@ -1162,17 +1162,6 @@ class InstitutionCorrectionForm(forms.Form):
         return self._clean_img(self.cleaned_data.get("id_image"))
 
 
-class RatingForm(forms.ModelForm):
-    class Meta:
-        from .models import Rating
-        model = Rating
-        fields = ["score", "reason", "comment"]
-        widgets = {
-            "score": forms.NumberInput(attrs={"min": 1, "max": 5}),
-            "comment": forms.TextInput(attrs={"placeholder": "تعليق (اختياري)"}),
-        }
-
-
 class DeleteAccountRequestForm(forms.Form):
     """طلب حذف الحساب الذاتي مع اختيار قناة استلام رمز التأكيد."""
 

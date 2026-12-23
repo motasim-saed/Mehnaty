@@ -56,7 +56,6 @@ urlpatterns = [
     path("shops/", views.shop_list, name="shop_list"),  # للعمال فقط
     path("workers/", views.worker_list, name="worker_list"),  # لأصحاب المحلات والمؤسسات
     path("u/<str:username>/", views.profile_detail, name="profile_detail"),
-    path("u/<str:username>/rate/", views.rate_user, name="rate_user"),
     path("supermehnaty/discovery-stats/", views.discovery_stats_view, name="admin_discovery_stats"),
     path("supermehnaty/referrals/", views.referrals_dashboard_view, name="admin_referrals"),
     path("request-role/", views.request_activity_role, name="request_activity_role"),

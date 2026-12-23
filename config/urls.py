@@ -37,6 +37,7 @@ urlpatterns = [
     path("admin/", lambda r: redirect("admin:index")),
     path("", home, name="home"),
     path("accounts/", include("accounts.urls")),
+    path("accounts/", include("trust.urls")),
     path("jobs/", include("jobs.urls")),
 ]
 

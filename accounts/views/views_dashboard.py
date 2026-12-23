@@ -1,4 +1,4 @@
-from ..models import Rating as _Rating, Skill
+from ..models import Skill
 import json
 import logging
 import random
@@ -26,6 +26,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from jobs.models import Application, Job
+from trust.models import Review
+from trust.services import find_relationship
 
 from ..auth_flow import (
     clear_pending_flow_cookie,
@@ -48,7 +50,6 @@ from ..forms import (
     InstitutionRegisterForm,
     ProfessionalCompleteProfileForm,
     ProfessionalWorkerRegisterForm,
-    RatingForm,
     SetNewPasswordForm,
     ShopCompleteProfileForm,
     ShopCorrectionForm,
@@ -569,12 +570,26 @@ def profile_detail(request, username):
     if request.user != profile_user:
         request.user.record_opened_profile(profile_user)
 
+    can_rate = (
+        request.user.is_authenticated
+        and request.user != profile_user
+        and request.user.is_verified()
+        and find_relationship(request.user, profile_user) is not None
+    )
+    my_review = (
+        Review.objects.filter(from_user=request.user, to_user=profile_user).first()
+        if request.user.is_authenticated
+        else None
+    )
+
     return render(
         request,
         "accounts/profile_detail.html",
         {
             "profile_user": profile_user,
-            "ratings": _Rating.objects.filter(to_user=profile_user).select_related("from_user"),
+            "ratings": Review.objects.filter(to_user=profile_user).select_related("from_user"),
+            "can_rate": can_rate,
+            "my_review": my_review,
             "full_access": full_access,
             "has_directory_access": has_directory_access,
             "sp_roles": sp_roles,

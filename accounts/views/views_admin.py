@@ -1,4 +1,4 @@
-from ..models import Rating as _Rating, Skill
+from ..models import Skill
 import json
 import logging
 import random
@@ -48,7 +48,6 @@ from ..forms import (
     InstitutionRegisterForm,
     ProfessionalCompleteProfileForm,
     ProfessionalWorkerRegisterForm,
-    RatingForm,
     SetNewPasswordForm,
     ShopCompleteProfileForm,
     ShopCorrectionForm,
@@ -591,44 +590,6 @@ def admin_relations(request):
         "summary": summary,
     }
     return render(request, "admin/relations.html", context)
-
-
-@login_required
-def rate_user(request, username):
-    if not request.user.is_verified():
-        messages.warning(request, "يجب توثيق حسابك أولاً قبل التقييم.")
-        return redirect("accounts:dashboard")
-    from django.shortcuts import get_object_or_404, redirect
-    from django.contrib import messages
-    from django.contrib.auth import get_user_model
-    User = get_user_model()
-    target = get_object_or_404(User.objects.select_related("worker_profile", "shop_profile", "institution_profile"), username=username)
-    if target == request.user:
-        messages.error(request, "لا يمكنك تقييم نفسك")
-        return redirect("accounts:profile_detail", username=username)
-    if request.method == "POST":
-        form = RatingForm(request.POST)
-        if form.is_valid():
-            from ..models import Rating
-
-            cd = form.cleaned_data
-            _, created = Rating.objects.update_or_create(
-                from_user=request.user,
-                to_user=target,
-                defaults={
-                    "score": cd["score"],
-                    "reason": cd["reason"],
-                    "comment": cd.get("comment", ""),
-                },
-            )
-            if created:
-                messages.success(request, "تم حفظ التقييم")
-            else:
-                messages.info(request, "تم تحديث تقييمك لهذا الشخص")
-            return redirect("accounts:profile_detail", username=username)
-    else:
-        form = RatingForm()
-    return render(request, "accounts/rate_user.html", {"form": form, "target": target})
 
 
 # ==============================================================================

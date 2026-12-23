@@ -1841,3 +1841,25 @@ body.htmx-request .htmx-indicator-bar,
   .in-app-toast-container { top: 65px; left: 10px; right: 10px; }
 }
 
+
+/* Star rating input */
+.star-input {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.star-input input[type="radio"] {
+  display: none;
+}
+.star-input label {
+  font-size: 1.75rem;
+  color: #d1d5db;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.star-input input[type="radio"]:checked ~ label,
+.star-input label:hover,
+.star-input label:hover ~ label {
+  color: #f59e0b;
+}

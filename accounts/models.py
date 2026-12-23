@@ -3373,30 +3373,6 @@ class ProfileOpenRecord(models.Model):
         ]
 
 
-class Rating(models.Model):
-    """تقييم بين مستخدمين (محل/مؤسسة ↔ مهني/أكاديمي) بعد تفاعل."""
-    REASON_CHOICES = [
-        ("excellent", "ممتاز"),
-        ("good", "جيد"),
-        ("average", "متوسط"),
-        ("poor", "ضعيف"),
-        ("unprofessional", "غير احترافي"),
-    ]
-    from_user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="ratings_given")
-    to_user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="ratings_received")
-    score = models.PositiveSmallIntegerField(default=5)
-    reason = models.CharField(max_length=20, choices=REASON_CHOICES, default="good")
-    comment = models.CharField(max_length=300, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-        unique_together = ("from_user", "to_user")
-
-    def __str__(self):
-        return f"{self.from_user} -> {self.to_user}: {self.score}"
-
-
 class HelpText(models.Model):
     title = models.CharField(max_length=200, verbose_name="العنوان")
     body = models.TextField(verbose_name="النص")

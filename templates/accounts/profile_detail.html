@@ -493,13 +493,20 @@
       {# ====================================================== #}
       {# 6) التقييمات والآراء (ومن ثم التقييمات)                  #}
       {# ====================================================== #}
-      {% if ratings %}
       <section class="cv-section no-print">
-        <div class="cv-sec-heading">
-          <i class="fa-solid fa-star sec-ico sec-ico-gold"></i>
-          <h2>التقييمات وآراء العملاء ({{ ratings.count }})</h2>
+        <div class="cv-sec-heading" style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-star sec-ico sec-ico-gold"></i>
+            <h2>التقييمات وآراء العملاء ({{ ratings.count }})</h2>
+          </div>
+          {% if can_rate %}
+            <a href="{% url 'rate_user' profile_user.username %}" class="btn btn-primary btn-sm">
+              {% if my_review %}عدّل تقييمك{% else %}قيّم{% endif %}
+            </a>
+          {% endif %}
         </div>
         <div class="cv-sec-content">
+          {% if ratings %}
           <div class="ratings-cv-list">
             {% for r in ratings %}
             <div class="rating-cv-card">
@@ -512,8 +519,13 @@
                   </div>
                 </div>
                 <div class="rating-score">
-                  <span class="stars-val">{{ r.score }}</span>
-                  <i class="fa-solid fa-star"></i>
+                  {% for i in "12345" %}
+                    {% if forloop.counter <= r.rating %}
+                      <i class="fa-solid fa-star"></i>
+                    {% else %}
+                      <i class="fa-regular fa-star"></i>
+                    {% endif %}
+                  {% endfor %}
                 </div>
               </div>
               {% if r.comment %}
@@ -522,9 +534,11 @@
             </div>
             {% endfor %}
           </div>
+          {% else %}
+            <p class="text-muted">لا توجد تقييمات بعد.</p>
+          {% endif %}
         </div>
       </section>
-      {% endif %}
 
       {# 7) ملاحظات إضافية إن وجدت #}
       {% if wp.notes or profile_user.notes %}

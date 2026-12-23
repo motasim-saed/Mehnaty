@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0028_rating'),
+        ('accounts', '0027_workerprofile_profile_picture_and_more'),
     ]
 
     operations = [

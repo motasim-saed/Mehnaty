@@ -1,4 +1,4 @@
-from ..models import Rating as _Rating, Skill
+from ..models import Skill
 import json
 import logging
 import random
@@ -49,7 +49,6 @@ from ..forms import (
     InstitutionRegisterForm,
     ProfessionalCompleteProfileForm,
     ProfessionalWorkerRegisterForm,
-    RatingForm,
     SetNewPasswordForm,
     ShopCompleteProfileForm,
     ShopCorrectionForm,
