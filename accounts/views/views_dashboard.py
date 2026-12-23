@@ -17,7 +17,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import JsonResponse
 from django.urls import reverse
@@ -170,6 +170,14 @@ def dashboard(request):
         matched_activities = [a for a in annotated_activities if a["is_matched"]][:6]
         annotated_jobs = get_jobs_for_worker(request.user)
         matched_jobs = [r for r in annotated_jobs if r["is_match"]][:5]
+        matched_job_ids = [r["job"].pk for r in annotated_jobs]
+        vacant_jobs_total = (
+            Job.objects.filter(pk__in=matched_job_ids, status=Job.Status.OPEN)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=timezone.now()))
+            .annotate(apps_count=Count("applications"))
+            .filter(Q(max_applicants__isnull=True) | Q(apps_count__lt=F("max_applicants")))
+            .count()
+        )
         seek_reqs = request.user.direct_job_requests.select_related("activity", "activity_role", "target_shop", "target_institution", "target_institution_type")[:5]
         my_apps = request.user.job_applications.select_related("job")[:5]
         return render(
@@ -183,6 +191,7 @@ def dashboard(request):
                 "activities_total": len(annotated_activities),
                 "matched_jobs": matched_jobs,
                 "matched_jobs_total": len([r for r in annotated_jobs if r["is_match"]]),
+                "vacant_jobs_total": vacant_jobs_total,
                 "jobs_total": len(annotated_jobs),
                 "seek_reqs": seek_reqs,
                 "seek_total": request.user.direct_job_requests.count(),
