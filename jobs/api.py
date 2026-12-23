@@ -45,13 +45,16 @@ class JobViewSet(viewsets.ModelViewSet):
         if self.action in ("update", "partial_update", "destroy"):
             return Job.objects.filter(shop_owner=user)
         if user.is_worker():
-            return Job.objects.filter(status=Job.Status.OPEN).filter(
-                Q(expires_at__isnull=True) | Q(expires_at__gte=now)
+            return (
+                Job.objects.filter(status=Job.Status.OPEN)
+                .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+                .order_by("-created_at", "-pk")
             )
         return (
             Job.objects.filter(shop_owner=user)
             .exclude(status=Job.Status.EXPIRED)
             .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+            .order_by("-created_at", "-pk")
         )
 
     def perform_create(self, serializer):

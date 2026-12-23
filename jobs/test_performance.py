@@ -214,6 +214,16 @@ class PerformanceAndPaginationTests(TestCase):
         self.assertEqual(inbox_p1.status_code, 200)
         self.assertEqual(inbox_p1.context["total"], 22)
         self.assertEqual(len(inbox_p1.context["page_obj"]), 20)
+        self.assertEqual(inbox_p1.context["page_obj"][0]["role_total"], 22)
         inbox_p2 = self.client.get(reverse("jobs:seek_inbox") + "?page=2")
         self.assertEqual(len(inbox_p2.context["page_obj"]), 2)
+        self.assertEqual(inbox_p2.context["page_obj"][0]["role_total"], 22)
+
+        # worker_list pagination (23 workers total including self.worker)
+        wl_p1 = self.client.get(reverse("accounts:worker_list"))
+        self.assertEqual(wl_p1.status_code, 200)
+        self.assertEqual(len(wl_p1.context["page_obj"]), 20)
+        wl_p2 = self.client.get(reverse("accounts:worker_list") + "?page=2")
+        self.assertEqual(wl_p2.status_code, 200)
+        self.assertEqual(len(wl_p2.context["page_obj"]), 2)
 

@@ -458,10 +458,14 @@ def worker_list(request):
     from ..models import City
     cities = City.objects.filter(is_active=True)
 
+    from django.core.paginator import Paginator
+    page_obj = Paginator(display_workers, 20).get_page(request.GET.get("page"))
+
     return render(
         request, "accounts/worker_list.html",
         {
-            "workers": display_workers,
+            "workers": page_obj,
+            "page_obj": page_obj,
             "worker_type": selected_type,
             "counts": counts,
             "full_access": request.user.has_full_directory_access(),

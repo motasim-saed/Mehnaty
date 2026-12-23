@@ -21,7 +21,8 @@
         <span style="font-size: 1.4rem;">🔒</span>
         <div>
           {% if subscription_info.verification_blocked %}
-            <strong>تم إيقاف عرض التفاصيل حتى التوثيق</strong>يرجى توثيق حسابك اولا  .</span>
+            <strong>تم إيقاف عرض التفاصيل حتى التوثيق</strong>
+            <span class="locked-notice-sub">يرجى توثيق حسابك اولا  .</span>
           {% else %}
             <strong>بيانات الباحثين مقفلة للمشتركين فقط</strong>
             <span class="locked-notice-sub">اشترك لعرض البيانات والتواصل المباشر.</span>
@@ -41,7 +42,7 @@
   {% endif %}
   {% regroup inbox by request.activity_role as role_list %}
   {% for role in role_list %}
-  <h3>{{ role.grouper.name|default:"عام" }} — {{ role.list|length }} شخص</h3>
+  <h3>{{ role.grouper.name|default:"عام" }} — {{ role.list.0.role_total }} شخص</h3>
   <div class="list">
     {% for item in role.list %}
       {% with r=item.request %}

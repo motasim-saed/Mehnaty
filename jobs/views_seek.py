@@ -944,9 +944,14 @@ def seek_inbox(request):
         if emp_profile is not None and not is_employer_visible_for_seek(emp_profile):
             full_access = False
             subscription_info["verification_blocked"] = True
+    from collections import Counter
     from django.core.paginator import Paginator
+
+    role_counts = Counter(it["request"].activity_role_id for it in inbox)
     total = len(inbox)
     page_obj = Paginator(inbox, 20).get_page(request.GET.get("page"))
+    for it in page_obj:
+        it["role_total"] = role_counts.get(it["request"].activity_role_id, 0)
     return render(
         request,
         "jobs/seek_inbox.html",

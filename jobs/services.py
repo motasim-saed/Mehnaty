@@ -64,28 +64,6 @@ def _names_overlap(a, b):
     return na in nb or nb in na
 
 
-def _names_stem_equal(a, b):
-    """تساوي بعد حذف تاء التأنيث (محاسب == محاسبة، طباخ == طباخة) — شائع في المسميات."""
-    na, nb = normalize_ar(a), normalize_ar(b)
-    if not na or not nb or na == nb:
-        return False
-    sa, sb = na[:-1] if na.endswith("ه") else na, nb[:-1] if nb.endswith("ه") else nb
-    return bool(sa) and sa == sb
-
-
-def _term_words_in_role(term, role_name):
-    """كلمات مصطلح العامل (مهنة/تخصص) موجودة كلها ككلمات كاملة في اسم الدور.
-
-    مثال: تخصص «لغة إنجليزية» يطابق دور «معلم لغة إنجليزية» — لكن «معلم»
-    وحده لا يطابق «معلم رياضيات». صارم: لا يكفي التقارب الجزئي.
-    """
-    nt, nr = normalize_ar(term), normalize_ar(role_name)
-    if not nt or not nr:
-        return False
-    role_words = set(nr.split(" "))
-    return all(w in role_words for w in nt.split(" ") if w)
-
-
 def _prep_term(term):
     """تجهيز مصطلح العامل مسبقاً (تطبيع، اشتقاق، كلمات) لتسريع الاستجابة بنسبة 90%+."""
     nt = normalize_ar(term)
@@ -393,12 +371,6 @@ def worker_matched_term(profile, role, track=None):
     return ""
 
 
-def worker_matches_any_role(profile, roles, track):
-    """هل يطابق العامل أي وظيفة فرعية من قائمة أدوار مسار معين."""
-    track = track or _TRACK_PROFESSIONAL
-    return any(worker_matches_role(profile, role, track) for role in roles or [])
-
-
 def worker_matching_role_ids_by_track(profile, roles=None):
     """معرّفات الأدوار المطابقة لكل مسار على حدة: {professional: set, academic: set}.
 
@@ -547,122 +519,6 @@ def role_ids_with_demand():
         .values_list("activity_role_id", flat=True)
     )
     return {rid for rid in (shop_ids | institution_ids | job_ids) if rid}
-
-
-def worker_available_roles_by_term(profile, roles=None):
-    """الوظائف الفرعية المتاحة للتوظيف لكل مهنة/تخصص في ملف العامل.
-
-    ترجع قائمة [{term, track, role_ids, matched_role_ids}] حيث role_ids هي
-    الوظائف الفرعية المرتبطة بالمصطلح والتي لديها جهة معتمدة أو إعلان مفتوح.
-    """
-    from accounts.models import ActivityRole
-
-    if profile is None:
-        return []
-
-    if roles is None:
-        roles = list(
-            ActivityRole.objects.filter(is_active=True).only(
-                "pk", "name", "is_academic", "specialization_id", "profession_id"
-            )
-        )
-    demand_ids = role_ids_with_demand()
-
-    result = []
-    seen = set()
-    term_sources = (
-        (_TRACK_PROFESSIONAL, worker_profession_names(profile, include_related=True)),
-        (_TRACK_ACADEMIC, worker_academic_terms(profile)),
-    )
-    for track, terms in term_sources:
-        for term in terms:
-            term = (term or "").strip()
-            key = (track, term)
-            if not term or key in seen:
-                continue
-            seen.add(key)
-            matched_ids = {
-                role.pk
-                for role in roles
-                if role_track(role) == track and _term_matches_role(term, role, track)
-            }
-            result.append({
-                "term": term,
-                "track": track,
-                "matched_role_ids": matched_ids,
-                "role_ids": matched_ids & demand_ids,
-            })
-    return result
-
-
-def worker_matching_role_ids(profile, roles=None):
-    """معرّفات كل الوظائف الفرعية المفعّلة المطابقة لمهن/تخصصات العامل.
-
-    تُستخدم لعرض المحلات/المؤسسات المرتبطة بهذه الوظائف فقط.
-    يمكن تمرير قائمة الأدوار مسبقاً لتجنب استعلام متكرر لكل عامل.
-    """
-    from accounts.models import ActivityRole
-
-    if profile is None:
-        return set()
-    prof_terms = worker_profession_names(profile, include_related=True)
-    acad_terms = worker_academic_terms(profile)
-    if not prof_terms and not acad_terms:
-        return set()
-    prep_terms = [_prep_term(t) for t in prof_terms if t]
-    prep_terms = [pt for pt in prep_terms if pt]
-    if roles is None:
-        roles = ActivityRole.objects.filter(is_active=True).only("pk", "name")
-    matched = set()
-    for role in roles:
-        prep_r = _prep_role(role.name)
-        hit = bool(prep_terms) and any(
-            _fast_term_role_match(pt, prep_r) for pt in prep_terms
-        )
-        if not hit and acad_terms:
-            hit = any(_loose_term_role_match(t, role.name) for t in acad_terms)
-        if hit:
-            matched.add(role.pk)
-    return matched
-
-
-def worker_interest_by_roles(roles):
-    """عدد المستخدمين (مهنيين/أكاديميين) المطابقين لكل وظيفة فرعية — بدون أي تفاصيل.
-
-    يعيد (قائمة {id,name,icon,count,is_academic} مرتبة بالعدد، إجمالي المستخدمين الفريدين).
-    """
-    from accounts.models import User, WorkerProfile
-
-    roles = list(roles)
-    if not roles:
-        return [], 0
-
-    counts = {r.pk: 0 for r in roles}
-    total_users = 0
-    workers = WorkerProfile.objects.select_related(
-        "user", "profession", "profession_2", "profession_3", "spec_main", "spec_second",
-    ).filter(user__role=User.Roles.WORKER)
-    for worker in workers:
-        matched_by_track = worker_matching_role_ids_by_track(worker, roles=roles)
-        matched = matched_by_track[_TRACK_PROFESSIONAL] | matched_by_track[_TRACK_ACADEMIC]
-        if not matched:
-            continue
-        total_users += 1
-        for role_id in matched:
-            counts[role_id] += 1
-
-    entries = [
-        {
-            "id": r.pk,
-            "name": r.name,
-            "icon": r.icon,
-            "count": counts[r.pk],
-            "is_academic": r.is_academic,
-        }
-        for r in roles
-    ]
-    entries.sort(key=lambda e: (-e["count"], e["name"]))
-    return entries, total_users
 
 
 def get_available_workers_by_roles(employer_user, roles):
@@ -1296,30 +1152,6 @@ def get_seek_inbox_for_employer(user):
 
 
 # ---------- 5) انتماء عامل لنشاط تجاري أو نوع مؤسسة (دليل العمال) ----------
-def worker_belongs_to_roles(profile, role_names, track=None):
-    """هل تنتمي مهنة العامل أو تخصصه صراحةً لإحدى الوظائف الفرعية؟
-
-    مطابقة صارمة مع دعم المهن المرتبطة (أي عمل).
-    عند تمرير track: تُستخدم مصطلحات ذلك المسار فقط (مهنة أو تخصص).
-    - بلا أدوار مفعّلة (نشاط/نوع بلا تعريف) => الجميع ينتمي (لا تقييد).
-    """
-    if not role_names:
-        return False
-    profs = worker_profession_names(profile, include_related=True) if track != _TRACK_ACADEMIC else []
-    specs = worker_academic_terms(profile) if track != _TRACK_PROFESSIONAL else []
-    if not profs and not specs:
-        return False
-    prep_terms = [_prep_term(t) for t in profs if t]
-    prep_terms = [pt for pt in prep_terms if pt]
-    for rn in role_names:
-        prep_r = _prep_role(rn)
-        if prep_terms and any(_fast_term_role_match(pt, prep_r) for pt in prep_terms):
-            return True
-        if specs and any(_loose_term_role_match(t, rn) for t in specs):
-            return True
-    return False
-
-
 def worker_belongs_to_role_objects(profile, roles):
     """أعلام انتماء العامل لمجموعة أدوار: {professional: bool, academic: bool}.
 
@@ -1361,13 +1193,6 @@ def worker_belongs_to_activity(profile, activity):
         return False
     flags = worker_belongs_to_role_objects(profile, roles)
     return flags[_TRACK_PROFESSIONAL] or flags[_TRACK_ACADEMIC]
-
-
-def institution_role_names(institution_type):
-    """أسماء الوظائف الفرعية المفعّلة لنوع مؤسسة تعليمية (FK + M2M)."""
-    if institution_type is None:
-        return []
-    return [r.name for r in institution_type.all_active_roles()]
 
 
 # ---------- 6) الأنشطة المناسبة لعامل (زر طلب وظيفة) ----------
@@ -1460,86 +1285,4 @@ def get_activities_for_worker(user):
     result.sort(key=lambda d: (0 if d["is_matched"] else 1, d["activity"].name))
     return result
 
-
-def get_institution_types_for_worker(user):
-    """جميع أنواع المؤسسات التعليمية المفعّلة مرتبة: تخصص العامل أولاً ثم البقية.
-
-    - تشمل المهن المرتبطة (مثل مهنة أي عمل) والتخصصات تلقائياً.
-    - تشمل أدوار الربط المفرد (FK) والمتعدد (M2M) معاً.
-    """
-    from accounts.models import InstitutionType
-
-    profile = getattr(user, "worker_profile", None)
-    prof_terms = worker_profession_names(profile, include_related=True)
-    acad_terms = worker_academic_terms(profile)
-
-    prep_terms = [_prep_term(t) for t in prof_terms if t]
-    prep_terms = [pt for pt in prep_terms if pt]
-
-    roles_map = _roles_by_institution_type()
-    result = []
-    for it in InstitutionType.objects.filter(is_active=True):
-        matched = []
-        matched_roles_objs = []
-        it_roles = roles_map.get(it.pk, [])
-        total = len(it_roles)
-        for r in it_roles:
-            track = role_track(r)
-            prep_r = _prep_role(r.name)
-            if track == _TRACK_PROFESSIONAL:
-                is_hit = bool(prep_terms) and any(
-                    _fast_term_role_match(pt, prep_r) for pt in prep_terms
-                )
-            else:
-                is_hit = bool(acad_terms) and any(
-                    _loose_term_role_match(t, r.name) for t in acad_terms
-                )
-            if is_hit:
-                matched.append(r.name)
-                matched_roles_objs.append(r)
-        primary_role = matched_roles_objs[0] if matched_roles_objs else (it_roles[0] if it_roles else None)
-        result.append({
-            "institution_type": it,
-            "matched_roles": matched,
-            "matched_roles_objs": matched_roles_objs,
-            "primary_role": primary_role,
-            "is_matched": bool(matched),
-            "total_roles": total,
-        })
-    result.sort(key=lambda d: (0 if d["is_matched"] else 1, d["institution_type"].name))
-    return result
-
-
-def get_matched_institution_role_ids(profile, institution_type):
-    """IDs أدوار نوع مؤسسة ما المطابقة لمهن/تخصصات عامل (FK + M2M)."""
-    prof_terms = worker_profession_names(profile, include_related=True)
-    acad_terms = worker_academic_terms(profile)
-    prep_terms = [_prep_term(t) for t in prof_terms if t]
-    prep_terms = [pt for pt in prep_terms if pt]
-    matched = []
-    for r in institution_type.all_active_roles():
-        prep_r = _prep_role(r.name)
-        hit = bool(prep_terms) and any(_fast_term_role_match(pt, prep_r) for pt in prep_terms)
-        if not hit and acad_terms:
-            hit = any(_loose_term_role_match(t, r.name) for t in acad_terms)
-        if hit:
-            matched.append(r.pk)
-    return matched
-
-
-def get_matched_role_ids(profile, activity):
-    """IDs أدوار نشاط ما المطابقة صراحةً لمهن/تخصصات عامل (مباشرة ومرتبطة)."""
-    prof_terms = worker_profession_names(profile, include_related=True)
-    acad_terms = worker_academic_terms(profile)
-    prep_terms = [_prep_term(t) for t in prof_terms if t]
-    prep_terms = [pt for pt in prep_terms if pt]
-    matched = []
-    for r in activity.all_active_roles():
-        prep_r = _prep_role(r.name)
-        hit = bool(prep_terms) and any(_fast_term_role_match(pt, prep_r) for pt in prep_terms)
-        if not hit and acad_terms:
-            hit = any(_loose_term_role_match(t, r.name) for t in acad_terms)
-        if hit:
-            matched.append(r.pk)
-    return matched
 

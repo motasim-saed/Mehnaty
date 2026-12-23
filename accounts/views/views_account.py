@@ -1,86 +1,32 @@
-from ..models import Rating as _Rating, Skill
 import json
 import logging
-import random
 
-logger = logging.getLogger("accounts.views")
-import re
-import secrets
-from datetime import timedelta
-
-from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView, LogoutView
 from django.core.cache import cache
-from django.core.mail import send_mail
-from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
-from django.shortcuts import get_object_or_404, redirect, render
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
-from jobs.models import Application, Job
-
-from ..auth_flow import (
-    clear_pending_flow_cookie,
-    clear_pending_session,
-    find_user_by_phone,
-    mark_pending_flow_cookie,
-    read_pending_flow_cookie,
-    resolve_pending_user,
-    save_user_progress,
-    sync_otp_session_from_user,
-)
+from ..auth_flow import save_user_progress
 from ..decorators import role_required
-from ..forms import (
-    AcademicCompleteProfileForm,
-    AcademicWorkerRegisterForm,
-    ChangeUserPasswordForm,
-    ForgotPasswordForm,
-    InstitutionCompleteProfileForm,
-    InstitutionCorrectionForm,
-    InstitutionRegisterForm,
-    ProfessionalCompleteProfileForm,
-    ProfessionalWorkerRegisterForm,
-    RatingForm,
-    SetNewPasswordForm,
-    ShopCompleteProfileForm,
-    ShopCorrectionForm,
-    ShopRegisterForm,
-    UserLoginForm,
-    WorkerCorrectionForm,
-    WorkerLoginForm,
-    get_worker_form,
-)
 from ..models import (
-    ActivityRole,
-    ActivityRoleRequest,
     HelpText,
-    InstitutionProfile,
-    InstitutionType,
-    Notification,
     NotificationRecipient,
-    PlatformDiscoverySource,
     PlatformSettings,
     Profession,
     ProfessionCategory,
-    ReferralRecord,
-    ShopActivity,
-    ShopProfile,
-    Specialization,
-    SubscriptionPlan,
+    Skill,
     User,
-    UserSubscription,
     WebPushDevice,
     WorkerProfile,
 )
+
+logger = logging.getLogger("accounts.views")
 
 @login_required
 def notifications_list_view(request):
