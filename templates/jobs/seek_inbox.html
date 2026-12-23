@@ -21,11 +21,10 @@
         <span style="font-size: 1.4rem;">🔒</span>
         <div>
           {% if subscription_info.verification_blocked %}
-            <strong>تم إيقاف عرض التفاصيل حتى التوثيق</strong>
-            <span class="locked-notice-sub">لقد استنفدت الحد المسموح قبل توثيق الحساب — يظهر العنوان فقط بدون تفاصيل حتى إكمال البيانات وتوثيق الحساب.</span>
+            <strong>تم إيقاف عرض التفاصيل حتى التوثيق</strong>يرجى توثيق حسابك اولا  .</span>
           {% else %}
             <strong>بيانات الباحثين مقفلة للمشتركين فقط</strong>
-            <span class="locked-notice-sub">يظهر عنوان الطلب فقط بدون تفاصيل — اشترك لعرض البيانات والتواصل المباشر.</span>
+            <span class="locked-notice-sub">اشترك لعرض البيانات والتواصل المباشر.</span>
           {% endif %}
         </div>
       </div>
@@ -110,6 +109,7 @@
     {% endfor %}
   </div>
   {% endfor %}
+  {% include "partials/pagination.html" %}
 {% else %}
   <div class="empty">
     <div class="empty-icon"></div>

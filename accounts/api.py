@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import PlatformSettings, ShopProfile, WorkerProfile
+from .permissions import can_view_shop_details, can_view_worker_details
 from .serializers import (
     ShopProfileLockedSerializer,
     ShopProfileSerializer,
@@ -20,15 +21,7 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def _employer_can_view_details(self, user, worker_user=None):
-        if user.is_superuser or user.is_staff:
-            return True
-        if user.is_action_blocked_by_verification():
-            return False
-        if user.is_blocked_by_verification_limit("profile_open", worker_user):
-            return False
-        if not user.has_full_directory_access():
-            return False
-        return True
+        return can_view_worker_details(user, worker_user)
 
     def get_serializer_class(self):
         user = self.request.user
@@ -37,15 +30,14 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
         return WorkerProfileSerializer
 
     def _is_worker_unlocked_for_request(self, request, worker_user):
-        user = request.user
-        if user.is_superuser or user.is_staff:
-            return True
-        if PlatformSettings.get_settings().is_free_mode_active:
-            return True
-        if user.has_unlocked_worker(worker_user):
-            return True
-        unlocked_ids = request.session.get("unlocked_worker_ids", [])
-        return worker_user.pk in unlocked_ids
+        return can_view_worker_details(
+            request.user,
+            worker_user,
+            session=request.session,
+            check_verification=False,
+            require_directory_access=False,
+            check_unlock=True,
+        )
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -78,7 +70,7 @@ class WorkerListAPI(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if not (self.request.user.is_employer() or self.request.user.is_staff or self.request.user.is_superuser):
             raise PermissionDenied("هذه القائمة لأصحاب المحلات والمؤسسات فقط.")
-        return WorkerProfile.objects.select_related("user", "profession", "spec_main").all()
+        return WorkerProfile.objects.select_related("user", "profession", "spec_main").order_by("-pk")
 
 
 class ShopListAPI(viewsets.ReadOnlyModelViewSet):
@@ -88,13 +80,7 @@ class ShopListAPI(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def _worker_can_view_details(self, user, shop_user=None):
-        if user.is_superuser or user.is_staff:
-            return True
-        if user.is_action_blocked_by_verification():
-            return False
-        if user.is_blocked_by_verification_limit("profile_open", shop_user):
-            return False
-        return user.has_job_application_quota()
+        return can_view_shop_details(user, shop_user, action="profile_open")
 
     def get_serializer_class(self):
         user = self.request.user
@@ -115,4 +101,4 @@ class ShopListAPI(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if self.request.user.role != "worker":
             raise PermissionDenied("هذه القائمة للعمال فقط.")
-        return ShopProfile.objects.select_related("user", "activity").all()
+        return ShopProfile.objects.select_related("user", "activity").order_by("-pk")

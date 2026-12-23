@@ -499,15 +499,17 @@ def profile_detail(request, username):
     full_access = True
     has_directory_access = True
     if profile_user.role == User.Roles.WORKER and request.user != profile_user and request.user.is_employer():
-        has_directory_access = request.user.has_full_directory_access()
+        from accounts.permissions import can_view_worker_details
+
+        has_directory_access = can_view_worker_details(request.user, check_verification=False)
         unlocked_ids = list(request.session.get("unlocked_worker_ids", []))
-        session_unlocked = profile_user.pk in unlocked_ids
-        already_unlocked = (
-            request.user.is_superuser
-            or request.user.is_staff
-            or PlatformSettings.get_settings().is_free_mode_active
-            or request.user.has_unlocked_worker(profile_user)
-            or session_unlocked
+        already_unlocked = can_view_worker_details(
+            request.user,
+            profile_user,
+            session=request.session,
+            check_verification=False,
+            require_directory_access=False,
+            check_unlock=True,
         )
         if request.method == "POST":
             if not has_directory_access:

@@ -7,6 +7,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.permissions import can_view_shop_details
+
 from .models import Application, Job
 from .serializers import ApplicationSerializer, JobLockedSerializer, JobSerializer
 from .views import _assign_job_derived_fields
@@ -17,11 +19,7 @@ class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def _worker_can_view_details(self, user, job=None):
-        if user.is_superuser or user.is_staff or not user.is_worker():
-            return True
-        if user.is_blocked_by_verification_limit("job_open", job):
-            return False
-        return user.has_job_application_quota()
+        return can_view_shop_details(user, job, action="job_open")
 
     def get_serializer_class(self):
         user = self.request.user

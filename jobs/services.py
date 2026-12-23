@@ -1023,7 +1023,10 @@ def get_jobs_for_worker(user, limit=None):
 
 # ---------- 4) مطابقة طلب باحث عن عمل مع صاحب عمل ----------
 
-def seek_match_for_employer(seek_request, employer_user):
+_UNSET = object()
+
+
+def seek_match_for_employer(seek_request, employer_user, shop=_UNSET, institution=_UNSET):
     """
     درجة ملاءمة طلب باحث (DirectJobSeekRequest) لصاحب عمل محدد.
     يرجع (score, is_match, reasons).
@@ -1033,8 +1036,10 @@ def seek_match_for_employer(seek_request, employer_user):
     reasons = []
     score = 0
 
-    shop = ShopProfile.objects.filter(user=employer_user).first()
-    institution = InstitutionProfile.objects.filter(user=employer_user).first()
+    if shop is _UNSET:
+        shop = ShopProfile.objects.filter(user=employer_user).first()
+    if institution is _UNSET:
+        institution = InstitutionProfile.objects.filter(user=employer_user).first()
 
     req_activity_id = getattr(seek_request, "activity_id", None)
     req_role = getattr(seek_request, "activity_role", None)
@@ -1188,22 +1193,88 @@ def purge_expired_seek_requests():
     deleted, _ = DirectJobSeekRequest.objects.filter(
         expires_at__isnull=False, expires_at__lt=timezone.now()
     ).delete()
+    if deleted:
+        invalidate_seek_inbox_cache()
     return deleted
+
+
+def invalidate_seek_inbox_cache():
+    """إبطال الكاش المؤقت لصندوق طلبات البحث عند تغير أي طلب."""
+    from django.core.cache import cache
+
+    try:
+        cache.incr("seek_inbox:version")
+    except ValueError:
+        cache.set("seek_inbox:version", 2, timeout=None)
 
 
 def get_seek_inbox_for_employer(user):
     """
     صندوق وارد صاحب العمل: طلبات الباحثين (قيد المعالجة/تم التواصل)
     التي تستهدفه — مرتبة بالأكثر ملاءمة ثم الأحدث.
+    مفلترة في SQL حسب نشاط صاحب المحل ونوع مؤسسته ومخزنة مؤقتاً.
     """
+    from django.core.cache import cache
     from django.db.models import Q
     from django.utils import timezone
+    from accounts.models import InstitutionProfile, ShopProfile
     from .models import DirectJobSeekRequest
+
+    shop = ShopProfile.objects.filter(user=user).select_related("activity").first()
+    institution = InstitutionProfile.objects.filter(user=user).select_related("institution_type").first()
+    if shop is None and institution is None:
+        return []
+
+    version = cache.get("seek_inbox:version", 1)
+    cache_key = (
+        f"seek_inbox:v{version}:u{user.pk}"
+        f":s{getattr(shop, 'activity_id', 0) or 0}"
+        f":i{getattr(institution, 'institution_type_id', 0) or 0}"
+    )
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    match_q = Q()
+    general_q = Q(
+        target_shop__isnull=True,
+        target_institution__isnull=True,
+        target_institution_type__isnull=True,
+    )
+
+    if shop is not None:
+        shop_role_ids = set(shop.roles.filter(is_active=True).values_list("pk", flat=True))
+        if not shop_role_ids:
+            shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
+        shop_q = Q(target_shop_id=shop.pk)
+        if shop.activity_id:
+            gen_shop_q = general_q & Q(activity_id=shop.activity_id)
+        else:
+            gen_shop_q = general_q & Q(activity_id__isnull=False)
+        if shop_role_ids:
+            gen_shop_q &= Q(activity_role_id__in=shop_role_ids) | Q(activity_role_id__isnull=True)
+        match_q |= shop_q | gen_shop_q
+
+    if institution is not None:
+        inst_role_ids = set(institution.roles.filter(is_active=True).values_list("pk", flat=True))
+        if not inst_role_ids:
+            inst_role_ids = set(institution.get_activity_roles().values_list("pk", flat=True))
+        inst_q = Q(target_institution_id=institution.pk)
+        if institution.institution_type_id:
+            type_q = Q(target_institution_type_id=institution.institution_type_id)
+            if inst_role_ids:
+                type_q &= Q(activity_role_id__in=inst_role_ids) | Q(activity_role_id__isnull=True)
+            inst_q |= type_q
+        gen_inst_q = general_q & Q(activity_role__isnull=False)
+        if inst_role_ids:
+            gen_inst_q &= Q(activity_role_id__in=inst_role_ids)
+        match_q |= inst_q | gen_inst_q
 
     now = timezone.now()
     reqs = (
         DirectJobSeekRequest.objects.filter(status__in=["pending", "contacted"])
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+        .filter(match_q)
         .select_related(
             "user", "user__worker_profile",
             "activity", "activity_role",
@@ -1214,10 +1285,13 @@ def get_seek_inbox_for_employer(user):
     )
     inbox = []
     for req in reqs:
-        score, is_match, reasons = seek_match_for_employer(req, user)
+        score, is_match, reasons = seek_match_for_employer(
+            req, user, shop=shop, institution=institution
+        )
         if score > 0:
             inbox.append({"request": req, "score": score, "is_match": is_match, "reasons": reasons})
     inbox.sort(key=lambda r: (-r["score"], -r["request"].created_at.timestamp()))
+    cache.set(cache_key, inbox, timeout=120)
     return inbox
 
 

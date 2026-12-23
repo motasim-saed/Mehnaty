@@ -1,0 +1,67 @@
+{% if page_obj and page_obj.has_other_pages %}
+  <nav aria-label="ترقيم الصفحات" data-pagination-nav style="display:flex; justify-content:center; align-items:center; gap:.5rem; margin:1.5rem 0 .5rem; flex-wrap:wrap;">
+    {% if page_obj.has_previous %}
+      <a class="btn btn-outline btn-sm" href="?{% for k, v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">السابق</a>
+    {% endif %}
+    <span style="font-size:.88rem; color:var(--slate-600); font-weight:700; padding:.3rem .6rem;">
+      صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}
+    </span>
+    {% if page_obj.has_next %}
+      <a class="btn btn-outline btn-sm" data-next-page-link href="?{% for k, v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">التالي</a>
+    {% endif %}
+  </nav>
+  <div data-infinite-sentinel style="display:none; text-align:center; padding:1rem; color:var(--slate-500); font-size:.88rem;">
+    جاري تحميل المزيد...
+  </div>
+  <script>
+    (function () {
+      var listEl = document.querySelector("[data-infinite-list]");
+      var navEl = document.querySelector("[data-pagination-nav]");
+      var sentinel = document.querySelector("[data-infinite-sentinel]");
+      if (!listEl || !navEl || !sentinel || !("IntersectionObserver" in window)) return;
+
+      var nextLink = navEl.querySelector("[data-next-page-link]");
+      if (!nextLink) return;
+
+      navEl.style.display = "none";
+      var loading = false;
+
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting || loading || !nextLink) return;
+          loading = true;
+          sentinel.textContent = "جاري تحميل المزيد...";
+          fetch(nextLink.href, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+              var doc = new DOMParser().parseFromString(html, "text/html");
+              var nextList = doc.querySelector("[data-infinite-list]");
+              if (nextList) {
+                while (nextList.firstElementChild) {
+                  listEl.appendChild(nextList.firstElementChild);
+                }
+              }
+              nextLink = doc.querySelector("[data-pagination-nav] [data-next-page-link]");
+              if (!nextLink) {
+                observer.disconnect();
+                sentinel.style.display = "none";
+              }
+            })
+            .catch(function () {
+              navEl.style.display = "flex";
+              sentinel.style.display = "none";
+              observer.disconnect();
+            })
+            .finally(function () {
+              loading = false;
+              if (nextLink) sentinel.textContent = "";
+            });
+        });
+      }, { rootMargin: "200px" });
+
+      observer.observe(sentinel);
+      sentinel.style.display = "block";
+      sentinel.textContent = "";
+    })();
+  </script>
+{% endif %}

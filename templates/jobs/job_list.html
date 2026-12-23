@@ -73,7 +73,7 @@
 
   <!-- عرض الوظائف -->
   {% if jobs %}
-    <div class="admin-jobs-grid">
+    <div class="admin-jobs-grid" data-infinite-list>
       {% for job in jobs %}
         <article class="admin-job-card" data-job-id="{{ job.pk }}" data-live-job>
           <div class="admin-job-card-top">
@@ -139,6 +139,7 @@
         </article>
       {% endfor %}
     </div>
+    {% include "partials/pagination.html" %}
   {% else %}
     <div class="admin-jobs-empty">
       <div class="admin-jobs-empty-icon">💼</div>
@@ -203,7 +204,7 @@
   {% endif %}
 
   {% if annotated %}
-    <div class="jl-grid">
+    <div class="jl-grid" data-infinite-list>
       {% for r in annotated %}
         {% if full_access %}
           <article class="jl-card {% if r.is_seek_matched %}is-seek-match{% endif %}" data-job-id="{{ r.job.pk }}" data-live-job>
@@ -312,6 +313,7 @@
         {% endif %}
       {% endfor %}
     </div>
+    {% include "partials/pagination.html" %}
 
     <!-- مودال الاشتراك -->
     <div class="jl-modal-backdrop" id="subscribeModal" onclick="if(event.target===this)this.classList.remove('open')">
@@ -359,7 +361,7 @@
     {% endif %}
   </form>
   {% if jobs %}
-    <div class="emp-grid">
+    <div class="emp-grid" data-infinite-list>
       {% for j in jobs %}
         <article class="emp-card">
           <div class="emp-card-top">
@@ -386,6 +388,7 @@
         </article>
       {% endfor %}
     </div>
+    {% include "partials/pagination.html" %}
   {% else %}
     <div class="emp-empty">
       <div style="font-size:3rem;margin-bottom:1rem">📋</div>

@@ -75,12 +75,16 @@ def job_list(request):
         else:
             filtered_jobs = base_jobs
 
+        from django.core.paginator import Paginator
+        page_obj = Paginator(filtered_jobs, 20).get_page(request.GET.get("page"))
+
         return render(
             request,
             "jobs/job_list.html",
             {
                 "is_admin_viewer": True,
-                "jobs": filtered_jobs,
+                "jobs": page_obj,
+                "page_obj": page_obj,
                 "tab": status_tab,
                 "counts": counts,
                 "q": q_search,
@@ -97,13 +101,16 @@ def job_list(request):
                 if (r["job"].city or getattr(r["job"].shop_owner, "city", "")) == selected_city
             ]
         matched_count = len(annotated)
+        from django.core.paginator import Paginator
+        page_obj = Paginator(annotated, 20).get_page(request.GET.get("page"))
         subscription_info = request.user.get_subscription_details()
         return render(
             request,
             "jobs/job_list.html",
             {
-                "annotated": annotated,
-                "jobs": [r["job"] for r in annotated],
+                "annotated": page_obj,
+                "jobs": [r["job"] for r in page_obj],
+                "page_obj": page_obj,
                 "matched_count": matched_count,
                 "total_count": matched_count,
                 "full_access": request.user.has_job_application_quota(),
@@ -117,10 +124,12 @@ def job_list(request):
         from django.db.models import Q
 
         jobs = jobs.filter(Q(city=selected_city) | Q(city="", shop_owner__city=selected_city))
+    from django.core.paginator import Paginator
+    page_obj = Paginator(jobs, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "jobs/job_list.html",
-        {"jobs": jobs, "cities": cities, "selected_city": selected_city},
+        {"jobs": page_obj, "page_obj": page_obj, "cities": cities, "selected_city": selected_city},
     )
 
 
@@ -434,13 +443,16 @@ def received_applications(request, pk):
         score, is_match, reasons = job_match_for_worker(job, profile, getattr(app.worker, "city", "") or "")
         scored.append({"app": app, "score": score, "is_match": is_match, "reasons": reasons})
     scored.sort(key=lambda r: (-r["score"], -r["app"].created_at.timestamp()))
+    from django.core.paginator import Paginator
+    page_obj = Paginator(scored, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "jobs/received_applications.html",
         {
             "job": job,
-            "apps": [s["app"] for s in scored],
-            "scored": scored,
+            "apps": [s["app"] for s in page_obj],
+            "scored": page_obj,
+            "page_obj": page_obj,
             "full_access": full_access,
         },
     )
@@ -465,11 +477,14 @@ def employer_applicants(request):
     ).order_by("-created_at")
     if status != "all":
         applications = applications.filter(status=status)
+    from django.core.paginator import Paginator
+    page_obj = Paginator(applications, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "jobs/employer_applicants.html",
         {
-            "applications": applications,
+            "applications": page_obj,
+            "page_obj": page_obj,
             "counts": counts,
             "status": status,
             "full_access": request.user.has_full_directory_access(),

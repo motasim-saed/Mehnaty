@@ -938,9 +938,9 @@ class NotificationAndAccessLockTests(TestCase):
         api_client.force_authenticate(user=self.shop_owner)
         workers_api = api_client.get("/accounts/api/workers/")
         self.assertEqual(workers_api.status_code, 200)
-        self.assertTrue(workers_api.data[0]["is_locked"])
-        self.assertEqual(workers_api.data[0]["lock_reason"], "subscription_required")
-        self.assertNotIn("user", workers_api.data[0])
+        self.assertTrue(workers_api.data["results"][0]["is_locked"])
+        self.assertEqual(workers_api.data["results"][0]["lock_reason"], "subscription_required")
+        self.assertNotIn("user", workers_api.data["results"][0])
 
         # بعد الاشتراك: تظهر التفاصيل كاملة
         from datetime import timedelta
@@ -959,7 +959,7 @@ class NotificationAndAccessLockTests(TestCase):
 
         workers_api_sub = api_client.get("/accounts/api/workers/")
         self.assertEqual(workers_api_sub.status_code, 200)
-        self.assertIn("user", workers_api_sub.data[0])
+        self.assertIn("user", workers_api_sub.data["results"][0])
 
     def test_seek_submit_notifies_all_rows_and_close_allowed_for_unsubscribed(self):
         from accounts.models import NotificationRecipient
@@ -1303,7 +1303,7 @@ class BatchABSecurityAndArchivalTests(TestCase):
         worker_list_resp = self.client.get(reverse("jobs:job_list"))
         self.assertNotContains(worker_list_resp, "طباخ محترف منتهية")
         api_list_resp = self.client.get(reverse("jobs:api-jobs-list"))
-        self.assertEqual(len(api_list_resp.json()), 0)
+        self.assertEqual(len(api_list_resp.json()["results"]), 0)
 
         # "تقديماتي" للعامل تعرض الوظيفة المنتهية مع اسمها وتاريخها وحالتها
         my_apps_resp = self.client.get(reverse("jobs:my_seek_requests") + "?tab=apps")

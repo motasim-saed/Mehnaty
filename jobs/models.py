@@ -108,6 +108,9 @@ class Job(models.Model):
         ordering = ["-created_at"]
         verbose_name = "إعلان وظيفة"
         verbose_name_plural = "إعلانات الوظائف"
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="job_status_created_idx"),
+        ]
 
     def __str__(self):
         return self.title
@@ -229,6 +232,9 @@ class Application(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["job", "worker"], name="unique_job_worker")
         ]
+        indexes = [
+            models.Index(fields=["job", "status"], name="app_job_status_idx"),
+        ]
 
     def __str__(self):
         return f"{self.worker.display_name} -> {self.job.title}"
@@ -321,6 +327,9 @@ class DirectJobSeekRequest(models.Model):
         ordering = ["-created_at"]
         verbose_name = "طلب توظيف مباشر"
         verbose_name_plural = "طلبات التوظيف المباشرة (الشاشة الرئيسية)"
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="seek_status_created_idx"),
+        ]
 
     def __str__(self):
         if self.activity_role:
@@ -388,4 +397,16 @@ class DirectJobSeekRequest(models.Model):
     @property
     def category_icon(self):
         return "🏪" if self.target_category in {"shop", "activity"} else ("🏫" if self.target_category != "general" else "📋")
+
+
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
+
+
+@receiver([post_save, post_delete], sender=DirectJobSeekRequest)
+def _invalidate_seek_inbox_on_change(sender, **kwargs):
+    from .services import invalidate_seek_inbox_cache
+
+    invalidate_seek_inbox_cache()
+
 

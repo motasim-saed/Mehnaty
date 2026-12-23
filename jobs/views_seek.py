@@ -944,12 +944,16 @@ def seek_inbox(request):
         if emp_profile is not None and not is_employer_visible_for_seek(emp_profile):
             full_access = False
             subscription_info["verification_blocked"] = True
+    from django.core.paginator import Paginator
+    total = len(inbox)
+    page_obj = Paginator(inbox, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "jobs/seek_inbox.html",
         {
-            "inbox": inbox,
-            "total": len(inbox),
+            "inbox": page_obj,
+            "page_obj": page_obj,
+            "total": total,
             "has_roles": has_roles,
             "full_access": full_access,
             "subscription_info": subscription_info,
