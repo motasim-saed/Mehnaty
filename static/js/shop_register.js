@@ -94,6 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
               map.src = 'https://maps.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude + '&z=16&output=embed';
               map.style.display = 'block';
             }
+            window.open(gmapsUrl, '_blank', 'noopener');
             mapsBtnIcon.textContent = '';
             mapsBtnText.textContent = 'تحديد الموقع';
           },

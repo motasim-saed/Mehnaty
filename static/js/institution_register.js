@@ -135,6 +135,7 @@ document.addEventListener('DOMContentLoaded', function () {
               map.src = 'https://maps.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude + '&z=16&output=embed';
               map.style.display = 'block';
             }
+            window.open(url, '_blank', 'noopener');
             if (mapsBtnIcon) mapsBtnIcon.textContent = '';
             if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
           },

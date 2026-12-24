@@ -107,12 +107,14 @@ document.getElementById('btnLocate')?.addEventListener('click', function(){
     var lo = document.getElementById('id_longitude');
     if (la) la.value = pos.coords.latitude;
     if (lo) lo.value = pos.coords.longitude;
+    var mapsUrl = 'https://www.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude;
     var mapsLink = document.getElementById('id_maps_link');
-    if (mapsLink) mapsLink.value = 'https://www.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude;
+    if (mapsLink) mapsLink.value = mapsUrl;
     if (map) {
       map.src = 'https://maps.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude + '&z=16&output=embed';
       map.style.display = 'block';
     }
+    window.open(mapsUrl, '_blank', 'noopener');
     showStatus('تم تحديد الموقع بنجاح.');
     btn.disabled = false;
   }, function(err){
