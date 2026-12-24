@@ -119,7 +119,7 @@ def dashboard(request):
         # لا تظهر المهن الإضافية أو المهارات للأكاديمي والمهني إلا بعد توثيق الحساب
         if profile and request.user.is_worker() and request.user.is_verified():
             from accounts.models import Skill
-            from django.db.models import Q
+            # from django.db.models import Q
             if (
                 not profile.onboarding_skills_prompt_dismissed
                 and profile.is_academic()
