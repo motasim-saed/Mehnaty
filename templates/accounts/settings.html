@@ -69,7 +69,8 @@
       {# بند الإشعارات #}
       <div
         id="pushSettingsCard"
-        class="settings-row settings-row-push"
+        class="settings-row settings-row-push{% if not push_subscribed %} is-off{% endif %}"
+        data-subscribed="{% if push_subscribed %}1{% else %}0{% endif %}"
         data-status-url="{% url 'accounts:api_push_status' %}"
         data-unsubscribe-url="{% url 'accounts:api_push_unsubscribe' %}"
       >
@@ -77,22 +78,22 @@
         <div class="settings-row-body">
           <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
             <strong>الإشعارات</strong>
-            <span id="pushStatusBadge" class="settings-status-pill is-off">
-              <i id="pushStatusIcon" class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
-              <span id="pushStatusText">غير مفعّلة</span>
+            <span id="pushStatusBadge" class="settings-status-pill {% if push_subscribed %}is-on{% else %}is-off{% endif %}">
+              <i id="pushStatusIcon" class="fa-solid {% if push_subscribed %}fa-circle-check{% else %}fa-circle-xmark{% endif %}" aria-hidden="true"></i>
+              <span id="pushStatusText">{% if push_subscribed %}مفعّلة{% else %}غير مفعّلة{% endif %}</span>
             </span>
           </div>
           <small id="pushDevicesNote">
-            {% if push_devices_count > 0 %}{{ push_devices_count }} جهاز مسجّل باسمك{% else %}استقبل تنبيهات الوظائف والطلبات فوراً{% endif %}
+            {% if push_subscribed %}{{ push_devices_count }} جهاز مسجّل باسمك{% else %}استقبل تنبيهات الوظائف والطلبات فوراً{% endif %}
           </small>
           <p id="pushDeniedHelp" class="settings-denied-note" hidden>
             الإشعارات مقفلة من إعدادات المتصفح. لتفعيلها: اضغط على أيقونة القفل أو الإعدادات بجانب عنوان الموقع في المتصفح، ثم غيّر إذن <strong>الإشعارات</strong> إلى <strong>السماح</strong> وأعد تحميل الصفحة.
           </p>
           <p id="pushCancelReason" class="settings-cancel-note" hidden></p>
         </div>
-        <button type="button" id="btnPushToggle" class="btn btn-sm btn-primary" aria-pressed="false">
-          <i id="btnPushToggleIcon" class="fa-solid fa-bell" aria-hidden="true"></i>
-          <span id="btnPushToggleText">تفعيل</span>
+        <button type="button" id="btnPushToggle" class="btn btn-sm {% if push_subscribed %}btn-outline{% else %}btn-primary{% endif %}" aria-pressed="{% if push_subscribed %}true{% else %}false{% endif %}">
+          <i id="btnPushToggleIcon" class="fa-solid {% if push_subscribed %}fa-bell-slash{% else %}fa-bell{% endif %}" aria-hidden="true"></i>
+          <span id="btnPushToggleText">{% if push_subscribed %}إيقاف{% else %}تفعيل{% endif %}</span>
         </button>
       </div>
     </div>

@@ -12,6 +12,28 @@
   var lastSeenId = parseInt(localStorage.getItem('mehnaty_last_notif_id') || '0', 10);
   var fetching = false;
   var lastSubSyncAt = 0;
+  var PUSH_STATE_KEY = 'mehnaty_push_state';
+
+  function readCachedPushState() {
+    try {
+      var raw = localStorage.getItem(PUSH_STATE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return null;
+      return { subscribed: !!data.subscribed, devices: data.devices || 0 };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeCachedPushState(subscribed, devicesCount) {
+    try {
+      localStorage.setItem(PUSH_STATE_KEY, JSON.stringify({
+        subscribed: !!subscribed,
+        devices: devicesCount || 0
+      }));
+    } catch (e) {}
+  }
 
   function getPushEls() {
     return {
@@ -94,10 +116,30 @@
     });
   }
 
+  function syncExistingPushSubscription() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return Promise.resolve(null);
+    }
+    return navigator.serviceWorker.getRegistration()
+      .then(function (registration) {
+        if (!registration || !registration.pushManager) return null;
+        return registration.pushManager.getSubscription();
+      })
+      .then(function (subscription) {
+        if (!subscription) return null;
+        return sendSubscriptionToServer(subscription).then(function () {
+          return subscription;
+        });
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
   function checkPushPermissionPrompt() {
     if (!('Notification' in window)) return;
     if (Notification.permission === 'granted') {
-      registerServiceWorkerAndSubscribe();
+      syncExistingPushSubscription();
     }
   }
 
@@ -214,6 +256,7 @@
     var isDenied = permission === 'denied';
     var isActive = !isDenied && permission === 'granted' && !!subscribed;
 
+    writeCachedPushState(isActive, devicesCount);
     els.pushCard.dataset.subscribed = isActive ? '1' : '0';
     els.pushCard.classList.toggle('is-off', !isActive);
 
@@ -424,9 +467,49 @@
     });
   }
 
+  function refreshPushNotice() {
+    var notice = document.getElementById('pushNotifNotice');
+    if (!notice) return;
+
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      notice.hidden = true;
+      return;
+    }
+
+    if (Notification.permission !== 'granted') {
+      notice.hidden = false;
+      return;
+    }
+
+    var cached = readCachedPushState();
+    if (cached && cached.subscribed) {
+      notice.hidden = true;
+    }
+
+    navigator.serviceWorker.getRegistration()
+      .then(function (registration) {
+        if (!registration || !registration.pushManager) return null;
+        return registration.pushManager.getSubscription();
+      })
+      .then(function (subscription) {
+        notice.hidden = !!subscription;
+        if (subscription) {
+          writeCachedPushState(true, cached ? cached.devices : 1);
+        }
+      })
+      .catch(function () {
+        notice.hidden = false;
+      });
+  }
+
   function initPushSettings() {
     var els = getPushEls();
     if (!els.pushCard) return;
+
+    var cached = readCachedPushState();
+    if (cached && cached.subscribed && ('Notification' in window) && Notification.permission === 'granted') {
+      renderPushCard(true, cached.devices);
+    }
 
     var savedReason = localStorage.getItem('mehnaty_push_cancel_reason');
     if (savedReason) showCancelReason(savedReason, true);
@@ -679,6 +762,7 @@
       : pollLiveNotifications;
 
     initPushSettings();
+    refreshPushNotice();
     initHomePushHint();
     initPushPromptModal();
     registerServiceWorker();
@@ -693,6 +777,7 @@
     document.body && document.body.addEventListener('htmx:afterSwap', refreshSoon);
     document.body && document.body.addEventListener('htmx:afterSettle', function () {
       initPushSettings();
+      refreshPushNotice();
       initHomePushHint();
     });
   }

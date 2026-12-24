@@ -85,8 +85,18 @@ class WebPushSubscriptionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["push_subscribed"])
         self.assertEqual(response.context["push_devices_count"], 1)
-        self.assertContains(response, "مشترك حالياً")
-        self.assertContains(response, "إلغاء الاشتراك")
+        self.assertNotContains(response, 'id="pushSettingsCard"')
+        self.assertNotContains(response, 'id="btnPushToggle"')
+        self.assertContains(response, 'id="pushNotifNotice"')
+        self.assertContains(response, "تفعيل من الإعدادات")
+
+        settings_response = self.client.get(reverse("accounts:settings"))
+        self.assertEqual(settings_response.status_code, 200)
+        self.assertContains(settings_response, 'id="pushSettingsCard"')
+        self.assertContains(settings_response, 'id="btnPushToggle"')
+        self.assertTrue(settings_response.context["push_subscribed"])
+        self.assertContains(settings_response, "مفعّلة")
+        self.assertContains(settings_response, "إيقاف")
 
 
 class LegalContactLinksTests(TestCase):

@@ -947,11 +947,12 @@ def worker_cv_download(request, user_id):
 @login_required
 def settings_view(request):
     """شاشة الإعدادات الموحدة (الحساب، التطبيق، الأمان)."""
-    devices_count = WebPushDevice.objects.filter(user=request.user).count()
+    devices_count = WebPushDevice.objects.filter(user=request.user, is_active=True).count()
     return render(
         request,
         "accounts/settings.html",
         {
+            "push_subscribed": devices_count > 0,
             "push_devices_count": devices_count,
         },
     )
