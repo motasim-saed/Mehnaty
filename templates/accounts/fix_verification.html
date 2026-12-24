@@ -65,6 +65,9 @@
         {% endfor %}
       </div>
 
+       <iframe id="fixMapPreview" style="display:none;width:100%;height:260px;border:0;border-radius:12px;margin:12px 0" loading="lazy"></iframe>
+       <div id="fixMapsStatus" style="display:none;margin-bottom:10px"></div>
+
        <div class="fix-actions">
          <button type="button" id="btnLocate" class="btn btn-outline">تحديد الموقع بالخريطة</button>
         <button type="submit" class="btn btn-primary fix-submit">
@@ -85,13 +88,41 @@
 {% block extra_js %}
 <script>
 document.getElementById('btnLocate')?.addEventListener('click', function(){
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(function(pos){
-      var la=document.getElementById('id_latitude'); var lo=document.getElementById('id_longitude');
-      if(la) la.value=pos.coords.latitude; if(lo) lo.value=pos.coords.longitude;
-      alert('تم تحديد الموقع');
-    }, function(){ alert('تعذر تحديد الموقع'); });
-  } else { alert('المتصفح لا يدعم تحديد الموقع'); }
+  var btn = this;
+  var map = document.getElementById('fixMapPreview');
+  var status = document.getElementById('fixMapsStatus');
+  function showStatus(msg) {
+    if (!status) return;
+    status.style.display = 'block';
+    status.textContent = msg;
+  }
+  if (!navigator.geolocation) {
+    if (map) map.style.display = 'none';
+    showStatus('متصفحك لا يدعم خاصية تحديد الموقع. الصق رابط الخرائط في الحقل.');
+    return;
+  }
+  btn.disabled = true;
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var la = document.getElementById('id_latitude');
+    var lo = document.getElementById('id_longitude');
+    if (la) la.value = pos.coords.latitude;
+    if (lo) lo.value = pos.coords.longitude;
+    var mapsLink = document.getElementById('id_maps_link');
+    if (mapsLink) mapsLink.value = 'https://www.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude;
+    if (map) {
+      map.src = 'https://maps.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude + '&z=16&output=embed';
+      map.style.display = 'block';
+    }
+    showStatus('تم تحديد الموقع بنجاح.');
+    btn.disabled = false;
+  }, function(err){
+    if (map) map.style.display = 'none';
+    var msg = 'تعذر تحديد موقعك. الصق رابط الخرائط في الحقل.';
+    if (err && err.code === 1) msg = 'المتصفح رفض إذن الموقع. اسمح بالوصول من إعدادات المتصفح، أو الصق رابط الخرائط يدوياً.';
+    else if (err && err.code === 3) msg = 'انتهت مهلة تحديد الموقع. جرّب مرة ثانية أو الصق رابط الخرائط يدوياً.';
+    showStatus(msg);
+    btn.disabled = false;
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 });
 </script>
 {% endblock %}

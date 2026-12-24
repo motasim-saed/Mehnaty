@@ -82,37 +82,42 @@ document.addEventListener('DOMContentLoaded', function () {
       mapsBtnIcon.textContent = '⏳';
       mapsBtnText.textContent = 'جاري فتح الخرائط وتثبيت موقعك...';
 
-       var mapWin = window.open('about:blank', '_blank');
-       if (navigator.geolocation) {
-         navigator.geolocation.getCurrentPosition(
-           function (pos) {
-             var lat = pos.coords.latitude.toFixed(6);
-             var lng = pos.coords.longitude.toFixed(6);
-             var gmapsUrl = 'https://www.google.com/maps?q='+ lat +','+ lng;
-             applyLocationValue(gmapsUrl, 'تم تثبيت الرابط');
-             if (mapWin) mapWin.location.href = gmapsUrl;
-             mapsBtnIcon.textContent = '';
-             mapsBtnText.textContent = 'تحديد الموقع';
-           },
-           function (err) {
-             var city = (cityInput && cityInput.value.trim()) || 'صنعاء';
-             var fallbackUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(city);
-             if (mapWin) mapWin.location.href = fallbackUrl; else window.open(fallbackUrl, '_blank');
-             mapsBtnIcon.textContent = '';
-             mapsBtnText.textContent = 'تحديد الموقع';
-             if (mapsStatusMsg) {
-               mapsStatusMsg.classList.remove('is-hidden');
-               mapsStatusMsg.classList.remove('is-success');
-               mapsStatusMsg.classList.add('is-info');
-               mapsStatusMsg.textContent = '⚠️ لم يتم منح إذن الموقع. افتح إعدادات المتصفح واسمح للموقع بالوصول إلى الموقع، أو الصق رابط الخرائط يدوياً.';
-             }
-           },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            var lat = pos.coords.latitude.toFixed(6);
+            var lng = pos.coords.longitude.toFixed(6);
+            var gmapsUrl = 'https://www.google.com/maps?q='+ lat +','+ lng;
+            applyLocationValue(gmapsUrl, 'تم تثبيت الرابط');
+            var map = document.getElementById('shopMapPreview');
+            if (map) {
+              map.src = 'https://maps.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude + '&z=16&output=embed';
+              map.style.display = 'block';
+            }
+            mapsBtnIcon.textContent = '';
+            mapsBtnText.textContent = 'تحديد الموقع';
+          },
+          function (err) {
+            var map = document.getElementById('shopMapPreview');
+            if (map) map.style.display = 'none';
+            var msg = 'تعذر تحديد موقعك. الصق رابط الخرائط في الحقل أدناه.';
+            if (err && err.code === 1) msg = 'المتصفح رفض إذن الموقع. اسمح بالوصول من إعدادات المتصفح، أو الصق رابط الخرائط يدوياً.';
+            else if (err && err.code === 3) msg = 'انتهت مهلة تحديد الموقع. جرّب مرة ثانية أو الصق رابط الخرائط يدوياً.';
+            if (mapsStatusMsg) {
+              mapsStatusMsg.classList.remove('is-hidden', 'is-success');
+              mapsStatusMsg.classList.add('is-info');
+              mapsStatusMsg.textContent = msg;
+            }
+            mapsBtnIcon.textContent = '';
+            mapsBtnText.textContent = 'تحديد الموقع';
+            if (btnOpenAndPinMaps) btnOpenAndPinMaps.disabled = false;
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
       } else {
-        if (mapWin) mapWin.location.href = 'https://maps.google.com'; else window.open('https://maps.google.com', '_blank');
         mapsBtnIcon.textContent = '';
         mapsBtnText.textContent = 'تحديد الموقع';
+        showStatus('متصفحك لا يدعم خاصية تحديد الموقع. الصق رابط الخرائط في الحقل أدناه.', 'info');
       }
     });
   }

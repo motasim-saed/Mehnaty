@@ -129,31 +129,34 @@ document.addEventListener('DOMContentLoaded', function () {
             var lat = pos.coords.latitude.toFixed(6);
             var lng = pos.coords.longitude.toFixed(6);
             var url = 'https://www.google.com/maps?q=' + lat + ',' + lng;
-            applyLocation(url, '✅ تم تثبيت موقعك! فُتحت الخريطة للتأكيد. <b>(يمكنك العودة لهذه الصفحة لإكمال التسجيل)</b>');
+            applyLocation(url, '✅ تم تثبيت موقعك!');
+            var map = document.getElementById('institutionMapPreview');
+            if (map) {
+              map.src = 'https://maps.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude + '&z=16&output=embed';
+              map.style.display = 'block';
+            }
             if (mapsBtnIcon) mapsBtnIcon.textContent = '';
             if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
-            
-            window.open(url, '_blank');
           },
-          function (error) {
-            var city = (cityInput && cityInput.value.trim()) || '';
-            var fallbackUrl = city ? 'https://www.google.com/maps/search/' + encodeURIComponent(city) : 'https://maps.google.com';
-            
-            window.open(fallbackUrl, '_blank');
-            
+          function (err) {
+            var map = document.getElementById('institutionMapPreview');
+            if (map) map.style.display = 'none';
+            var msg = 'تعذر تحديد موقعك. الصق رابط الخرائط في الحقل أدناه.';
+            if (err && err.code === 1) msg = 'المتصفح رفض إذن الموقع. اسمح بالوصول من إعدادات المتصفح، أو الصق رابط الخرائط يدوياً.';
+            else if (err && err.code === 3) msg = 'انتهت مهلة تحديد الموقع. جرّب مرة ثانية أو الصق رابط الخرائط يدوياً.';
+
             if (mapsBtnIcon) mapsBtnIcon.textContent = '';
             if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
-            
+
             if (mapsStatusMsg) {
               mapsStatusMsg.classList.remove('is-hidden', 'is-success', 'is-info');
               mapsStatusMsg.classList.add('is-danger');
-              mapsStatusMsg.innerHTML = '⚠️ <b>تم رفض إذن الموقع:</b> يرجى السماح للموقع بالوصول للإحداثيات من إعدادات المتصفح، أو تحديد الموقع يدوياً ولصق الرابط.';
+              mapsStatusMsg.textContent = msg;
             }
           },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
       } else {
-        window.open('https://maps.google.com', '_blank');
         if (mapsBtnIcon) mapsBtnIcon.textContent = '';
         if (mapsBtnText) mapsBtnText.textContent = 'تحديد الموقع';
         if (mapsStatusMsg) {
