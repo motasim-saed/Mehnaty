@@ -237,19 +237,60 @@ def service_worker(request):
     """خدمة ملف Service Worker لدعم إشعارات الويب خارج المتصفح (Web Push)."""
     from django.http import HttpResponse
     content = r"""
+const SHELL_CACHE = 'mehnaty-shell-v1';
+const STATIC_CACHE = 'mehnaty-static-v1';
+const SHELL_KEY = '/?home=1';
+
 self.addEventListener('install', function (event) {
     self.skipWaiting();
+    event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.add(SHELL_KEY)).catch(() => {}));
 });
 
 self.addEventListener('activate', function (event) {
     event.waitUntil(self.clients.claim());
+    event.waitUntil(caches.keys().then((keys) => Promise.all(
+        keys.filter((k) => ![SHELL_CACHE, STATIC_CACHE].includes(k)).map((k) => caches.delete(k))
+    )));
 });
 
 self.addEventListener('fetch', function (event) {
     if (event.request.method !== 'GET') return;
     if (event.request.cache === 'only-if-cached' && event.request.mode !== 'same-origin') return;
+    if (event.request.mode === 'navigate') {
+        const u = new URL(event.request.url);
+        const isHome = u.pathname === '/' && (u.search === '' || u.search === '?home=1');
+        if (u.origin === self.location.origin && isHome) {
+            event.respondWith(shellFirst(event.request));
+            return;
+        }
+    }
+    if (event.request.method === 'GET' && new URL(event.request.url).pathname.startsWith('/static/')) {
+        event.respondWith(staticFirst(event.request));
+        return;
+    }
     event.respondWith(fetch(event.request));
 });
+
+async function shellFirst(request) {
+    const cache = await caches.open(SHELL_CACHE);
+    const cached = await cache.match(SHELL_KEY);
+    const network = fetch(request).then((res) => {
+        if (res && res.ok) cache.put(SHELL_KEY, res.clone());
+        return res;
+    }).catch(() => null);
+    if (!cached) return (await network) || Response.error();
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 2500));
+    return (await Promise.race([network, timeout])) || cached;
+}
+
+async function staticFirst(request) {
+    const cache = await caches.open(STATIC_CACHE);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    const res = await fetch(request).catch(() => null);
+    if (res && res.ok) cache.put(request, res.clone());
+    return res || Response.error();
+}
 
 function readPushPayload(event) {
     var data = {

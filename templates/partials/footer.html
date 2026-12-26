@@ -59,7 +59,7 @@
             <li><a href="{% url 'accounts:privacy' %}"> سياسة الخصوصية</a></li>
             <li><a href="{% url 'accounts:help' %}">مساعدة</a></li>
             <li>
-              <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
+              <form method="post" action="{% url 'accounts:logout' %}" class="inline-form" onsubmit="if ('caches' in window) { caches.delete('mehnaty-shell-v1'); }">
                 {% csrf_token %}
                 <button type="submit" class="link-underline-btn"> تسجيل الخروج</button>
               </form>

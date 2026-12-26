@@ -131,7 +131,7 @@
         <i class="fa-solid fa-gear" aria-hidden="true"></i>
         <span>الإعدادات</span>
       </a>
-      <form method="post" action="{% url 'accounts:logout' %}" class="account-sheet-logout-form">
+      <form method="post" action="{% url 'accounts:logout' %}" class="account-sheet-logout-form" onsubmit="if ('caches' in window) { caches.delete('mehnaty-shell-v1'); }">
         {% csrf_token %}
         <button type="submit" class="account-sheet-item account-sheet-logout-btn">
           <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
