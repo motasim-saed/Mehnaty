@@ -716,7 +716,7 @@ def seek_job_submit(request):
         if new_seek_ids:
             notify_matching_employers_for_seek_requests_async(new_seek_ids)
     except Exception:
-        pass
+        logger.exception("فشل إرسال إشعارات طلب البحث للمستخدم %s", request.user.pk)
 
     messages.success(
         request,

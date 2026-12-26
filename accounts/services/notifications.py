@@ -230,7 +230,7 @@ def notify_worker_application_decision(application, decision):
         return None
 
 
-def notify_matching_employers_for_seek_request(seek_request):
+def notify_matching_employers_for_seek_request(seek_request, skip_user_ids=None):
     """إشعار جميع أصحاب الأعمال (محلات ومؤسسات) المطابقين للطلب المباشر بدون حد:
     - الفحص المسبق للباحث وأدوار الجهة حسب المهنة/التخصص/المهارات المرتبطة بالوظيفة الفرعية.
     - إخفاء التفاصيل عن غير المشتركين أو المحجوبين بحد التوثيق (العنوان فقط).
@@ -277,6 +277,8 @@ def notify_matching_employers_for_seek_request(seek_request):
             score, is_match, _ = seek_match_for_employer(seek_request, employer)
             if not is_match:
                 continue
+            if skip_user_ids is not None and employer.pk in skip_user_ids:
+                continue
 
             is_blocked = employer.is_blocked_by_verification_limit("profile_open")
             has_access = False
@@ -308,6 +310,8 @@ def notify_matching_employers_for_seek_request(seek_request):
                 source=Notification.Source.SEEK,
                 is_system=False,
             )
+            if skip_user_ids is not None:
+                skip_user_ids.add(employer.pk)
             count += 1
         return count
     except Exception as e:
@@ -333,8 +337,9 @@ def notify_matching_employers_for_seek_requests_async(seek_request_ids):
             .order_by("id")
         )
         total = 0
+        seen_employers = set()
         for req in reqs:
-            total += notify_matching_employers_for_seek_request(req)
+            total += notify_matching_employers_for_seek_request(req, skip_user_ids=seen_employers)
         return total
 
     return _run_in_background_if_live(_task)

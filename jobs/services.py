@@ -1005,6 +1005,8 @@ def seek_match_for_employer(seek_request, employer_user, shop=_UNSET, institutio
             inst_role_ids = set(institution.roles.filter(is_active=True).values_list("pk", flat=True))
             if not inst_role_ids:
                 inst_role_ids = set(institution.get_activity_roles().values_list("pk", flat=True))
+            if not inst_role_ids:
+                return 0, False, []
             if inst_role_ids and req_role.pk not in inst_role_ids:
                 return 0, False, ["الوظيفة الفرعية لا تطابق أدوار مؤسستك"]
             if role_matches:

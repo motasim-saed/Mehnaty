@@ -62,7 +62,8 @@
     {# شريط عداد الاختيارات المعلق #}
     <div class="seek-selection-bar" id="selectionStickyBar">
       <div class="seek-selection-text">
-        تم تحديد: <strong id="selectedTotalCount">0</strong> 
+        تم تحديد: <strong id="selectedTotalCount">0</strong>
+        {% if max_selections %}<span id="seekMaxHint" class="seek-max-hint">الحد الأقصى {{ max_selections }}</span>{% endif %}
       </div>
       <small style="color: var(--slate-500); font-size: 0.82rem;">
         يصل طلبك للجهة مع اسم الوظيفة المطابقة لملفك.
@@ -359,6 +360,12 @@
     const btn = document.getElementById('submitSeekBtn');
 
     if (counterEl) counterEl.textContent = checked;
+    const maxSelections = {{ max_selections|default:0 }};
+    if (maxSelections > 0) {
+      document.querySelectorAll('.seek-checkbox').forEach((box) => {
+        if (!box.checked) box.disabled = checked >= maxSelections;
+      });
+    }
     if (checked > 0) {
       bar?.classList.add('has-items');
       if (btn) btn.disabled = false;
