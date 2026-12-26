@@ -57,6 +57,7 @@
   <form method="post" action="{% url 'jobs:seek_submit' %}" id="seekMainForm">
     {% csrf_token %}
     <input type="hidden" name="track" value="{{ selected_track }}">
+    <input type="hidden" name="city" value="{{ selected_city|default:'' }}">
 
     {# شريط عداد الاختيارات المعلق #}
     <div class="seek-selection-bar" id="selectionStickyBar">
@@ -75,7 +76,7 @@
     {# المحلات المرتبطة بوظائف فرعية مطابقة لملف العامل #}
     {% if shop_cards %}
       <h3 class="seek-section-heading">
-        <span> محلات لديها وظائف  {{ section_label }}</span>
+        <span> محلات تناسب {{ section_label }}</span>
         <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ shop_cards|length }} </span>
       </h3>
       <div class="seek-cards-grid">
@@ -86,7 +87,7 @@
                    data-roles="{{ group.roles_json|escape }}"
                    onchange="handleSelectionChange(this)">
             <div class="choice-custom-checkbox">✓</div>
-            <div class="choice-icon">{{ group.icon }}</div>
+            <!-- <div class="choice-icon">{{ group.icon }}</div> -->
             <div class="choice-content">
               <h4 class="choice-name">{{ group.icon }} {{ group.label }}</h4>
               <div class="choice-subroles-wrap">
@@ -116,8 +117,8 @@
     {# المؤسسات التعليمية المرتبطة بوظائف فرعية مطابقة لملف العامل #}
     {% if institution_cards %}
       <h3 class="seek-section-heading">
-        <span> مؤسسات لديها وظائف  {{ section_label }}</span>
-        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ institution_cards|length }} فئة</span>
+        <span> مؤسسات تناسب {{ section_label }}</span>
+        <span style="background:var(--primary);color:#fff;font-size:.76rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;margin-right:.3rem;">{{ institution_cards|length }} </span>
       </h3>
       <div class="seek-cards-grid">
         {% for group in institution_cards %}
@@ -127,7 +128,7 @@
                    data-roles="{{ group.roles_json|escape }}"
                    onchange="handleSelectionChange(this)">
             <div class="choice-custom-checkbox">✓</div>
-            <div class="choice-icon">{{ group.icon }}</div>
+            <!-- <div class="choice-icon">{{ group.icon }}</div> -->
             <div class="choice-content">
               <h4 class="choice-name">{{ group.icon }} {{ group.label }}</h4>
               <div class="choice-subroles-wrap">
@@ -177,16 +178,6 @@
       </h3>
 
       <div class="seek-form-grid">
-        <div class="seek-field-item full-width">
-          <label for="id_city">📍 المدينة *</label>
-          <select name="city" id="id_city" class="seek-input" required>
-            <option value="">— اختر المدينة —</option>
-            {% for c in cities %}
-              <option value="{{ c.name }}" {% if selected_city == c.name %}selected{% elif not selected_city and user.city == c.name %}selected{% endif %}>{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
         <div id="singleSkillFields" class="seek-single-skill-grid full-width">
           <div class="seek-field-item">
             <label for="id_qual"> الخبرة</label>
