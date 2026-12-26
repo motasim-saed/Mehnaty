@@ -49,8 +49,8 @@ def send_web_push(user, title: str, body: str, url: str = "/") -> int:
                         # نسخة قديمة من الـ SW كانت تقرأ "message" — نرسل الاثنين لضمان الظهور.
                         "message": body,
                         "url": url,
-                        "icon": "/static/images/mehnaty.jpg",
-                        "badge": "/static/images/mehnaty.jpg",
+                        "icon": "/static/images/icon-192.png",
+                        "badge": "/static/images/badge-96.png",
                         "tag": f"mehnaty-{user.pk}",
                     },
                     ensure_ascii=False,

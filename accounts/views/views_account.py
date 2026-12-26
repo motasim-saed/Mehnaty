@@ -256,8 +256,8 @@ function readPushPayload(event) {
         title: 'مِهنَتي',
         body: 'لديك إشعار جديد في منصة مِهنَتي',
         url: '/accounts/notifications/',
-        icon: '/static/images/mehnaty.jpg',
-        badge: '/static/images/mehnaty.jpg',
+        icon: '/static/images/icon-192.png',
+        badge: '/static/images/badge-96.png',
         tag: ''
     };
     if (!event.data) return data;

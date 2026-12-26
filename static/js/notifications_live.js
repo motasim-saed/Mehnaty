@@ -652,8 +652,8 @@
     try {
       new Notification(notif.title || 'إشعار جديد', {
         body: notif.message || '',
-        icon: '/static/images/mehnaty.jpg',
-        badge: '/static/images/mehnaty.jpg',
+        icon: '/static/images/icon-192.png',
+        badge: '/static/images/badge-96.png',
         dir: 'rtl',
         lang: 'ar',
         tag: 'mehnaty-' + notif.id,
