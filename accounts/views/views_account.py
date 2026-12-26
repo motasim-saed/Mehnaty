@@ -264,7 +264,7 @@ self.addEventListener('fetch', function (event) {
             return;
         }
     }
-    if (event.request.method === 'GET' && new URL(event.request.url).pathname.startsWith('/static/')) {
+    if (event.request.method === 'GET' && new URL(event.request.url).pathname.startsWith('/static/') && new URL(event.request.url).origin === self.location.origin) {
         event.respondWith(staticFirst(event.request));
         return;
     }
