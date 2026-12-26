@@ -975,9 +975,7 @@ def seek_match_for_employer(seek_request, employer_user, shop=_UNSET, institutio
     # طلب عام (غير مخصص لجهة بعينها): يُعرض لجميع أصحاب العمل في النشاط المطابقين للدور الفرعي
     if shop is not None:
         if req_role is not None:
-            shop_role_ids = set(shop.roles.filter(is_active=True).values_list("pk", flat=True))
-            if not shop_role_ids:
-                shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
+            shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
             if shop_role_ids and req_role.pk not in shop_role_ids:
                 return 0, False, ["الوظيفة الفرعية لا تطابق أدوار محلك"]
             if seeker_profile is not None and not role_matches:
@@ -1112,9 +1110,7 @@ def get_seek_inbox_for_employer(user):
     )
 
     if shop is not None:
-        shop_role_ids = set(shop.roles.filter(is_active=True).values_list("pk", flat=True))
-        if not shop_role_ids:
-            shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
+        shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
         shop_q = Q(target_shop_id=shop.pk)
         if shop.activity_id:
             gen_shop_q = general_q & Q(activity_id=shop.activity_id)
