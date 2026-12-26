@@ -1053,12 +1053,18 @@ def purge_expired_seek_requests():
 
     if not PlatformSettings.get_settings().direct_seek_auto_delete:
         return 0
-    deleted, _ = DirectJobSeekRequest.objects.filter(
-        expires_at__isnull=False, expires_at__lt=timezone.now()
-    ).delete()
-    if deleted:
+    updated = (
+        DirectJobSeekRequest.objects.filter(expires_at__isnull=False, expires_at__lt=timezone.now())
+        .exclude(status__in=[
+            DirectJobSeekRequest.Status.HIRED,
+            DirectJobSeekRequest.Status.CLOSED,
+            DirectJobSeekRequest.Status.EXPIRED,
+        ])
+        .update(status=DirectJobSeekRequest.Status.EXPIRED)
+    )
+    if updated:
         invalidate_seek_inbox_cache()
-    return deleted
+    return updated
 
 
 def invalidate_seek_inbox_cache():

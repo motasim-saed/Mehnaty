@@ -934,7 +934,7 @@ def seek_inbox(request):
     if has_roles:
         inbox = [
             it for it in inbox
-            if it["request"].activity_role_id and it["request"].activity_role_id in role_ids
+            if it["request"].activity_role_id is None or it["request"].activity_role_id in role_ids
         ]
     subscription_info = request.user.get_subscription_details()
     full_access = request.user.has_full_directory_access()

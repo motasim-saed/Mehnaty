@@ -245,6 +245,7 @@ class DirectJobSeekRequest(models.Model):
         CONTACTED = "contacted", "تم التواصل"
         HIRED = "hired", "تم التوظيف"
         CLOSED = "closed", "مغلق"
+        EXPIRED = "expired", "منتهي"
 
     class Track(models.TextChoices):
         PROFESSIONAL = "professional", "مهنة"
