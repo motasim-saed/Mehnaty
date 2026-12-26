@@ -1046,7 +1046,7 @@ def purge_expired_jobs():
 
 
 def purge_expired_seek_requests():
-    """حذف طلبات التوظيف المباشرة المنتهية إذا كان الحذف التلقائي مفعّلاً."""
+    """أرشفة طلبات التوظيف المباشرة المنتهية بتحويل حالتها إلى منتهي بدل حذفها إذا كان التنظيف التلقائي مفعّلاً."""
     from accounts.models import PlatformSettings
     from django.utils import timezone
     from .models import DirectJobSeekRequest

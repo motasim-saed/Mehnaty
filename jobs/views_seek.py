@@ -856,6 +856,9 @@ def my_seek_requests(request):
         elif r.status == DirectJobSeekRequest.Status.CONTACTED and g["status"] != "hired":
             g["status"] = "contacted"
             g["status_display"] = "📞 تم التواصل"
+        elif r.status == DirectJobSeekRequest.Status.EXPIRED and g["status"] not in ("hired", "contacted"):
+            g["status"] = "expired"
+            g["status_display"] = "منتهي"
 
         # جهات التواصل إذا تم التواصل أو التوظيف
         if r.status in (DirectJobSeekRequest.Status.CONTACTED, DirectJobSeekRequest.Status.HIRED):
