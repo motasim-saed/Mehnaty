@@ -340,7 +340,7 @@ def seek_job_submit(request):
         messages.warning(request, "حسابك قيد التوثيق — يجب اعتماد حسابك أولاً.")
         return redirect("accounts:dashboard")
 
-    city = request.POST.get("city", "").strip()
+    city = (request.POST.get("city") or "").strip()
     notes = request.POST.get("notes", "").strip()
     qualification = request.POST.get("qualification", "").strip()
 
@@ -517,7 +517,7 @@ def seek_job_submit(request):
                 target_shop=shop,
                 seek_track=track,
                 matched_term=matched_term,
-                city=city or request.user.city or "",
+                city=city,
                 qualification_or_skills=role_qual,
                 notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
@@ -550,7 +550,7 @@ def seek_job_submit(request):
                 activity_role=role,
                 seek_track=track,
                 matched_term=matched_term,
-                city=city or request.user.city or "",
+                city=city,
                 qualification_or_skills=role_qual,
                 notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
@@ -580,7 +580,7 @@ def seek_job_submit(request):
                 activity_role=role,
                 seek_track=track,
                 matched_term=matched_term,
-                city=city or request.user.city or "",
+                city=city,
                 qualification_or_skills=role_qual,
                 notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
@@ -610,7 +610,7 @@ def seek_job_submit(request):
                 activity_role=role,
                 seek_track=track,
                 matched_term=matched_term,
-                city=city or request.user.city or "",
+                city=city,
                 qualification_or_skills=role_qual,
                 notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
@@ -648,7 +648,7 @@ def seek_job_submit(request):
                 activity_role=activity_role,
                 seek_track=track,
                 matched_term=matched_term,
-                city=city or request.user.city or "",
+                city=city,
                 qualification_or_skills=role_qual,
                 notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,
@@ -688,7 +688,7 @@ def seek_job_submit(request):
                 activity_role=activity_role,
                 seek_track=track,
                 matched_term=matched_term,
-                city=city or request.user.city or "",
+                city=city,
                 qualification_or_skills=role_qual,
                 notes=role_notes,
                 is_free_quota_used=not request.user.is_subscribed,

@@ -228,20 +228,7 @@
                 <span class="msr-reach-icon">📢</span>
                 <div class="msr-reach-text">
                   {% if g.total_recipients > 0 %}
-                    <div class="msr-reach-main">
-                      تم وصول طلبك إلى عدد <strong>{{ g.total_recipients }}</strong> من المحلات والمؤسسات
-                    </div>
-                    <div class="msr-reach-breakdown">
-                      {% if g.shops_count > 0 %}
-                        <span class="reach-item">🏪 <strong>{{ g.shops_count }}</strong> {% if g.shops_count == 1 %}محل تجاري{% elif g.shops_count == 2 %}محلين تجاريين{% else %}محلات تجارية{% endif %}</span>
-                      {% endif %}
-                      {% if g.shops_count > 0 and g.institutions_count > 0 %}
-                        <span class="reach-sep">•</span>
-                      {% endif %}
-                      {% if g.institutions_count > 0 %}
-                        <span class="reach-item">🏫 <strong>{{ g.institutions_count }}</strong> {% if g.institutions_count == 1 %}مؤسسة تعليمية{% elif g.institutions_count == 2 %}مؤسستين تعليميتين{% else %}مؤسسات تعليمية{% endif %}</span>
-                      {% endif %}
-                    </div>
+                    <p class="seek-reached">تم إرسال طلبك إلى الجهات المطابقة.</p>
                   {% else %}
                     <div class="msr-reach-main">
                       طلبك نشط  — بانتظار توفر جهات مطابقة  

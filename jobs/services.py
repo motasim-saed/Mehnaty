@@ -897,6 +897,11 @@ def seek_match_for_employer(seek_request, employer_user, shop=_UNSET, institutio
     if institution is _UNSET:
         institution = InstitutionProfile.objects.filter(user=employer_user).first()
 
+    req_city = (getattr(seek_request, "city", "") or "").strip()
+    employer_city = (getattr(employer_user, "city", "") or "").strip()
+    if req_city and employer_city and normalize_ar(req_city) != normalize_ar(employer_city):
+        return 0, False, []
+
     req_activity_id = getattr(seek_request, "activity_id", None)
     req_role = getattr(seek_request, "activity_role", None)
     req_target_shop_id = getattr(seek_request, "target_shop_id", None)
