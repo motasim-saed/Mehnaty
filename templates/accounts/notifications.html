@@ -477,12 +477,8 @@
 
 {% block content %}
 <div class="notifications-page-wrap">
+  {% if total_count > 0 %}
   <div class="notifications-header">
-    <!-- <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
-      <img src="{% static 'images/icon-192.png' %}" alt="مهنتي" style="width:46px;height:46px;border-radius:50%;object-fit:cover">
-      <h1 style="font-size:1.2rem;margin:0">الإشعارات</h1>
-    </div> -->
-
     {# الإجراءات الجماعية #}
     <div class="notif-actions-group">
       {% if unread_count > 0 %}
@@ -504,6 +500,7 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
 
   {# تنبيه عند عدم منح إذن الإشعارات: يُنقل المستخدم للإعدادات للتفعيل #}
   <section id="pushNotifNotice" class="push-notif-notice"{% if push_subscribed %} hidden{% endif %}>
