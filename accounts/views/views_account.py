@@ -243,7 +243,18 @@ const SHELL_KEY = '/?home=1';
 
 self.addEventListener('install', function (event) {
     self.skipWaiting();
-    event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.add(SHELL_KEY)).catch(() => {}));
+    event.waitUntil((async () => {
+        try {
+            const res = await fetch(SHELL_KEY, { credentials: 'same-origin' });
+            if (!res || !res.ok) return;
+            const shell = await caches.open(SHELL_CACHE);
+            await shell.put(SHELL_KEY, res.clone());
+            const html = await res.text();
+            const urls = [...new Set(html.match(/\/static\/[^"' <]+/g) || [])];
+            const sc = await caches.open(STATIC_CACHE);
+            await Promise.all(urls.map((u) => sc.add(u).catch(() => {})));
+        } catch (e) {}
+    })());
 });
 
 self.addEventListener('activate', function (event) {
