@@ -576,16 +576,20 @@
 
 /* بانر حالة الاشتراك الموحد (مصغر وقابل للطي والفتح) */
 .user-sub-unified-banner {
+  width: calc(100% - 2.4rem);
+  max-width: calc(var(--container) - 2.4rem);
+  margin: 0.65rem auto 0;
   background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
   border: 1px solid #bfdbfe;
   border-radius: 10px;
-  margin: 0 auto 0.75rem;
+  color: var(--slate-800);
   box-shadow: 0 1px 4px rgba(37, 99, 235, 0.06);
   overflow: hidden;
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 .user-sub-unified-banner:hover {
   border-color: #93c5fd;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.1);
 }
 .user-sub-banner-toggle {
   width: 100%;
@@ -2357,20 +2361,42 @@ textarea.seek-input {
 }
 [data-theme="dark"] .user-sub-unified-banner {
   background: linear-gradient(135deg, #131c31 0%, #172542 100%);
-  border-color: rgba(59, 130, 246, 0.3);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
-[data-theme="dark"] .user-sub-banner-chip,
+[data-theme="dark"] .user-sub-unified-banner:hover {
+  border-color: rgba(96, 165, 250, 0.55);
+}
+[data-theme="dark"] .user-sub-banner-plan {
+  color: #60a5fa;
+}
+[data-theme="dark"] .user-sub-banner-meta {
+  color: #cbd5e1;
+}
+[data-theme="dark"] .user-sub-banner-chip {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #bfdbfe;
+}
 [data-theme="dark"] .user-sub-banner-chevron {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(59, 130, 246, 0.3);
-  color: var(--slate-200);
+  color: #93c5fd;
 }
 [data-theme="dark"] .user-sub-unified-banner.is-expanded .user-sub-banner-details-inner {
-  border-top-color: rgba(59, 130, 246, 0.25);
+  border-top-color: rgba(59, 130, 246, 0.28);
 }
 [data-theme="dark"] .user-sub-counter {
   background: #1a243d;
-  border-color: var(--slate-200);
+  border-color: rgba(59, 130, 246, 0.32);
+  color: #cbd5e1;
+  box-shadow: none;
+}
+[data-theme="dark"] .user-sub-counter-value {
+  color: #93c5fd;
+}
+[data-theme="dark"] .user-sub-banner-link {
+  color: #60a5fa;
 }
 [data-theme="dark"] .seek-card-matched,
 [data-theme="dark"] .msr-summary-card,
