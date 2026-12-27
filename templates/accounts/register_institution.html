@@ -236,6 +236,20 @@
     waToggle.addEventListener('change', syncWa);
     syncWa();
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    function enhance(sel, title) {
+      if (!sel) return;
+      sel.setAttribute('data-city-picker', '1');
+      sel.setAttribute('data-picker-full', '1');
+      sel.setAttribute('data-picker-title', title);
+    }
+    enhance(document.getElementById('id_institution_type'), '🏫 اختر نوع المؤسسة التعليمية');
+    enhance(document.getElementById('id_city'), '📍 اختر المدينة');
+    if (typeof window.initCityPickers === 'function') {
+      window.initCityPickers();
+    }
+  });
 })();
 </script>
 {% endblock %}

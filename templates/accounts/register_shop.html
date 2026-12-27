@@ -246,20 +246,53 @@
 
   var catSel = document.getElementById('id_activity_category');
   var actSel = document.getElementById('id_activity');
+  var citySel = document.getElementById('id_city');
   var mapEl = document.getElementById('activity-category-map');
-  if (!catSel || !actSel || !mapEl) return;
   var map = {};
-  try { map = JSON.parse(mapEl.textContent); } catch (e) { map = {}; }
+  if (mapEl) {
+    try { map = JSON.parse(mapEl.textContent); } catch (e) { map = {}; }
+  }
+  function syncTriggerText(sel) {
+    if (!sel) return;
+    var trigger = sel.nextElementSibling;
+    if (trigger && trigger.classList.contains('city-picker-trigger')) {
+      var opt = sel.options[sel.selectedIndex] || sel.options[0];
+      var txt = trigger.querySelector('.city-picker-trigger-text');
+      if (txt && opt) txt.textContent = opt.textContent.trim();
+    }
+  }
   function filter() {
+    if (!catSel || !actSel) return;
     var cat = catSel.value;
     Array.prototype.forEach.call(actSel.options, function (opt) {
       if (opt.value === '') { opt.hidden = false; return; }
       var c = map[opt.value];
       opt.hidden = (cat === '' || c !== cat);
     });
+    if (actSel.value && actSel.options[actSel.selectedIndex] && actSel.options[actSel.selectedIndex].hidden) {
+      actSel.value = '';
+    }
+    syncTriggerText(actSel);
   }
-  catSel.addEventListener('change', filter);
-  filter();
+  if (catSel && actSel) {
+    catSel.addEventListener('change', filter);
+    filter();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    function enhance(sel, title) {
+      if (!sel) return;
+      sel.setAttribute('data-city-picker', '1');
+      sel.setAttribute('data-picker-full', '1');
+      sel.setAttribute('data-picker-title', title);
+    }
+    enhance(catSel, '🗂️ اختر فئة النشاط');
+    enhance(actSel, '🏪 اختر النشاط التجاري');
+    enhance(citySel, '📍 اختر المدينة');
+    if (typeof window.initCityPickers === 'function') {
+      window.initCityPickers();
+    }
+  });
 })();
 </script>
 {% endblock %}
