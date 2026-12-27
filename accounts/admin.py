@@ -587,7 +587,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city", "otp_delivery_method", "is_blocked")}),
         ("الرصيد والاشتراكات", {
-            "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
+            "fields": ("is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
         }),
         ("التوثيق والتحقق (فريق الدعم)", {
             "fields": (
@@ -651,7 +651,7 @@ class _FilteredUserAdminBase(BaseUserAdmin):
     fieldsets = BaseUserAdmin.fieldsets + (
         ("بيانات مهنتي", {"fields": ("role", "full_name", "phone", "whatsapp", "city", "otp_delivery_method")}),
         ("الرصيد والاشتراكات", {
-            "fields": ("free_jobs_quota", "free_seek_quota", "free_posts_quota", "free_unlocks_quota", "free_trial_expires_at", "is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
+            "fields": ("is_subscribed", "subscription_expires_at", "free_plan_granted", "registered_in_free_mode"),
         }),
         ("التوثيق والتحقق (فريق الدعم)", {
             "fields": (

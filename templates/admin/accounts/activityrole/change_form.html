@@ -150,10 +150,12 @@
   function syncTrackUI() {
     const cbAcad = document.getElementById('id_is_academic');
     const cbTeach = document.getElementById('id_is_teaching');
+    const cbBoth = document.getElementById('id_link_both_tracks');
     if (!cbAcad) return;
 
     const isAcad = cbAcad.checked;
     const isTeach = cbTeach ? cbTeach.checked : false;
+    const both = cbBoth ? cbBoth.checked : false;
 
     const btnProf = document.getElementById('arBtnProf');
     const btnAcad = document.getElementById('arBtnAcad');
@@ -168,16 +170,16 @@
     if (btnTeachNo) btnTeachNo.classList.toggle('is-active', !isTeach);
 
     document.querySelectorAll('.track-academic-only').forEach(el => {
-      el.style.display = isAcad ? '' : 'none';
+      el.style.display = (both || isAcad) ? '' : 'none';
     });
     document.querySelectorAll('.track-professional-only').forEach(el => {
-      el.style.display = isAcad ? 'none' : '';
+      el.style.display = (both || !isAcad) ? '' : 'none';
     });
 
     const rowProfSingle = document.querySelector('.form-row.field-profession');
     const rowSpecSingle = document.querySelector('.form-row.field-specialization');
-    if (rowProfSingle) rowProfSingle.style.display = isAcad ? 'none' : '';
-    if (rowSpecSingle) rowSpecSingle.style.display = isAcad ? '' : 'none';
+    if (rowProfSingle) rowProfSingle.style.display = (both || !isAcad) ? '' : 'none';
+    if (rowSpecSingle) rowSpecSingle.style.display = (both || isAcad) ? '' : 'none';
 
     const trackKey = isAcad ? 'acad' : 'prof';
     ['gm2m_id_skills', 'gm2m_id_skill_options'].forEach(boxId => {
@@ -195,6 +197,33 @@
     const cbAcad = document.getElementById('id_is_academic');
     const cbTeach = document.getElementById('id_is_teaching');
     if (!cbAcad) return;
+
+    // إضافة صف مربع اختيار «ربط مهنة وتخصص معاً» للعرض فقط بعد is_active
+    const rowActive = document.querySelector('.form-row.field-is_active');
+    if (rowActive && !document.getElementById('id_link_both_tracks')) {
+      const rowBoth = document.createElement('div');
+      rowBoth.className = 'form-row field-link_both_tracks';
+      rowBoth.innerHTML =
+        '<div>' +
+          '<div class="flex-container checkbox-row">' +
+            '<input type="checkbox" id="id_link_both_tracks">' +
+            '<label class="vCheckboxLabel" for="id_link_both_tracks">ربط مهنة وتخصص معاً</label>' +
+          '</div>' +
+        '</div>';
+      rowActive.parentNode.insertBefore(rowBoth, rowActive.nextSibling);
+    }
+
+    const cbBoth = document.getElementById('id_link_both_tracks');
+    if (cbBoth) {
+      const profField = document.getElementById('id_profession');
+      const specField = document.getElementById('id_specialization');
+      const hasProf = profField && String(profField.value || '').trim() !== '';
+      const hasSpec = specField && String(specField.value || '').trim() !== '';
+      if (hasProf && hasSpec) {
+        cbBoth.checked = true;
+      }
+      cbBoth.addEventListener('change', syncTrackUI);
+    }
 
     document.getElementById('arBtnProf')?.addEventListener('click', function() {
       cbAcad.checked = false;
