@@ -1,55 +1,91 @@
 {% if user.is_authenticated and subscription_info and not user.is_staff and not user.is_superuser %}
-<div class="user-sub-unified-banner" data-subscription-state="{% if not subscription_info.is_active %}free{% else %}{{ subscription_info.state }}{% endif %}"
+<div class="user-sub-unified-banner" id="userSubBanner"
+     data-subscription-state="{% if not subscription_info.is_active %}free{% else %}{{ subscription_info.state }}{% endif %}"
      data-live-counters-url="{% url 'accounts:subscription_counters' %}">
-  <div class="user-sub-banner-info">
-    <span class="user-sub-banner-icon" data-live-field="banner_icon">
-      {% if not subscription_info.is_active %}⚠️
-      {% elif subscription_info.state == 'subscribed' %}⭐
-      {% elif subscription_info.state == 'trial' %}🎁
-      {% elif subscription_info.state == 'free_mode' %}🌐
-      {% else %}👤{% endif %}
-    </span>
-    <span class="user-sub-banner-plan" data-live-field="plan_name">
-      {% if not subscription_info.is_active %}
-        ليس لديك باقة اشتراك
-      {% else %}
-        {{ subscription_info.plan_name }}
-      {% endif %}
-    </span>
-    <span class="user-sub-banner-meta" data-live-field="remaining_days">
-      {% if not subscription_info.is_active %}
-        انتهت صلاحية باقتك — اشترك للمتابعة
-      {% elif subscription_info.state == 'free_mode' %}
-        {% if subscription_info.expires_at %}
-           الوضع المجاني ينتهي في {{ subscription_info.expires_at|date:"Y/m/d" }}{% if subscription_info.remaining_days %} — متبقي {{ subscription_info.remaining_days }} يوم{% endif %}
-        {% else %}
-          ✓ كل الخدمات مجانية
-        {% endif %}
-      {% elif subscription_info.is_active and subscription_info.remaining_days %}
-        ⏳ متبقي {{ subscription_info.remaining_days }} يوم{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
-      {% elif subscription_info.state == 'subscribed' %}
-        ✓ باقة نشطة
-      {% elif subscription_info.state == 'trial' %}
-        باقة تجريبية فعالة
-      {% else %}
-        انتهت الباقة — اشترك للمتابعة
-      {% endif %}
-    </span>
-  </div>
-
-  <div class="user-sub-banner-counters">
-    {% for c in live_counters %}
-      <span class="user-sub-counter" data-counter-key="{{ c.key }}" title="{{ c.label }}">
-        <span class="user-sub-counter-label">{{ c.label }}</span>
-        <strong class="user-sub-counter-value" data-counter-value="{{ c.key }}">{% if not subscription_info.is_active and not subscription_info.is_free_mode %}0{% elif c.unlimited %}∞{% else %}{{ c.remaining }}{% endif %}</strong>
+  <button type="button" class="user-sub-banner-toggle" aria-expanded="false" aria-controls="userSubBannerDetails">
+    <span class="user-sub-banner-summary">
+      <span class="user-sub-banner-icon" data-live-field="banner_icon">
+        {% if not subscription_info.is_active %}⚠️
+        {% elif subscription_info.state == 'subscribed' %}⭐
+        {% elif subscription_info.state == 'trial' %}🎁
+        {% elif subscription_info.state == 'free_mode' %}🌐
+        {% else %}👤{% endif %}
       </span>
-    {% endfor %}
-  </div>
+      <span class="user-sub-banner-plan" data-live-field="plan_name">
+        {% if not subscription_info.is_active %}
+          ليس لديك باقة اشتراك
+        {% else %}
+          {{ subscription_info.plan_name }}
+        {% endif %}
+      </span>
+      <span class="user-sub-banner-chip" data-live-field="remaining_days_short"{% if subscription_info.is_active and not subscription_info.remaining_days %} style="display:none;"{% endif %}>
+        {% if not subscription_info.is_active %}
+          منتهية
+        {% elif subscription_info.remaining_days %}
+          متبقي {{ subscription_info.remaining_days }} يوم
+        {% endif %}
+      </span>
+    </span>
+    <span class="user-sub-banner-chevron" aria-hidden="true">
+      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 7.5L10 12.5L15 7.5"/>
+      </svg>
+    </span>
+  </button>
 
-  {% if not subscription_info.is_free_mode %}
-    <a class="user-sub-banner-link" data-live-field="banner_link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
-      {% if not subscription_info.is_active or subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
-    </a>
-  {% endif %}
+  <div class="user-sub-banner-details" id="userSubBannerDetails">
+    <div class="user-sub-banner-details-inner">
+      <div class="user-sub-banner-meta" data-live-field="remaining_days">
+        {% if not subscription_info.is_active %}
+          انتهت صلاحية باقتك — اشترك للمتابعة
+        {% elif subscription_info.state == 'free_mode' %}
+          {% if subscription_info.expires_at %}
+            الوضع المجاني ينتهي في {{ subscription_info.expires_at|date:"Y/m/d" }}{% if subscription_info.remaining_days %} — متبقي {{ subscription_info.remaining_days }} يوم{% endif %}
+          {% else %}
+            ✓ كل الخدمات مجانية
+          {% endif %}
+        {% elif subscription_info.is_active and subscription_info.remaining_days %}
+          ⏳ متبقي {{ subscription_info.remaining_days }} يوم{% if subscription_info.expires_at %} (حتى {{ subscription_info.expires_at|date:"Y/m/d" }}){% endif %}
+        {% elif subscription_info.state == 'subscribed' %}
+          ✓ باقة نشطة
+        {% elif subscription_info.state == 'trial' %}
+          باقة تجريبية فعالة
+        {% else %}
+          انتهت الباقة — اشترك للمتابعة
+        {% endif %}
+      </div>
+
+      <div class="user-sub-banner-bottom">
+        <div class="user-sub-banner-counters">
+          {% for c in live_counters %}
+            <span class="user-sub-counter" data-counter-key="{{ c.key }}" title="{{ c.label }}">
+              <span class="user-sub-counter-label">{{ c.label }}</span>
+              <strong class="user-sub-counter-value" data-counter-value="{{ c.key }}">{% if not subscription_info.is_active and not subscription_info.is_free_mode %}0{% elif c.unlimited %}∞{% else %}{{ c.remaining }}{% endif %}</strong>
+            </span>
+          {% endfor %}
+        </div>
+
+        {% if not subscription_info.is_free_mode %}
+          <a class="user-sub-banner-link" data-live-field="banner_link" href="{% url 'jobs:subscription_plans' %}?tab={% if user.is_worker %}worker{% else %}employer{% endif %}">
+            {% if not subscription_info.is_active or subscription_info.state == 'free' %}اشترك الآن ←{% else %}إدارة الاشتراك ←{% endif %}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
 </div>
+<script>
+  (function () {
+    try {
+      if (localStorage.getItem('mehnaty_sub_banner_open') === '1') {
+        var b = document.getElementById('userSubBanner');
+        if (b) {
+          b.classList.add('is-expanded');
+          var t = b.querySelector('.user-sub-banner-toggle');
+          if (t) t.setAttribute('aria-expanded', 'true');
+        }
+      }
+    } catch (e) {}
+  })();
+</script>
 {% endif %}

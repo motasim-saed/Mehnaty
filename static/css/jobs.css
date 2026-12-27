@@ -574,59 +574,144 @@
    Separated CSS for Jobs, Seeking, Subscriptions, and Detail Pages
    ========================================================================== */
 
-/* بانر حالة الاشتراك الموحد */
+/* بانر حالة الاشتراك الموحد (مصغر وقابل للطي والفتح) */
 .user-sub-unified-banner {
-  padding: .75rem 1.2rem;
   background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1.5px solid #bfdbfe;
-  border-radius: 14px;
-  margin-bottom: 1.4rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  margin: 0 auto 0.75rem;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.06);
+  overflow: hidden;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.user-sub-unified-banner:hover {
+  border-color: #93c5fd;
+}
+.user-sub-banner-toggle {
+  width: 100%;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .6rem;
-  box-shadow: 0 2px 8px rgba(37,99,235,.06);
+  gap: 0.5rem;
+  padding: 0.42rem 0.75rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  text-align: right;
 }
-.user-sub-banner-info {
+.user-sub-banner-summary {
   display: flex;
   align-items: center;
-  gap: .5rem;
-  flex-wrap: wrap;
-  font-size: .85rem;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.8rem;
   font-weight: 700;
-  color: var(--slate-800);
 }
-.user-sub-banner-plan { color: var(--primary); font-weight: 800; }
-.user-sub-banner-meta { color: var(--slate-600); font-weight: 600; }
+.user-sub-banner-icon {
+  font-size: 0.88rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.user-sub-banner-plan {
+  color: var(--primary);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-sub-banner-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.48rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #bfdbfe;
+  color: var(--slate-600);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.user-sub-banner-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--primary);
+  flex-shrink: 0;
+  transition: transform 0.25s ease, background-color 0.2s ease;
+}
+.user-sub-unified-banner.is-expanded .user-sub-banner-chevron {
+  transform: rotate(180deg);
+}
+.user-sub-banner-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.user-sub-unified-banner.is-expanded .user-sub-banner-details {
+  grid-template-rows: 1fr;
+}
+.user-sub-banner-details-inner {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0 0.75rem;
+  border-top: 1px solid transparent;
+  transition: padding 0.25s ease, border-color 0.2s ease;
+}
+.user-sub-unified-banner.is-expanded .user-sub-banner-details-inner {
+  padding: 0.5rem 0.75rem 0.6rem;
+  border-top-color: rgba(147, 197, 253, 0.55);
+}
+.user-sub-banner-meta {
+  color: var(--slate-600);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.user-sub-banner-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
 .user-sub-banner-counters {
   display: flex;
   align-items: center;
-  gap: .45rem;
+  gap: 0.35rem;
   flex-wrap: wrap;
 }
 .user-sub-counter {
   display: inline-flex;
   align-items: center;
-  gap: .35rem;
+  gap: 0.3rem;
   background: var(--white);
   border: 1px solid #bfdbfe;
   border-radius: 9999px;
-  padding: .22rem .7rem;
-  font-size: .78rem;
+  padding: 0.16rem 0.55rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--slate-600);
-  box-shadow: 0 1px 3px rgba(37,99,235,.08);
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.06);
 }
 .user-sub-counter-value {
   color: #1d4ed8;
   font-weight: 900;
-  font-size: .85rem;
+  font-size: 0.8rem;
   min-width: 1ch;
   text-align: center;
 }
 .user-sub-banner-link {
-  font-size: .82rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: #1d4ed8;
   text-decoration: none;
@@ -2274,6 +2359,15 @@ textarea.seek-input {
   background: linear-gradient(135deg, #131c31 0%, #172542 100%);
   border-color: rgba(59, 130, 246, 0.3);
 }
+[data-theme="dark"] .user-sub-banner-chip,
+[data-theme="dark"] .user-sub-banner-chevron {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: var(--slate-200);
+}
+[data-theme="dark"] .user-sub-unified-banner.is-expanded .user-sub-banner-details-inner {
+  border-top-color: rgba(59, 130, 246, 0.25);
+}
 [data-theme="dark"] .user-sub-counter {
   background: #1a243d;
   border-color: var(--slate-200);
@@ -2329,5 +2423,4 @@ textarea.seek-input {
 [data-theme="dark"] .jl-tag.amber,
 [data-theme="dark"] .emp-tag.tag-expiry { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
 
-
-
+}

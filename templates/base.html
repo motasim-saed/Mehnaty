@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v=8.7">
   <link rel="stylesheet" href="{% static 'css/home.css' %}?v=7.5">
   <link rel="stylesheet" href="{% static 'css/auth.css' %}?v=7.5">
-  <link rel="stylesheet" href="{% static 'css/jobs.css' %}?v=7.8">
+  <link rel="stylesheet" href="{% static 'css/jobs.css' %}?v=7.9">
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=7.5">
   <link rel="stylesheet" href="{% static 'css/auth-inline.css' %}?v=7.5">
   <link rel="stylesheet" href="{% static 'css/maps.css' %}?v=7.3">
@@ -183,7 +183,7 @@
   {% if user.is_authenticated and not user.is_staff and not user.is_superuser %}
   <div id="mehnatyInAppToastContainer" class="in-app-toast-container" aria-live="polite"></div>
   {% include "partials/notification_prompts.html" %}
-  <script src="{% static 'js/live_counters.js' %}?v=1.2" defer></script>
+  <script src="{% static 'js/live_counters.js' %}?v=1.3" defer></script>
   <script src="{% static 'js/live_status.js' %}?v=1.1" defer></script>
   <script src="{% static 'js/notifications_live.js' %}?v=1.4" defer></script>
   {% endif %}

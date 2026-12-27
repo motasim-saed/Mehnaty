@@ -67,6 +67,23 @@
       planEls.forEach(function (el) { el.textContent = data.plan_name; });
     }
 
+    var shortDaysEls = document.querySelectorAll('[data-live-field="remaining_days_short"]');
+    if (data.is_active === false) {
+      shortDaysEls.forEach(function (el) {
+        el.textContent = "منتهية";
+        el.style.display = "";
+      });
+    } else if (typeof data.remaining_days === "number" && data.remaining_days > 0) {
+      shortDaysEls.forEach(function (el) {
+        el.textContent = "متبقي " + data.remaining_days + " يوم";
+        el.style.display = "";
+      });
+    } else {
+      shortDaysEls.forEach(function (el) {
+        el.style.display = "none";
+      });
+    }
+
     var daysEls = document.querySelectorAll('[data-live-field="remaining_days"]');
     if (data.is_active === false) {
       daysEls.forEach(function (el) {
@@ -153,7 +170,34 @@
 
   var refreshSoon = window.mehnatyDebounce ? window.mehnatyDebounce(refresh, 600) : refresh;
 
+  var BANNER_STORAGE_KEY = "mehnaty_sub_banner_open";
+
+  function applyBannerState(expanded) {
+    var banner = document.getElementById("userSubBanner");
+    if (!banner) return;
+    banner.classList.toggle("is-expanded", !!expanded);
+    var btn = banner.querySelector(".user-sub-banner-toggle");
+    if (btn) btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+  }
+
+  function restoreBannerState() {
+    var saved = false;
+    try { saved = localStorage.getItem(BANNER_STORAGE_KEY) === "1"; } catch (e) {}
+    applyBannerState(saved);
+  }
+
+  document.addEventListener("click", function (ev) {
+    var toggle = ev.target.closest && ev.target.closest(".user-sub-banner-toggle");
+    if (!toggle) return;
+    var banner = toggle.closest(".user-sub-unified-banner");
+    if (!banner) return;
+    var nextExpanded = !banner.classList.contains("is-expanded");
+    applyBannerState(nextExpanded);
+    try { localStorage.setItem(BANNER_STORAGE_KEY, nextExpanded ? "1" : "0"); } catch (e) {}
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
+    restoreBannerState();
     refresh();
     window.setInterval(refresh, POLL_INTERVAL_MS);
   });
@@ -164,5 +208,8 @@
 
   window.addEventListener("focus", refreshSoon);
 
-  document.body && document.body.addEventListener("htmx:afterSwap", refreshSoon);
+  document.body && document.body.addEventListener("htmx:afterSwap", function () {
+    restoreBannerState();
+    refreshSoon();
+  });
 })();
