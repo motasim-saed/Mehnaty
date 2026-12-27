@@ -27,7 +27,7 @@
       </div>
     {% endif %}
 
-    <form method="post" id="loginForm" novalidate class="auth-form-rtl" hx-boost="false" data-turbo="false">
+    <form method="post" id="loginForm" novalidate class="auth-form-rtl" hx-boost="false" data-turbo="false" onsubmit="if ('caches' in window) { caches.delete('mehnaty-shell-v1'); }">
       {% csrf_token %}
 
       {% if form.non_field_errors %}

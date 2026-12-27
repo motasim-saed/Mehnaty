@@ -283,15 +283,14 @@ self.addEventListener('fetch', function (event) {
 });
 
 async function shellFirst(request) {
-    const cache = await caches.open(SHELL_CACHE);
-    const cached = await cache.match(SHELL_KEY);
-    const network = fetch(request).then((res) => {
-        if (res && res.ok) cache.put(SHELL_KEY, res.clone());
-        return res;
-    }).catch(() => null);
-    if (!cached) return (await network) || Response.error();
-    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 2500));
-    return (await Promise.race([network, timeout])) || cached;
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(SHELL_KEY);
+  const network = fetch(request).then((res) => {
+    if (res && res.ok) cache.put(SHELL_KEY, res.clone());
+    return res;
+  }).catch(() => null);
+  if (cached) return cached;
+  return (await network) || Response.error();
 }
 
 async function staticFirst(request) {
