@@ -463,9 +463,132 @@
 
   document.addEventListener('htmx:afterSwap', function () {
     applyTheme(document.documentElement.getAttribute('data-theme') || 'light', false);
+    initCityPickers();
   });
 
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light', false);
+
+  // ========================================================
+  // قائمة اختيار المدينة المخصصة (نصف الشاشة + دعم الثيم الفاتح والغامق)
+  // ========================================================
+  var activeCitySelect = null;
+
+  function ensureCityPickerSheet() {
+    var sheet = document.getElementById('cityPickerSheet');
+    if (sheet) return sheet;
+    sheet = document.createElement('div');
+    sheet.id = 'cityPickerSheet';
+    sheet.className = 'city-picker-sheet';
+    sheet.hidden = true;
+    sheet.setAttribute('aria-hidden', 'true');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.innerHTML =
+      '<div class="city-picker-backdrop" data-city-picker-close></div>' +
+      '<div class="city-picker-panel">' +
+        '<div class="city-picker-handle" aria-hidden="true"></div>' +
+        '<div class="city-picker-head">' +
+          '<h3 class="city-picker-title">📍 اختر المدينة</h3>' +
+          '<button type="button" class="city-picker-close" data-city-picker-close aria-label="إغلاق">×</button>' +
+        '</div>' +
+        '<div class="city-picker-list" id="cityPickerList"></div>' +
+      '</div>';
+    document.body.appendChild(sheet);
+    return sheet;
+  }
+
+  function closeCityPicker() {
+    var sheet = document.getElementById('cityPickerSheet');
+    if (!sheet) return;
+    sheet.classList.remove('is-open');
+    sheet.setAttribute('aria-hidden', 'true');
+    sheet.hidden = true;
+    document.body.style.overflow = '';
+    activeCitySelect = null;
+  }
+
+  function openCityPicker(selectEl) {
+    if (!selectEl) return;
+    var sheet = ensureCityPickerSheet();
+    var list = sheet.querySelector('#cityPickerList');
+    if (!list) return;
+    activeCitySelect = selectEl;
+    list.innerHTML = '';
+
+    Array.prototype.forEach.call(selectEl.options, function (opt) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'city-picker-option' + (opt.selected ? ' is-selected' : '');
+      var labelSpan = document.createElement('span');
+      labelSpan.textContent = opt.textContent.trim();
+      var radioSpan = document.createElement('span');
+      radioSpan.className = 'city-picker-radio';
+      radioSpan.setAttribute('aria-hidden', 'true');
+      btn.appendChild(labelSpan);
+      btn.appendChild(radioSpan);
+
+      btn.addEventListener('click', function () {
+        var changed = selectEl.value !== opt.value;
+        selectEl.value = opt.value;
+        var trigger = selectEl.nextElementSibling;
+        if (trigger && trigger.classList.contains('city-picker-trigger')) {
+          var txt = trigger.querySelector('.city-picker-trigger-text');
+          if (txt) txt.textContent = opt.textContent.trim();
+        }
+        closeCityPicker();
+        if (changed) {
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      list.appendChild(btn);
+    });
+
+    sheet.hidden = false;
+    sheet.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(function () {
+      sheet.classList.add('is-open');
+      var selBtn = list.querySelector('.city-picker-option.is-selected');
+      if (selBtn) selBtn.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function initCityPickers() {
+    document.querySelectorAll('select[data-city-picker]:not([data-cp-ready])').forEach(function (sel) {
+      sel.setAttribute('data-cp-ready', '1');
+      var selectedOpt = sel.options[sel.selectedIndex] || sel.options[0];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'city-picker-trigger';
+      if (sel.classList.contains('custom-search-input')) {
+        btn.classList.add('custom-search-input');
+      } else if (sel.classList.contains('admin-search-input')) {
+        btn.classList.add('admin-search-input');
+      }
+      if (sel.style.maxWidth) btn.style.maxWidth = sel.style.maxWidth;
+      if (sel.style.minWidth) btn.style.minWidth = sel.style.minWidth;
+
+      var textSpan = document.createElement('span');
+      textSpan.className = 'city-picker-trigger-text';
+      textSpan.textContent = selectedOpt ? selectedOpt.textContent.trim() : 'الكل (جميع المدن)';
+
+      var caret = document.createElement('span');
+      caret.className = 'city-picker-trigger-caret';
+      caret.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+
+      btn.appendChild(textSpan);
+      btn.appendChild(caret);
+
+      btn.addEventListener('click', function () {
+        openCityPicker(sel);
+      });
+
+      sel.style.display = 'none';
+      sel.parentNode.insertBefore(btn, sel.nextSibling);
+    });
+  }
+
+  initCityPickers();
 
   // قائمة الحساب العلوية (Bottom Sheet)
   function setAccountSheetOpen(open) {
@@ -489,6 +612,10 @@
 
   document.addEventListener('click', function (e) {
     if (!e.target || !e.target.closest) return;
+    if (e.target.closest('[data-city-picker-close]')) {
+      closeCityPicker();
+      return;
+    }
     if (e.target.closest('[data-account-sheet-open]')) {
       e.preventDefault();
       var sheet = document.getElementById('accountBottomSheet');
@@ -503,6 +630,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
+      closeCityPicker();
       setAccountSheetOpen(false);
     }
   });

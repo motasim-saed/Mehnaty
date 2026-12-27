@@ -40,10 +40,10 @@
   {% endif %}
 
   {# فلترة المحلات والمؤسسات المتاحة حسب المدينة (الافتراضي الكل) #}
-  <form method="get" style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem;padding:.75rem 1rem;background:var(--surface,#fff);border:1px solid var(--slate-200);border-radius:12px;">
+  <form method="get" class="city-filter-bar">
     <input type="hidden" name="track" value="{{ selected_track }}">
-    <label for="id_seek_city_filter" style="font-weight:700;font-size:.88rem;color:var(--slate-700);">📍 تصفية الجهات حسب المدينة:</label>
-    <select id="id_seek_city_filter" name="city" onchange="this.form.submit()" style="min-width:190px;padding:.45rem .75rem;border:1px solid var(--slate-300);border-radius:8px;font-size:.9rem;background:#fff;">
+    <label for="id_seek_city_filter" class="city-filter-label">📍 تصفية الجهات حسب المدينة:</label>
+    <select id="id_seek_city_filter" name="city" data-city-picker class="city-filter-select" onchange="this.form.submit()">
       <option value="">الكل (جميع المدن)</option>
       {% for c in cities %}
         <option value="{{ c.name }}" {% if selected_city == c.name %}selected{% endif %}>{{ c.name }}</option>
@@ -360,7 +360,7 @@
     const btn = document.getElementById('submitSeekBtn');
 
     if (counterEl) counterEl.textContent = checked;
-    const maxSelections = {{ max_selections|default:0 }};
+    const maxSelections = parseInt("{{ max_selections|default:0 }}", 10) || 0;
     if (maxSelections > 0) {
       document.querySelectorAll('.seek-checkbox').forEach((box) => {
         if (!box.checked) box.disabled = checked >= maxSelections;
