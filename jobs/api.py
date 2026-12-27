@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import viewsets
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -65,7 +65,25 @@ class JobViewSet(viewsets.ModelViewSet):
             if user.is_blocked_by_verification_limit("job_post"):
                 raise PermissionDenied("تم إيقاف النشر حتى إكمال بياناتك وتوثيق حسابك.")
             raise PermissionDenied("لقد استنفدت رصيد نشر الوظائف — يرجى الاشتراك للمتابعة.")
-        job = serializer.save(shop_owner=user)
+        owner_shop = getattr(user, "shop_profile", None)
+        owner_institution = getattr(user, "institution_profile", None)
+        activity_role = serializer.validated_data.get("activity_role")
+        if activity_role is not None:
+            allowed_role_ids = set()
+            if owner_shop is not None:
+                allowed_role_ids |= set(owner_shop.get_activity_roles().values_list("pk", flat=True))
+            if owner_institution is not None:
+                allowed_role_ids |= set(owner_institution.get_activity_roles().values_list("pk", flat=True))
+            if activity_role.pk not in allowed_role_ids:
+                raise ValidationError(
+                    {"activity_role": "التخصص/الوظيفة المختارة لا تنتمي إلى وظائف نشاطك أو مؤسستك."}
+                )
+        job = serializer.save(
+            shop_owner=user,
+            activity=None,
+            profession_required=None,
+            target_worker=Job.TargetWorker.PROFESSIONAL,
+        )
         _assign_job_derived_fields(job, user)
         validity_days = user.get_job_ad_validity_days()
         job.expires_at = (
@@ -84,6 +102,11 @@ class JobViewSet(viewsets.ModelViewSet):
             ]
         )
         user.use_job_post_quota()
+        try:
+            from accounts.services.notifications import notify_matching_workers_for_job_async
+            notify_matching_workers_for_job_async(job.pk)
+        except Exception:
+            pass
 
     def perform_update(self, serializer):
         user = self.request.user

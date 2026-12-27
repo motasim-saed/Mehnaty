@@ -976,17 +976,20 @@ def seek_match_for_employer(seek_request, employer_user, shop=_UNSET, institutio
     if shop is not None:
         if req_role is not None:
             shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
-            if shop_role_ids and req_role.pk not in shop_role_ids:
+            if req_role.pk not in shop_role_ids:
                 return 0, False, ["الوظيفة الفرعية لا تطابق أدوار محلك"]
             if seeker_profile is not None and not role_matches:
                 return 0, False, ["مهنة/تخصص/مهارة الباحث لا تطابق الوظيفة الفرعية"]
-        # نفس النشاط (مطعم -> كل المطاعم) => التوزيع الأساسي
-        if req_activity_id and shop.activity_id and req_activity_id == shop.activity_id:
             score += 100
-            reasons.append("يستهدف نشاطك التجاري")
-        elif req_activity_id and not shop.activity_id:
-            score += 20
-            reasons.append("طلب عام")
+            reasons.append("يستهدف وظيفة في نشاطك التجاري")
+        else:
+            # الصفوف القديمة التي بلا وظيفة فرعية: يبقى الحكم بتساوي النشاط
+            if req_activity_id and shop.activity_id and req_activity_id == shop.activity_id:
+                score += 100
+                reasons.append("يستهدف نشاطك التجاري")
+            elif req_activity_id and not shop.activity_id:
+                score += 20
+                reasons.append("طلب عام")
         # تطابق المدينة مكافأة
         req_city = (getattr(seek_request, "city", "") or "").strip()
         shop_city = (getattr(employer_user, "city", "") or "").strip()
@@ -1005,7 +1008,7 @@ def seek_match_for_employer(seek_request, employer_user, shop=_UNSET, institutio
                 inst_role_ids = set(institution.get_activity_roles().values_list("pk", flat=True))
             if not inst_role_ids:
                 return 0, False, []
-            if inst_role_ids and req_role.pk not in inst_role_ids:
+            if req_role.pk not in inst_role_ids:
                 return 0, False, ["الوظيفة الفرعية لا تطابق أدوار مؤسستك"]
             if role_matches:
                 score += 100
@@ -1112,12 +1115,9 @@ def get_seek_inbox_for_employer(user):
     if shop is not None:
         shop_role_ids = set(shop.get_activity_roles().values_list("pk", flat=True))
         shop_q = Q(target_shop_id=shop.pk)
-        if shop.activity_id:
-            gen_shop_q = general_q & Q(activity_id=shop.activity_id)
-        else:
-            gen_shop_q = general_q & Q(activity_id__isnull=False)
-        if shop_role_ids:
-            gen_shop_q &= Q(activity_role_id__in=shop_role_ids) | Q(activity_role_id__isnull=True)
+        gen_shop_q = general_q & (
+            Q(activity_role_id__in=shop_role_ids) | Q(activity_role_id__isnull=True)
+        )
         match_q |= shop_q | gen_shop_q
 
     if institution is not None:

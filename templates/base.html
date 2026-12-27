@@ -104,6 +104,9 @@
           <a href="{% url 'accounts:worker_list' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'worker_list' %}active{% endif %}" title="{% if user.role == 'institution' %}الأكاديميين{% else %}المهنيين{% endif %}">
             <span class="ico"><i class="fa-solid fa-users"></i></span><span>{% if user.role == 'institution' %}الأكاديميين{% else %}المهنيين{% endif %}</span>
           </a>
+          <a href="{% url 'jobs:seek_inbox' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'seek_inbox' %}active{% endif %}" title="الطلبات">
+            <span class="ico"><i class="fa-solid fa-envelope-open-text"></i></span><span>الطلبات</span>
+          </a>
           <a href="{% url 'jobs:employer_applicants' %}" class="bottom-nav-item {% if request.resolver_match.url_name == 'employer_applicants' or request.resolver_match.url_name == 'received_applications' %}active{% endif %}" title="المتقدمون">
             <span class="ico"><i class="fa-solid fa-inbox"></i></span><span>المتقدمون</span>
           </a>

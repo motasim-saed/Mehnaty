@@ -918,27 +918,9 @@ def seek_inbox(request):
     from .services import purge_expired_seek_requests
 
     purge_expired_seek_requests()
-    from accounts.models import ShopProfile, InstitutionProfile
     sp = getattr(request.user, "shop_profile", None)
     ip = getattr(request.user, "institution_profile", None)
-    role_ids = set()
-    if sp:
-        role_qs = sp.roles.filter(is_active=True)
-        if not role_qs.exists() and getattr(sp, "activity_id", None):
-            role_qs = sp.activity.all_active_roles()
-        role_ids = set(role_qs.values_list("pk", flat=True))
-    elif ip:
-        role_qs = ip.roles.filter(is_active=True)
-        if not role_qs.exists() and getattr(ip, "institution_type_id", None):
-            role_qs = ip.institution_type.all_active_roles()
-        role_ids = set(role_qs.values_list("pk", flat=True))
-    has_roles = bool(role_ids)
-    inbox = get_seek_inbox_for_employer(request.user) if has_roles else []
-    if has_roles:
-        inbox = [
-            it for it in inbox
-            if it["request"].activity_role_id is None or it["request"].activity_role_id in role_ids
-        ]
+    inbox = get_seek_inbox_for_employer(request.user)
     subscription_info = request.user.get_subscription_details()
     full_access = request.user.has_full_directory_access()
     if not request.user.is_verified():
@@ -962,7 +944,7 @@ def seek_inbox(request):
             "inbox": page_obj,
             "page_obj": page_obj,
             "total": total,
-            "has_roles": has_roles,
+            "has_roles": True,
             "full_access": full_access,
             "subscription_info": subscription_info,
         },

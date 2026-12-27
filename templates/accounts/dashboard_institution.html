@@ -148,7 +148,7 @@
     {% endif %}
 
     <div style="margin-top: .85rem; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;">
-      <!-- <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_inbox' %}">📥 استعراض الطلبات المباشرة ({{ seek_inbox_total|default:0 }})</a> -->
+      <a class="btn btn-primary btn-sm" href="{% url 'jobs:seek_inbox' %}">📥 استعراض الطلبات المباشرة ({{ seek_inbox_total|default:0 }})</a>
       <a class="btn btn-outline btn-sm" href="{% url 'jobs:job_create' %}">+ نشر وظيفة جديدة</a>
     </div>
     <p style="margin: .65rem 0 0; color: var(--slate-500); font-size: .8rem;">
