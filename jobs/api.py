@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.db.models import Q
@@ -12,6 +13,8 @@ from accounts.permissions import can_view_shop_details
 from .models import Application, Job
 from .serializers import ApplicationSerializer, JobLockedSerializer, JobSerializer
 from .views import _assign_job_derived_fields
+
+logger = logging.getLogger(__name__)
 
 
 class JobViewSet(viewsets.ModelViewSet):
@@ -106,7 +109,7 @@ class JobViewSet(viewsets.ModelViewSet):
             from accounts.services.notifications import notify_matching_workers_for_job_async
             notify_matching_workers_for_job_async(job.pk)
         except Exception:
-            pass
+            logger.exception("فشل إرسال إشعارات الوظيفة %s للعمال المطابقين", job.pk)
 
     def perform_update(self, serializer):
         user = self.request.user

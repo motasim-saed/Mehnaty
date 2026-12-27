@@ -322,6 +322,9 @@ def worker_matches_role(profile, role, track=None):
     matched_by_skill, matched_by_prof, matched_by_spec = _role_direct_link_match(profile, role)
     if matched_by_skill:
         return True
+    is_dual = bool(getattr(role, "profession_id", None) and getattr(role, "specialization_id", None))
+    if is_dual and (matched_by_prof or matched_by_spec):
+        return True
     track = track or role_track(role)
     if track == _TRACK_PROFESSIONAL and matched_by_prof:
         return True
@@ -400,6 +403,19 @@ def worker_matching_role_ids_by_track(profile, roles=None):
         if matched_by_skill:
             result[track].add(role.pk)
             result[primary_track].add(role.pk)
+            continue
+
+        is_dual = bool(getattr(role, "profession_id", None) and getattr(role, "specialization_id", None))
+        if is_dual:
+            prof_match = matched_by_prof or (
+                prof_prep and any(_fast_term_role_match(pt, _prep_role(role.name)) for pt in prof_prep)
+            )
+            spec_match = matched_by_spec or (
+                acad_terms and any(_loose_term_role_match(t, role.name) for t in acad_terms)
+            )
+            if prof_match or spec_match:
+                result[_TRACK_PROFESSIONAL].add(role.pk)
+                result[_TRACK_ACADEMIC].add(role.pk)
             continue
 
         if track == _TRACK_PROFESSIONAL:

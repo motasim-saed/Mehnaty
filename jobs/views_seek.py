@@ -493,6 +493,22 @@ def seek_job_submit(request):
 
     unverified_limit = int(getattr(settings, "unverified_employer_max_requests", 0) or 0)
     created_count = 0
+    _now = timezone.now()
+
+    def _has_active_seek(activity_obj, role_obj):
+        return (
+            DirectJobSeekRequest.objects.filter(
+                user=request.user,
+                activity=activity_obj,
+                activity_role=role_obj,
+                status__in=[
+                    DirectJobSeekRequest.Status.PENDING,
+                    DirectJobSeekRequest.Status.CONTACTED,
+                ],
+            )
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gte=_now))
+            .exists()
+        )
 
     # المحلات المحددة: طلب مباشر لصاحب المحل بوظيفة مرتبطة به ومطابقة لملف المستخدم فقط
     for shop_id, role_id in shop_role_pairs:
@@ -506,6 +522,8 @@ def seek_job_submit(request):
             continue
         role = shop.get_activity_roles().filter(pk=role_id).first()
         if role is None or not worker_matches_role(worker_profile, role, track):
+            continue
+        if _has_active_seek(shop.activity, role):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         role_qual, role_notes = _role_fields(role)
@@ -540,6 +558,8 @@ def seek_job_submit(request):
         role = institution.get_activity_roles().filter(pk=role_id).first()
         if role is None or not worker_matches_role(worker_profile, role, track):
             continue
+        if _has_active_seek(None, role):
+            continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         role_qual, role_notes = _role_fields(role)
         try:
@@ -571,6 +591,8 @@ def seek_job_submit(request):
         ).first()
         if role is None or not worker_matches_role(worker_profile, role, track):
             continue
+        if _has_active_seek(activity, role):
+            continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         role_qual, role_notes = _role_fields(role)
         try:
@@ -600,6 +622,8 @@ def seek_job_submit(request):
             pk=role_id, is_active=True, institutions__institution_type=inst_type
         ).first()
         if role is None or not worker_matches_role(worker_profile, role, track):
+            continue
+        if _has_active_seek(None, role):
             continue
         matched_term = worker_matched_term(worker_profile, role, track) or role.name
         role_qual, role_notes = _role_fields(role)
@@ -638,6 +662,8 @@ def seek_job_submit(request):
                     None,
                 )
             if activity_role is None:
+                continue
+            if _has_active_seek(activity, activity_role):
                 continue
             matched_term = worker_matched_term(worker_profile, activity_role, track) or activity_role.name
             role_qual, role_notes = _role_fields(activity_role)
@@ -678,6 +704,8 @@ def seek_job_submit(request):
                     None,
                 )
             if activity_role is None:
+                continue
+            if _has_active_seek(None, activity_role):
                 continue
             matched_term = worker_matched_term(worker_profile, activity_role, track) or activity_role.name
             role_qual, role_notes = _role_fields(activity_role)
@@ -944,7 +972,6 @@ def seek_inbox(request):
             "inbox": page_obj,
             "page_obj": page_obj,
             "total": total,
-            "has_roles": True,
             "full_access": full_access,
             "subscription_info": subscription_info,
         },

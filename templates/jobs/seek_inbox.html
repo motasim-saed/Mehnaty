@@ -12,9 +12,7 @@
   </div>
 </div>
 
-{% if not has_roles %}
-  <div class="empty"><p>لا يوجد لديك وظائف فرعية.</p></div>
-{% elif inbox %}
+{% if inbox %}
   {% if not full_access %}
     <div class="locked-notice" style="margin-bottom: 1.5rem;">
       <div style="display:flex; align-items:center; gap:.75rem;">
